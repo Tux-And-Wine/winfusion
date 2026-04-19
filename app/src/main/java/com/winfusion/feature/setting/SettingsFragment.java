@@ -18,7 +18,6 @@ import androidx.navigation.NavDirections;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
-import com.winfusion.R;
 import com.winfusion.databinding.FragmentSettingsBinding;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
@@ -225,7 +224,7 @@ public abstract class SettingsFragment extends Fragment {
         binding.layoutAppbar.textDescription.setText(description);
     }
 
-    protected static class SettingsFragmentViewModel extends ViewModel {
+    public static class SettingsFragmentViewModel extends ViewModel {
 
         private Deque<SettingAdapter.BackModel> backStack;
         private int lastItemPosition;
