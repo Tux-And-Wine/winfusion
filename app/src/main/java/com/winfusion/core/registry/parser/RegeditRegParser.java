@@ -36,7 +36,7 @@ import java.util.regex.Pattern;
  */
 public class RegeditRegParser extends BaseRegParser {
 
-    private final Pattern valuePattern = Pattern.compile("^(?:\"(.+)\"|@)=(?:\"(.*)\"|(.+?):(.+))$");
+    private final Pattern valuePattern = Pattern.compile("^(?:\"(.+)\"|@)=(?:\"(.*)\"|(.+?):(.*))$");
     private final Pattern hexTypePattern = Pattern.compile("^hex\\(([0-9A-Fa-f]+)\\)$");
 
     @NonNull
@@ -96,6 +96,8 @@ public class RegeditRegParser extends BaseRegParser {
         if (v == null) {
             flatData.id = matcher.group(3);
             flatData.data = matcher.group(4);
+            if (flatData.data == null && !flatData.id.equals("hex"))
+                throw newSyntaxException("Invalid empty value data: " + line);
         } else {
             flatData.isString = true;
             flatData.data = v;
@@ -105,7 +107,7 @@ public class RegeditRegParser extends BaseRegParser {
         if (name == null)
             context.currentItemContext.setDefaultValue(data);
         else if (!name.isEmpty())
-            context.currentItemContext.addValue(name, data);
+            context.currentItemContext.addValue(unescapeString(name), data);
         else
             throw newSyntaxException("Invalid value name: " + line);
     }

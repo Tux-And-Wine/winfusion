@@ -108,7 +108,9 @@ public class RegeditRegExporter extends RegistryExporter {
             // write named values
             for (Map.Entry<String, RegistryData> valueEntry : node.namedValues.entrySet()) {
                 w.newLine();
-                w.append('"').append(valueEntry.getKey()).append("\"=");
+                w.write('"');
+                writeEscapedString(valueEntry.getKey(), w);
+                w.write("\"=");
                 writeRegistryData(valueEntry.getValue(), w);
             }
 
@@ -124,7 +126,9 @@ public class RegeditRegExporter extends RegistryExporter {
 
         DataType type = data.getDataType();
         if (type == DataType.REG_SZ) {
-            writer.append('"').append(data.getAsString().getString()).append('"');
+            writer.write('"');
+            writeEscapedString(data.getAsString().getString(), writer);
+            writer.write('"');
         } else if (type == DataType.REG_BINARY) {
             writer.append("hex:");
             writeBytesAsHex(data.getAsBinary().toBytes(), writer);
@@ -164,6 +168,22 @@ public class RegeditRegExporter extends RegistryExporter {
             writer.write(hexBuf, 0, 2);
             if (i != bytes.length - 1)
                 writer.write(',');
+        }
+    }
+
+    private void writeEscapedString(@NonNull String str, @NonNull BufferedWriter writer)
+            throws IOException {
+
+        char c;
+        for (int i = 0; i < str.length(); i++) {
+            c = str.charAt(i);
+            if (c == '\\') {
+                writer.write("\\\\");
+            } else if (c == '"') {
+                writer.write("\\\"");
+            } else {
+                writer.write(c);
+            }
         }
     }
 }

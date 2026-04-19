@@ -43,13 +43,13 @@ public final class MultiStringData extends RegistryData {
     @Override
     public byte[] toBytes() {
         StringBuilder builder = new StringBuilder();
-        if (value.length == 0) {
+        if (value.length == 0 || (value.length == 1 && value[0].isEmpty()) ) {
             builder.append('\0');
         } else {
             for (String str : value)
                 builder.append(str).append('\0');
+            builder.append('\0');
         }
-        builder.append('\0');
         return builder.toString().getBytes(StandardCharsets.UTF_16LE);
     }
 

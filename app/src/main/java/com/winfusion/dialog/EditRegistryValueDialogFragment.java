@@ -310,6 +310,9 @@ public class EditRegistryValueDialogFragment extends DialogFragment {
 
     @NonNull
     private byte[] string2Bytes(@NonNull String str) {
+        if (str.isEmpty())
+            return new byte[0];
+
         String[] strings = str.split(" ");
         byte[] bytes = new byte[strings.length];
         for (int i = 0; i < strings.length; i++)
