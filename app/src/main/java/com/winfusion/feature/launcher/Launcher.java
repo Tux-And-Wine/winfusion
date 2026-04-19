@@ -233,6 +233,7 @@ public class Launcher {
                                                    bottom, oldLeft, oldTop, oldRight,
                                                    oldBottom) ->
                     overlayController.updateScreenSize(right - left, bottom - top));
+            overlayController.setInputInterface(getInputInterface());
         });
     }
 
@@ -277,7 +278,7 @@ public class Launcher {
             if (westonInput == null)
                 return;
 
-            //Log.d(TAG, event.toString());
+            Log.d(TAG, event.toString());
 
             switch (event.getState()) {
                 case Pressed -> westonInput.performKey(waylandKeymap.toCode(event.getKey()),
@@ -292,7 +293,7 @@ public class Launcher {
             if (westonInput == null)
                 return;
 
-            //Log.d(TAG, event.toString());
+            Log.d(TAG, event.toString());
 
             switch (event.getType()) {
                 case Relative -> westonInput.performPointer(WESTON_POINTER_MOTION_REL, event.getX(),
@@ -307,7 +308,7 @@ public class Launcher {
             if (westonInput == null)
                 return;
 
-            //Log.d(TAG, event.toString());
+            Log.d(TAG, event.toString());
 
             switch (event.getState()) {
                 case Pressed ->
@@ -324,7 +325,7 @@ public class Launcher {
             if (westonInput == null)
                 return;
 
-            //Log.d(TAG, event.toString());
+            Log.d(TAG, event.toString());
 
             switch (event.getDir()) {
                 case Horizontal -> westonInput.performAxis(WL_POINTER_AXIS_HORIZONTAL_SCROLL,

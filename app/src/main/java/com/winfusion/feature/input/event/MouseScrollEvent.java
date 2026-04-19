@@ -29,6 +29,6 @@ public class MouseScrollEvent extends AbstractInputEvent {
     @NonNull
     @Override
     public String toString() {
-        return "[MouseEvent] dir:" + dir.name() + " value:" + value;
+        return "[MouseScrollEvent] dir:" + dir.name() + " value:" + value;
     }
 }

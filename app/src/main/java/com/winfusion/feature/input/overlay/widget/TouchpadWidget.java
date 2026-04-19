@@ -56,6 +56,12 @@ public class TouchpadWidget extends BaseWidget<TouchpadWidget.TouchpadConfig> {
     }
 
     @Override
+    public void notifyConfigUpdated() {
+        super.notifyConfigUpdated();
+        inputInterface = widgetProvider.getInputInterface();
+    }
+
+    @Override
     protected void onConfigUpdated() {
 
     }

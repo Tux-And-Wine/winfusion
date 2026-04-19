@@ -184,6 +184,7 @@ public class OverlayController implements WidgetProvider {
     public void notifyWidgetsConfigUpdated() {
         for (BaseWidget<?> widget : widgets)
             widget.notifyConfigUpdated();
+        touchpadWidget.notifyConfigUpdated();
     }
 
     /**
