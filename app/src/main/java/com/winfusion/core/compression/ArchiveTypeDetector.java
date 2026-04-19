@@ -52,7 +52,7 @@ public final class ArchiveTypeDetector {
                 case CompressorStreamFactory.GZIP -> ArchiveType.TAR_GZ;
                 default -> null;
             };
-        } catch (CompressorException | IOException e) {
+        } catch (IOException e) {
             return null;
         }
     }
