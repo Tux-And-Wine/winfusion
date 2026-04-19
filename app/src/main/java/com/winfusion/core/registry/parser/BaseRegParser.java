@@ -95,13 +95,18 @@ abstract class BaseRegParser extends RegistryParser {
 
     @NonNull
     protected String[] getMultiStringFromBytes(@NonNull byte[] bytes) throws RegistrySyntaxException {
+        int zeroCounts;
         if (bytes.length % 2 != 0)
             throw newSyntaxException("Invalid hexadecimal sequence, length must be a multiple of 2.");
-        if (bytes.length < 4)
+        if (bytes.length < 2)
             throw newSyntaxException("Hexadecimal sequence is too short.");
-        for (int i = bytes.length - 4; i < bytes.length; i++) {
+        else if (bytes.length == 2)
+            zeroCounts = 2;
+        else
+            zeroCounts = 4;
+        for (int i = bytes.length - zeroCounts; i < bytes.length; i++) {
             if (bytes[i] != 0)
-                throw newSyntaxException("REG_MULTI_SZ must have 4 zero bytes at the end.");
+                throw newSyntaxException("REG_MULTI_SZ must have 2 or 4 zero bytes at the end.");
         }
         ByteBuffer byteBuffer = ByteBuffer.wrap(bytes, 0, bytes.length - 2)
                 .order(ByteOrder.LITTLE_ENDIAN);
