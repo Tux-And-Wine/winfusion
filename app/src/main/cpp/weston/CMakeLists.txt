@@ -212,7 +212,7 @@ target_link_libraries(
         wayland-client
         pixman
         xkbcommon
-        egl
+        EGL
         # for memfd_create
         memfd-fallback
 )
@@ -281,7 +281,7 @@ target_link_libraries(
         wayland-server
         pixman
         xkbcommon
-        egl
+        EGL
         weston-shared
         matrix_c
         # libweston
@@ -353,7 +353,7 @@ add_library(
 target_link_libraries(
         gl-borders PUBLIC
         cairo-shared
-        egl
+        EGL
 )
 
 target_include_directories(
