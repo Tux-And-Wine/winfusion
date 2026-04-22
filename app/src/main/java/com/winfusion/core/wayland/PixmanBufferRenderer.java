@@ -23,6 +23,9 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
     private FloatBuffer texCoordBuffer;
     private Runnable pixmanRenderDone;
 
+    private int surfaceWidth;
+    private int surfaceHeight;
+
     private static final String vertexShaderCode =
             "attribute vec4 aPosition;" +
                     "attribute vec2 aTexCoord;" +
@@ -46,11 +49,14 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
     public void onDrawFrame(GL10 gl) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
 
+        if (pixmanWidth <= 0 || pixmanHeight <= 0)
+            return;
+
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId);
         GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, pixmanWidth, pixmanHeight,
                 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixmanBuffer);
 
-        drawFullScreenQuad();
+        drawLetterboxedQuad();
         if (pixmanRenderDone != null)
             pixmanRenderDone.run();
 
@@ -61,6 +67,8 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
 
     @Override
     public void onSurfaceChanged(GL10 gl, int width, int height) {
+        surfaceWidth = width;
+        surfaceHeight = height;
         GLES20.glViewport(0, 0, width, height);
     }
 
@@ -119,10 +127,10 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
         };
 
         float[] texCoords = {
-                0.0f, 0.0f,
-                0.0f, 1.0f,
-                1.0f, 0.0f,
-                1.0f, 1.0f
+                0.0f, 1.0f,  // left-top
+                0.0f, 0.0f,  // left-bottom
+                1.0f, 1.0f,  // right-top
+                1.0f, 0.0f   // right-bottom
         };
 
         vertexBuffer = ByteBuffer.allocateDirect(vertices.length * 4)
@@ -145,6 +153,67 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
 
         GLES20.glEnableVertexAttribArray(aPosition);
         GLES20.glVertexAttribPointer(aPosition, 2, GLES20.GL_FLOAT, false, 0, vertexBuffer);
+
+        GLES20.glEnableVertexAttribArray(aTexCoord);
+        GLES20.glVertexAttribPointer(aTexCoord, 2, GLES20.GL_FLOAT, false, 0, texCoordBuffer);
+
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId);
+        GLES20.glUniform1i(uTexture, 0);
+
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+
+        GLES20.glDisableVertexAttribArray(aPosition);
+        GLES20.glDisableVertexAttribArray(aTexCoord);
+    }
+
+    private void drawLetterboxedQuad() {
+        if (surfaceWidth <= 0 || surfaceHeight <= 0)
+            return;
+
+        float contentAspect = (float) pixmanWidth / pixmanHeight;
+        float screenAspect = (float) surfaceWidth / surfaceHeight;
+
+        float scaledWidth, scaledHeight;
+        if (contentAspect > screenAspect) {
+            scaledWidth = surfaceWidth;
+            scaledHeight = surfaceWidth / contentAspect;
+        } else {
+            scaledHeight = surfaceHeight;
+            scaledWidth = surfaceHeight * contentAspect;
+        }
+
+        float left = (surfaceWidth - scaledWidth) / 2f;
+        float right = left + scaledWidth;
+        float bottom = (surfaceHeight - scaledHeight) / 2f;
+        float top = bottom + scaledHeight;
+
+        // 屏幕坐标转NDC: Y轴翻转 (屏幕y向下, NDC y向上)
+        float leftNdc = (left / surfaceWidth) * 2f - 1f;
+        float rightNdc = (right / surfaceWidth) * 2f - 1f;
+        float topNdc = 1f - (top / surfaceHeight) * 2f;
+        float bottomNdc = 1f - (bottom / surfaceHeight) * 2f;
+
+        float[] vertices = {
+                leftNdc, topNdc,      // left-top
+                leftNdc, bottomNdc,   // left-bottom
+                rightNdc, topNdc,     // right-top
+                rightNdc, bottomNdc   // right-bottom
+        };
+
+        FloatBuffer letterboxVertexBuffer = ByteBuffer.allocateDirect(vertices.length * 4)
+                .order(ByteOrder.nativeOrder())
+                .asFloatBuffer();
+        letterboxVertexBuffer.put(vertices).position(0);
+
+        GLES20.glUseProgram(program);
+
+        int aPosition = GLES20.glGetAttribLocation(program, "aPosition");
+        int aTexCoord = GLES20.glGetAttribLocation(program, "aTexCoord");
+        int uTexture = GLES20.glGetUniformLocation(program, "uTexture");
+
+        GLES20.glEnableVertexAttribArray(aPosition);
+        GLES20.glVertexAttribPointer(aPosition, 2, GLES20.GL_FLOAT, false, 0, letterboxVertexBuffer);
 
         GLES20.glEnableVertexAttribArray(aTexCoord);
         GLES20.glVertexAttribPointer(aTexCoord, 2, GLES20.GL_FLOAT, false, 0, texCoordBuffer);
