@@ -3,6 +3,7 @@
 #include <wayland/weston.h>
 #include <android/native_window_jni.h>
 #include <libweston/windowed-output-api.h>
+#include <sys/eventfd.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -37,6 +38,7 @@ static void notify_output_destroy(const void *);
 static void notify_output_set_size(const void *, int, int);
 static void notify_output_repaint_pixman(const void *, pixman_image_t *);
 static void notify_backend_destroy(const void *);
+static int input_event_handler(int fd, uint32_t mask, void *data);
 
 JNIEXPORT jlong JNICALL
 Java_com_winfusion_core_wayland_Weston_create(JNIEnv *env, jobject thiz) {
@@ -223,9 +225,37 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
     westonHandle->backendApi.backend = backend;
     sem_init(&westonHandle->pixmanBufferCanWrite, 0, 1);
 
+    // init input queue
+    pthread_mutex_init(&westonHandle->input_queue.mutex, NULL);
+    westonHandle->input_queue.head = 0;
+    westonHandle->input_queue.tail = 0;
+
+    // init eventfd for input
+    westonHandle->input_event_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    if (westonHandle->input_event_fd == -1) {
+        ThrowWaylandExceptionWithErrno("Failed to create input eventfd.");
+        goto error_free;
+    }
+
+    westonHandle->input_event_source = wl_event_loop_add_fd(loop, westonHandle->input_event_fd,
+                                                           WL_EVENT_READABLE, input_event_handler,
+                                                           westonHandle);
+    if (!westonHandle->input_event_source) {
+        ThrowWaylandException("Failed to add input event source to loop.");
+        goto error_free;
+    }
+
     return;
 
 error_free:
+    if (westonHandle->input_event_source)
+        wl_event_source_remove(westonHandle->input_event_source);
+
+    if (westonHandle->input_event_fd != -1)
+        close(westonHandle->input_event_fd);
+
+    pthread_mutex_destroy(&westonHandle->input_queue.mutex);
+
     if (logCtx)
         weston_log_ctx_destroy(logCtx);
 
@@ -275,6 +305,14 @@ Java_com_winfusion_core_wayland_Weston_destroy(JNIEnv *env, jobject thiz, jlong 
 
     if (westonHandle->westonObject)
         (*env)->DeleteGlobalRef(env, westonHandle->westonObject);
+
+    if (westonHandle->input_event_source)
+        wl_event_source_remove(westonHandle->input_event_source);
+
+    if (westonHandle->input_event_fd != -1)
+        close(westonHandle->input_event_fd);
+
+    pthread_mutex_destroy(&westonHandle->input_queue.mutex);
 
     sem_destroy(&westonHandle->pixmanBufferCanWrite);
 
@@ -462,4 +500,61 @@ Java_com_winfusion_core_wayland_Weston_onPixmanRenderFinished(JNIEnv *env, jobje
         return;
 
     sem_post(&westonHandle->pixmanBufferCanWrite);
+}
+
+static int input_event_handler(int fd, uint32_t mask, void *data) {
+    WestonHandle *westonHandle = (WestonHandle *) data;
+    uint64_t val;
+    ssize_t s = read(fd, &val, sizeof(val));
+    if (s != sizeof(val)) return 1;
+
+    winfusion_input_queue *q = &westonHandle->input_queue;
+    struct weston_winfusion_backend_api *api = &westonHandle->backendApi;
+
+    while (true) {
+        struct winfusion_input_event event;
+        bool has_event = false;
+
+        pthread_mutex_lock(&q->mutex);
+        if (q->head != q->tail) {
+            event = q->events[q->tail];
+            q->tail = (q->tail + 1) % INPUT_EVENT_QUEUE_SIZE;
+            has_event = true;
+        }
+        pthread_mutex_unlock(&q->mutex);
+
+        if (!has_event) break;
+
+        switch (event.type) {
+            case WINFUSION_EVENT_TOUCH:
+                if (api->input_touch)
+                    api->input_touch(api->backend, event.data.touch.touch_id,
+                                     event.data.touch.touch_type, event.data.touch.x,
+                                     event.data.touch.y);
+                break;
+            case WINFUSION_EVENT_KEYBOARD:
+                if (api->input_keyboard)
+                    api->input_keyboard(api->backend, event.data.keyboard.key,
+                                        event.data.keyboard.key_state);
+                break;
+            case WINFUSION_EVENT_POINTER:
+                if (api->input_pointer)
+                    api->input_pointer(api->backend, event.data.pointer.pointer_type,
+                                       event.data.pointer.x, event.data.pointer.y);
+                break;
+            case WINFUSION_EVENT_BUTTON:
+                if (api->input_button)
+                    api->input_button(api->backend, event.data.button.button,
+                                      event.data.button.button_state);
+                break;
+            case WINFUSION_EVENT_AXIS:
+                if (api->input_axis)
+                    api->input_axis(api->backend, event.data.axis.axis_type,
+                                    event.data.axis.value, event.data.axis.has_discrete,
+                                    event.data.axis.discrete);
+                break;
+        }
+    }
+
+    return 1;
 }
