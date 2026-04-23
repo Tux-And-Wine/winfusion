@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <pixman.h>
 #include <semaphore.h>
+#include <pthread.h>
 #include <libweston/backend-winfusion.h>
 
 #define XKB_STR_MAX 32
@@ -12,6 +13,53 @@
 #define WaylandRuntimeExceptionClassName "com/winfusion/core/wayland/exception/WaylandRuntimeException"
 #define WestonNotifyPixmanBufferUpdateMethodName "JNINotifyPixmanBufferUpdate"
 #define WestonNotifyPixmanBufferUpdateMethodSign "(Ljava/nio/ByteBuffer;II)V"
+#define INPUT_EVENT_QUEUE_SIZE 256
+
+enum winfusion_input_event_type {
+    WINFUSION_EVENT_TOUCH,
+    WINFUSION_EVENT_KEYBOARD,
+    WINFUSION_EVENT_POINTER,
+    WINFUSION_EVENT_BUTTON,
+    WINFUSION_EVENT_AXIS
+};
+
+struct winfusion_input_event {
+    enum winfusion_input_event_type type;
+    union {
+        struct {
+            int touch_id;
+            int touch_type;
+            float x;
+            float y;
+        } touch;
+        struct {
+            int key;
+            int key_state;
+        } keyboard;
+        struct {
+            int pointer_type;
+            float x;
+            float y;
+        } pointer;
+        struct {
+            int button;
+            int button_state;
+        } button;
+        struct {
+            int axis_type;
+            float value;
+            bool has_discrete;
+            int discrete;
+        } axis;
+    } data;
+};
+
+typedef struct winfusion_input_queue_s {
+    struct winfusion_input_event events[INPUT_EVENT_QUEUE_SIZE];
+    int head;
+    int tail;
+    pthread_mutex_t mutex;
+} winfusion_input_queue;
 
 typedef struct WestonConfig_s {
 
@@ -47,6 +95,10 @@ typedef struct WestonHandle_s {
     jmethodID notifyPixmanBufferUpdateMethodId;
 
     sem_t pixmanBufferCanWrite;
+
+    int input_event_fd;
+    struct wl_event_source *input_event_source;
+    winfusion_input_queue input_queue;
 } WestonHandle;
 
 #endif //WINFUSION_WESTON_H
