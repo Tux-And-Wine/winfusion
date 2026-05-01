@@ -21,7 +21,8 @@ public class WestonSimpleClient {
         WESTON_SIMPLE_DAMAGE("weston-simple-damage.so"),
         WESTON_SIMPLE_EGL("weston-simple-egl.so"),
         WESTON_SIMPLE_SHM("weston-simple-shm.so"),
-        WESTON_SIMPLE_TOUCH("weston-simple-touch.so");
+        WESTON_SIMPLE_TOUCH("weston-simple-touch.so"),
+        WESTON_TERMINAL("weston-terminal.so");
 
         public final String library;
 
@@ -34,6 +35,7 @@ public class WestonSimpleClient {
     private final String[] args;
     private final String nativeLibraryPath;
     private String xdgRuntimePath;
+    private String xkbConfigRootPath;
     private final ShellExecutor shellExecutor = new ShellExecutor();
 
     public WestonSimpleClient(@NonNull String nativeLibraryPath, @NonNull Name name,
@@ -46,6 +48,10 @@ public class WestonSimpleClient {
 
     public void setXdgRuntimePath(@NonNull String xdgRuntimePath) {
         this.xdgRuntimePath = xdgRuntimePath;
+    }
+
+    public void setXkbConfigRootPath(@NonNull String xkbConfigRootPath) {
+        this.xkbConfigRootPath = xkbConfigRootPath;
     }
 
     @Nullable
@@ -77,6 +83,7 @@ public class WestonSimpleClient {
                 .putEnv("WAYLAND_DEBUG", "0")
                 .putEnv("XDG_RUNTIME_DIR", xdgRuntimePath)
                 .putEnv("LD_LIBRARY_PATH", nativeLibraryPath)
+                .putEnv("XKB_CONFIG_ROOT", xkbConfigRootPath == null ? "" : xkbConfigRootPath)
                 .exec();
     }
 

@@ -62,4 +62,17 @@
         tools:ignore="HardcodedText"
         tools:text="Run weston-simple-touch" />
 
+    <Button
+        android:id="@+id/button_terminal"
+        style="?attr/buttonStyleSmall"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:textAllCaps="false"
+        android:textSize="11sp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/button_touch"
+        tools:ignore="HardcodedText"
+        tools:text="Run weston-terminal" />
+
 </androidx.constraintlayout.widget.ConstraintLayout>
