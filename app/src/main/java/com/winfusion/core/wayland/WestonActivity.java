@@ -39,6 +39,7 @@ public class WestonActivity extends AppCompatActivity {
     private WestonSimpleClient eglClient;
     private WestonSimpleClient shmClient;
     private WestonSimpleClient touchClient;
+    private WestonSimpleClient terminalClient;
     private ActivityWestonBinding binding;
 
     @SuppressLint("ClickableViewAccessibility")
@@ -59,6 +60,7 @@ public class WestonActivity extends AppCompatActivity {
         damageClient.stop();
         eglClient.stop();
         shmClient.stop();
+        terminalClient.stop();
         weston.destroy();
         binding = null;
     }
@@ -128,6 +130,7 @@ public class WestonActivity extends AppCompatActivity {
     private void setupClients() {
         String nativeLibraryDir = getApplicationInfo().nativeLibraryDir;
         String xdgRuntimeDir = weston.getConfig().getXdgRuntimePath();
+        String xkbConfigRootPath = weston.getConfig().getXkbConfigRootPath();
 
         damageClient = new WestonSimpleClient(nativeLibraryDir, WestonSimpleClient.Name.WESTON_SIMPLE_DAMAGE);
         damageClient.setXdgRuntimePath(xdgRuntimeDir);
@@ -140,6 +143,10 @@ public class WestonActivity extends AppCompatActivity {
 
         touchClient = new WestonSimpleClient(nativeLibraryDir, WestonSimpleClient.Name.WESTON_SIMPLE_TOUCH);
         touchClient.setXdgRuntimePath(xdgRuntimeDir);
+
+        terminalClient = new WestonSimpleClient(nativeLibraryDir, WestonSimpleClient.Name.WESTON_TERMINAL);
+        terminalClient.setXdgRuntimePath(xdgRuntimeDir);
+        terminalClient.setXkbConfigRootPath(xkbConfigRootPath);
     }
 
     private void setupButtons() {
@@ -147,6 +154,7 @@ public class WestonActivity extends AppCompatActivity {
         setupButton(binding.buttonEgl, eglClient);
         setupButton(binding.buttonShm, shmClient);
         setupButton(binding.buttonTouch, touchClient);
+        setupButton(binding.buttonTerminal, terminalClient);
     }
 
     @SuppressLint("SetTextI18n")
