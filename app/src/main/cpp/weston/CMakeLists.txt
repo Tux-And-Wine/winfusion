@@ -278,6 +278,7 @@ add_library(
 
 target_link_libraries(
         weston PUBLIC
+        android
         wayland-server
         pixman
         xkbcommon
