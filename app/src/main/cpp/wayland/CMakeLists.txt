@@ -45,7 +45,7 @@ wayland_scanner("-s" "public-code" "${PROTOCOL_WAYLAND_XML}"
 # Check
 check_function_exists(accept4 HAVE_ACCEPT4)
 #check_function_exists(memfd_create HAVE_MEMFD_CREATE)
-set(HAVE_MEMFD_CREATE 0)
+set(HAVE_MEMFD_CREATE 1)
 check_function_exists(mkostemp HAVE_MKOSTEMP)
 check_function_exists(mremap HAVE_MREMAP)
 check_function_exists(posix_fallocate HAVE_POSIX_FALLOCATE)
@@ -204,7 +204,7 @@ target_link_libraries(
         wayland-private
         wayland-protocol-core
         # for memfd_create
-        memfd-fallback
+        Winfusion::Fallback
 )
 
 target_include_directories(
@@ -246,7 +246,7 @@ target_link_libraries(
         wayland-client
         wayland-protocol-core
         # for memfd_create
-        memfd-fallback
+        Winfusion::Fallback
 )
 
 target_include_directories(

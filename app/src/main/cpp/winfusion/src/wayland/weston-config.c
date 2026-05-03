@@ -4,19 +4,21 @@
 #include <wayland/weston.h>
 
 #define epsilon 0.00001f
-#define GetConfig(code) \
-    do { WestonConfig *config = getWestonConfigFromHandle(env, handle); if (config) { code }} while (0)
+#define get_config(code) \
+    do { weston_config_t *config = get_config_from_handle(env, handle); if (config) { code }} while (0)
 
-static inline WestonConfig * getWestonConfigFromHandle(JNIEnv *, jlong);
-static void copyStringFromJavaString(JNIEnv *, char *, size_t, jstring);
-static void updateEnvVars(WestonConfig *config);
+static inline weston_config_t * get_config_from_handle(JNIEnv *, jlong);
+static void copy_string_from_jstring(JNIEnv *, char *, size_t, jstring);
+static void update_env_vars(weston_config_t *config);
 
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_WestonConfig_nativeSetRendererType(JNIEnv *env, jobject thiz,
                                                                    jlong handle,
                                                                    jint renderer_type) {
 
-    GetConfig(config->rendererType = renderer_type;);
+    get_config(
+            config->renderer_type = renderer_type;
+    );
 }
 
 JNIEXPORT void JNICALL
@@ -24,7 +26,9 @@ Java_com_winfusion_core_wayland_WestonConfig_nativeSetRendererRefreshRate(JNIEnv
                                                                           jlong handle,
                                                                           jint render_refresh_rate) {
 
-    GetConfig(config->rendererRefreshRate = render_refresh_rate;);
+    get_config(
+            config->renderer_refresh_rate = render_refresh_rate;
+    );
 }
 
 JNIEXPORT void JNICALL
@@ -32,8 +36,10 @@ Java_com_winfusion_core_wayland_WestonConfig_nativeSetSocketPath(JNIEnv *env, jo
                                                                  jlong handle,
                                                                  jstring socket_path) {
 
-    GetConfig(copyStringFromJavaString(env, config->socketPath, sizeof(config->socketPath),
-                                       socket_path););
+    get_config(
+            copy_string_from_jstring(env, config->socket_path, sizeof(config->socket_path),
+                                     socket_path);
+    );
 }
 
 JNIEXPORT void JNICALL
@@ -41,10 +47,11 @@ Java_com_winfusion_core_wayland_WestonConfig_nativeSetXkbConfigRootPath(JNIEnv *
                                                                         jlong handle,
                                                                         jstring xkb_config_root_path) {
 
-    GetConfig(
-            copyStringFromJavaString(env, config->xkbConfigRootPath, sizeof(config->xkbConfigRootPath),
-                             xkb_config_root_path);
-            updateEnvVars(config);
+    get_config(
+            copy_string_from_jstring(env, config->xkb_config_root_path,
+                                     sizeof(config->xkb_config_root_path),
+                                     xkb_config_root_path);
+            update_env_vars(config);
     );
 }
 
@@ -53,10 +60,11 @@ Java_com_winfusion_core_wayland_WestonConfig_nativeSetXdgRuntimePath(JNIEnv *env
                                                                      jlong handle,
                                                                      jstring xdg_runtime_path) {
 
-    GetConfig(
-            copyStringFromJavaString(env, config->xdgRuntimePath, sizeof(config->xdgRuntimePath),
-                                 xdg_runtime_path);
-            updateEnvVars(config);
+    get_config(
+            copy_string_from_jstring(env, config->xdg_runtime_path,
+                                     sizeof(config->xdg_runtime_path),
+                                     xdg_runtime_path);
+            update_env_vars(config);
     );
 }
 
@@ -64,48 +72,59 @@ JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_WestonConfig_nativeSetXkbRule(JNIEnv *env, jobject thiz,
                                                               jlong handle, jstring xkb_rule) {
 
-    GetConfig(copyStringFromJavaString(env, config->xkbRule, sizeof(config->xkbRule), xkb_rule););
+    get_config(
+            copy_string_from_jstring(env, config->xkb_rule, sizeof(config->xkb_rule),
+                                     xkb_rule);
+    );
 }
 
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_WestonConfig_nativeSetXkbModel(JNIEnv *env, jobject thiz,
                                                                jlong handle, jstring xkb_model) {
 
-    GetConfig(copyStringFromJavaString(env, config->xkbModel, sizeof(config->xkbModel), xkb_model););
+    get_config(
+            copy_string_from_jstring(env, config->xkb_model, sizeof(config->xkb_model), xkb_model);
+    );
 }
 
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_WestonConfig_nativeSetXkbLayout(JNIEnv *env, jobject thiz,
                                                                 jlong handle, jstring xkb_layout) {
 
-    GetConfig(copyStringFromJavaString(env, config->xkbLayout, sizeof(config->xkbLayout),
-                                       xkb_layout););
+    get_config(
+            copy_string_from_jstring(env, config->xkb_layout, sizeof(config->xkb_layout),
+                                     xkb_layout);
+    );
 }
 
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_WestonConfig_nativeSetScreenWidth(JNIEnv *env, jobject thiz,
                                                                   jlong handle, jint width) {
 
-    GetConfig(config->screenWidth = width;);
+    get_config(
+            config->screen_width = width;
+    );
 }
 
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_WestonConfig_nativeSetScreenHeight(JNIEnv *env, jobject thiz,
                                                                    jlong handle, jint height) {
 
-    GetConfig(config->screenHeight = height;);
+    get_config(
+            config->screen_height = height;
+    );
 }
 
-static inline WestonConfig * getWestonConfigFromHandle(JNIEnv *env, jlong handle) {
+static inline weston_config_t * get_config_from_handle(JNIEnv *env, jlong handle) {
     if (handle == 0) {
         throwJavaException(env, WaylandRuntimeExceptionClassName, "handle must not be null");
         return NULL;
     }
 
-    return &(((WestonHandle*) handle)->westonConfig);
+    return &(((weston_handle_t *) handle)->weston_config);
 }
 
-static void copyStringFromJavaString(JNIEnv *env, char *dest, size_t len, jstring jString) {
+static void copy_string_from_jstring(JNIEnv *env, char *dest, size_t len, jstring jString) {
     const char* nString = (*env)->GetStringUTFChars(env, jString, 0);
     size_t nLen = strlen(nString);
 
@@ -118,7 +137,7 @@ free:
     (*env)->ReleaseStringUTFChars(env, jString, nString);
 }
 
-static void updateEnvVars(WestonConfig *config) {
-    setenv("XKB_CONFIG_ROOT", config->xkbConfigRootPath, 1);
-    setenv("XDG_RUNTIME_DIR", config->xdgRuntimePath, 1);
+static void update_env_vars(weston_config_t *config) {
+    setenv("XKB_CONFIG_ROOT", config->xkb_config_root_path, 1);
+    setenv("XDG_RUNTIME_DIR", config->xdg_runtime_path, 1);
 }

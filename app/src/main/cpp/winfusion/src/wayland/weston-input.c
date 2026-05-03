@@ -3,64 +3,79 @@
 #include <sys/eventfd.h>
 #include <unistd.h>
 
-static inline WestonHandle * getWestonHandle(jlong);
-static void push_input_event(WestonHandle *handle, struct winfusion_input_event *event);
+static inline weston_handle_t *get_weston_handle(jlong);
+static inline void push_input_event(weston_handle_t *handle, input_event_t *event);
 
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_WestonInput_performTouch(JNIEnv *env, jobject thiz, jlong handle,
                                                          jint touch_id, jint touch_type, jfloat x,
                                                          jfloat y) {
 
-    WestonHandle *westonHandle = getWestonHandle(handle);
-    if (!westonHandle) return;
+    weston_handle_t *weston_handle = get_weston_handle(handle);
+    assert(weston_handle);
 
-    struct winfusion_input_event event = {
+    input_event_t event = {
         .type = WINFUSION_EVENT_TOUCH,
-        .data.touch = { .touch_id = touch_id, .touch_type = touch_type, .x = x, .y = y }
+        .data.touch = {
+                .touch_id = touch_id,
+                .touch_type = touch_type,
+                .x = x,
+                .y = y
+        }
     };
-    push_input_event(westonHandle, &event);
+    push_input_event(weston_handle, &event);
 }
 
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_WestonInput_performKey(JNIEnv *env, jobject thiz, jlong handle,
                                                        jint key, jint key_state) {
 
-    WestonHandle *westonHandle = getWestonHandle(handle);
-    if (!westonHandle) return;
+    weston_handle_t *weston_handle = get_weston_handle(handle);
+    assert(weston_handle);
 
-    struct winfusion_input_event event = {
+    input_event_t event = {
         .type = WINFUSION_EVENT_KEYBOARD,
-        .data.keyboard = { .key = key, .key_state = key_state }
+        .data.keyboard = {
+                .key = key,
+                .key_state = key_state
+        }
     };
-    push_input_event(westonHandle, &event);
+    push_input_event(weston_handle, &event);
 }
 
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_WestonInput_performPointer(JNIEnv *env, jobject thiz, jlong handle,
                                                            jint pointer_type, jfloat x, jfloat y) {
 
-    WestonHandle *westonHandle = getWestonHandle(handle);
-    if (!westonHandle) return;
+    weston_handle_t *weston_handle = get_weston_handle(handle);
+    assert(weston_handle);
 
-    struct winfusion_input_event event = {
+    input_event_t event = {
         .type = WINFUSION_EVENT_POINTER,
-        .data.pointer = { .pointer_type = pointer_type, .x = x, .y = y }
+        .data.pointer = {
+                .pointer_type = pointer_type,
+                .x = x,
+                .y = y
+        }
     };
-    push_input_event(westonHandle, &event);
+    push_input_event(weston_handle, &event);
 }
 
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_WestonInput_performButton(JNIEnv *env, jobject thiz, jlong handle,
                                                           jint button, jint button_state) {
 
-    WestonHandle *westonHandle = getWestonHandle(handle);
-    if (!westonHandle) return;
+    weston_handle_t *weston_handle = get_weston_handle(handle);
+    assert(weston_handle);
 
-    struct winfusion_input_event event = {
+    input_event_t event = {
         .type = WINFUSION_EVENT_BUTTON,
-        .data.button = { .button = button, .button_state = button_state }
+        .data.button = {
+                .button = button,
+                .button_state = button_state
+        }
     };
-    push_input_event(westonHandle, &event);
+    push_input_event(weston_handle, &event);
 }
 
 JNIEXPORT void JNICALL
@@ -68,32 +83,83 @@ Java_com_winfusion_core_wayland_WestonInput_performAxis(JNIEnv *env, jobject thi
                                                         jint axis_type, jfloat value,
                                                         jboolean has_discrete, jint discrete) {
 
-    WestonHandle *westonHandle = getWestonHandle(handle);
-    if (!westonHandle) return;
+    weston_handle_t *weston_handle = get_weston_handle(handle);
+    assert(weston_handle);
 
-    struct winfusion_input_event event = {
+    input_event_t event = {
         .type = WINFUSION_EVENT_AXIS,
-        .data.axis = { .axis_type = axis_type, .value = value, .has_discrete = has_discrete, .discrete = discrete }
+        .data.axis = {
+                .axis_type = axis_type,
+                .value = value,
+                .has_discrete = has_discrete,
+                .discrete = discrete
+        }
     };
-    push_input_event(westonHandle, &event);
+    push_input_event(weston_handle, &event);
 }
 
-static inline WestonHandle * getWestonHandle(jlong handle) {
-    return (WestonHandle *) handle;
+static inline weston_handle_t *get_weston_handle(jlong handle) {
+    return (weston_handle_t *) handle;
 }
 
-static void push_input_event(WestonHandle *handle, struct winfusion_input_event *event) {
-    winfusion_input_queue *q = &handle->input_queue;
-    pthread_mutex_lock(&q->mutex);
+int input_event_handler(int fd, uint32_t mask, void *data) {
+    weston_handle_t *weston_handle = (weston_handle_t *) data;
+    uint64_t val;
+    ssize_t s = read(fd, &val, sizeof(val));
+    input_event_t event;
+    bool has_event;
+    struct weston_winfusion_backend_api *api = &weston_handle->backend_api;
+    ring_buffer_t *rb = &weston_handle->input_rb;
 
-    int next_head = (q->head + 1) % INPUT_EVENT_QUEUE_SIZE;
-    if (next_head != q->tail) {
-        q->events[q->head] = *event;
-        q->head = next_head;
+    if (s != sizeof(val))
+        return 1;
+
+    while (true) {
+        has_event = !rb_Empty(rb);
+        rb_Pop(rb, &event);
+
+        if (!has_event)
+            break;
+
+        switch (event.type) {
+            case WINFUSION_EVENT_TOUCH:
+                assert(api->input_touch);
+                api->input_touch(api->backend, event.data.touch.touch_id,
+                                 event.data.touch.touch_type, event.data.touch.x,
+                                 event.data.touch.y);
+                break;
+            case WINFUSION_EVENT_KEYBOARD:
+                assert(api->input_keyboard);
+                api->input_keyboard(api->backend, event.data.keyboard.key,
+                                    event.data.keyboard.key_state);
+                break;
+            case WINFUSION_EVENT_POINTER:
+                assert(api->input_pointer);
+                api->input_pointer(api->backend, event.data.pointer.pointer_type,
+                                   event.data.pointer.x, event.data.pointer.y);
+                break;
+            case WINFUSION_EVENT_BUTTON:
+                assert(api->input_button);
+                api->input_button(api->backend, event.data.button.button,
+                                  event.data.button.button_state);
+                break;
+            case WINFUSION_EVENT_AXIS:
+                assert(api->input_axis);
+                api->input_axis(api->backend, event.data.axis.axis_type,
+                                event.data.axis.value, event.data.axis.has_discrete,
+                                event.data.axis.discrete);
+                break;
+            default:
+                assert(0 && "Got an unsupported input event type.");
+        }
     }
 
-    pthread_mutex_unlock(&q->mutex);
+    return 1;
+}
 
-    uint64_t val = 1;
+static inline void push_input_event(weston_handle_t *handle, input_event_t *event) {
+    rb_Push(&handle->input_rb, event);
+
+    static const uint64_t val = 1;
     write(handle->input_event_fd, &val, sizeof(val));
 }

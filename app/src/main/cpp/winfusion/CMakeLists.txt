@@ -12,74 +12,73 @@ add_compile_options(
         -D__WINFUSION__
 )
 
-# memfd-fallback
+# winfusion_fallback
 add_library(
-        memfd-fallback STATIC
+        winfusion_fallback STATIC
         ${WINFUSION_SRC_DIR}/fallback/memfd.c
 )
 
 target_include_directories(
-        memfd-fallback PUBLIC
+        winfusion_fallback PUBLIC
         ${WINFUSION_INCLUDE_DIR}/fallback/memfd
 )
 
-# box64-loader
-add_executable(
-        box64-loader
-        ${WINFUSION_SRC_DIR}/box64_loader.c
+add_library(
+        Winfusion::Fallback ALIAS
+        winfusion_fallback
 )
 
-set_target_properties(box64-loader PROPERTIES OUTPUT_NAME "libbox64-loader.so")
-
-# dlopen-preload
+# winfusion_log
 add_library(
-        dlopen-preload SHARED
-        ${WINFUSION_SRC_DIR}/dlopen_preload.c
-)
-
-# common-log
-add_library(
-        common-log SHARED
+        winfusion_log SHARED
         ${WINFUSION_SRC_DIR}/common/log.c
 )
 
 target_include_directories(
-        common-log PRIVATE
+        winfusion_log PUBLIC
         ${WINFUSION_INCLUDE_DIR}
 )
 
 target_link_libraries(
-        common-log PRIVATE
+        winfusion_log PRIVATE
         log
 )
 
-# common-list
 add_library(
-        common-list SHARED
+        Winfusion::Log ALIAS
+        winfusion_log
+)
+
+# winfusion_list
+add_library(
+        winfusion_list SHARED
         ${WINFUSION_SRC_DIR}/common/list.c
 )
 
 target_include_directories(
-        common-list PRIVATE
+        winfusion_list PUBLIC
         ${WINFUSION_INCLUDE_DIR}
 )
 
-# egl-shim
 add_library(
-        egl-shim SHARED
-        ${WINFUSION_SRC_DIR}/egl-shim/egldisplay.c
-        ${WINFUSION_SRC_DIR}/egl-shim/eglapi.c
+        Winfusion::List ALIAS
+        winfusion_list
+)
+
+# winfusion_ringbuffer
+add_library(
+        winfusion_ringbuffer SHARED
+        ${WINFUSION_SRC_DIR}/common/ring_buffer.c
 )
 
 target_include_directories(
-        egl-shim PRIVATE
+        winfusion_ringbuffer PUBLIC
         ${WINFUSION_INCLUDE_DIR}
 )
 
-target_link_libraries(
-        egl-shim PRIVATE
-        wayland-egl
-        common-list
+add_library(
+        Winfusion::RingBuffer ALIAS
+        winfusion_ringbuffer
 )
 
 # winfusion
@@ -100,7 +99,8 @@ target_include_directories(
 
 target_link_libraries(
         winfusion PRIVATE
-        common-log
+        Winfusion::Log
+        Winfusion::RingBuffer
         ashmem
         android
         fluidsynth

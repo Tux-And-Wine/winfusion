@@ -4,31 +4,33 @@
 #include <stdbool.h>
 #include <common/types.h>
 
-struct my_list {
+typedef struct my_list {
     struct my_list *prev;
     struct my_list *next;
-};
+} list_t;
 
-void my_list_init(struct my_list *list);
+void list_Init(list_t *list);
 
-void my_list_insert(struct my_list *list, struct my_list *elm);
+void list_Insert(list_t *list, list_t *elm);
 
-void my_list_remove(struct my_list *list);
+void list_Remove(list_t *list);
 
-int my_list_length(const struct my_list *list);
+int list_Length(const list_t *list);
 
-bool my_list_empty(const struct my_list *list);
+bool list_Empty(const list_t *list);
 
-#define my_list_for_each(pos, head, member)                     \
-    for (pos = my_container_of((head)->next, pos, member);      \
-    &pos->member != (head);                                     \
-    pos = my_container_of(pos->member.next, pos, member))
+void list_Insert_List(list_t *list, list_t *other);
 
-#define my_list_for_each_safe(pos, tmp, head, member)               \
-    for (pos = my_container_of((head)->next, pos, member),          \
-        tmp = my_container_of((pos)->member.next, tmp, member);     \
-        &pos->member != (head);                                     \
-        pos = tmp,                                                  \
-        tmp = my_container_of(pos->member.next, tmp, member))
+#define list_for_each(pos, head, member)                    \
+    for (pos = container_of((head)->next, pos, member);     \
+    &pos->member != (head);                                 \
+    pos = container_of(pos->member.next, pos, member))
+
+#define list_for_each_safe(pos, tmp, head, member)              \
+    for (pos = container_of((head)->next, pos, member),         \
+        tmp = container_of((pos)->member.next, tmp, member);    \
+        &pos->member != (head);                                 \
+        pos = tmp,                                              \
+        tmp = container_of(pos->member.next, tmp, member))
 
 #endif

@@ -214,7 +214,7 @@ target_link_libraries(
         xkbcommon
         EGL
         # for memfd_create
-        memfd-fallback
+        Winfusion::Fallback
 )
 
 target_include_directories(

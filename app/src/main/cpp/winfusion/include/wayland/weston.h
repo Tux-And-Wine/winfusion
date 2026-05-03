@@ -7,24 +7,25 @@
 #include <semaphore.h>
 #include <pthread.h>
 #include <libweston/backend-winfusion.h>
+#include <common/ring_buffer.h>
 
 #define XKB_STR_MAX 32
 #define WaylandExceptionClassName "com/winfusion/core/wayland/exception/WaylandException"
 #define WaylandRuntimeExceptionClassName "com/winfusion/core/wayland/exception/WaylandRuntimeException"
 #define WestonNotifyPixmanBufferUpdateMethodName "JNINotifyPixmanBufferUpdate"
 #define WestonNotifyPixmanBufferUpdateMethodSign "(Ljava/nio/ByteBuffer;II)V"
-#define INPUT_EVENT_QUEUE_SIZE 256
+#define INPUT_EVENT_QUEUE_SIZE 128
 
-enum winfusion_input_event_type {
+typedef enum {
     WINFUSION_EVENT_TOUCH,
     WINFUSION_EVENT_KEYBOARD,
     WINFUSION_EVENT_POINTER,
     WINFUSION_EVENT_BUTTON,
     WINFUSION_EVENT_AXIS
-};
+} input_event_type;
 
-struct winfusion_input_event {
-    enum winfusion_input_event_type type;
+typedef struct {
+    input_event_type type;
     union {
         struct {
             int touch_id;
@@ -52,53 +53,48 @@ struct winfusion_input_event {
             int discrete;
         } axis;
     } data;
-};
+} input_event_t;
 
-typedef struct winfusion_input_queue_s {
-    struct winfusion_input_event events[INPUT_EVENT_QUEUE_SIZE];
-    int head;
-    int tail;
-    pthread_mutex_t mutex;
-} winfusion_input_queue;
+typedef struct {
 
-typedef struct WestonConfig_s {
+    int renderer_type;
+    int renderer_refresh_rate;
 
-    int rendererType;
-    int rendererRefreshRate;
+    char socket_path[PATH_MAX];
+    char xkb_config_root_path[PATH_MAX];
+    char xdg_runtime_path[PATH_MAX];
 
-    char socketPath[PATH_MAX];
-    char xkbConfigRootPath[PATH_MAX];
-    char xdgRuntimePath[PATH_MAX];
+    char xkb_rule[XKB_STR_MAX];
+    char xkb_model[XKB_STR_MAX];
+    char xkb_layout[XKB_STR_MAX];
 
-    char xkbRule[XKB_STR_MAX];
-    char xkbModel[XKB_STR_MAX];
-    char xkbLayout[XKB_STR_MAX];
+    int screen_width;
+    int screen_height;
+} weston_config_t;
 
-    int screenWidth;
-    int screenHeight;
-} WestonConfig;
+typedef struct {
 
-typedef struct WestonHandle_s {
-
-    struct weston_winfusion_backend_api backendApi;
-    WestonConfig westonConfig;
+    struct weston_winfusion_backend_api backend_api;
+    weston_config_t weston_config;
 
     struct weston_compositor *compositor;
     struct weston_output *output;
-    struct weston_log_context *logCtx;
+    struct weston_log_context *log_context;
     struct wl_event_source *signals[3];
 
-    bool displayRunning;
+    bool display_running;
 
     JavaVM *java_vm;
-    jobject westonObject;
-    jmethodID notifyPixmanBufferUpdateMethodId;
-
-    sem_t pixmanBufferCanWrite;
+    jobject weston_object;
+    jmethodID pixman_updated_method_id;
+    sem_t pixman_updated_sem;
 
     int input_event_fd;
     struct wl_event_source *input_event_source;
-    winfusion_input_queue input_queue;
-} WestonHandle;
+    ring_buffer_t input_rb;
+    input_event_t input_buffer[INPUT_EVENT_QUEUE_SIZE];
+} weston_handle_t;
+
+int input_event_handler(int fd, uint32_t mask, void *data);
 
 #endif //WINFUSION_WESTON_H
