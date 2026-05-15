@@ -278,6 +278,7 @@ add_library(
 
 target_link_libraries(
         weston PUBLIC
+        android
         wayland-server
         pixman
         xkbcommon
@@ -535,7 +536,7 @@ add_executable(
 )
 
 target_link_libraries(
-        winfusion-desktop PUBLIC
+        winfusion-desktop PRIVATE
         wayland-client
         weston-weston-desktop-shell
         weston-window-kit
@@ -557,7 +558,7 @@ add_executable(
 )
 
 target_link_libraries(
-        weston-simple-shm PUBLIC
+        weston-simple-shm PRIVATE
         wayland-client
         weston-shared
         wayland-protocols-xdg-shell
@@ -580,7 +581,7 @@ add_executable(
 )
 
 target_link_libraries(
-        weston-simple-damage PUBLIC
+        weston-simple-damage PRIVATE
         wayland-client
         weston-shared
         wayland-protocols-viewporter
@@ -603,7 +604,7 @@ add_executable(
 )
 
 target_link_libraries(
-        weston-simple-egl PUBLIC
+        weston-simple-egl PRIVATE
         matrix_c
         wayland-client
         wayland-egl
@@ -633,7 +634,7 @@ add_executable(
 )
 
 target_link_libraries(
-        weston-simple-touch PUBLIC
+        weston-simple-touch PRIVATE
         wayland-client
         weston-shared
         wayland-protocols-xdg-shell
@@ -647,3 +648,24 @@ target_include_directories(
 )
 
 set_target_properties(weston-simple-touch PROPERTIES OUTPUT_NAME "weston-simple-touch.so")
+
+# client weston-terminal
+add_executable(
+        weston-terminal
+        ${WESTON_DIR}/repo/clients/terminal.c
+)
+
+target_link_libraries(
+        weston-terminal PRIVATE
+        wayland-client
+        weston-window-kit
+)
+
+target_include_directories(
+        weston-terminal PRIVATE
+        ${WESTON_INCLUDE_DIR}
+        ${WESTON_DIR}/repo
+        ${AUTOGEN_DIR}/config
+)
+
+set_target_properties(weston-terminal PROPERTIES OUTPUT_NAME "weston-terminal.so")
