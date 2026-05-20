@@ -311,6 +311,9 @@ Java_com_winfusion_core_wayland_Weston_destroy(JNIEnv *env, jobject thiz, jlong 
     if (weston_handle->input_event_fd != -1)
         close(weston_handle->input_event_fd);
 
+    if (weston_handle->pixman_buffer_object)
+        (*env)->DeleteGlobalRef(env, weston_handle->pixman_buffer_object);
+
     sem_destroy(&weston_handle->pixman_updated_sem);
 
     free(weston_handle);
@@ -325,6 +328,7 @@ Java_com_winfusion_core_wayland_Weston_startDisplay(JNIEnv *env, jobject thiz, j
     assert(!weston_handle->display_running);
 
     weston_handle->display_running = true;
+    weston_handle->weston_thread = env;
 
     wl_display_run(weston_handle->compositor->wl_display);
 
@@ -423,20 +427,25 @@ static void notify_output_repaint_pixman(const void *handle, pixman_image_t *src
     assert(weston_handle);
     assert(src_img);
 
-    JNIEnv *env;
-    if ((*weston_handle->java_vm)->AttachCurrentThread(weston_handle->java_vm, &env, NULL)) {
-        LOGE(TAG, "Failed to attach to current thread");
-        return;
+    JNIEnv *env = weston_handle->weston_thread;
+    if (src_img != weston_handle->pixman_image) {
+        if (!weston_handle->pixman_buffer_object)
+            (*env)->DeleteGlobalRef(env, weston_handle->pixman_buffer_object);
+
+        uint32_t *data = pixman_image_get_data(src_img);
+        int height = pixman_image_get_height(src_img);
+        size_t size = pixman_image_get_stride(src_img) * height;
+        jobject buf = (*env)->NewDirectByteBuffer(env, data, (jlong) size);
+
+        weston_handle->pixman_buffer_object = (*env)->NewGlobalRef(env, buf);
+        weston_handle->pixman_image = src_img;
     }
 
-    uint32_t *data = pixman_image_get_data(src_img);
-    int height = pixman_image_get_height(src_img);
-    int width = pixman_image_get_width(src_img);
-    size_t size = pixman_image_get_stride(src_img) * height;
-    jobject buf = (*env)->NewDirectByteBuffer(env, data, (jlong) size);
-
-    (*env)->CallVoidMethod(env, weston_handle->weston_object, weston_handle->pixman_updated_method_id,
-                           buf, width, height);
+    (*env)->CallVoidMethod(env, weston_handle->weston_object,
+                           weston_handle->pixman_updated_method_id,
+                           weston_handle->pixman_buffer_object,
+                           weston_handle->weston_config.screen_width,
+                           weston_handle->weston_config.screen_height);
 
     sem_wait(&weston_handle->pixman_updated_sem);
 }
