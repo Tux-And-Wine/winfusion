@@ -10,6 +10,7 @@
         <item>@string/registry_type_qword</item>
         <item>@string/registry_type_multi_sz</item>
         <item>@string/registry_type_expand_sz</item>
+        <item>@string/registry_type_raw</item>
     </string-array>
 
     <string-array name="registry_value_type_values">
@@ -19,6 +20,7 @@
         <item>REG_QWORD</item>
         <item>REG_MULTI_SZ</item>
         <item>REG_EXPAND_SZ</item>
+        <item>REG_RAW</item>
     </string-array>
 
     <!-- Overlay widget type -->

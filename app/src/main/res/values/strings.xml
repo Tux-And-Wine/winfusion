@@ -159,6 +159,7 @@
     <string name="registry_type_qword">QWORD (64-bit) Value</string>
     <string name="registry_type_multi_sz">Multi-String Value</string>
     <string name="registry_type_expand_sz">Expandable String Value</string>
+    <string name="registry_type_raw">Raw Value</string>>
 
     <string name="jump_to_key">Jump to key</string>
     <string name="invalid_registry_key">Invalid registry key.</string>
@@ -357,4 +358,5 @@
     <string name="aaudio">AAudio</string>
 
     <string name="import_reg_failed_description">Import reg failed, error occurred.</string>
+    <string name="id">ID</string>
 </resources>

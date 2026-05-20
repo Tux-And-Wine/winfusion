@@ -15,6 +15,7 @@ import com.winfusion.core.registry.exporter.HexUtils;
 import com.winfusion.databinding.ListItemRegistryValueBinding;
 import com.winfusion.model.RegistryValueModel;
 
+import java.math.BigInteger;
 import java.util.Objects;
 
 public class RegistryValueAdapter
@@ -150,8 +151,8 @@ public class RegistryValueAdapter
                     case REG_RAW:
                         char[] chars = new char[8];
                         iconId = R.drawable.ic_file_bin;
-                        HexUtils.intToHexCharsN(data.getAsRaw().getId(), chars);
-                        typeName = String.valueOf(chars);
+                        typeName = new BigInteger(Integer.toUnsignedString(data.getAsRaw().getId()))
+                                .toString(16);
                         flatData = bytesToFlat(data.getAsRaw().toBytes());
                         break;
                     default:

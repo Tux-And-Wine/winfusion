@@ -58,6 +58,7 @@ public class EditRegistryValueDialogFragment extends DialogFragment {
     private TextCheckerBuilder.Base currentBase = TextCheckerBuilder.Base.Dec;
     private TextChecker currentValueTextChecker;
     private TextChecker nameTextChecker;
+    private TextChecker rawTextChecker;
 
     /**
      * 包含名称、默认值状态等信息的注册表值类。
@@ -104,7 +105,9 @@ public class EditRegistryValueDialogFragment extends DialogFragment {
                 .setTitle(R.string.edit_registry_value)
                 .setView(binding.getRoot())
                 .setPositiveButton(android.R.string.ok, (dialog, which) -> {
-                    if (binding.textLayoutValue.isErrorEnabled() || binding.textLayoutName.isErrorEnabled())
+                    if (binding.textLayoutValue.isErrorEnabled() ||
+                            binding.textLayoutName.isErrorEnabled() ||
+                            binding.textLayoutRaw.isErrorEnabled())
                         return;
                     callback.accept(toRegistryValue());
                 })
@@ -118,6 +121,7 @@ public class EditRegistryValueDialogFragment extends DialogFragment {
         setupTypeText();
         setupNameText();
         setupValueText();
+        setupRawText();
         setupBaseButtons();
         return binding.getRoot();
     }
@@ -141,6 +145,13 @@ public class EditRegistryValueDialogFragment extends DialogFragment {
             updateValueTextChecker();
             updateBaseButtonsGroup();
             forceRefreshEditText(binding.editValue);
+            if (currentType == DataType.REG_RAW) {
+                binding.textLayoutRaw.setVisibility(VISIBLE);
+                forceRefreshEditText(binding.editRaw);
+            } else {
+                binding.textLayoutRaw.setVisibility(GONE);
+                binding.textLayoutRaw.setErrorEnabled(false);
+            }
         });
 
         int pos = TextUtils.tryGetStringPosInArrayRes(requireContext(),
@@ -210,6 +221,23 @@ public class EditRegistryValueDialogFragment extends DialogFragment {
         });
         if (originalValue.data != null)
             binding.editValue.setText(dataToString(originalValue.data));
+    }
+
+    private void setupRawText() {
+        rawTextChecker = TextCheckerBuilder.buildDwordChecker(TextCheckerBuilder.Base.Hex);
+        binding.editRaw.addTextChangedListener(new SimpleTextWatcher() {
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (rawTextChecker.check(s.toString())) {
+                    binding.textLayoutRaw.setErrorEnabled(false);
+                } else {
+                    binding.textLayoutRaw.setError(getResources().getString(rawTextChecker.getTipsId()));
+                    binding.textLayoutRaw.setErrorEnabled(true);
+                }
+            }
+        });
+        if (originalValue.data != null && originalValue.data.isData(DataType.REG_RAW))
+            binding.editRaw.setText(unsignedDec2Hex(Integer.toUnsignedString(originalValue.data.getAsRaw().getId())));
     }
 
     private void setupBaseButtons() {
@@ -302,7 +330,11 @@ public class EditRegistryValueDialogFragment extends DialogFragment {
             case REG_RESOURCE_REQUIREMENTS_LIST ->
                     new ResourceRequirementsListData(string2Bytes(value));
             case REG_QWORD -> new QuadWordData(string2Integer(value, currentBase));
-            case REG_RAW -> new RawData(originalValue.data.getAsRaw().getId(), string2Bytes(value));
+            case REG_RAW -> {
+                String flatRawId = Objects.requireNonNull(binding.editRaw.getText()).toString();
+                int rawId = string2Integer(flatRawId, TextCheckerBuilder.Base.Hex).intValue();
+                yield new RawData(rawId, string2Bytes(value));
+            }
         };
 
         return new RegistryValue(name, data, originalValue.isDefault);
@@ -322,10 +354,10 @@ public class EditRegistryValueDialogFragment extends DialogFragment {
 
     @NonNull
     private BigInteger string2Integer(@NonNull String s, @NonNull TextCheckerBuilder.Base base) {
-        return new BigInteger(s, switch (base) {
-            case Dec -> 10;
-            case Hex -> 16;
-        });
+        return switch (base) {
+            case Dec -> new BigInteger(s, 10);
+            case Hex -> new BigInteger(s.substring(2), 16);
+        };
     }
 
     @NonNull

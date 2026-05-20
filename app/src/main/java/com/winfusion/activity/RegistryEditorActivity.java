@@ -553,6 +553,8 @@ public class RegistryEditorActivity extends AppCompatActivity {
         EditTextDialogFragment dialog = new EditTextDialogFragment(s -> {
             try {
                 RegistryKey key = RegistryKeys.get(s);
+                if (!key.isAbsolute())
+                    key = RegistryKeys.root().resolve(key);
                 if (Objects.equals(currentKey, key))
                     return;
                 if (!registry.hasItem(key)) {
@@ -628,6 +630,7 @@ public class RegistryEditorActivity extends AppCompatActivity {
                     try {
                         Registry r = new RegeditRegParser().prase(uri, this, StandardCharsets.UTF_16LE);
                         registry.merge(r);
+                        navigateUpdateItemList(currentKey, null);
                         UiUtils.showShortToast(this, R.string.import_success);
                     } catch (IOException | RegistryException e) {
                         UiUtils.showShortToast(this, R.string.import_reg_failed_description);
