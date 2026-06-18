@@ -1,0 +1,363 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">WinFusion</string>
+    <string name="home">首页</string>
+    <string name="containers">容器</string>
+
+    <string name="test">测试</string>
+
+    <string name="invalid_input">输入无效</string>
+
+    <string name="container">容器</string>
+    <string name="display">显示</string>
+    <string name="audio">音频</string>
+    <string name="graphics">图形</string>
+    <string name="graphics_driver">图形驱动</string>
+    <string name="debug">调试</string>
+    <string name="wine">Wine</string>
+    <string name="box64">Box64</string>
+    <string name="controller">控制器</string>
+    <string name="tools">工具</string>
+    <string name="vulkan">Vulkan</string>
+    <string name="opengl">OpenGL</string>
+    <string name="directx_wrapper">DirectX 封装</string>
+    <string name="yes">是</string>
+    <string name="no">否</string>
+
+    <string name="shortcuts">快捷方式</string>
+    <string name="path">路径</string>
+    <string name="_import">导入</string>
+    <string name="container_name">容器名称</string>
+    <string name="shortcut_name">快捷方式名称</string>
+    <string name="container_work_dir">容器工作目录</string>
+    <string name="creation_date">创建日期</string>
+    <string name="wine_version_at_creation">创建时的Wine版本</string>
+    <string name="lnk_name">Lnk名称</string>
+    <string name="uuid">UUID</string>
+    <string name="region">区域</string>
+
+    <string name="container_settings">容器设置</string>
+    <string name="shortcut_settings">快捷方式设置</string>
+    <string name="resolution">分辨率</string>
+    <string name="screen_orientation">屏幕方向</string>
+    <string name="scaling_mode">缩放模式</string>
+    <string name="refresh_rate">刷新率</string>
+    <string name="key">键</string>
+    <string name="scale">缩放</string>
+    <string name="opacity">不透明度</string>
+
+    <string name="landscape">横屏</string>
+    <string name="portrait">竖屏</string>
+
+    <string name="original">原始</string>
+    <string name="fit">适应</string>
+    <string name="stretch">拉伸</string>
+    <string name="alsa">ALSA</string>
+    <string name="pulse_audio">PulseAudio</string>
+
+    <string name="audio_driver">音频驱动</string>
+    <string name="audio_backend">音频后端</string>
+    <string name="audio_volume_gain">音频音量增益</string>
+
+    <string name="soundfont">音色库</string>
+    <string name="midi_soundfont">MIDI音色库</string>
+    <string name="midi_volume_gain">MIDI音量增益</string>
+
+    <string name="reset">重置</string>
+    <string name="reset_setting_to_default">是否将此设置重置为默认值？</string>
+
+    <string name="choose_vulkan_driver">选择Vulkan驱动</string>
+    <string name="config_vulkan_driver">配置Vulkan驱动</string>
+
+    <string name="choose_opengl_driver">选择OpenGL驱动</string>
+    <string name="config_opengl_driver">配置OpenGL驱动</string>
+
+    <string name="choose_directx_8_11_wrapper" tools:ignore="TypographyDashes">选择DirectX 8-11封装</string>
+    <string name="choose_directx_12_wrapper">选择DirectX 12封装</string>
+    <string name="config_directx_wrapper">配置DirectX封装</string>
+
+    <string name="choose_wine">选择Wine</string>
+    <string name="choose_box64">选择Box64</string>
+
+    <string name="empty_container_list_description">未找到容器，请先创建一个。</string>
+    <string name="empty_shortcut_list_description">未找到快捷方式，请先在容器中创建一个。</string>
+    <string name="empty_content_list_description">未找到内容，请先安装一个。</string>
+
+    <string name="contents_manager">内容管理器</string>
+
+    <string name="add">添加</string>
+    <string name="create">创建</string>
+    <string name="start">启动</string>
+    <string name="error">错误</string>
+    <string name="name">名称</string>
+    <string name="value">值</string>
+    <string name="type">类型</string>
+    <string name="decimal">十进制</string>
+    <string name="hexadecimal">十六进制</string>
+    <string name="edit">编辑</string>
+    <string name="item">项目</string>
+    <string name="_new">新建</string>
+    <string name="rename">重命名</string>
+    <string name="export">导出</string>
+    <string name="target_file_path">目标文件路径</string>
+
+    <string name="settings">设置</string>
+    <string name="container_settings_description">编辑此容器的特定设置</string>
+
+    <string name="shortcut_settings_description">编辑此快捷方式的特定设置</string>
+
+    <string name="install">安装</string>
+    <string name="all">全部</string>
+
+    <string name="info">信息</string>
+    <string name="container_info_description">容器名称、区域、创建日期</string>
+    <string name="shortcut_info_description">快捷方式名称、执行参数、区域</string>
+
+    <string name="use_container_setting">使用容器设置</string>
+
+    <string name="registry_editor">注册表编辑器</string>
+    <string name="registry_editor_description">查看和编辑容器注册表。</string>
+
+    <string name="open_in_file_manager">在文件管理器中打开</string>
+    <string name="open_in_file_manager_description">在系统文件管理器中打开容器的驱动器。</string>
+
+    <string name="create_shortcut">创建快捷方式</string>
+    <string name="create_shortcut_description">从容器的驱动器中选择文件创建快捷方式。</string>
+
+    <string name="clear_cache">清除缓存</string>
+    <string name="clear_cache_description">清除运行时创建的未使用缓存文件。</string>
+
+    <string name="duplicate">复制</string>
+    <string name="duplicate_container_description">创建容器C盘及其设置的副本。</string>
+
+    <string name="delete">删除</string>
+    <string name="delete_container_description">永久删除容器的设置和C盘。</string>
+
+    <string name="delete_container_warning_description">此操作将不可逆地删除此容器C盘的所有文件及其设置。请输入容器名称以确认删除。</string>
+
+    <string name="registry_not_found_description">未找到注册表，请先启动容器。</string>
+    <string name="registry_need_save_description">注册表已修改，是否保存更改？</string>
+    <string name="registry_default">(默认)</string>
+    <string name="unset">未设置</string>
+    <string name="unsupported">不支持</string>
+    <string name="details">详情</string>
+
+    <string name="loading">加载中…</string>
+    <string name="installing">安装中…</string>
+
+    <string name="name_invalid_description">名称无效。</string>
+    <string name="name_duplicate_description">名称已存在。</string>
+    <string name="edit_registry_item">编辑注册表项</string>
+    <string name="edit_registry_value">编辑注册表值</string>
+    <string name="export_to_reg">导出为.reg</string>
+
+    <string name="delete_registry_item_description">是否删除此注册表项及其所有子项？</string>
+    <string name="delete_registry_value_description">是否删除此注册表值？</string>
+
+    <string name="registry_type_sz">字符串值</string>
+    <string name="registry_type_binary">二进制值</string>
+    <string name="registry_type_dword">DWORD (32位) 值</string>
+    <string name="registry_type_qword">QWORD (64位) 值</string>
+    <string name="registry_type_multi_sz">多字符串值</string>
+    <string name="registry_type_expand_sz">可扩展字符串值</string>
+    <string name="registry_type_raw">原始值</string>>
+
+    <string name="jump_to_key">跳转到键</string>
+    <string name="invalid_registry_key">注册表键无效。</string>
+
+    <string name="invalid_input_decimal_description">输入无效：请输入数值。</string>
+    <string name="invalid_input_hexadecimal_description">输入无效：请输入十六进制值，例如 0xFF。</string>
+
+    <string name="dword_decimal_range_description">有效范围：0 到 4,294,967,295。</string>
+    <string name="dword_hexadecimal_range_description">有效范围：0x0 到 0xFFFFFFFF。</string>
+
+    <string name="qword_decimal_range_description">有效范围：0 到 18,446,744,073,709,551,615。</string>
+    <string name="qword_hexadecimal_range_description">有效范围：0x0 到 0xFFFFFFFFFFFFFFFF。</string>
+
+    <string name="invalid_input_binary_description">输入无效：请输入十六进制字节值，例如 1A 2F。</string>
+    <string name="invalid_input_string_description">输入无效：不允许换行符（CRLF、LF）。</string>
+    <string name="invalid_input_multi_string_description">输入无效：不允许空字符串。</string>
+
+    <string name="container_name_description">菜单中显示的容器名称。</string>
+    <string name="container_creation_time_description">容器配置文件的创建时间。</string>
+    <string name="container_wine_version_at_creation_description">容器首次启动时使用的Wine版本。</string>
+    <string name="container_uuid_description">容器的唯一标识符。</string>
+
+    <string name="container_display_description">分辨率、刷新率、缩放模式、方向</string>
+    <string name="display_resolution_description">虚拟显示器的屏幕尺寸。</string>
+    <string name="display_scaling_mode_description">虚拟显示器适应屏幕的方法。</string>
+    <string name="display_refresh_rate_description">虚拟显示器的刷新率。（Hz）</string>
+    <string name="refresh_rate_warning_description">刷新率必须在30到1000之间。</string>
+
+    <string name="container_audio_description">音频驱动、音量、MIDI合成器</string>
+    <string name="midi">MIDI</string>
+    <string name="choose_soundfont">选择音色库</string>
+    <string name="audio_midi_soundfont_description">MIDI合成器的音色库。</string>
+    <string name="audio_midi_volume_gain_description">MIDI合成器的特定音量增益。</string>
+    <string name="audio_volume_gain_description">音频后端的特定音量增益。</string>
+
+    <string name="exec_args">执行参数</string>
+
+    <string name="container_graphics_description">OpenGL、Vulkan、DirectX</string>
+    <string name="graphics_directx8_11_description">运行大多数Windows游戏和软件所需。</string>
+    <string name="graphics_directx12_description">运行最新Windows游戏所需。</string>
+    <string name="graphics_opengl_driver_description">提供OpenGL实现，WineD3D所需。</string>
+    <string name="graphics_vulkan_driver_description">提供Vulkan实现，DXVK、VKD3D和Zink所需。</string>
+    <string name="null_data">(未知)</string>
+
+    <string name="sound_engine">音效引擎</string>
+    <string name="version">版本</string>
+    <string name="rom_name">ROM名称</string>
+    <string name="rom_version">ROM版本</string>
+    <string name="engineer">工程师</string>
+    <string name="product">产品</string>
+    <string name="copyright">版权</string>
+    <string name="comment">备注</string>
+    <string name="software">软件</string>
+
+    <string name="author">作者</string>
+    <string name="package_copyright">包版权</string>
+    <string name="package_license">包许可证</string>
+    <string name="library_copyright">库版权</string>
+    <string name="library_license">库许可证</string>
+    <string name="property">属性</string>
+
+    <string name="install_content_description">"请选择Wfp文件，通常是.wfp格式，或者是.tar.xz、.tar.zst、.tar.gz或.zip文件。您也可以选择SoundFont文件，通常是.sf2格式。请确保文件来自安全来源。"</string>
+    <string name="install_sf2_description">请选择SoundFont文件，通常是.sf2格式</string>
+    <string name="install_wfp_description">请选择Wfp文件，通常是.wfp格式，或者是.tar.xz、.tar.zst、.tar.gz或.zip文件。</string>
+    <string name="select_file">选择文件</string>
+    <string name="uninstall">卸载</string>
+    <string name="uninstall_content_description">是否卸载此内容？</string>
+
+    <string name="_continue">继续</string>
+    <string name="install_failed">安装失败</string>
+    <string name="invalid_file_format_description">无法识别的文件格式。</string>
+
+    <string name="install_success_description">安装成功！</string>
+
+    <string name="wfp_already_exists_description">此内容包已安装。</string>
+    <string name="wfp_broken_description">此内容包已损坏。</string>
+
+    <string name="renderer_backend">渲染后端</string>
+
+    <string name="pixman_renderer">软件 (Pixman)</string>
+    <string name="opengles_renderer">硬件 (OpenGL ES)</string>
+
+    <string name="profile">配置</string>
+    <string name="toolbar">工具栏</string>
+
+    <string name="widget_editor">控件编辑器</string>
+
+    <string name="button">按钮</string>
+    <string name="dpad">方向键</string>
+    <string name="thumb_stick">摇杆</string>
+
+    <string name="shape">形状</string>
+    <string name="binding">绑定</string>
+    <string name="toggle_switch">切换开关</string>
+    <string name="text">文本</string>
+
+    <string name="circle">圆形</string>
+    <string name="square">方形</string>
+    <string name="rect">矩形</string>
+    <string name="round_rect">圆角矩形</string>
+
+    <string name="keyboard">键盘</string>
+    <string name="mouse_button">鼠标按键</string>
+    <string name="mouse_action">鼠标动作</string>
+    <string name="gamepad_button">手柄按键</string>
+    <string name="gamepad_action">手柄动作</string>
+    <string name="none">无</string>
+
+    <string name="mouse_move_up">上移</string>
+    <string name="mouse_move_down">下移</string>
+    <string name="mouse_move_left">左移</string>
+    <string name="mouse_move_right">右移</string>
+    <string name="mouse_scroll_up">向上滚动</string>
+    <string name="mouse_scroll_down">向下滚动</string>
+
+    <string name="left_thumb_up">左摇杆上</string>
+    <string name="left_thumb_down">左摇杆下</string>
+    <string name="left_thumb_left">左摇杆左</string>
+    <string name="left_thumb_right">左摇杆右</string>
+    <string name="right_thumb_up">右摇杆上</string>
+    <string name="right_thumb_down">右摇杆下</string>
+    <string name="right_thumb_left">右摇杆左</string>
+    <string name="right_thumb_right">右摇杆右</string>
+
+    <string name="mouse_button_left">左键</string>
+    <string name="mouse_button_right">右键</string>
+    <string name="mouse_button_middle">中键</string>
+
+    <string name="dpad_up">方向键上</string>
+    <string name="dpad_down">方向键下</string>
+    <string name="dpad_left">方向键左</string>
+    <string name="dpad_right">方向键右</string>
+
+    <string name="binding_up">绑定上</string>
+    <string name="binding_down">绑定下</string>
+    <string name="binding_left">绑定左</string>
+    <string name="binding_right">绑定右</string>
+
+    <string name="dpad_8way_mode">方向键8方向模式</string>
+    <string name="stick_8way_mode">摇杆8方向模式</string>
+    <string name="invert_x_axis">反转X轴</string>
+    <string name="invert_y_axis">反转Y轴</string>
+    <string name="switch_to_preview">切换到预览</string>
+    <string name="switch_to_edit">切换到编辑</string>
+
+    <string name="binding_mode">绑定模式</string>
+
+    <string name="delete_widget_description">是否删除此控件？</string>
+
+    <string name="left_thumb_stick">左摇杆</string>
+    <string name="right_thumb_stick">右摇杆</string>
+    <string name="mouse">鼠标</string>
+    <string name="mapping">映射</string>
+
+    <string name="hide">隐藏</string>
+    <string name="custom_overlay_manager">自定义覆盖层管理器</string>
+
+    <string name="controls_overlay">控制覆盖层</string>
+    <string name="cusom_overlay_description">选择自定义控制覆盖层。</string>
+
+    <string name="restore_to_default">恢复默认</string>
+
+    <string name="untitled_container">未命名容器</string>
+    <string name="untitled_overlay">未命名覆盖层</string>
+    <string name="overlay_name">覆盖层名称</string>
+    <string name="delete_overlay_description">是否删除此自定义覆盖层？</string>
+    <string name="edit_layout">编辑布局</string>
+    <string name="duplicate_overlay_description">是否复制此自定义覆盖层？</string>
+    <string name="save">保存</string>
+    <string name="save_overlay_warning_description">覆盖层已修改，是否保存更改？</string>
+    <string name="quit">退出</string>
+
+    <string name="choose_icon_from_gallery">从图库选择图标</string>
+    <string name="extract_icon_from_target_exe_file">从目标exe文件提取图标</string>
+    <string name="save_icon_to_storage">保存图标到存储</string>
+    <string name="icon">图标</string>
+    <string name="icon_none_description">没有可保存的图标。</string>
+
+    <string name="saved_to">已保存到：</string>
+    <string name="import_success">导入成功。</string>
+    <string name="invalid_container">容器无效。</string>
+    <string name="invalid_parameter">参数无效。</string>
+    <string name="unsupported_value">不支持的值。</string>
+
+    <string name="delete_default_registry_value_description">是否删除此默认注册表值？</string>
+
+    <string name="configuring">配置中</string>
+    <string name="invalid_container_or_shortcut">容器或快捷方式无效。</string>
+    <string name="unknown_error">未知错误。</string>
+
+    <string name="unlimited">无限制</string>
+    <string name="rootfs">Rootfs</string>
+    <string name="xkb">XKB</string>
+
+    <string name="opensl">OpenSL</string>
+    <string name="aaudio">AAudio</string>
+
+    <string name="import_reg_failed_description">导入reg失败，发生错误。</string>
+    <string name="id">ID</string>
+</resources>
