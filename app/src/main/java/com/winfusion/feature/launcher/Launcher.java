@@ -47,6 +47,8 @@ import com.winfusion.utils.FileUtils;
 import com.winfusion.utils.LaunchMode;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -134,6 +136,7 @@ public class Launcher {
                 // sleep for 1s to wait for shm and weston to start.
                 // FIXME: consider using a callback to detect when shm and weston have actually started.
                 Thread.sleep(1000);
+                installWfm(context);
                 startShell();
             } catch (Exception e) {
                 callback.onLaunchFailed(e.getMessage());
@@ -194,6 +197,16 @@ public class Launcher {
         } catch (IOException e) {
             Log.e(TAG, "Failed to check dir.", e);
         }
+    }
+
+    private Path wfmPath;
+
+    private void installWfm(@NonNull Context context) throws IOException {
+        Path target = profile.getContainer().getUserHomeDir().resolve("wfm.exe");
+        if (!Files.isRegularFile(target)) {
+            FileUtils.copyFileFromAssets(context, Constants.WFM_PACKAGE_NAME, target);
+        }
+        wfmPath = target;
     }
 
     private void startWeston() throws WaylandException {
@@ -257,8 +270,7 @@ public class Launcher {
         return new String[]{
                 profile.getBox64BinaryPath().toString(),
                 profile.getWineBinaryPath().toString(),
-                // TODO: 添加更多参数
-                "winecfg"
+                wfmPath.toString()
         };
     }
 
