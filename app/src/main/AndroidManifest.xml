@@ -51,6 +51,24 @@
             android:name=".core.wayland.WestonActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode" />
 
+        <provider
+            android:name=".MTDataFilesProvider"
+            android:authorities="${applicationId}.MTDataFilesProvider"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+
+        <activity
+            android:name=".MTDataFilesWakeUpActivity"
+            android:taskAffinity="${applicationId}.MTDataFilesWakeUp"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true" />
+
     </application>
 
 </manifest>
