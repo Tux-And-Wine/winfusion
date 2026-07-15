@@ -1,20 +1,18 @@
 package com.winfusion.core.shm;
 
-import android.annotation.SuppressLint;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.winfusion.core.shm.driver.BaseSHMDriver;
-import com.winfusion.core.shm.exception.SHMDriverException;
 import com.winfusion.core.shm.exception.SHMServerException;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 
 public class SHMServer {
 
@@ -25,24 +23,86 @@ public class SHMServer {
     private static final String TAG = "SHMServer";
     private static final long NullPtr = 0;
 
+    private final Object lifecycleLock = new Object();
     private final String unixSocketPath;
-    private Future<?> mFuture;
-    private long jniHandle = NullPtr;
     private final SHMServerCallback callback;
-    private final ConcurrentHashMap<Integer, BaseSHMDriver> clientDriverMap;
-    private final Runnable epoll_loop;
+    private final ConcurrentHashMap<Long, BaseSHMDriver> clientDriverMap =
+            new ConcurrentHashMap<>();
+    private volatile long jniHandle = NullPtr;
+    private LoopTask loopTask;
+    private volatile Thread loopThread;
+    private boolean cleaning;
+
+    private final class LoopTask extends FutureTask<Void> {
+        private final long handle;
+        private final CountDownLatch cleaned = new CountDownLatch(1);
+
+        private LoopTask(long handle) {
+            super(() -> {
+                try {
+                    epollLoop(handle);
+                } catch (SHMServerException e) {
+                    reportFatal(e);
+                }
+                return null;
+            });
+            this.handle = handle;
+        }
+
+        @Override
+        public void run() {
+            synchronized (lifecycleLock) {
+                if (isCancelled())
+                    return;
+                loopThread = Thread.currentThread();
+            }
+            super.run();
+        }
+
+        @Override
+        protected void done() {
+            if (loopThread == null)
+                loopThread = Thread.currentThread();
+            synchronized (lifecycleLock) {
+                cleaning = true;
+                if (jniHandle == handle)
+                    jniHandle = NullPtr;
+            }
+            try {
+                cleanupDrivers();
+            } finally {
+                try {
+                    doClean(handle);
+                } finally {
+                    synchronized (lifecycleLock) {
+                        if (loopTask == this)
+                            loopTask = null;
+                        cleaning = false;
+                        loopThread = null;
+                    }
+                    cleaned.countDown();
+                }
+            }
+        }
+
+        private void awaitCleanup() {
+            boolean interrupted = false;
+            while (true) {
+                try {
+                    cleaned.await();
+                    break;
+                } catch (InterruptedException e) {
+                    interrupted = true;
+                }
+            }
+            if (interrupted)
+                Thread.currentThread().interrupt();
+        }
+    }
 
     public SHMServer(@NonNull String unixSocketPath, @NonNull SHMServerCallback callback) {
         this.unixSocketPath = unixSocketPath;
         this.callback = callback;
-        clientDriverMap = new ConcurrentHashMap<>();
-        epoll_loop = () -> {
-            try {
-                epollLoop(jniHandle);
-            } catch (SHMServerException e) {
-                callback.onRuntimeFatal(e);
-            }
-        };
     }
 
     @NonNull
@@ -51,98 +111,136 @@ public class SHMServer {
     }
 
     public void start(@NonNull ExecutorService service) throws SHMServerException {
-        if (jniHandle == NullPtr) {
-            jniHandle = createServerSocket(unixSocketPath);
+        LoopTask task;
+        long handle;
 
-            if (jniHandle == NullPtr)
-                throw new SHMServerException("Failed to start ShmServer.");
+        synchronized (lifecycleLock) {
+            if (jniHandle != NullPtr || loopTask != null || cleaning)
+                throw new SHMServerException("SHM server is running already.");
 
-            if (!createEpollAndCtrl(jniHandle)) {
-                doClean(jniHandle);
-                jniHandle = NullPtr;
-                throw new SHMServerException("Failed to create Epoll for ShmServer.");
+            handle = createServerSocket(unixSocketPath);
+            if (handle == NullPtr)
+                throw new SHMServerException("Failed to create SHM server socket.");
+
+            boolean published = false;
+            try {
+                if (!createEpollAndCtrl(handle))
+                    throw new SHMServerException("Failed to initialize SHM server epoll.");
+
+                task = new LoopTask(handle);
+                jniHandle = handle;
+                loopTask = task;
+                published = true;
+            } finally {
+                if (!published)
+                    doClean(handle);
             }
+        }
 
-            mFuture = service.submit(epoll_loop);
+        try {
+            service.execute(task);
+        } catch (RuntimeException | Error e) {
+            task.cancel(false);
+            task.awaitCleanup();
+            throw e;
         }
     }
 
     public void stop() {
-        if (jniHandle != NullPtr) {
-            // stop epoll loop and wait it
-            // JNIOnClientRequireDriver and JNIOnClientClosed won't be called anymore.
-            sendEpollShutDown(jniHandle);
+        LoopTask task;
 
-            try {
-                mFuture.get();
-            } catch (ExecutionException | InterruptedException e) {
-                Log.d(TAG, "Epoll loop thread has been interrupted.");
-            }
+        synchronized (lifecycleLock) {
+            task = loopTask;
+            if (task == null)
+                return;
 
-            // close all clients and detach all drivers
-            for (Map.Entry<Integer, BaseSHMDriver> entry : clientDriverMap.entrySet()) {
-                closeClientFd(entry.getKey());
-                entry.getValue().detach();
-                callback.onDriverDetached(entry.getValue());
-            }
-
-            // clean jni side
-            doClean(jniHandle);
-
-            // clean map
-            clientDriverMap.clear();
-            jniHandle = NullPtr;
-            mFuture = null;
+            if (!cleaning && jniHandle != NullPtr)
+                sendEpollShutDown(jniHandle);
+            if (Thread.currentThread() == loopThread)
+                return;
+            if (!cleaning && jniHandle != NullPtr && loopThread == null)
+                task.cancel(false);
         }
-    }
-
-    @SuppressLint("DefaultLocale")
-    @SuppressWarnings("unused")
-    private void JNIOnClientRequireDriver(int clientFd, int clientType) {
-        if (clientDriverMap.containsKey(clientFd)) {
-            callback.onRuntimeFatal(new SHMServerException(
-                    String.format("Client should require driver only one time. (fd:%d, type:%d)",
-                            clientFd, clientType)
-            ));
-            return;
-        }
-
-        if (!setupDriverToClient(callback.onRequireDriver(clientType), clientFd)) {
-            callback.onRuntimeFatal(new SHMServerException(
-                    String.format("Failed to get or detach driver. (fd:%d, type:%d)",
-                            clientFd, clientType)
-            ));
-        }
+        task.awaitCleanup();
     }
 
     @SuppressWarnings("unused")
-    private void JNIOnClientClosed(int clientFd) {
-        removeDriverFromClient(clientFd);
-    }
+    private boolean JNIOnClientRequireDriver(long clientId, int clientType) {
+        SHMDriverType type = SHMDriverType.fromValue(clientType);
+        BaseSHMDriver driver = null;
+        boolean attached = false;
+        boolean mapped = false;
+        boolean success = false;
 
-    private boolean setupDriverToClient(@Nullable BaseSHMDriver driver, int clientFd) {
+        if (type == SHMDriverType.Unknown || clientDriverMap.containsKey(clientId))
+            return false;
+
         try {
-            if (driver != null && driver.attach()) {
-                sendSharedMemoryToClient(clientFd, driver.getSharedMemoryFd());
-                clientDriverMap.put(clientFd, driver);
-                callback.onDriverAttached(driver);
-                return true;
+            driver = callback.onRequireDriver(clientType);
+            if (driver == null)
+                return false;
+
+            attached = driver.attach();
+            if (!attached)
+                return false;
+
+            if (clientDriverMap.putIfAbsent(clientId, driver) != null)
+                return false;
+            mapped = true;
+            callback.onDriverAttached(driver);
+            sendSharedMemoryToClient(jniHandle, clientId, driver.getSharedMemoryFd());
+            success = true;
+            return true;
+        } catch (Throwable throwable) {
+            reportFatal(new SHMServerException(throwable));
+            return false;
+        } finally {
+            if (!success && driver != null && attached) {
+                if (mapped)
+                    clientDriverMap.remove(clientId, driver);
+                rollbackDriver(driver, mapped);
             }
-        } catch (SHMDriverException e) {
-            callback.onRuntimeFatal(new SHMServerException(e));
-        } catch (SHMServerException e) {
-            Log.d(TAG, "Failed to send mem_fd.", e);
-            callback.onRuntimeFatal(e);
         }
-        return false;
     }
 
-    private void removeDriverFromClient(int clientFd) {
-        BaseSHMDriver driver = clientDriverMap.get(clientFd);
-        clientDriverMap.remove(clientFd);
-        if (driver != null) {
+    @SuppressWarnings("unused")
+    private void JNIOnClientClosed(long clientId) {
+        BaseSHMDriver driver = clientDriverMap.remove(clientId);
+        if (driver != null)
+            detachDriver(driver);
+    }
+
+    private void cleanupDrivers() {
+        for (Map.Entry<Long, BaseSHMDriver> entry : clientDriverMap.entrySet()) {
+            if (clientDriverMap.remove(entry.getKey(), entry.getValue()))
+                detachDriver(entry.getValue());
+        }
+    }
+
+    private void rollbackDriver(@NonNull BaseSHMDriver driver, boolean notify) {
+        try {
             driver.detach();
-            callback.onDriverDetached(driver);
+        } catch (Throwable throwable) {
+            reportFatal(new SHMServerException(throwable));
+        }
+        if (notify) {
+            try {
+                callback.onDriverDetached(driver);
+            } catch (Throwable throwable) {
+                Log.e(TAG, "SHM driver detach callback failed.", throwable);
+            }
+        }
+    }
+
+    private void detachDriver(@NonNull BaseSHMDriver driver) {
+        rollbackDriver(driver, true);
+    }
+
+    private void reportFatal(@NonNull SHMServerException exception) {
+        try {
+            callback.onRuntimeFatal(exception);
+        } catch (Throwable throwable) {
+            Log.e(TAG, "SHM runtime fatal callback failed.", throwable);
         }
     }
 
@@ -156,7 +254,6 @@ public class SHMServer {
 
     private native void doClean(long handle);
 
-    private native void sendSharedMemoryToClient(int client_fd, int mem_fd) throws SHMServerException;
-
-    private native void closeClientFd(int client_fd);
+    private native void sendSharedMemoryToClient(long handle, long clientId, int memFd)
+            throws SHMServerException;
 }
