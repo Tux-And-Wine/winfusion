@@ -96,6 +96,14 @@ public class WestonConfig {
         return renderRefreshRate;
     }
 
+    public int getScreenWidth() {
+        return screenWidth;
+    }
+
+    public int getScreenHeight() {
+        return screenHeight;
+    }
+
     public String getSocketPath() {
         return socketPath;
     }

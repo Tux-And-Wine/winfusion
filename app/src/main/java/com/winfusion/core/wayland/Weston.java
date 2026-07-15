@@ -30,6 +30,7 @@ public class Weston {
     private final WestonInput westonInput;
     private WestonCallback westonCallback;
     private WestonSurfaceView westonSurfaceView;
+    private volatile boolean surfaceConfigured;
 
     private final Runnable pixmanRenderDone = new Runnable() {
         @Override
@@ -51,10 +52,16 @@ public class Weston {
 
     public void setWestonGLSurfaceView(@NonNull WestonSurfaceView westonSurfaceView) {
         this.westonSurfaceView = westonSurfaceView;
-        Surface surface = westonSurfaceView.getHolder().getSurface();
-        if (westonSurfaceView.isSurfaceReady())
-            enableOutput(jniHandle, surface);
+        surfaceConfigured = false;
         westonSurfaceView.getHolder().addCallback(surfaceHolderCallback);
+        westonSurfaceView.configureForRenderer(westonConfig.getRendererType(),
+                westonConfig.getScreenWidth(), westonConfig.getScreenHeight(), () -> {
+                    surfaceConfigured = true;
+                    if (!isDestroyed() && westonSurfaceView.isSurfaceReady()) {
+                        Surface surface = westonSurfaceView.getHolder().getSurface();
+                        enableOutput(jniHandle, surface);
+                    }
+                });
     }
 
     public void setCallback(@Nullable WestonCallback westonCallback) {
@@ -128,12 +135,14 @@ public class Weston {
 
         @Override
         public void surfaceCreated(@NonNull SurfaceHolder holder) {
-            enableOutput(jniHandle, holder.getSurface());
+            if (surfaceConfigured && !isDestroyed())
+                enableOutput(jniHandle, holder.getSurface());
         }
 
         @Override
         public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
-
+            if (!isDestroyed())
+                disableOutput(jniHandle);
         }
     };
 

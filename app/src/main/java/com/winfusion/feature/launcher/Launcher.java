@@ -224,7 +224,7 @@ public class Launcher {
         westonConfig.setXkbConfigRootPath(rootfs.getXkbDir().toString());
         westonConfig.setXdgRuntimePath(rootfs.getTmpDir().toString());
         westonConfig.setRenderRefreshRate(wrapper.getContainerDisplayRefreshRate());
-        westonConfig.setRendererType(WESTON_RENDERER_PIXMAN);
+        westonConfig.setRendererType(WESTON_RENDERER_GL);
         String[] resolution = wrapper.getContainerDisplayResolution().toLowerCase().split("x");
         westonConfig.setScreenWidth(Integer.parseInt(resolution[0]));
         westonConfig.setScreenHeight(Integer.parseInt(resolution[1]));

@@ -6,13 +6,15 @@ import android.util.AttributeSet;
 import android.view.SurfaceHolder;
 
 import androidx.annotation.NonNull;
+import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.constraintlayout.widget.ConstraintSet;
 
 import java.nio.ByteBuffer;
 
 public class WestonSurfaceView extends GLSurfaceView {
 
     private PixmanBufferRenderer pixmanRenderer;
-    private boolean surfaceReady = false;
+    private volatile boolean surfaceReady = false;
 
     public WestonSurfaceView(Context context) {
         super(context);
@@ -35,11 +37,37 @@ public class WestonSurfaceView extends GLSurfaceView {
         return surfaceReady;
     }
 
+    public void configureForRenderer(int rendererType, int width, int height,
+                                     @NonNull Runnable configured) {
+        post(() -> {
+            if (rendererType == Constants.WESTON_RENDERER_PIXMAN) {
+                onResume();
+            } else {
+                onPause();
+                ConstraintLayout.LayoutParams params =
+                        (ConstraintLayout.LayoutParams) getLayoutParams();
+                params.width = 0;
+                params.height = 0;
+                params.startToStart = ConstraintSet.PARENT_ID;
+                params.endToEnd = ConstraintSet.PARENT_ID;
+                params.topToTop = ConstraintSet.PARENT_ID;
+                params.bottomToBottom = ConstraintSet.PARENT_ID;
+                params.horizontalBias = 0.5f;
+                params.verticalBias = 0.5f;
+                params.dimensionRatio = width + ":" + height;
+                setLayoutParams(params);
+                getHolder().setFixedSize(width, height);
+            }
+            configured.run();
+        });
+    }
+
     private void init() {
         pixmanRenderer = new PixmanBufferRenderer();
         setEGLContextClientVersion(2);
         setRenderer(pixmanRenderer);
         setRenderMode(RENDERMODE_WHEN_DIRTY);
+        super.onPause();
         getHolder().addCallback(new SurfaceHolder.Callback() {
 
             @Override
