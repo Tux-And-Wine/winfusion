@@ -2,7 +2,14 @@ package com.winfusion.feature.launcher;
 
 import static com.winfusion.core.wayland.Constants.*;
 
+import android.content.ContentUris;
+import android.content.ContentValues;
 import android.content.Context;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -47,9 +54,12 @@ import com.winfusion.utils.FileUtils;
 import com.winfusion.utils.LaunchMode;
 
 import java.io.IOException;
+import java.io.OutputStream;
+import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -62,6 +72,8 @@ public class Launcher {
     public static final int SHM_SOCKET_ID = 0;
     public static final String WAYLAND_SOCKET_NAME = "wayland";
     public static final int WAYLAND_SOCKET_ID = 0;
+    private static final String LOG_DIRECTORY_NAME = "winfusion";
+    private static final String WINE_LOG_NAME = "wine_log.txt";
 
     private final Profile profile;
     private final WaylandKeymap waylandKeymap;
@@ -76,6 +88,7 @@ public class Launcher {
     private OverlayController overlayController;
     private OverlayView overlayView;
     private ShellExecutor shellExecutor;
+    private PrintWriter wineLogWriter;
     private boolean launched = false;
 
     public Launcher(@NonNull Context context, @NonNull LaunchMode mode, @NonNull String uuid) {
@@ -251,15 +264,73 @@ public class Launcher {
     }
 
     private void startShell() throws IOException {
+        try {
+            wineLogWriter = new PrintWriter(openWineLog(), true);
+        } catch (IOException | SecurityException e) {
+            Log.e(TAG, "Failed to open Wine log.", e);
+        }
+
         profile.getEnv().put("WINFUSION_HOME", profile.getFilesDir().toString());
         shellExecutor = new ShellExecutor()
                 .setCommand(buildCommand())
                 .putEnv(profile.getEnv())
                 .setWorkingDir(profile.getContainer().getUserHomeDir())
-                .onStdOut(s -> callback.onShellOutput(s))
-                .onStdErr(s -> callback.onShellOutput(s))
+                .onStdOut(this::writeWineLog)
+                .onStdErr(this::writeWineLog)
                 .onExit(i -> callback.onShellExit(i))
                 .exec();
+    }
+
+    private synchronized void writeWineLog(@NonNull String line) {
+        if (wineLogWriter != null)
+            wineLogWriter.println(line);
+        else
+            callback.onShellOutput(line);
+    }
+
+    private synchronized void closeWineLog() {
+        if (wineLogWriter == null)
+            return;
+        wineLogWriter.close();
+        wineLogWriter = null;
+    }
+
+    private OutputStream openWineLog() throws IOException {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            Path logDirectory = Paths.get(Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS).getAbsolutePath(), LOG_DIRECTORY_NAME);
+            Files.createDirectories(logDirectory);
+            return Files.newOutputStream(logDirectory.resolve(WINE_LOG_NAME),
+                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
+                    StandardOpenOption.WRITE);
+        }
+
+        Uri collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        Uri logUri = null;
+        try (Cursor cursor = context.getContentResolver().query(collection,
+                new String[]{MediaStore.MediaColumns._ID},
+                MediaStore.MediaColumns.DISPLAY_NAME + "=?",
+                new String[]{WINE_LOG_NAME}, null)) {
+            if (cursor != null && cursor.moveToFirst())
+                logUri = ContentUris.withAppendedId(collection, cursor.getLong(0));
+        }
+
+        if (logUri == null) {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, WINE_LOG_NAME);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                    Environment.DIRECTORY_DOWNLOADS + "/" + LOG_DIRECTORY_NAME);
+            logUri = context.getContentResolver().insert(collection, values);
+        }
+
+        if (logUri == null)
+            throw new IOException("Failed to create Wine log.");
+
+        OutputStream output = context.getContentResolver().openOutputStream(logUri, "wt");
+        if (output == null)
+            throw new IOException("Failed to open Wine log.");
+        return output;
     }
 
     @NonNull
@@ -357,6 +428,7 @@ public class Launcher {
         }
         if (shellExecutor != null)
             shellExecutor.stop(true);
+        closeWineLog();
         if (executor != null)
             executor.shutdown();
 
