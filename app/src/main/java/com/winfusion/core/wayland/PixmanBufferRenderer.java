@@ -46,19 +46,28 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
 //    long lastTime;
 
     @Override
-    public void onDrawFrame(GL10 gl) {
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+    public synchronized void onDrawFrame(GL10 gl) {
+        Runnable renderDone = pixmanRenderDone;
+        pixmanRenderDone = null;
 
-        if (pixmanWidth <= 0 || pixmanHeight <= 0)
-            return;
+        try {
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
 
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId);
-        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, pixmanWidth, pixmanHeight,
-                0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixmanBuffer);
+            if (pixmanWidth <= 0 || pixmanHeight <= 0)
+                return;
 
-        drawLetterboxedQuad();
-        if (pixmanRenderDone != null)
-            pixmanRenderDone.run();
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId);
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, pixmanWidth, pixmanHeight,
+                    0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixmanBuffer);
+
+            drawLetterboxedQuad();
+        } finally {
+            pixmanBuffer = null;
+            pixmanWidth = 0;
+            pixmanHeight = 0;
+            if (renderDone != null)
+                renderDone.run();
+        }
 
 //        long currentTime = System.currentTimeMillis();
 //        Log.e("test", "time: " + (currentTime - lastTime) / 1000f + "s");
@@ -80,13 +89,20 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
         GLES20.glClearColor(0f, 0f, 0f, 1f);
     }
 
-    public void updatePixmanBuffer(@NonNull ByteBuffer buffer, int width, int height,
-                                   @NonNull Runnable pixmanRenderDone) {
+    public synchronized void updatePixmanBuffer(@NonNull ByteBuffer buffer, int width, int height,
+                                                @NonNull Runnable pixmanRenderDone) {
 
         pixmanBuffer = buffer;
         pixmanWidth = width;
         pixmanHeight = height;
         this.pixmanRenderDone = pixmanRenderDone;
+    }
+
+    public synchronized void cancelPixmanBufferUpdate() {
+        pixmanBuffer = null;
+        pixmanWidth = 0;
+        pixmanHeight = 0;
+        pixmanRenderDone = null;
     }
 
     private int createTexture() {

@@ -87,7 +87,6 @@ typedef struct {
     JavaVM *java_vm;
     JNIEnv *weston_thread;
     jobject weston_object;
-    pixman_image_t *pixman_image;
     jobject pixman_buffer_object;
     jmethodID pixman_updated_method_id;
     sem_t pixman_updated_sem;

@@ -4,6 +4,7 @@
 #include <android/native_window_jni.h>
 #include <libweston/windowed-output-api.h>
 #include <sys/eventfd.h>
+#include <errno.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -244,7 +245,7 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
     weston_handle->output = output;
     weston_handle->log_context = log_context;
     weston_handle->backend_api.backend = backend;
-    sem_init(&weston_handle->pixman_updated_sem, 0, 1);
+    sem_init(&weston_handle->pixman_updated_sem, 0, 0);
 
     return;
 
@@ -347,6 +348,7 @@ Java_com_winfusion_core_wayland_Weston_stopDisplay(JNIEnv *env, jobject thiz, jl
     assert(weston_handle->compositor);
     assert(weston_handle->display_running);
 
+    sem_post(&weston_handle->pixman_updated_sem);
     wl_display_terminate(weston_handle->compositor->wl_display);
 
     weston_handle->display_running = false;
@@ -435,31 +437,57 @@ static void notify_output_set_size(const void *handle, int width, int height) {
 
 static void notify_output_repaint_pixman(const void *handle, pixman_image_t *src_img) {
     weston_handle_t *weston_handle = (weston_handle_t *) handle;
+    jobject buf;
+    jobject global_buf;
+    uint32_t *data;
+    JNIEnv *env;
+    int height;
+    size_t size;
 
     assert(weston_handle);
     assert(src_img);
 
-    JNIEnv *env = weston_handle->weston_thread;
-    if (src_img != weston_handle->pixman_image) {
-        if (!weston_handle->pixman_buffer_object)
-            (*env)->DeleteGlobalRef(env, weston_handle->pixman_buffer_object);
-
-        uint32_t *data = pixman_image_get_data(src_img);
-        int height = pixman_image_get_height(src_img);
-        size_t size = pixman_image_get_stride(src_img) * height;
-        jobject buf = (*env)->NewDirectByteBuffer(env, data, (jlong) size);
-
-        weston_handle->pixman_buffer_object = (*env)->NewGlobalRef(env, buf);
-        weston_handle->pixman_image = src_img;
+    env = weston_handle->weston_thread;
+    if (weston_handle->pixman_buffer_object) {
+        (*env)->DeleteGlobalRef(env, weston_handle->pixman_buffer_object);
+        weston_handle->pixman_buffer_object = NULL;
     }
+
+    data = pixman_image_get_data(src_img);
+    height = pixman_image_get_height(src_img);
+    size = pixman_image_get_stride(src_img) * height;
+    buf = (*env)->NewDirectByteBuffer(env, data, (jlong) size);
+    if (!buf)
+        goto clear_exception;
+
+    global_buf = (*env)->NewGlobalRef(env, buf);
+    (*env)->DeleteLocalRef(env, buf);
+    if (!global_buf)
+        goto clear_exception;
+
+    weston_handle->pixman_buffer_object = global_buf;
 
     (*env)->CallVoidMethod(env, weston_handle->weston_object,
                            weston_handle->pixman_updated_method_id,
                            weston_handle->pixman_buffer_object,
                            weston_handle->weston_config.screen_width,
                            weston_handle->weston_config.screen_height);
+    if ((*env)->ExceptionCheck(env))
+        goto clear_exception;
 
-    sem_wait(&weston_handle->pixman_updated_sem);
+    while (sem_wait(&weston_handle->pixman_updated_sem) == -1) {
+        if (errno == EINTR)
+            continue;
+        LOGE(TAG, "Failed to wait for Pixman rendering: %s", strerror(errno));
+        break;
+    }
+    return;
+
+clear_exception:
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+    }
 }
 
 static void notify_backend_destroy(const void *handle) {

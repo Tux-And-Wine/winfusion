@@ -31,6 +31,7 @@ public class Weston {
     private WestonCallback westonCallback;
     private WestonSurfaceView westonSurfaceView;
     private volatile boolean surfaceConfigured;
+    private boolean pixmanUpdatesEnabled = true;
 
     private final Runnable pixmanRenderDone = new Runnable() {
         @Override
@@ -90,6 +91,7 @@ public class Weston {
             return;
 
         if (isDisplayRunning(jniHandle)) {
+            stopPixmanUpdates();
             stopDisplay(jniHandle);
             internalWaitDisplayStop();
         }
@@ -146,6 +148,12 @@ public class Weston {
         }
     };
 
+    private synchronized void stopPixmanUpdates() {
+        pixmanUpdatesEnabled = false;
+        if (westonSurfaceView != null)
+            westonSurfaceView.cancelPixmanBufferUpdate();
+    }
+
     private void internalWaitDisplayStop() {
         if (displayFuture != null) {
             try {
@@ -159,9 +167,12 @@ public class Weston {
     }
 
     @SuppressWarnings("unused")
-    private void JNINotifyPixmanBufferUpdate(@NonNull ByteBuffer buffer, int width, int height) {
-        if (westonSurfaceView != null)
+    private synchronized void JNINotifyPixmanBufferUpdate(@NonNull ByteBuffer buffer, int width,
+                                                           int height) {
+        if (pixmanUpdatesEnabled && westonSurfaceView != null)
             westonSurfaceView.notifyPixmanBufferUpdate(buffer, width, height, pixmanRenderDone);
+        else
+            pixmanRenderDone.run();
     }
 
     private native long create();
