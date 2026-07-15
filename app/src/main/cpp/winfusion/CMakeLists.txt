@@ -106,10 +106,41 @@ add_library(
         winfusion_shm_client
 )
 
+add_library(
+        winfusion_shm_ring STATIC
+        ${WINFUSION_SRC_DIR}/shm/shm-ring.c
+)
+
+target_include_directories(
+        winfusion_shm_ring PUBLIC
+        ${WINFUSION_INCLUDE_DIR}
+)
+
+target_compile_features(
+        winfusion_shm_ring PUBLIC
+        c_std_99
+)
+
+set_target_properties(
+        winfusion_shm_ring PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+)
+
+target_link_libraries(
+        winfusion_shm_ring PUBLIC
+        Winfusion::SHMClient
+)
+
+add_library(
+        Winfusion::SHMRing ALIAS
+        winfusion_shm_ring
+)
+
 # winfusion
 add_library(
         winfusion SHARED
         ${WINFUSION_SRC_DIR}/shm/shm-server.c
+        ${WINFUSION_SRC_DIR}/shm/shm-ring.c
         ${WINFUSION_SRC_DIR}/shm/drivers/midi_driver.c
         ${WINFUSION_SRC_DIR}/wayland/weston.c
         ${WINFUSION_SRC_DIR}/wayland/weston-config.c

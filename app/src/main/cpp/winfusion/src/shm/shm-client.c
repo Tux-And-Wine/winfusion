@@ -22,7 +22,15 @@ struct SHMClient {
     int sharedMemoryFd;
     void *sharedMemory;
     size_t sharedMemorySize;
+    uint32_t lifecycleState;
 };
+
+#define SHM_CLIENT_STATE_DISCONNECTED UINT32_C(0x00000000)
+#define SHM_CLIENT_STATE_CONNECTING UINT32_C(0x40000000)
+#define SHM_CLIENT_STATE_CONNECTED UINT32_C(0x80000000)
+#define SHM_CLIENT_STATE_CLOSING UINT32_C(0xc0000000)
+#define SHM_CLIENT_STATE_MASK UINT32_C(0xc0000000)
+#define SHM_CLIENT_REFERENCE_MASK UINT32_C(0x3fffffff)
 
 CLIENT_REQUEST_SIZE_TYPE get_request_size(const void *request) {
     const uint8_t *bytes = request;
@@ -253,11 +261,17 @@ SHMClient *shm_client_create(void) {
     return client;
 }
 
-void shm_client_destroy(SHMClient *client) {
+bool shm_client_try_destroy(SHMClient *client) {
     if (!client)
-        return;
-    shm_client_disconnect(client);
+        return true;
+    if (!shm_client_try_disconnect(client))
+        return false;
     free(client);
+    return true;
+}
+
+void shm_client_destroy(SHMClient *client) {
+    shm_client_try_destroy(client);
 }
 
 bool shm_client_connect(SHMClient *client, const char *socket_path,
@@ -268,6 +282,7 @@ bool shm_client_connect(SHMClient *client, const char *socket_path,
     int socket_fd;
     int memory_fd;
     int saved_errno;
+    uint32_t expected_state;
 
     if (!client || !socket_path || !shared_memory_size ||
         client_type < CLIENT_REQUEST_TYPE_MIN ||
@@ -275,15 +290,22 @@ bool shm_client_connect(SHMClient *client, const char *socket_path,
         errno = EINVAL;
         return false;
     }
-    if (shm_client_is_connected(client) || client->sharedMemoryFd >= 0 ||
-        client->sharedMemory || client->sharedMemorySize) {
+    expected_state = SHM_CLIENT_STATE_DISCONNECTED;
+    if (!__atomic_compare_exchange_n(&client->lifecycleState,
+                                     &expected_state,
+                                     SHM_CLIENT_STATE_CONNECTING,
+                                     false, __ATOMIC_ACQ_REL,
+                                     __ATOMIC_ACQUIRE)) {
         errno = EALREADY;
         return false;
     }
 
     socket_fd = create_client_socket();
-    if (socket_fd < 0)
+    if (socket_fd < 0) {
+        __atomic_store_n(&client->lifecycleState,
+                         SHM_CLIENT_STATE_DISCONNECTED, __ATOMIC_RELEASE);
         return false;
+    }
     if (!connect_socket(socket_fd, socket_path) ||
         !send_request(socket_fd, client_type))
         goto error_socket;
@@ -310,6 +332,8 @@ bool shm_client_connect(SHMClient *client, const char *socket_path,
     client->sharedMemoryFd = memory_fd;
     client->sharedMemory = shared_memory;
     client->sharedMemorySize = shared_memory_size;
+    __atomic_store_n(&client->lifecycleState,
+                     SHM_CLIENT_STATE_CONNECTED, __ATOMIC_RELEASE);
     return true;
 
 error_memory:
@@ -319,6 +343,8 @@ error_memory:
 error_socket:
     saved_errno = errno;
     close(socket_fd);
+    __atomic_store_n(&client->lifecycleState,
+                     SHM_CLIENT_STATE_DISCONNECTED, __ATOMIC_RELEASE);
     errno = saved_errno;
     return false;
 }
@@ -337,14 +363,28 @@ bool shm_client_connect_from_env(SHMClient *client,
 }
 
 bool shm_client_is_connected(const SHMClient *client) {
-    return client && client->socketFd >= 0;
+    return client &&
+           (__atomic_load_n(&client->lifecycleState, __ATOMIC_ACQUIRE) &
+            SHM_CLIENT_STATE_MASK) == SHM_CLIENT_STATE_CONNECTED;
 }
 
-void shm_client_disconnect(SHMClient *client) {
+bool shm_client_try_disconnect(SHMClient *client) {
+    uint32_t expected_state;
     int saved_errno;
 
     if (!client)
-        return;
+        return true;
+    expected_state = SHM_CLIENT_STATE_CONNECTED;
+    if (!__atomic_compare_exchange_n(&client->lifecycleState,
+                                     &expected_state,
+                                     SHM_CLIENT_STATE_CLOSING,
+                                     false, __ATOMIC_ACQ_REL,
+                                     __ATOMIC_ACQUIRE)) {
+        if (expected_state == SHM_CLIENT_STATE_DISCONNECTED)
+            return true;
+        errno = EBUSY;
+        return false;
+    }
     saved_errno = errno;
     if (client->sharedMemory && client->sharedMemorySize)
         munmap(client->sharedMemory, client->sharedMemorySize);
@@ -356,13 +396,98 @@ void shm_client_disconnect(SHMClient *client) {
     client->sharedMemoryFd = -1;
     client->sharedMemory = NULL;
     client->sharedMemorySize = 0;
+    __atomic_store_n(&client->lifecycleState,
+                     SHM_CLIENT_STATE_DISCONNECTED, __ATOMIC_RELEASE);
     errno = saved_errno;
+    return true;
+}
+
+void shm_client_disconnect(SHMClient *client) {
+    shm_client_try_disconnect(client);
+}
+
+int shm_client_duplicate_socket_fd(SHMClient *client) {
+    void *mapping;
+    size_t mapping_size;
+    int duplicate_fd;
+    int saved_errno;
+
+    if (!shm_client_acquire_mapping(client, &mapping, &mapping_size))
+        return -1;
+    (void) mapping;
+    (void) mapping_size;
+#ifdef F_DUPFD_CLOEXEC
+    duplicate_fd = fcntl(client->socketFd, F_DUPFD_CLOEXEC, 0);
+    if (duplicate_fd < 0 && errno == EINVAL)
+#endif
+    {
+        int flags;
+
+        duplicate_fd = dup(client->socketFd);
+        if (duplicate_fd >= 0) {
+            flags = fcntl(duplicate_fd, F_GETFD);
+            if (flags == -1 ||
+                fcntl(duplicate_fd, F_SETFD,
+                      flags | FD_CLOEXEC) == -1) {
+                saved_errno = errno;
+                close(duplicate_fd);
+                duplicate_fd = -1;
+                errno = saved_errno;
+            }
+        }
+    }
+    saved_errno = errno;
+    shm_client_release_mapping(client);
+    errno = saved_errno;
+    return duplicate_fd;
 }
 
 void *shm_client_get_shared_memory(const SHMClient *client) {
-    return client ? client->sharedMemory : NULL;
+    return shm_client_is_connected(client) ? client->sharedMemory : NULL;
 }
 
 size_t shm_client_get_shared_memory_size(const SHMClient *client) {
-    return client ? client->sharedMemorySize : 0;
+    return shm_client_is_connected(client) ? client->sharedMemorySize : 0;
+}
+
+bool shm_client_acquire_mapping(SHMClient *client, void **mapping_out,
+                                size_t *size_out) {
+    uint32_t state;
+
+    if (!client || !mapping_out || !size_out) {
+        errno = EINVAL;
+        return false;
+    }
+    state = __atomic_load_n(&client->lifecycleState, __ATOMIC_ACQUIRE);
+    while ((state & SHM_CLIENT_STATE_MASK) == SHM_CLIENT_STATE_CONNECTED) {
+        if ((state & SHM_CLIENT_REFERENCE_MASK) ==
+            SHM_CLIENT_REFERENCE_MASK) {
+            errno = EOVERFLOW;
+            return false;
+        }
+        if (__atomic_compare_exchange_n(&client->lifecycleState,
+                                        &state, state + 1, false,
+                                        __ATOMIC_ACQ_REL,
+                                        __ATOMIC_ACQUIRE)) {
+            *mapping_out = client->sharedMemory;
+            *size_out = client->sharedMemorySize;
+            return true;
+        }
+    }
+    errno = ENOTCONN;
+    return false;
+}
+
+void shm_client_release_mapping(SHMClient *client) {
+    uint32_t state;
+
+    if (!client)
+        return;
+    state = __atomic_load_n(&client->lifecycleState, __ATOMIC_ACQUIRE);
+    while ((state & SHM_CLIENT_STATE_MASK) == SHM_CLIENT_STATE_CONNECTED &&
+           (state & SHM_CLIENT_REFERENCE_MASK) &&
+           !__atomic_compare_exchange_n(&client->lifecycleState,
+                                        &state, state - 1, false,
+                                        __ATOMIC_ACQ_REL,
+                                        __ATOMIC_ACQUIRE)) {}
 }

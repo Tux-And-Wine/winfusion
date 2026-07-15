@@ -43,6 +43,7 @@ void set_request_type(void *request, CLIENT_REQUEST_TYPE_TYPE type);
 
 SHMClient *shm_client_create(void);
 void shm_client_destroy(SHMClient *client);
+bool shm_client_try_destroy(SHMClient *client);
 bool shm_client_connect(SHMClient *client, const char *socketPath,
                         CLIENT_REQUEST_TYPE_TYPE clientType,
                         size_t sharedMemorySize);
@@ -51,8 +52,13 @@ bool shm_client_connect_from_env(SHMClient *client,
                                  size_t sharedMemorySize);
 bool shm_client_is_connected(const SHMClient *client);
 void shm_client_disconnect(SHMClient *client);
+bool shm_client_try_disconnect(SHMClient *client);
+int shm_client_duplicate_socket_fd(SHMClient *client);
 void *shm_client_get_shared_memory(const SHMClient *client);
 size_t shm_client_get_shared_memory_size(const SHMClient *client);
+bool shm_client_acquire_mapping(SHMClient *client, void **mappingOut,
+                                size_t *sizeOut);
+void shm_client_release_mapping(SHMClient *client);
 
 #ifdef __cplusplus
 }
