@@ -23,6 +23,7 @@
     throwJavaException(env, WaylandRuntimeExceptionClassName, __VA_ARGS__)
 
 static inline weston_handle_t * get_handle(JNIEnv *, jlong);
+static void release_native_window(weston_handle_t *);
 
 static int signal_sigterm_handler(int, void *);
 static int signal_sigusr2_handler(int, void *);
@@ -291,6 +292,7 @@ Java_com_winfusion_core_wayland_Weston_destroy(JNIEnv *env, jobject thiz, jlong 
     wl_display_destroy_clients(display);
 
     weston_compositor_destroy(compositor);
+    release_native_window(weston_handle);
 
     for (int i = 0; i < 3; i++) {
         if (weston_handle->signals[i])
@@ -365,6 +367,16 @@ static inline weston_handle_t * get_handle(JNIEnv *env, jlong handle) {
     }
 
     return (weston_handle_t *) handle;
+}
+
+static void release_native_window(weston_handle_t *weston_handle) {
+    ANativeWindow *window = weston_handle->backend_api.window;
+
+    if (!window)
+        return;
+
+    weston_handle->backend_api.window = NULL;
+    ANativeWindow_release(window);
 }
 
 static int signal_sigterm_handler(int signal, void *data) {
@@ -463,8 +475,15 @@ Java_com_winfusion_core_wayland_Weston_enableOutput(JNIEnv *env, jobject thiz, j
 
     assert(weston_handle);
 
+    if (!weston_handle->output) {
+        ThrowWaylandException("Weston not initialized yet.");
+        return;
+    }
+
     if (!surface) {
-        weston_handle->backend_api.window = NULL;
+        if (weston_handle->output->enabled)
+            weston_output_disable(weston_handle->output);
+        release_native_window(weston_handle);
         return;
     }
 
@@ -473,19 +492,20 @@ Java_com_winfusion_core_wayland_Weston_enableOutput(JNIEnv *env, jobject thiz, j
         return;
     }
 
-    weston_handle->backend_api.window = window;
-
-    if (!weston_handle->output) {
-        ThrowWaylandException("Weston not initialized yet.");
+    if (weston_handle->output->enabled && weston_handle->backend_api.window == window) {
+        ANativeWindow_release(window);
         return;
     }
 
     if (weston_handle->output->enabled)
-        return;
+        weston_output_disable(weston_handle->output);
+
+    release_native_window(weston_handle);
+    weston_handle->backend_api.window = window;
 
     if (weston_output_enable(weston_handle->output)) {
+        release_native_window(weston_handle);
         ThrowWaylandException("Failed to enable output.");
-        return;
     }
 }
 
@@ -496,7 +516,10 @@ Java_com_winfusion_core_wayland_Weston_disableOutput(JNIEnv *env, jobject thiz, 
     assert(weston_handle);
     assert(weston_handle->output);
 
-    weston_output_disable(weston_handle->output);
+    if (weston_handle->output->enabled)
+        weston_output_disable(weston_handle->output);
+
+    release_native_window(weston_handle);
 }
 
 JNIEXPORT void JNICALL
