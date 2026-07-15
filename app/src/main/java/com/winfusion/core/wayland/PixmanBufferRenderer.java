@@ -1,5 +1,6 @@
 package com.winfusion.core.wayland;
 
+import android.hardware.HardwareBuffer;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 
@@ -8,13 +9,18 @@ import androidx.annotation.NonNull;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
+import java.util.ArrayList;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
 
-    private ByteBuffer pixmanBuffer;
+    static {
+        System.loadLibrary("winfusion");
+    }
+
+    private HardwareBuffer hardwareBuffer;
     private int pixmanWidth;
     private int pixmanHeight;
     private int textureId = -1;
@@ -22,6 +28,8 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
     private FloatBuffer vertexBuffer;
     private FloatBuffer texCoordBuffer;
     private Runnable pixmanRenderDone;
+    private final ArrayList<Long> staleImages = new ArrayList<>();
+    private boolean released;
 
     private int surfaceWidth;
     private int surfaceHeight;
@@ -40,40 +48,51 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
                     "uniform sampler2D uTexture;" +
                     "varying vec2 vTexCoord;" +
                     "void main() {" +
-                    "  gl_FragColor = texture2D(uTexture, vTexCoord);" +
+                    "  vec4 color = texture2D(uTexture, vTexCoord);" +
+                    "  gl_FragColor = vec4(color.rgb, 1.0);" +
                     "}";
 
 //    long lastTime;
 
     @Override
     public void onDrawFrame(GL10 gl) {
-        Runnable renderDone = null;
+        HardwareBuffer buffer;
+        Runnable renderDone;
+        int width;
+        int height;
+        long image = 0;
+
+        synchronized (this) {
+            buffer = hardwareBuffer;
+            width = pixmanWidth;
+            height = pixmanHeight;
+            renderDone = pixmanRenderDone;
+            hardwareBuffer = null;
+            pixmanWidth = 0;
+            pixmanHeight = 0;
+            pixmanRenderDone = null;
+        }
 
         try {
-            synchronized (this) {
-                renderDone = pixmanRenderDone;
-                pixmanRenderDone = null;
-
-                try {
-                    GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
-
-                    if (pixmanWidth > 0 && pixmanHeight > 0) {
-                        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId);
-                        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA,
-                                pixmanWidth, pixmanHeight, 0, GLES20.GL_RGBA,
-                                GLES20.GL_UNSIGNED_BYTE, pixmanBuffer);
-
-                        drawLetterboxedQuad();
-                    }
-                } finally {
-                    pixmanBuffer = null;
-                    pixmanWidth = 0;
-                    pixmanHeight = 0;
-                }
+            releaseStaleImages();
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+            if (buffer != null && width > 0 && height > 0) {
+                image = nativeBindHardwareBuffer(buffer, textureId);
+                if (image != 0)
+                    drawLetterboxedQuad(width, height);
             }
         } finally {
-            if (renderDone != null)
-                renderDone.run();
+            try {
+                if (image != 0)
+                    GLES20.glFinish();
+            } finally {
+                if (image != 0 && !nativeReleaseHardwareBufferImage(image))
+                    retainStaleImage(image);
+                if (buffer != null)
+                    buffer.close();
+                if (renderDone != null)
+                    renderDone.run();
+            }
         }
     }
 
@@ -90,24 +109,31 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
 
     @Override
     public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+        releaseStaleImages();
         textureId = createTexture();
         initShaders();
         initQuad();
         GLES20.glClearColor(0f, 0f, 0f, 1f);
     }
 
-    public synchronized void updatePixmanBuffer(@NonNull ByteBuffer buffer, int width, int height,
-                                                @NonNull Runnable pixmanRenderDone) {
+    public synchronized boolean updateHardwareBuffer(@NonNull HardwareBuffer buffer, int width,
+                                                      int height,
+                                                      @NonNull Runnable pixmanRenderDone) {
+        if (this.pixmanRenderDone != null)
+            return false;
 
-        pixmanBuffer = buffer;
+        hardwareBuffer = buffer;
         pixmanWidth = width;
         pixmanHeight = height;
         this.pixmanRenderDone = pixmanRenderDone;
+        return true;
     }
 
     public synchronized boolean cancelPixmanBufferUpdate() {
         boolean pending = pixmanRenderDone != null;
-        pixmanBuffer = null;
+        if (hardwareBuffer != null)
+            hardwareBuffer.close();
+        hardwareBuffer = null;
         pixmanWidth = 0;
         pixmanHeight = 0;
         pixmanRenderDone = null;
@@ -192,11 +218,11 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
         GLES20.glDisableVertexAttribArray(aTexCoord);
     }
 
-    private void drawLetterboxedQuad() {
+    private void drawLetterboxedQuad(int contentWidth, int contentHeight) {
         if (surfaceWidth <= 0 || surfaceHeight <= 0)
             return;
 
-        float contentAspect = (float) pixmanWidth / pixmanHeight;
+        float contentAspect = (float) contentWidth / contentHeight;
         float screenAspect = (float) surfaceWidth / surfaceHeight;
 
         float scaledWidth, scaledHeight;
@@ -252,4 +278,45 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
         GLES20.glDisableVertexAttribArray(aPosition);
         GLES20.glDisableVertexAttribArray(aTexCoord);
     }
+
+    private synchronized void retainStaleImage(long image) {
+        if (released)
+            nativeDiscardHardwareBufferImage(image);
+        else
+            staleImages.add(image);
+    }
+
+    private synchronized void releaseStaleImages() {
+        for (int i = staleImages.size() - 1; i >= 0; i--) {
+            if (nativeReleaseHardwareBufferImage(staleImages.get(i)))
+                staleImages.remove(i);
+        }
+    }
+
+    public synchronized void release() {
+        released = true;
+        for (long image : staleImages)
+            nativeDiscardHardwareBufferImage(image);
+        staleImages.clear();
+    }
+
+    public void releaseGlResources() {
+        releaseStaleImages();
+        if (textureId > 0) {
+            int[] textureIds = { textureId };
+            GLES20.glDeleteTextures(1, textureIds, 0);
+            textureId = -1;
+        }
+        if (program != 0) {
+            GLES20.glDeleteProgram(program);
+            program = 0;
+        }
+    }
+
+    private static native long nativeBindHardwareBuffer(@NonNull HardwareBuffer buffer,
+                                                         int textureId);
+
+    private static native boolean nativeReleaseHardwareBufferImage(long image);
+
+    private static native void nativeDiscardHardwareBufferImage(long image);
 }

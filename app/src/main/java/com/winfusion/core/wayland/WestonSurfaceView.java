@@ -1,6 +1,7 @@
 package com.winfusion.core.wayland;
 
 import android.content.Context;
+import android.hardware.HardwareBuffer;
 import android.opengl.GLSurfaceView;
 import android.util.AttributeSet;
 import android.view.SurfaceHolder;
@@ -8,8 +9,6 @@ import android.view.SurfaceHolder;
 import androidx.annotation.NonNull;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintSet;
-
-import java.nio.ByteBuffer;
 
 public class WestonSurfaceView extends GLSurfaceView {
 
@@ -26,11 +25,19 @@ public class WestonSurfaceView extends GLSurfaceView {
         init();
     }
 
-    public void notifyPixmanBufferUpdate(@NonNull ByteBuffer pixmanBuffer, int width, int height,
-                                         @NonNull Runnable pixmanRenderDone) {
+    public void notifyHardwareBufferUpdate(@NonNull HardwareBuffer buffer, int width, int height,
+                                           @NonNull Runnable pixmanRenderDone) {
 
-        pixmanRenderer.updatePixmanBuffer(pixmanBuffer, width, height, pixmanRenderDone);
-        requestRender();
+        if (!pixmanRenderer.updateHardwareBuffer(buffer, width, height, pixmanRenderDone)) {
+            buffer.close();
+            throw new IllegalStateException("A Pixman frame is pending already.");
+        }
+        try {
+            requestRender();
+        } catch (RuntimeException | Error e) {
+            if (pixmanRenderer.cancelPixmanBufferUpdate())
+                throw e;
+        }
     }
 
     public boolean isSurfaceReady() {
@@ -39,6 +46,14 @@ public class WestonSurfaceView extends GLSurfaceView {
 
     public boolean cancelPixmanBufferUpdate() {
         return pixmanRenderer.cancelPixmanBufferUpdate();
+    }
+
+    public void releasePixmanRenderer() {
+        pixmanRenderer.release();
+        try {
+            queueEvent(pixmanRenderer::releaseGlResources);
+        } catch (RuntimeException ignored) {
+        }
     }
 
     public void configureForRenderer(int rendererType, int width, int height,

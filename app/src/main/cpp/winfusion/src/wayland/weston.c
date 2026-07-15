@@ -2,10 +2,18 @@
 #include <common/log.h>
 #include <wayland/weston.h>
 #include <android/native_window_jni.h>
+#include <android/hardware_buffer_jni.h>
 #include <libweston/windowed-output-api.h>
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include <GLES2/gl2.h>
+#include <GLES2/gl2ext.h>
 #include <sys/eventfd.h>
 #include <errno.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #define TAG "WinfusionWeston"
@@ -13,6 +21,15 @@
 #define WESTON_DESKTOP_SHELL_LIB "desktop-shell.so"
 #define WESTON_FULLSCREEN_SHELL_LIB "fullscreen-shell.so"
 #define WESTON_SHELL_ENTRY "wet_shell_init"
+#define PIXMAN_RENDER_TIMEOUT_SECONDS 5
+
+typedef struct {
+    EGLDisplay display;
+    EGLImageKHR image;
+    PFNEGLDESTROYIMAGEKHRPROC destroy_image;
+} hardware_buffer_image_t;
+
+static atomic_int hardware_buffer_render_path;
 
 #define ThrowWaylandException(...) \
     throwJavaException(env, WaylandExceptionClassName, __VA_ARGS__)
@@ -44,8 +61,13 @@ static bool update_xkb_rules(const void *, const char **, const char **, const c
 static void notify_output_create(const void *);
 static void notify_output_destroy(const void *);
 static void notify_output_set_size(const void *, int, int);
-static void notify_output_repaint_pixman(const void *, pixman_image_t *);
+static void notify_output_repaint_pixman(const void *, AHardwareBuffer *);
 static void notify_backend_destroy(const void *);
+static bool has_extension(const char *, const char *);
+static bool clear_gl_errors(void);
+static jlong bind_hardware_buffer(JNIEnv *, jobject, GLuint);
+static bool upload_hardware_buffer(AHardwareBuffer *, GLuint);
+static bool release_hardware_buffer_image(hardware_buffer_image_t *, bool);
 
 JNIEXPORT jlong JNICALL
 Java_com_winfusion_core_wayland_Weston_create(JNIEnv *env, jobject thiz) {
@@ -411,8 +433,6 @@ Java_com_winfusion_core_wayland_Weston_destroy(JNIEnv *env, jobject thiz, jlong 
         weston_log_ctx_destroy(weston_handle->log_context);
     if (weston_handle->weston_object)
         (*env)->DeleteGlobalRef(env, weston_handle->weston_object);
-    if (weston_handle->pixman_buffer_object)
-        (*env)->DeleteGlobalRef(env, weston_handle->pixman_buffer_object);
     if (weston_handle->pixman_updated_sem_initialized)
         sem_destroy(&weston_handle->pixman_updated_sem);
 
@@ -688,56 +708,45 @@ static void notify_output_set_size(const void *handle, int width, int height) {
     LOGD(TAG, "notify_output_set_size was called.");
 }
 
-static void notify_output_repaint_pixman(const void *handle, pixman_image_t *src_img) {
+static void notify_output_repaint_pixman(const void *handle, AHardwareBuffer *buffer) {
     weston_handle_t *weston_handle = (weston_handle_t *) handle;
-    jobject buf;
-    jobject global_buf;
-    uint32_t *data;
+    jobject hardware_buffer;
     JNIEnv *env;
+    struct timespec timeout;
     bool callback_failed;
-    int height;
-    size_t size;
+    int wait_result;
 
     assert(weston_handle);
-    assert(src_img);
+    assert(buffer);
 
     env = weston_handle->weston_thread;
-    if (weston_handle->pixman_buffer_object) {
-        (*env)->DeleteGlobalRef(env, weston_handle->pixman_buffer_object);
-        weston_handle->pixman_buffer_object = NULL;
-    }
-
-    data = pixman_image_get_data(src_img);
-    height = pixman_image_get_height(src_img);
-    size = pixman_image_get_stride(src_img) * height;
-    buf = (*env)->NewDirectByteBuffer(env, data, (jlong) size);
-    if (!buf)
+    hardware_buffer = AHardwareBuffer_toHardwareBuffer(env, buffer);
+    if (!hardware_buffer)
         goto clear_exception;
-
-    global_buf = (*env)->NewGlobalRef(env, buf);
-    (*env)->DeleteLocalRef(env, buf);
-    if (!global_buf)
-        goto clear_exception;
-
-    weston_handle->pixman_buffer_object = global_buf;
 
     (*env)->CallVoidMethod(env, weston_handle->weston_object,
                            weston_handle->pixman_updated_method_id,
-                           weston_handle->pixman_buffer_object,
+                           hardware_buffer,
                            weston_handle->weston_config.screen_width,
                            weston_handle->weston_config.screen_height);
     callback_failed = (*env)->ExceptionCheck(env);
+    (*env)->DeleteLocalRef(env, hardware_buffer);
 
-    while (sem_wait(&weston_handle->pixman_updated_sem) == -1) {
-        if (errno == EINTR)
-            continue;
-        LOGE(TAG, "Failed to wait for Pixman rendering: %s", strerror(errno));
-        break;
+    wait_result = clock_gettime(CLOCK_REALTIME, &timeout);
+    if (!wait_result) {
+        timeout.tv_sec += PIXMAN_RENDER_TIMEOUT_SECONDS;
+        do {
+            wait_result = sem_timedwait(&weston_handle->pixman_updated_sem, &timeout);
+        } while (wait_result == -1 && errno == EINTR);
     }
 
     if (callback_failed) {
         (*env)->ExceptionDescribe(env);
         (*env)->ExceptionClear(env);
+    }
+    if (wait_result == -1) {
+        LOGE(TAG, "Failed to wait for Pixman rendering: %s", strerror(errno));
+        wl_display_terminate(weston_handle->compositor->wl_display);
     }
     return;
 
@@ -748,8 +757,219 @@ clear_exception:
     }
 }
 
+static bool has_extension(const char *extensions, const char *extension) {
+    const char *match;
+    size_t length;
+
+    if (!extensions || !extension || strchr(extension, ' '))
+        return false;
+
+    length = strlen(extension);
+    match = extensions;
+    while ((match = strstr(match, extension))) {
+        if ((match == extensions || match[-1] == ' ') &&
+            (match[length] == '\0' || match[length] == ' '))
+            return true;
+        match += length;
+    }
+    return false;
+}
+
+static bool clear_gl_errors(void) {
+    GLenum error;
+
+    for (int i = 0; i < 16; i++) {
+        error = glGetError();
+        if (error == GL_NO_ERROR)
+            return true;
+        if (error == GL_CONTEXT_LOST_KHR)
+            return false;
+    }
+    return false;
+}
+
+static bool upload_hardware_buffer(AHardwareBuffer *buffer, GLuint texture) {
+    AHardwareBuffer_Desc desc;
+    uint8_t *data;
+    uint8_t *packed = NULL;
+    size_t row_size;
+    size_t packed_size;
+    int ret;
+
+    AHardwareBuffer_describe(buffer, &desc);
+    ret = AHardwareBuffer_lock(buffer, AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN,
+                               -1, NULL, (void **) &data);
+    if (ret || !data) {
+        LOGE(TAG, "Failed to lock AHardwareBuffer for upload: %d", ret);
+        return false;
+    }
+
+    row_size = (size_t) desc.width * 4;
+    if (desc.stride != desc.width) {
+        if (desc.height && row_size > SIZE_MAX / desc.height)
+            goto unlock;
+        packed_size = row_size * desc.height;
+        packed = malloc(packed_size);
+        if (!packed)
+            goto unlock;
+        for (uint32_t y = 0; y < desc.height; y++)
+            memcpy(packed + y * row_size,
+                   data + (size_t) y * desc.stride * 4, row_size);
+        data = packed;
+    }
+
+    if (!clear_gl_errors())
+        goto unlock;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei) desc.width,
+                 (GLsizei) desc.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+    ret = glGetError() == GL_NO_ERROR;
+
+unlock:
+    free(packed);
+    if (AHardwareBuffer_unlock(buffer, NULL))
+        ret = false;
+    return ret;
+}
+
+static jlong bind_hardware_buffer(JNIEnv *env, jobject hardware_buffer,
+                                  GLuint texture) {
+    hardware_buffer_image_t *state;
+    AHardwareBuffer *buffer;
+    EGLDisplay display;
+    EGLClientBuffer client_buffer;
+    EGLImageKHR image;
+    const char *egl_extensions;
+    const char *gl_extensions;
+    const EGLint attributes[] = { EGL_NONE };
+    PFNEGLGETNATIVECLIENTBUFFERANDROIDPROC get_native_client_buffer;
+    PFNEGLCREATEIMAGEKHRPROC create_image;
+    PFNEGLDESTROYIMAGEKHRPROC destroy_image;
+    PFNGLEGLIMAGETARGETTEXTURE2DOESPROC image_target_texture;
+
+    state = calloc(1, sizeof(*state));
+    if (!state)
+        return 0;
+    state->display = EGL_NO_DISPLAY;
+    state->image = EGL_NO_IMAGE_KHR;
+
+    buffer = AHardwareBuffer_fromHardwareBuffer(env, hardware_buffer);
+    if (!buffer)
+        goto error;
+
+    display = eglGetCurrentDisplay();
+    egl_extensions = display == EGL_NO_DISPLAY ? NULL :
+                     eglQueryString(display, EGL_EXTENSIONS);
+    gl_extensions = (const char *) glGetString(GL_EXTENSIONS);
+    if (display != EGL_NO_DISPLAY &&
+        has_extension(egl_extensions, "EGL_ANDROID_get_native_client_buffer") &&
+        has_extension(egl_extensions, "EGL_ANDROID_image_native_buffer") &&
+        (has_extension(egl_extensions, "EGL_KHR_image_base") ||
+         has_extension(egl_extensions, "EGL_KHR_image")) &&
+        has_extension(gl_extensions, "GL_OES_EGL_image")) {
+        get_native_client_buffer = (PFNEGLGETNATIVECLIENTBUFFERANDROIDPROC)
+                eglGetProcAddress("eglGetNativeClientBufferANDROID");
+        create_image = (PFNEGLCREATEIMAGEKHRPROC)
+                eglGetProcAddress("eglCreateImageKHR");
+        destroy_image = (PFNEGLDESTROYIMAGEKHRPROC)
+                eglGetProcAddress("eglDestroyImageKHR");
+        image_target_texture = (PFNGLEGLIMAGETARGETTEXTURE2DOESPROC)
+                eglGetProcAddress("glEGLImageTargetTexture2DOES");
+
+        if (get_native_client_buffer && create_image && destroy_image &&
+            image_target_texture) {
+            client_buffer = get_native_client_buffer(buffer);
+            if (client_buffer) {
+                image = create_image(display, EGL_NO_CONTEXT,
+                                     EGL_NATIVE_BUFFER_ANDROID,
+                                     client_buffer, attributes);
+                if (image != EGL_NO_IMAGE_KHR) {
+                    if (clear_gl_errors()) {
+                        glBindTexture(GL_TEXTURE_2D, texture);
+                        image_target_texture(GL_TEXTURE_2D, image);
+                        if (glGetError() == GL_NO_ERROR) {
+                            state->display = display;
+                            state->image = image;
+                            state->destroy_image = destroy_image;
+                            if (atomic_exchange(&hardware_buffer_render_path, 1) != 1)
+                                LOGD(TAG, "Using AHardwareBuffer EGLImage rendering.");
+                            return (jlong) (intptr_t) state;
+                        }
+                    }
+                    if (!destroy_image(display, image)) {
+                        state->display = display;
+                        state->image = image;
+                        state->destroy_image = destroy_image;
+                    }
+                }
+            }
+        }
+    }
+
+    if (upload_hardware_buffer(buffer, texture)) {
+        if (atomic_exchange(&hardware_buffer_render_path, 2) != 2)
+            LOGD(TAG, "Using AHardwareBuffer CPU upload fallback.");
+        return (jlong) (intptr_t) state;
+    }
+
+    LOGE(TAG, "Failed to bind AHardwareBuffer to texture.");
+
+error:
+    release_hardware_buffer_image(state, true);
+    return 0;
+}
+
+static bool release_hardware_buffer_image(hardware_buffer_image_t *state,
+                                          bool discard) {
+    EGLint error;
+
+    if (state->image != EGL_NO_IMAGE_KHR &&
+        !state->destroy_image(state->display, state->image)) {
+        error = eglGetError();
+        if (!discard && error != EGL_BAD_DISPLAY &&
+            error != EGL_NOT_INITIALIZED) {
+            LOGE(TAG, "Failed to destroy AHardwareBuffer EGLImage: 0x%x", error);
+            return false;
+        }
+    }
+    free(state);
+    return true;
+}
+
 static void notify_backend_destroy(const void *handle) {
     LOGD(TAG, "notify_backend_destroy was called.");
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_winfusion_core_wayland_PixmanBufferRenderer_nativeBindHardwareBuffer(
+        JNIEnv *env, jclass clazz, jobject hardware_buffer, jint texture) {
+    if (!hardware_buffer || texture <= 0)
+        return 0;
+    return bind_hardware_buffer(env, hardware_buffer, (GLuint) texture);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_winfusion_core_wayland_PixmanBufferRenderer_nativeReleaseHardwareBufferImage(
+        JNIEnv *env, jclass clazz, jlong image_handle) {
+    hardware_buffer_image_t *state;
+
+    if (!image_handle)
+        return true;
+
+    state = (hardware_buffer_image_t *) (intptr_t) image_handle;
+    return release_hardware_buffer_image(state, false);
+}
+
+JNIEXPORT void JNICALL
+Java_com_winfusion_core_wayland_PixmanBufferRenderer_nativeDiscardHardwareBufferImage(
+        JNIEnv *env, jclass clazz, jlong image_handle) {
+    hardware_buffer_image_t *state;
+
+    if (!image_handle)
+        return;
+
+    state = (hardware_buffer_image_t *) (intptr_t) image_handle;
+    release_hardware_buffer_image(state, true);
 }
 
 JNIEXPORT void JNICALL

@@ -1,5 +1,6 @@
 package com.winfusion.core.wayland;
 
+import android.hardware.HardwareBuffer;
 import android.util.Log;
 import android.view.Surface;
 import android.view.SurfaceHolder;
@@ -9,8 +10,6 @@ import androidx.annotation.Nullable;
 
 import com.winfusion.core.wayland.exception.WaylandException;
 import com.winfusion.core.wayland.exception.WaylandRuntimeException;
-
-import java.nio.ByteBuffer;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -148,8 +147,10 @@ public class Weston {
                 future = displayFuture;
                 if (handle == NullPtr || future == null)
                     return;
-                if (future.isDone())
+                if (future.isDone()) {
+                    stopPixmanUpdates();
                     break;
+                }
 
                 Thread thread = displayThread;
                 if (thread == null) {
@@ -203,6 +204,8 @@ public class Weston {
             if (jniHandle == NullPtr)
                 return;
 
+            if (westonSurfaceView != null)
+                westonSurfaceView.releasePixmanRenderer();
             destroy(jniHandle);
             jniHandle = NullPtr;
             westonConfig.setJniHandle(NullPtr);
@@ -316,7 +319,8 @@ public class Weston {
     }
 
     @SuppressWarnings("unused")
-    private void JNINotifyPixmanBufferUpdate(@NonNull ByteBuffer buffer, int width, int height) {
+    private void JNINotifyHardwareBufferUpdate(@NonNull HardwareBuffer buffer, int width,
+                                                int height) {
         boolean finish = false;
         RuntimeException runtimeException = null;
         Error error = null;
@@ -324,15 +328,17 @@ public class Weston {
         synchronized (pixmanLock) {
             if (pixmanUpdatesEnabled && pixmanSurfaceAvailable && westonSurfaceView != null) {
                 try {
-                    westonSurfaceView.notifyPixmanBufferUpdate(buffer, width, height, pixmanRenderDone);
+                    westonSurfaceView.notifyHardwareBufferUpdate(buffer, width, height,
+                            pixmanRenderDone);
                 } catch (RuntimeException e) {
-                    finish = westonSurfaceView.cancelPixmanBufferUpdate();
+                    finish = true;
                     runtimeException = e;
                 } catch (Error e) {
-                    finish = westonSurfaceView.cancelPixmanBufferUpdate();
+                    finish = true;
                     error = e;
                 }
             } else {
+                buffer.close();
                 finish = true;
             }
         }

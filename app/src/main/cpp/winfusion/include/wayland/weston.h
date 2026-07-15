@@ -15,8 +15,8 @@
 #define XKB_STR_MAX 32
 #define WaylandExceptionClassName "com/winfusion/core/wayland/exception/WaylandException"
 #define WaylandRuntimeExceptionClassName "com/winfusion/core/wayland/exception/WaylandRuntimeException"
-#define WestonNotifyPixmanBufferUpdateMethodName "JNINotifyPixmanBufferUpdate"
-#define WestonNotifyPixmanBufferUpdateMethodSign "(Ljava/nio/ByteBuffer;II)V"
+#define WestonNotifyPixmanBufferUpdateMethodName "JNINotifyHardwareBufferUpdate"
+#define WestonNotifyPixmanBufferUpdateMethodSign "(Landroid/hardware/HardwareBuffer;II)V"
 #define WestonNotifyOutputStateMethodName "JNINotifyOutputState"
 #define WestonNotifyOutputStateMethodSign "(JZ)V"
 #define INPUT_EVENT_QUEUE_SIZE 128
@@ -98,7 +98,6 @@ typedef struct {
     JavaVM *java_vm;
     JNIEnv *weston_thread;
     jobject weston_object;
-    jobject pixman_buffer_object;
     jmethodID pixman_updated_method_id;
     jmethodID output_state_method_id;
     sem_t pixman_updated_sem;

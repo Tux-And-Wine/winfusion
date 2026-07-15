@@ -103,6 +103,8 @@ target_link_libraries(
         Winfusion::RingBuffer
         ashmem
         android
+        EGL
+        GLESv2
         fluidsynth
         weston
         pixman
