@@ -81,11 +81,35 @@ add_library(
         winfusion_ringbuffer
 )
 
+add_library(
+        winfusion_shm_client STATIC
+        ${WINFUSION_SRC_DIR}/shm/shm-client.c
+)
+
+target_include_directories(
+        winfusion_shm_client PUBLIC
+        ${WINFUSION_INCLUDE_DIR}
+)
+
+target_compile_features(
+        winfusion_shm_client PUBLIC
+        c_std_99
+)
+
+set_target_properties(
+        winfusion_shm_client PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+)
+
+add_library(
+        Winfusion::SHMClient ALIAS
+        winfusion_shm_client
+)
+
 # winfusion
 add_library(
         winfusion SHARED
         ${WINFUSION_SRC_DIR}/shm/shm-server.c
-        ${WINFUSION_SRC_DIR}/shm/shm-client.c
         ${WINFUSION_SRC_DIR}/shm/drivers/midi_driver.c
         ${WINFUSION_SRC_DIR}/wayland/weston.c
         ${WINFUSION_SRC_DIR}/wayland/weston-config.c
@@ -101,6 +125,7 @@ target_link_libraries(
         winfusion PRIVATE
         Winfusion::Log
         Winfusion::RingBuffer
+        Winfusion::SHMClient
         ashmem
         android
         EGL

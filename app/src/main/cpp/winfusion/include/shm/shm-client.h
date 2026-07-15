@@ -1,8 +1,15 @@
 #ifndef WINFUSION_SHM_CLIENT_H
 #define WINFUSION_SHM_CLIENT_H
 
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define WINFUSION_SHM_ENV "WINFUSION_SHM"
 #define CLIENT_REQUEST_BUFFER_SIZE 16
 
 #define CLIENT_REQUEST_SIZE_TYPE uint16_t
@@ -21,6 +28,10 @@
 #define CLIENT_REQUEST_TYPE_MAX 4
 #define CLIENT_REQUEST_TYPE_OFFSET 3
 
+#define SHM_SERVER_FD_RESPONSE 'A'
+
+typedef struct SHMClient SHMClient;
+
 CLIENT_REQUEST_SIZE_TYPE get_request_size(const void *request);
 void set_request_size(void *request, CLIENT_REQUEST_SIZE_TYPE size);
 
@@ -29,5 +40,22 @@ void set_request_version(void *request, CLIENT_REQUEST_VERSION_TYPE version);
 
 CLIENT_REQUEST_TYPE_TYPE get_request_type(const void *request);
 void set_request_type(void *request, CLIENT_REQUEST_TYPE_TYPE type);
+
+SHMClient *shm_client_create(void);
+void shm_client_destroy(SHMClient *client);
+bool shm_client_connect(SHMClient *client, const char *socketPath,
+                        CLIENT_REQUEST_TYPE_TYPE clientType,
+                        size_t sharedMemorySize);
+bool shm_client_connect_from_env(SHMClient *client,
+                                 CLIENT_REQUEST_TYPE_TYPE clientType,
+                                 size_t sharedMemorySize);
+bool shm_client_is_connected(const SHMClient *client);
+void shm_client_disconnect(SHMClient *client);
+void *shm_client_get_shared_memory(const SHMClient *client);
+size_t shm_client_get_shared_memory_size(const SHMClient *client);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif //WINFUSION_SHM_CLIENT_H

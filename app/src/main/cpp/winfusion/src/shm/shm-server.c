@@ -359,18 +359,21 @@ static SHMSendResult send_client_fd(SHMClientData *client, int memory_fd) {
     struct msghdr message;
     struct iovec io;
     struct cmsghdr *control_message;
-    char control[CMSG_SPACE(sizeof(memory_fd))];
-    char response = 'A';
+    union {
+        struct cmsghdr alignment;
+        char buffer[CMSG_SPACE(sizeof(memory_fd))];
+    } control;
+    char response = SHM_SERVER_FD_RESPONSE;
     ssize_t sent;
 
     memset(&message, 0, sizeof(message));
-    memset(control, 0, sizeof(control));
+    memset(&control, 0, sizeof(control));
     io.iov_base = &response;
     io.iov_len = sizeof(response);
     message.msg_iov = &io;
     message.msg_iovlen = 1;
-    message.msg_control = control;
-    message.msg_controllen = sizeof(control);
+    message.msg_control = control.buffer;
+    message.msg_controllen = sizeof(control.buffer);
 
     control_message = CMSG_FIRSTHDR(&message);
     if (!control_message) {
