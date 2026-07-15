@@ -3,9 +3,12 @@
 
 #include <limits.h>
 #include <stdbool.h>
+#include <stdint.h>
+#include <stdatomic.h>
 #include <pixman.h>
 #include <semaphore.h>
 #include <pthread.h>
+#include <android/native_window.h>
 #include <libweston/backend-winfusion.h>
 #include <common/ring_buffer.h>
 
@@ -14,6 +17,8 @@
 #define WaylandRuntimeExceptionClassName "com/winfusion/core/wayland/exception/WaylandRuntimeException"
 #define WestonNotifyPixmanBufferUpdateMethodName "JNINotifyPixmanBufferUpdate"
 #define WestonNotifyPixmanBufferUpdateMethodSign "(Ljava/nio/ByteBuffer;II)V"
+#define WestonNotifyOutputStateMethodName "JNINotifyOutputState"
+#define WestonNotifyOutputStateMethodSign "(JZ)V"
 #define INPUT_EVENT_QUEUE_SIZE 128
 
 typedef enum {
@@ -55,6 +60,12 @@ typedef struct {
     } data;
 } input_event_t;
 
+typedef enum {
+    OUTPUT_REQUEST_NONE,
+    OUTPUT_REQUEST_ENABLE,
+    OUTPUT_REQUEST_DISABLE
+} output_request_type;
+
 typedef struct {
 
     int renderer_type;
@@ -82,14 +93,25 @@ typedef struct {
     struct weston_log_context *log_context;
     struct wl_event_source *signals[3];
 
-    bool display_running;
+    atomic_bool display_running;
 
     JavaVM *java_vm;
     JNIEnv *weston_thread;
     jobject weston_object;
     jobject pixman_buffer_object;
     jmethodID pixman_updated_method_id;
+    jmethodID output_state_method_id;
     sem_t pixman_updated_sem;
+    bool pixman_updated_sem_initialized;
+
+    int output_event_fd;
+    struct wl_event_source *output_event_source;
+    pthread_mutex_t output_event_mutex;
+    bool output_events_accepting;
+    output_request_type pending_output_request;
+    bool pending_output_force_disable;
+    uint64_t pending_output_generation;
+    ANativeWindow *pending_output_window;
 
     int input_event_fd;
     struct wl_event_source *input_event_source;

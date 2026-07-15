@@ -46,33 +46,40 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
 //    long lastTime;
 
     @Override
-    public synchronized void onDrawFrame(GL10 gl) {
-        Runnable renderDone = pixmanRenderDone;
-        pixmanRenderDone = null;
+    public void onDrawFrame(GL10 gl) {
+        Runnable renderDone = null;
 
         try {
-            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+            synchronized (this) {
+                renderDone = pixmanRenderDone;
+                pixmanRenderDone = null;
 
-            if (pixmanWidth <= 0 || pixmanHeight <= 0)
-                return;
+                try {
+                    GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
 
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId);
-            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, pixmanWidth, pixmanHeight,
-                    0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixmanBuffer);
+                    if (pixmanWidth > 0 && pixmanHeight > 0) {
+                        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId);
+                        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA,
+                                pixmanWidth, pixmanHeight, 0, GLES20.GL_RGBA,
+                                GLES20.GL_UNSIGNED_BYTE, pixmanBuffer);
 
-            drawLetterboxedQuad();
+                        drawLetterboxedQuad();
+                    }
+                } finally {
+                    pixmanBuffer = null;
+                    pixmanWidth = 0;
+                    pixmanHeight = 0;
+                }
+            }
         } finally {
-            pixmanBuffer = null;
-            pixmanWidth = 0;
-            pixmanHeight = 0;
             if (renderDone != null)
                 renderDone.run();
         }
+    }
 
 //        long currentTime = System.currentTimeMillis();
 //        Log.e("test", "time: " + (currentTime - lastTime) / 1000f + "s");
 //        lastTime = currentTime;
-    }
 
     @Override
     public void onSurfaceChanged(GL10 gl, int width, int height) {
@@ -98,11 +105,13 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
         this.pixmanRenderDone = pixmanRenderDone;
     }
 
-    public synchronized void cancelPixmanBufferUpdate() {
+    public synchronized boolean cancelPixmanBufferUpdate() {
+        boolean pending = pixmanRenderDone != null;
         pixmanBuffer = null;
         pixmanWidth = 0;
         pixmanHeight = 0;
         pixmanRenderDone = null;
+        return pending;
     }
 
     private int createTexture() {

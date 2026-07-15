@@ -25,6 +25,12 @@
 
 static inline weston_handle_t * get_handle(JNIEnv *, jlong);
 static void release_native_window(weston_handle_t *);
+static int output_event_handler(int, uint32_t, void *);
+static void display_started_handler(void *);
+static void notify_output_state(weston_handle_t *, uint64_t, bool);
+static bool queue_output_request(weston_handle_t *, output_request_type,
+                                 ANativeWindow *, uint64_t);
+static void discard_pending_output_request(weston_handle_t *);
 
 static int signal_sigterm_handler(int, void *);
 static int signal_sigusr2_handler(int, void *);
@@ -43,7 +49,20 @@ static void notify_backend_destroy(const void *);
 
 JNIEXPORT jlong JNICALL
 Java_com_winfusion_core_wayland_Weston_create(JNIEnv *env, jobject thiz) {
-    return (jlong) zalloc(sizeof(weston_handle_t));
+    weston_handle_t *weston_handle = zalloc(sizeof(weston_handle_t));
+
+    if (!weston_handle)
+        return 0;
+
+    weston_handle->input_event_fd = -1;
+    weston_handle->output_event_fd = -1;
+    atomic_init(&weston_handle->display_running, false);
+    if (pthread_mutex_init(&weston_handle->output_event_mutex, NULL)) {
+        free(weston_handle);
+        return 0;
+    }
+
+    return (jlong) weston_handle;
 }
 
 JNIEXPORT void JNICALL
@@ -144,9 +163,11 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
     backend_api->handle = weston_handle;
 
     // load winfusion backend
-    if (!(backend = weston_compositor_load_backend(compositor, WESTON_BACKEND_WINFUSION,
-                        (struct weston_backend_config *) backend_config))) {
-
+    backend = weston_compositor_load_backend(compositor, WESTON_BACKEND_WINFUSION,
+            (struct weston_backend_config *) backend_config);
+    free(backend_config);
+    backend_config = NULL;
+    if (!backend) {
         ThrowWaylandException("Failed to load winfusion backend.");
         goto error_free;
     }
@@ -214,11 +235,20 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
 
     jclass clazz = (*env)->GetObjectClass(env, thiz);
     if (!(weston_handle->pixman_updated_method_id =
-            (*env)->GetMethodID(env,clazz,
+            (*env)->GetMethodID(env, clazz,
                                 WestonNotifyPixmanBufferUpdateMethodName,
                                 WestonNotifyPixmanBufferUpdateMethodSign))) {
 
         ThrowWaylandException("Failed to get method: %s", WestonNotifyPixmanBufferUpdateMethodName);
+        goto error_free;
+    }
+
+    if (!(weston_handle->output_state_method_id =
+            (*env)->GetMethodID(env, clazz,
+                                WestonNotifyOutputStateMethodName,
+                                WestonNotifyOutputStateMethodSign))) {
+
+        ThrowWaylandException("Failed to get method: %s", WestonNotifyOutputStateMethodName);
         goto error_free;
     }
 
@@ -240,85 +270,153 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
         goto error_free;
     }
 
+    weston_handle->output_event_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    if (weston_handle->output_event_fd == -1) {
+        ThrowWaylandExceptionWithErrno("Failed to create output eventfd.");
+        goto error_free;
+    }
+
+    weston_handle->output_event_source = wl_event_loop_add_fd(
+            loop, weston_handle->output_event_fd, WL_EVENT_READABLE,
+            output_event_handler, weston_handle);
+    if (!weston_handle->output_event_source) {
+        ThrowWaylandException("Failed to add output event source to loop.");
+        goto error_free;
+    }
+
+    if (sem_init(&weston_handle->pixman_updated_sem, 0, 0)) {
+        ThrowWaylandExceptionWithErrno("Failed to create Pixman semaphore.");
+        goto error_free;
+    }
+    weston_handle->pixman_updated_sem_initialized = true;
+
     weston_handle->weston_object = (*env)->NewGlobalRef(env, thiz);
+    if (!weston_handle->weston_object) {
+        ThrowWaylandException("Failed to retain Weston instance.");
+        goto error_free;
+    }
+
     weston_handle->compositor = compositor;
     weston_handle->output = output;
     weston_handle->log_context = log_context;
     weston_handle->backend_api.backend = backend;
-    sem_init(&weston_handle->pixman_updated_sem, 0, 0);
+
+    pthread_mutex_lock(&weston_handle->output_event_mutex);
+    weston_handle->output_events_accepting = true;
+    pthread_mutex_unlock(&weston_handle->output_event_mutex);
 
     return;
 
 error_free:
+    free(backend_config);
 
-    if (weston_handle->input_event_fd != -1)
+    if (weston_handle->weston_object) {
+        (*env)->DeleteGlobalRef(env, weston_handle->weston_object);
+        weston_handle->weston_object = NULL;
+    }
+
+    if (weston_handle->pixman_updated_sem_initialized) {
+        sem_destroy(&weston_handle->pixman_updated_sem);
+        weston_handle->pixman_updated_sem_initialized = false;
+    }
+
+    if (weston_handle->output_event_source) {
+        wl_event_source_remove(weston_handle->output_event_source);
+        weston_handle->output_event_source = NULL;
+    }
+    if (weston_handle->input_event_source) {
+        wl_event_source_remove(weston_handle->input_event_source);
+        weston_handle->input_event_source = NULL;
+    }
+    if (weston_handle->output_event_fd != -1) {
+        close(weston_handle->output_event_fd);
+        weston_handle->output_event_fd = -1;
+    }
+    if (weston_handle->input_event_fd != -1) {
         close(weston_handle->input_event_fd);
-
-    if (log_context)
-        weston_log_ctx_destroy(log_context);
+        weston_handle->input_event_fd = -1;
+    }
 
     if (compositor)
         weston_compositor_destroy(compositor);
 
     for (int i = 0; i < 3; i++) {
-        if (weston_handle->signals[i])
+        if (weston_handle->signals[i]) {
             wl_event_source_remove(weston_handle->signals[i]);
+            weston_handle->signals[i] = NULL;
+        }
     }
 
     if (display)
         wl_display_destroy(display);
+    if (log_context)
+        weston_log_ctx_destroy(log_context);
 }
 
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_Weston_destroy(JNIEnv *env, jobject thiz, jlong handle) {
     weston_handle_t *weston_handle = get_handle(env, handle);
-    struct weston_compositor *compositor = NULL;
+    struct weston_compositor *compositor;
     struct wl_display *display = NULL;
 
     assert(weston_handle);
 
     compositor = weston_handle->compositor;
-    if (!weston_handle->compositor)
+    if (compositor)
+        display = compositor->wl_display;
+
+    if (atomic_load(&weston_handle->display_running)) {
+        ThrowWaylandRuntimeException("Weston display must be stopped before destroy.");
         return;
-
-    display = compositor->wl_display;
-
-    if (weston_handle->display_running) {
-        sem_post(&weston_handle->pixman_updated_sem);
-        wl_display_terminate(display);
     }
 
-    // set shutting_down to pass desktop's early crash checking
-    compositor->shutting_down = true;
-    wl_display_destroy_clients(display);
+    discard_pending_output_request(weston_handle);
 
-    weston_compositor_destroy(compositor);
-    release_native_window(weston_handle);
+    if (weston_handle->output_event_source) {
+        wl_event_source_remove(weston_handle->output_event_source);
+        weston_handle->output_event_source = NULL;
+    }
+    if (weston_handle->input_event_source) {
+        wl_event_source_remove(weston_handle->input_event_source);
+        weston_handle->input_event_source = NULL;
+    }
+    if (weston_handle->output_event_fd != -1) {
+        close(weston_handle->output_event_fd);
+        weston_handle->output_event_fd = -1;
+    }
+    if (weston_handle->input_event_fd != -1) {
+        close(weston_handle->input_event_fd);
+        weston_handle->input_event_fd = -1;
+    }
+
+    if (compositor) {
+        compositor->shutting_down = true;
+        wl_display_destroy_clients(display);
+        weston_compositor_destroy(compositor);
+        weston_handle->compositor = NULL;
+        weston_handle->output = NULL;
+        release_native_window(weston_handle);
+    }
 
     for (int i = 0; i < 3; i++) {
-        if (weston_handle->signals[i])
+        if (weston_handle->signals[i]) {
             wl_event_source_remove(weston_handle->signals[i]);
+            weston_handle->signals[i] = NULL;
+        }
     }
 
-    wl_display_destroy(display);
-
+    if (display)
+        wl_display_destroy(display);
     if (weston_handle->log_context)
         weston_log_ctx_destroy(weston_handle->log_context);
-
     if (weston_handle->weston_object)
         (*env)->DeleteGlobalRef(env, weston_handle->weston_object);
-
-    if (weston_handle->input_event_source)
-        wl_event_source_remove(weston_handle->input_event_source);
-
-    if (weston_handle->input_event_fd != -1)
-        close(weston_handle->input_event_fd);
-
     if (weston_handle->pixman_buffer_object)
         (*env)->DeleteGlobalRef(env, weston_handle->pixman_buffer_object);
+    if (weston_handle->pixman_updated_sem_initialized)
+        sem_destroy(&weston_handle->pixman_updated_sem);
 
-    sem_destroy(&weston_handle->pixman_updated_sem);
-
+    pthread_mutex_destroy(&weston_handle->output_event_mutex);
     free(weston_handle);
 }
 
@@ -328,16 +426,21 @@ Java_com_winfusion_core_wayland_Weston_startDisplay(JNIEnv *env, jobject thiz, j
 
     assert(weston_handle);
     assert(weston_handle->compositor);
-    assert(!weston_handle->display_running);
+    assert(!atomic_load(&weston_handle->display_running));
 
-    weston_handle->display_running = true;
     weston_handle->weston_thread = env;
+    if (!wl_event_loop_add_idle(wl_display_get_event_loop(
+                                        weston_handle->compositor->wl_display),
+                                display_started_handler, weston_handle)) {
+        LOGE(TAG, "Failed to register display start handler.");
+        return;
+    }
 
     wl_display_run(weston_handle->compositor->wl_display);
 
     LOGD(TAG, "Weston display terminated.");
 
-    weston_handle->display_running = false;
+    atomic_store(&weston_handle->display_running, false);
 }
 
 JNIEXPORT void JNICALL
@@ -346,12 +449,8 @@ Java_com_winfusion_core_wayland_Weston_stopDisplay(JNIEnv *env, jobject thiz, jl
 
     assert(weston_handle);
     assert(weston_handle->compositor);
-    assert(weston_handle->display_running);
 
-    sem_post(&weston_handle->pixman_updated_sem);
     wl_display_terminate(weston_handle->compositor->wl_display);
-
-    weston_handle->display_running = false;
 }
 
 JNIEXPORT jboolean JNICALL
@@ -359,7 +458,7 @@ Java_com_winfusion_core_wayland_Weston_isDisplayRunning(JNIEnv *env, jobject thi
     weston_handle_t *weston_handle = get_handle(env, handle);
     assert(weston_handle);
 
-    return weston_handle->display_running;
+    return atomic_load(&weston_handle->display_running);
 }
 
 static inline weston_handle_t * get_handle(JNIEnv *env, jlong handle) {
@@ -371,6 +470,24 @@ static inline weston_handle_t * get_handle(JNIEnv *env, jlong handle) {
     return (weston_handle_t *) handle;
 }
 
+static void display_started_handler(void *data) {
+    weston_handle_t *weston_handle = data;
+    atomic_store(&weston_handle->display_running, true);
+}
+
+static void notify_output_state(weston_handle_t *weston_handle,
+                                uint64_t generation, bool enabled) {
+    JNIEnv *env = weston_handle->weston_thread;
+
+    (*env)->CallVoidMethod(env, weston_handle->weston_object,
+                           weston_handle->output_state_method_id,
+                           (jlong) generation, enabled);
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+    }
+}
+
 static void release_native_window(weston_handle_t *weston_handle) {
     ANativeWindow *window = weston_handle->backend_api.window;
 
@@ -379,6 +496,142 @@ static void release_native_window(weston_handle_t *weston_handle) {
 
     weston_handle->backend_api.window = NULL;
     ANativeWindow_release(window);
+}
+
+static bool signal_output_event_locked(weston_handle_t *weston_handle) {
+    int ret;
+
+    if (!weston_handle->output_events_accepting || weston_handle->output_event_fd == -1)
+        return false;
+
+    do {
+        ret = eventfd_write(weston_handle->output_event_fd, 1);
+    } while (ret == -1 && errno == EINTR);
+
+    if (ret == 0 || errno == EAGAIN)
+        return true;
+
+    LOGE(TAG, "Failed to signal output event: %s", strerror(errno));
+    return false;
+}
+
+static bool queue_output_request(weston_handle_t *weston_handle,
+                                 output_request_type request,
+                                 ANativeWindow *window,
+                                 uint64_t generation) {
+    ANativeWindow *old_window = NULL;
+
+    pthread_mutex_lock(&weston_handle->output_event_mutex);
+    if (!weston_handle->output_events_accepting ||
+        !signal_output_event_locked(weston_handle)) {
+        pthread_mutex_unlock(&weston_handle->output_event_mutex);
+        if (window)
+            ANativeWindow_release(window);
+        return false;
+    }
+
+    if (request == OUTPUT_REQUEST_ENABLE) {
+        old_window = weston_handle->pending_output_window;
+        weston_handle->pending_output_window = window;
+        if (weston_handle->pending_output_request == OUTPUT_REQUEST_DISABLE)
+            weston_handle->pending_output_force_disable = true;
+        weston_handle->pending_output_request = OUTPUT_REQUEST_ENABLE;
+        weston_handle->pending_output_generation = generation;
+    } else if (request == OUTPUT_REQUEST_DISABLE) {
+        old_window = weston_handle->pending_output_window;
+        weston_handle->pending_output_window = NULL;
+        weston_handle->pending_output_request = OUTPUT_REQUEST_DISABLE;
+        weston_handle->pending_output_force_disable = true;
+        weston_handle->pending_output_generation = generation;
+    }
+
+    pthread_mutex_unlock(&weston_handle->output_event_mutex);
+
+    if (old_window)
+        ANativeWindow_release(old_window);
+    return true;
+}
+
+static void discard_pending_output_request(weston_handle_t *weston_handle) {
+    ANativeWindow *window;
+
+    pthread_mutex_lock(&weston_handle->output_event_mutex);
+    weston_handle->output_events_accepting = false;
+    window = weston_handle->pending_output_window;
+    weston_handle->pending_output_window = NULL;
+    weston_handle->pending_output_request = OUTPUT_REQUEST_NONE;
+    weston_handle->pending_output_force_disable = false;
+    weston_handle->pending_output_generation = 0;
+    pthread_mutex_unlock(&weston_handle->output_event_mutex);
+
+    if (window)
+        ANativeWindow_release(window);
+}
+
+static int output_event_handler(int fd, uint32_t mask, void *data) {
+    weston_handle_t *weston_handle = data;
+    output_request_type request;
+    ANativeWindow *window;
+    bool force_disable;
+    bool repaint;
+    uint64_t generation;
+    eventfd_t value;
+    int ret;
+
+    do {
+        ret = eventfd_read(fd, &value);
+    } while (ret == -1 && errno == EINTR);
+    if (ret == -1 && errno != EAGAIN) {
+        LOGE(TAG, "Failed to read output event: %s", strerror(errno));
+        return -1;
+    }
+
+    pthread_mutex_lock(&weston_handle->output_event_mutex);
+    request = weston_handle->pending_output_request;
+    window = weston_handle->pending_output_window;
+    force_disable = weston_handle->pending_output_force_disable;
+    generation = weston_handle->pending_output_generation;
+    repaint = request == OUTPUT_REQUEST_ENABLE;
+    weston_handle->pending_output_request = OUTPUT_REQUEST_NONE;
+    weston_handle->pending_output_window = NULL;
+    weston_handle->pending_output_force_disable = false;
+    weston_handle->pending_output_generation = 0;
+    pthread_mutex_unlock(&weston_handle->output_event_mutex);
+
+    if (force_disable || request == OUTPUT_REQUEST_DISABLE) {
+        if (weston_handle->output->enabled)
+            weston_output_disable(weston_handle->output);
+        release_native_window(weston_handle);
+    }
+
+    if (request == OUTPUT_REQUEST_ENABLE) {
+        if (!force_disable && weston_handle->output->enabled &&
+            weston_handle->backend_api.window == window) {
+            ANativeWindow_release(window);
+            window = NULL;
+        } else {
+            if (weston_handle->output->enabled)
+                weston_output_disable(weston_handle->output);
+            release_native_window(weston_handle);
+            weston_handle->backend_api.window = window;
+            window = NULL;
+            if (weston_output_enable(weston_handle->output)) {
+                LOGE(TAG, "Failed to enable Weston output.");
+                release_native_window(weston_handle);
+            }
+        }
+        repaint = true;
+    }
+
+    if (window)
+        ANativeWindow_release(window);
+    if (repaint && weston_handle->output->enabled)
+        weston_compositor_damage_all(weston_handle->compositor);
+    if (request != OUTPUT_REQUEST_NONE)
+        notify_output_state(weston_handle, generation,
+                            weston_handle->output->enabled);
+
+    return 0;
 }
 
 static int signal_sigterm_handler(int signal, void *data) {
@@ -441,6 +694,7 @@ static void notify_output_repaint_pixman(const void *handle, pixman_image_t *src
     jobject global_buf;
     uint32_t *data;
     JNIEnv *env;
+    bool callback_failed;
     int height;
     size_t size;
 
@@ -472,14 +726,18 @@ static void notify_output_repaint_pixman(const void *handle, pixman_image_t *src
                            weston_handle->pixman_buffer_object,
                            weston_handle->weston_config.screen_width,
                            weston_handle->weston_config.screen_height);
-    if ((*env)->ExceptionCheck(env))
-        goto clear_exception;
+    callback_failed = (*env)->ExceptionCheck(env);
 
     while (sem_wait(&weston_handle->pixman_updated_sem) == -1) {
         if (errno == EINTR)
             continue;
         LOGE(TAG, "Failed to wait for Pixman rendering: %s", strerror(errno));
         break;
+    }
+
+    if (callback_failed) {
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
     }
     return;
 
@@ -496,58 +754,39 @@ static void notify_backend_destroy(const void *handle) {
 
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_Weston_enableOutput(JNIEnv *env, jobject thiz, jlong handle,
-                                                    jobject surface) {
-
+                                                    jobject surface, jlong generation) {
     weston_handle_t *weston_handle = get_handle(env, handle);
-    ANativeWindow *window = NULL;
+    ANativeWindow *window;
 
     assert(weston_handle);
 
-    if (!weston_handle->output) {
-        ThrowWaylandException("Weston not initialized yet.");
-        return;
-    }
-
     if (!surface) {
-        if (weston_handle->output->enabled)
-            weston_output_disable(weston_handle->output);
-        release_native_window(weston_handle);
+        queue_output_request(weston_handle, OUTPUT_REQUEST_DISABLE, NULL,
+                             (uint64_t) generation);
         return;
     }
 
-    if (!(window = ANativeWindow_fromSurface(env, surface))) {
+    window = ANativeWindow_fromSurface(env, surface);
+    if (!window) {
         ThrowWaylandRuntimeException("Failed to get native window from surface.");
         return;
     }
 
-    if (weston_handle->output->enabled && weston_handle->backend_api.window == window) {
-        ANativeWindow_release(window);
-        return;
-    }
-
-    if (weston_handle->output->enabled)
-        weston_output_disable(weston_handle->output);
-
-    release_native_window(weston_handle);
-    weston_handle->backend_api.window = window;
-
-    if (weston_output_enable(weston_handle->output)) {
-        release_native_window(weston_handle);
-        ThrowWaylandException("Failed to enable output.");
-    }
+    if (!queue_output_request(weston_handle, OUTPUT_REQUEST_ENABLE, window,
+                              (uint64_t) generation))
+        ThrowWaylandRuntimeException("Failed to queue output enable request.");
 }
 
 JNIEXPORT void JNICALL
-Java_com_winfusion_core_wayland_Weston_disableOutput(JNIEnv *env, jobject thiz, jlong handle) {
+Java_com_winfusion_core_wayland_Weston_disableOutput(JNIEnv *env, jobject thiz, jlong handle,
+                                                     jlong generation) {
     weston_handle_t *weston_handle = get_handle(env, handle);
 
     assert(weston_handle);
-    assert(weston_handle->output);
 
-    if (weston_handle->output->enabled)
-        weston_output_disable(weston_handle->output);
-
-    release_native_window(weston_handle);
+    if (!queue_output_request(weston_handle, OUTPUT_REQUEST_DISABLE, NULL,
+                              (uint64_t) generation))
+        ThrowWaylandRuntimeException("Failed to queue output disable request.");
 }
 
 JNIEXPORT void JNICALL

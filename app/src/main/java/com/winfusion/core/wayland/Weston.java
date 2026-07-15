@@ -11,9 +11,11 @@ import com.winfusion.core.wayland.exception.WaylandException;
 import com.winfusion.core.wayland.exception.WaylandRuntimeException;
 
 import java.nio.ByteBuffer;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 
 public class Weston {
 
@@ -24,22 +26,56 @@ public class Weston {
     private static final String TAG = "Weston";
     private static final long NullPtr = 0;
 
-    private long jniHandle;
+    private final Object lifecycleLock = new Object();
+    private final Object pixmanLock = new Object();
+    private volatile long jniHandle;
     private Future<?> displayFuture;
+    private volatile Thread displayThread;
+    private boolean initialized;
+    private long outputGeneration;
     private final WestonConfig westonConfig;
     private final WestonInput westonInput;
     private WestonCallback westonCallback;
     private WestonSurfaceView westonSurfaceView;
     private volatile boolean surfaceConfigured;
+    private volatile boolean destroying;
     private boolean pixmanUpdatesEnabled = true;
+    private boolean pixmanSurfaceAvailable;
 
-    private final Runnable pixmanRenderDone = new Runnable() {
+    private final Runnable pixmanRenderDone = this::completePixmanRender;
+
+    private final class DisplayTask extends FutureTask<Void> {
+        private DisplayTask(long handle) {
+            super(() -> {
+                startDisplay(handle);
+                return null;
+            });
+        }
+
         @Override
         public void run() {
-            if (!isDestroyed())
-                onPixmanRenderFinished(jniHandle);
+            synchronized (lifecycleLock) {
+                if (isCancelled())
+                    return;
+                displayThread = Thread.currentThread();
+            }
+            super.run();
         }
-    };
+
+        @Override
+        protected void done() {
+            displayThread = null;
+            if (isCancelled())
+                return;
+
+            WestonCallback callback;
+            synchronized (lifecycleLock) {
+                callback = westonCallback;
+            }
+            if (callback != null)
+                callback.onDisplayTerminated();
+        }
+    }
 
     public Weston() throws WaylandException {
         jniHandle = create();
@@ -52,66 +88,132 @@ public class Weston {
     }
 
     public void setWestonGLSurfaceView(@NonNull WestonSurfaceView westonSurfaceView) {
-        this.westonSurfaceView = westonSurfaceView;
-        surfaceConfigured = false;
-        westonSurfaceView.getHolder().addCallback(surfaceHolderCallback);
+        synchronized (lifecycleLock) {
+            this.westonSurfaceView = westonSurfaceView;
+            surfaceConfigured = false;
+            westonSurfaceView.getHolder().addCallback(surfaceHolderCallback);
+        }
         westonSurfaceView.configureForRenderer(westonConfig.getRendererType(),
                 westonConfig.getScreenWidth(), westonConfig.getScreenHeight(), () -> {
-                    surfaceConfigured = true;
-                    if (!isDestroyed() && westonSurfaceView.isSurfaceReady()) {
-                        Surface surface = westonSurfaceView.getHolder().getSurface();
-                        enableOutput(jniHandle, surface);
+                    synchronized (lifecycleLock) {
+                        surfaceConfigured = true;
+                        if (!destroying && jniHandle != NullPtr && westonSurfaceView.isSurfaceReady())
+                            enableSurface(westonSurfaceView.getHolder().getSurface());
                     }
                 });
     }
 
     public void setCallback(@Nullable WestonCallback westonCallback) {
-        this.westonCallback = westonCallback;
+        synchronized (lifecycleLock) {
+            this.westonCallback = westonCallback;
+        }
     }
 
     public void start(@NonNull ExecutorService executorService)
             throws WaylandException {
 
-        if (jniHandle == NullPtr)
-            throw new WaylandRuntimeException("Weston handle has not been created or has been destroyed.");
+        DisplayTask displayTask;
+        synchronized (lifecycleLock) {
+            if (jniHandle == NullPtr)
+                throw new WaylandRuntimeException("Weston handle has not been created or has been destroyed.");
+            if (initialized)
+                throw new WaylandRuntimeException("Weston has been initialized already.");
 
-        if (isDisplayRunning(jniHandle))
-            throw new WaylandRuntimeException("Weston display is running already.");
+            long handle = jniHandle;
+            initialize(handle);
+            initialized = true;
+            displayTask = new DisplayTask(handle);
+            displayFuture = displayTask;
+        }
 
-        initialize(jniHandle);
-        displayFuture = executorService.submit(() -> {
-            startDisplay(jniHandle);
-            if (westonCallback != null)
-                westonCallback.onDisplayTerminated();
-        });
+        try {
+            executorService.execute(displayTask);
+        } catch (RuntimeException e) {
+            synchronized (lifecycleLock) {
+                displayTask.cancel(false);
+                if (displayFuture == displayTask)
+                    displayFuture = null;
+            }
+            throw e;
+        }
     }
 
     public void stop() {
-        if (jniHandle == NullPtr)
-            return;
+        Future<?> future;
+        long handle;
 
-        if (isDisplayRunning(jniHandle)) {
-            stopPixmanUpdates();
-            stopDisplay(jniHandle);
-            internalWaitDisplayStop();
+        while (true) {
+            synchronized (lifecycleLock) {
+                handle = jniHandle;
+                future = displayFuture;
+                if (handle == NullPtr || future == null)
+                    return;
+                if (future.isDone())
+                    break;
+
+                Thread thread = displayThread;
+                if (thread == null) {
+                    if (future.cancel(false)) {
+                        if (displayFuture == future)
+                            displayFuture = null;
+                        return;
+                    }
+                    continue;
+                }
+                if (thread == Thread.currentThread())
+                    return;
+            }
+
+            while (!future.isDone()) {
+                synchronized (lifecycleLock) {
+                    if (jniHandle != handle)
+                        return;
+                    if (isDisplayRunning(handle)) {
+                        stopPixmanUpdates();
+                        stopDisplay(handle);
+                        break;
+                    }
+                }
+                Thread.yield();
+            }
+            break;
+        }
+
+        waitDisplayStop(future);
+        synchronized (lifecycleLock) {
+            if (displayFuture == future)
+                displayFuture = null;
         }
     }
 
     public void destroy() {
-        if (jniHandle == NullPtr)
-            return;
+        synchronized (lifecycleLock) {
+            if (jniHandle == NullPtr || destroying)
+                return;
 
-        destroy(jniHandle);
-        internalWaitDisplayStop();
-        jniHandle = NullPtr;
-        westonConfig.setJniHandle(NullPtr);
-        westonInput.setJniHandle(NullPtr);
+            destroying = true;
+            surfaceConfigured = false;
+            if (westonSurfaceView != null)
+                westonSurfaceView.getHolder().removeCallback(surfaceHolderCallback);
+        }
+
+        stop();
+
+        synchronized (lifecycleLock) {
+            if (jniHandle == NullPtr)
+                return;
+
+            destroy(jniHandle);
+            jniHandle = NullPtr;
+            westonConfig.setJniHandle(NullPtr);
+            westonInput.setJniHandle(NullPtr);
+        }
     }
 
     public boolean isDisplayRunning() {
-        if (jniHandle == NullPtr)
-            return false;
-        return isDisplayRunning(jniHandle);
+        synchronized (lifecycleLock) {
+            return jniHandle != NullPtr && isDisplayRunning(jniHandle);
+        }
     }
 
     public boolean isDestroyed() {
@@ -132,47 +234,123 @@ public class Weston {
 
         @Override
         public void surfaceChanged(@NonNull SurfaceHolder holder, int format, int width, int height) {
-
+            synchronized (lifecycleLock) {
+                if (surfaceConfigured && !destroying && jniHandle != NullPtr)
+                    enableSurface(holder.getSurface());
+            }
         }
 
         @Override
         public void surfaceCreated(@NonNull SurfaceHolder holder) {
-            if (surfaceConfigured && !isDestroyed())
-                enableOutput(jniHandle, holder.getSurface());
+            synchronized (lifecycleLock) {
+                if (surfaceConfigured && !destroying && jniHandle != NullPtr)
+                    enableSurface(holder.getSurface());
+            }
         }
 
         @Override
         public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
-            if (!isDestroyed())
-                disableOutput(jniHandle);
+            synchronized (lifecycleLock) {
+                if (!destroying && jniHandle != NullPtr) {
+                    setPixmanSurfaceAvailable(false);
+                    disableOutput(jniHandle, ++outputGeneration);
+                }
+            }
         }
     };
 
-    private synchronized void stopPixmanUpdates() {
-        pixmanUpdatesEnabled = false;
-        if (westonSurfaceView != null)
-            westonSurfaceView.cancelPixmanBufferUpdate();
+    private void enableSurface(@NonNull Surface surface) {
+        setPixmanSurfaceAvailable(false);
+        enableOutput(jniHandle, surface, ++outputGeneration);
     }
 
-    private void internalWaitDisplayStop() {
-        if (displayFuture != null) {
-            try {
-                displayFuture.get();
-            } catch (InterruptedException | ExecutionException e) {
-                Log.d(TAG, "Display loop interrupted.", e);
-            }
-
-            displayFuture = null;
+    private void completePixmanRender() {
+        synchronized (lifecycleLock) {
+            if (jniHandle != NullPtr)
+                onPixmanRenderFinished(jniHandle);
         }
     }
 
+    private void setPixmanSurfaceAvailable(boolean available) {
+        boolean finish = false;
+        synchronized (pixmanLock) {
+            pixmanSurfaceAvailable = available;
+            if (!available && westonSurfaceView != null)
+                finish = westonSurfaceView.cancelPixmanBufferUpdate();
+        }
+        if (finish)
+            completePixmanRender();
+    }
+
+    private void stopPixmanUpdates() {
+        boolean finish = false;
+        synchronized (pixmanLock) {
+            pixmanUpdatesEnabled = false;
+            pixmanSurfaceAvailable = false;
+            if (westonSurfaceView != null)
+                finish = westonSurfaceView.cancelPixmanBufferUpdate();
+        }
+        if (finish)
+            completePixmanRender();
+    }
+
+    private void waitDisplayStop(@NonNull Future<?> future) {
+        boolean interrupted = false;
+
+        while (true) {
+            try {
+                future.get();
+                break;
+            } catch (InterruptedException e) {
+                interrupted = true;
+            } catch (CancellationException e) {
+                break;
+            } catch (ExecutionException e) {
+                Log.d(TAG, "Display loop failed.", e);
+                break;
+            }
+        }
+
+        if (interrupted)
+            Thread.currentThread().interrupt();
+    }
+
     @SuppressWarnings("unused")
-    private synchronized void JNINotifyPixmanBufferUpdate(@NonNull ByteBuffer buffer, int width,
-                                                           int height) {
-        if (pixmanUpdatesEnabled && westonSurfaceView != null)
-            westonSurfaceView.notifyPixmanBufferUpdate(buffer, width, height, pixmanRenderDone);
-        else
-            pixmanRenderDone.run();
+    private void JNINotifyPixmanBufferUpdate(@NonNull ByteBuffer buffer, int width, int height) {
+        boolean finish = false;
+        RuntimeException runtimeException = null;
+        Error error = null;
+
+        synchronized (pixmanLock) {
+            if (pixmanUpdatesEnabled && pixmanSurfaceAvailable && westonSurfaceView != null) {
+                try {
+                    westonSurfaceView.notifyPixmanBufferUpdate(buffer, width, height, pixmanRenderDone);
+                } catch (RuntimeException e) {
+                    finish = westonSurfaceView.cancelPixmanBufferUpdate();
+                    runtimeException = e;
+                } catch (Error e) {
+                    finish = westonSurfaceView.cancelPixmanBufferUpdate();
+                    error = e;
+                }
+            } else {
+                finish = true;
+            }
+        }
+
+        if (finish)
+            completePixmanRender();
+        if (runtimeException != null)
+            throw runtimeException;
+        if (error != null)
+            throw error;
+    }
+
+    @SuppressWarnings("unused")
+    private void JNINotifyOutputState(long generation, boolean enabled) {
+        synchronized (lifecycleLock) {
+            if (!destroying && jniHandle != NullPtr && generation == outputGeneration)
+                setPixmanSurfaceAvailable(enabled);
+        }
     }
 
     private native long create();
@@ -187,9 +365,9 @@ public class Weston {
 
     private native boolean isDisplayRunning(long handle);
 
-    private native void disableOutput(long handle);
+    private native void disableOutput(long handle, long generation);
 
-    private native void enableOutput(long handle, @NonNull Surface surface);
+    private native void enableOutput(long handle, @NonNull Surface surface, long generation);
 
     private native void onPixmanRenderFinished(long handle);
 }

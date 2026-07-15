@@ -37,8 +37,8 @@ public class WestonSurfaceView extends GLSurfaceView {
         return surfaceReady;
     }
 
-    public void cancelPixmanBufferUpdate() {
-        pixmanRenderer.cancelPixmanBufferUpdate();
+    public boolean cancelPixmanBufferUpdate() {
+        return pixmanRenderer.cancelPixmanBufferUpdate();
     }
 
     public void configureForRenderer(int rendererType, int width, int height,
