@@ -92,6 +92,8 @@ static int synth_system_exclusive(void *user_data, const uint8_t *message,
     struct midi_driver_handle *handle = user_data;
     int handled = 0;
 
+    if (size == 2)
+        return FLUID_OK;
     return fluid_synth_sysex(handle->synth,
                              (const char *) message + 1,
                              (int) size - 2, NULL, NULL,

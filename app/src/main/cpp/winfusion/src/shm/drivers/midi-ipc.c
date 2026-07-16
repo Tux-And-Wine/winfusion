@@ -109,7 +109,7 @@ static bool short_message_valid(uint8_t status, uint8_t data1,
 }
 
 static bool sysex_message_valid(const uint8_t *message, size_t size) {
-    if (!message || size < 3 || size > MIDI_IPC_MAX_SYSEX_SIZE ||
+    if (!message || size < 2 || size > MIDI_IPC_MAX_SYSEX_SIZE ||
         message[0] != 0xf0 || message[size - 1] != 0xf7)
         return false;
     for (size_t i = 1; i + 1 < size; i++) {
@@ -603,7 +603,7 @@ static MidiIPCResult server_handle_sysex(MidiIPCServer *server,
 
     if (flags & MIDI_IPC_SYSEX_FIRST) {
         if (server->sysex || offset || transfer != request->serial ||
-            total < 3 || total > MIDI_IPC_MAX_SYSEX_SIZE)
+            total < 2 || total > MIDI_IPC_MAX_SYSEX_SIZE)
             return server_sysex_error(server, request,
                                       total > MIDI_IPC_MAX_SYSEX_SIZE ?
                                       MIDI_IPC_STATUS_SYSEX_TOO_LARGE :
