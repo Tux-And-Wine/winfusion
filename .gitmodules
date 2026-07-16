@@ -6,7 +6,7 @@
 	url = https://github.com/PCRE2Project/pcre2.git
 [submodule "app/src/main/cpp/glib/repo"]
 	path = app/src/main/cpp/glib/repo
-	url = https://gitlab.gnome.org/GNOME/glib.git
+	url = https://github.com/GNOME/glib.git
 [submodule "app/src/main/cpp/fluidsynth/repo"]
 	path = app/src/main/cpp/fluidsynth/repo
 	url = https://github.com/FluidSynth/fluidsynth.git
