@@ -21,8 +21,10 @@ public class SoundfontConfigure extends Configure {
             throws LauncherException {
         String filename = profile.getSettingWrapper()
                 .getContainerAudioMIDISoundFont();
-        if (filename.isEmpty() || filename.equals("builtin"))
+        if (filename.isEmpty())
             return;
+        if (filename.equals("builtin"))
+            filename = Constants.BuiltinSoundfont;
 
         Path directory = profile.getFilesDir()
                 .resolve(Constants.Contents)

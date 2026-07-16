@@ -1,5 +1,7 @@
 package com.winfusion.feature.manager;
 
+import static com.winfusion.feature.manager.Constants.BuiltinSoundfont;
+import static com.winfusion.feature.manager.Constants.BuiltinSoundfontAsset;
 import static com.winfusion.feature.manager.Constants.Cache;
 import static com.winfusion.feature.manager.Constants.Contents;
 import static com.winfusion.feature.manager.Constants.Soundfont;
@@ -36,6 +38,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -62,6 +65,7 @@ public final class ContentManager {
     @NonNull
     public List<BaseContentModel> generateModels() {
         createContentDirs();
+        installBuiltinSoundfont();
         ArrayList<BaseContentModel> models = new ArrayList<>();
         generateSoundfontModels(models);
         generateWfpModels(models);
@@ -196,6 +200,26 @@ public final class ContentManager {
         }
     }
 
+    private void installBuiltinSoundfont() {
+        Path target = contentsPath.resolve(Soundfont).resolve(BuiltinSoundfont);
+        if (Files.isRegularFile(target))
+            return;
+
+        Path temporary = target.resolveSibling(BuiltinSoundfont + ".tmp");
+        try {
+            Files.deleteIfExists(temporary);
+            FileUtils.copyFileFromAssets(WinfusionApplication.getInstance(),
+                    BuiltinSoundfontAsset, temporary);
+            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            try {
+                Files.deleteIfExists(temporary);
+            } catch (IOException ignored) {
+            }
+            Log.e(TAG, "Failed to install builtin SoundFont.", e);
+        }
+    }
+
     private void generateSoundfontModels(@NonNull List<BaseContentModel> list) {
         Path soundfontDir = contentsPath.resolve(Soundfont);
 
@@ -233,6 +257,7 @@ public final class ContentManager {
         String fileName = filePath.getFileName().toString();
         SoundfontModel model = new SoundfontModel(fileName, info);
         model.setTitle(fileName);
+        model.setBuiltin(fileName.equals(BuiltinSoundfont));
 
         return model;
     }
