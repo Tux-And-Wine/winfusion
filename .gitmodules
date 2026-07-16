@@ -28,6 +28,7 @@
 [submodule "app/src/main/cpp/weston/repo"]
 	path = app/src/main/cpp/weston/repo
 	url = https://github.com/Tux-And-Wine/weston-winfusion.git
+	branch = test
 [submodule "app/src/main/cpp/wayland/repo"]
 	path = app/src/main/cpp/wayland/repo
 	url = https://gitlab.freedesktop.org/wayland/wayland.git
