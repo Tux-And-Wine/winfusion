@@ -17,9 +17,11 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.winfusion.core.shell.ShellExecutor;
+import com.winfusion.core.shm.SHMDriverType;
 import com.winfusion.core.shm.SHMServer;
 import com.winfusion.core.shm.SHMServerCallback;
 import com.winfusion.core.shm.driver.BaseSHMDriver;
+import com.winfusion.core.shm.driver.MIDIDriver;
 import com.winfusion.core.shm.exception.SHMServerException;
 import com.winfusion.core.wayland.Weston;
 import com.winfusion.core.wayland.WestonConfig;
@@ -43,6 +45,7 @@ import com.winfusion.feature.launcher.configure.Configure;
 import com.winfusion.feature.launcher.configure.DirectXWrapperConfigure;
 import com.winfusion.feature.launcher.configure.OpenglDriverConfigure;
 import com.winfusion.feature.launcher.configure.RootfsConfigure;
+import com.winfusion.feature.launcher.configure.SoundfontConfigure;
 import com.winfusion.feature.launcher.configure.VulkanDriverConfigure;
 import com.winfusion.feature.launcher.configure.WineConfigure;
 import com.winfusion.feature.launcher.configure.XkbConfigure;
@@ -117,6 +120,7 @@ public class Launcher {
             Configure[] configures = new Configure[]{
                     new RootfsConfigure(),
                     new XkbConfigure(),
+                    new SoundfontConfigure(),
                     new Box64Configure(),
                     new WineConfigure(),
                     new VulkanDriverConfigure(),
@@ -184,8 +188,18 @@ public class Launcher {
             @Nullable
             @Override
             public BaseSHMDriver onRequireDriver(int clientType) {
-                // TODO: 提供驱动
-                return null;
+                if (SHMDriverType.fromValue(clientType) != SHMDriverType.MIDISynth)
+                    return null;
+                Path soundfontPath = profile.getSoundfontPath();
+                if (soundfontPath == null) {
+                    Log.w(TAG, "MIDI driver requested without a configured SoundFont.");
+                    return null;
+                }
+                int gain = profile.getSettingWrapper()
+                        .getContainerAudioMIDIVolumeGain();
+                return new MIDIDriver(soundfontPath.toString(), gain, executor,
+                        (driver, exception) ->
+                                callback.onRunningFatal(exception.toString()));
             }
 
             @Override

@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(winfusion)
 
+find_package(Threads REQUIRED)
+
 set(WINFUSION_PACKAGE "libwinfusion")
 
 set(WINFUSION_DIR ${CMAKE_CURRENT_SOURCE_DIR})
@@ -136,11 +138,43 @@ add_library(
         winfusion_shm_ring
 )
 
+add_library(
+        winfusion_midi_ipc STATIC
+        ${WINFUSION_SRC_DIR}/shm/drivers/midi-ipc.c
+)
+
+target_include_directories(
+        winfusion_midi_ipc PUBLIC
+        ${WINFUSION_INCLUDE_DIR}
+)
+
+target_compile_features(
+        winfusion_midi_ipc PUBLIC
+        c_std_99
+)
+
+set_target_properties(
+        winfusion_midi_ipc PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+)
+
+target_link_libraries(
+        winfusion_midi_ipc PUBLIC
+        Winfusion::SHMRing
+        Threads::Threads
+)
+
+add_library(
+        Winfusion::MIDIIPC ALIAS
+        winfusion_midi_ipc
+)
+
 # winfusion
 add_library(
         winfusion SHARED
         ${WINFUSION_SRC_DIR}/shm/shm-server.c
         ${WINFUSION_SRC_DIR}/shm/shm-ring.c
+        ${WINFUSION_SRC_DIR}/shm/drivers/midi-ipc.c
         ${WINFUSION_SRC_DIR}/shm/drivers/midi_driver.c
         ${WINFUSION_SRC_DIR}/wayland/weston.c
         ${WINFUSION_SRC_DIR}/wayland/weston-config.c
@@ -157,6 +191,7 @@ target_link_libraries(
         Winfusion::Log
         Winfusion::RingBuffer
         Winfusion::SHMClient
+        Threads::Threads
         ashmem
         android
         EGL

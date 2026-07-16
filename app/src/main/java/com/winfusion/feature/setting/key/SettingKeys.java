@@ -45,7 +45,7 @@ public enum SettingKeys implements Key {
     ContainerAudioVolumeGain(ContainerAudio, "VolumeGain", v(0)),
     ContainerAudioBackgroundPlayback(ContainerAudio, "BackgroundPlayback", v(true)),
     ContainerAudioMIDIVolumeGain(ContainerAudio, "MIDIVolumeGain", v(0)),
-    ContainerAudioMIDISoundFont(ContainerAudio, "MIDISoundFont", v("builtin")),
+    ContainerAudioMIDISoundFont(ContainerAudio, "MIDISoundFont", v("")),
 
     // graphics
     ContainerGraphics(Container, "Graphics"),

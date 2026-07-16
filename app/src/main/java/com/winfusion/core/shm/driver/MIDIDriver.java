@@ -8,37 +8,52 @@ import com.winfusion.core.shm.exception.SHMDriverException;
 import com.winfusion.core.shm.exception.SHMServerException;
 
 import java.io.File;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Future;
 
 public class MIDIDriver implements BaseSHMDriver {
 
-    private static final long NullPtr = 0;
-    private static final int InvalidFd = -1;
-    private long jniHandle = NullPtr;
-    private final ExecutorService executorService;
-    private final String sfPath;
-    private Future<?> future;
-    private int memFD = InvalidFd;
-    private final Runnable loop;
-
-    public MIDIDriver(@NonNull String sfPath, @NonNull ExecutorService executorService,
-                      @NonNull DriverRuntimeCallback callback) {
-        this.sfPath = sfPath;
-        this.executorService = executorService;
-        loop = () -> {
-            try {
-                startDriverLoop(jniHandle);
-            } catch (SHMServerException e) {
-                callback.onRuntimeFatal(this, e);
-            }
-        };
+    static {
+        System.loadLibrary("winfusion");
     }
 
-    public MIDIDriver(@NonNull File sfFile, @NonNull ExecutorService executorService,
+    private static final String TAG = "MIDIDriver";
+    private static final long NullPtr = 0;
+    private static final int InvalidFd = -1;
+    private final Object lifecycleLock = new Object();
+    private final ExecutorService callbackExecutor;
+    private final DriverRuntimeCallback callback;
+    private final String sfPath;
+    private final int volumeGain;
+    private long jniHandle = NullPtr;
+    private Thread loopThread;
+    private int memFD = InvalidFd;
+    private boolean stopping;
+
+    public MIDIDriver(@NonNull String sfPath, int volumeGain,
+                      @NonNull ExecutorService callbackExecutor,
                       @NonNull DriverRuntimeCallback callback) {
-        this(sfFile.getAbsolutePath(), executorService, callback);
+        this.sfPath = sfPath;
+        this.volumeGain = volumeGain;
+        this.callbackExecutor = callbackExecutor;
+        this.callback = callback;
+    }
+
+    public MIDIDriver(@NonNull File sfFile, int volumeGain,
+                      @NonNull ExecutorService callbackExecutor,
+                      @NonNull DriverRuntimeCallback callback) {
+        this(sfFile.getAbsolutePath(), volumeGain, callbackExecutor, callback);
+    }
+
+    public MIDIDriver(@NonNull String sfPath,
+                      @NonNull ExecutorService callbackExecutor,
+                      @NonNull DriverRuntimeCallback callback) {
+        this(sfPath, 0, callbackExecutor, callback);
+    }
+
+    public MIDIDriver(@NonNull File sfFile,
+                      @NonNull ExecutorService callbackExecutor,
+                      @NonNull DriverRuntimeCallback callback) {
+        this(sfFile, 0, callbackExecutor, callback);
     }
 
     @NonNull
@@ -49,48 +64,112 @@ public class MIDIDriver implements BaseSHMDriver {
 
     @Override
     public boolean attach() throws SHMDriverException {
-        if (jniHandle != NullPtr)
-            return false;
+        synchronized (lifecycleLock) {
+            if (jniHandle != NullPtr)
+                return false;
 
-        if ((jniHandle = setupMIDISynth(sfPath)) == NullPtr)
-            return false;
-
-        if ((memFD = setupSharedMemory(jniHandle)) < 0) {
-            detach();
-            return false;
+            long handle = setupMIDISynth(sfPath, volumeGain);
+            if (handle == NullPtr)
+                return false;
+            jniHandle = handle;
+            stopping = false;
+            try {
+                memFD = setupSharedMemory(handle);
+                if (memFD < 0) {
+                    cleanupLocked(handle);
+                    return false;
+                }
+                Thread thread = new Thread(() -> runLoop(handle),
+                        "Winfusion-MIDI");
+                loopThread = thread;
+                thread.start();
+                return true;
+            } catch (SHMDriverException e) {
+                cleanupLocked(handle);
+                throw e;
+            } catch (RuntimeException | Error e) {
+                cleanupLocked(handle);
+                throw e;
+            }
         }
+    }
 
-        future = executorService.submit(loop);
-
-        return true;
+    private void runLoop(long handle) {
+        try {
+            startDriverLoop(handle);
+        } catch (SHMServerException e) {
+            boolean report;
+            synchronized (lifecycleLock) {
+                report = !stopping && jniHandle == handle;
+            }
+            if (report) {
+                try {
+                    callbackExecutor.execute(() -> callback.onRuntimeFatal(this, e));
+                } catch (RuntimeException exception) {
+                    Log.e(TAG, "Failed to dispatch MIDI runtime failure.", exception);
+                }
+            }
+        } finally {
+            synchronized (lifecycleLock) {
+                lifecycleLock.notifyAll();
+            }
+        }
     }
 
     @Override
     public void detach() {
-        if (jniHandle == NullPtr)
-            return;
+        Thread thread;
+        long handle;
 
-        if (future != null && !future.isDone()) {
-            stopDriverLoop(jniHandle);
-            try {
-                future.get();
-            } catch (ExecutionException | InterruptedException e) {
-                Log.d("MIDIDriver", "Driver loop interrupted.", e);
+        synchronized (lifecycleLock) {
+            handle = jniHandle;
+            if (handle == NullPtr)
+                return;
+            stopping = true;
+            thread = loopThread;
+            stopDriverLoop(handle);
+            if (Thread.currentThread() == thread) {
+                Log.e(TAG, "MIDI driver cannot detach from its loop thread.");
+                return;
             }
         }
 
-        future = null;
-        doClean(jniHandle);
+        boolean interrupted = false;
+        if (thread != null) {
+            while (thread.isAlive()) {
+                try {
+                    thread.join();
+                } catch (InterruptedException e) {
+                    interrupted = true;
+                }
+            }
+        }
+
+        synchronized (lifecycleLock) {
+            if (jniHandle == handle)
+                cleanupLocked(handle);
+        }
+        if (interrupted)
+            Thread.currentThread().interrupt();
+    }
+
+    private void cleanupLocked(long handle) {
+        doClean(handle);
+        loopThread = null;
         memFD = InvalidFd;
         jniHandle = NullPtr;
+        stopping = false;
     }
 
     @Override
     public int getSharedMemoryFd() {
-        return memFD;
+        synchronized (lifecycleLock) {
+            return memFD;
+        }
     }
 
-    private native long setupMIDISynth(String sfPath) throws SHMDriverException;
+    private native long setupMIDISynth(String sfPath, int volumeGain)
+            throws SHMDriverException;
 
     private native int setupSharedMemory(long handle) throws SHMDriverException;
 
