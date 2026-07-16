@@ -77,6 +77,9 @@ public class Launcher {
     public static final int WAYLAND_SOCKET_ID = 0;
     private static final String LOG_DIRECTORY_NAME = "winfusion";
     private static final String WINE_LOG_NAME = "wine_log.txt";
+    private static final String WFM_DIRECTORY_NAME = "winfusion";
+    private static final String WFM_FILE_NAME = "wfm.exe";
+    private static final String WFM_WINDOWS_PATH = "C:\\winfusion\\wfm.exe";
 
     private final Profile profile;
     private final WaylandKeymap waylandKeymap;
@@ -229,10 +232,12 @@ public class Launcher {
     private Path wfmPath;
 
     private void installWfm(@NonNull Context context) throws IOException {
-        Path target = profile.getContainer().getUserHomeDir().resolve("wfm.exe");
-        if (!Files.isRegularFile(target)) {
+        Path directory = profile.getContainer().getWinePrefixDir().resolve("drive_c")
+                .resolve(WFM_DIRECTORY_NAME);
+        Files.createDirectories(directory);
+        Path target = directory.resolve(WFM_FILE_NAME);
+        if (!Files.isRegularFile(target))
             FileUtils.copyFileFromAssets(context, Constants.WFM_PACKAGE_NAME, target);
-        }
         wfmPath = target;
     }
 
@@ -351,11 +356,16 @@ public class Launcher {
     private String[] buildCommand() {
         if (profile.getBox64BinaryPath() == null || profile.getWineBinaryPath() == null)
             throw new IllegalArgumentException("Binary path is not set.");
+        if (wfmPath == null)
+            throw new IllegalArgumentException("WFM path is not set.");
 
+        String resolution = profile.getSettingWrapper().getContainerDisplayResolution().toLowerCase();
         return new String[]{
                 profile.getBox64BinaryPath().toString(),
                 profile.getWineBinaryPath().toString(),
-                wfmPath.toString()
+                "explorer.exe",
+                "/desktop=shell," + resolution,
+                WFM_WINDOWS_PATH
         };
     }
 

@@ -14,6 +14,7 @@ public class FingerHandler {
         ONE_FINGER_MOVE_BLOCK,
         ONE_FINGER_MOVE_BLOCK_FINGER2_DOWN,
         TWO_FINGER_DOWN,
+        TWO_FINGER_TAP_RELEASED,
         TWO_FINGER_MOVE_SCROLL,
         TWO_FINGER_MOVE_SCROLL_BLOCK,
         TWO_FINGER_MOVE_DRAG,
@@ -22,6 +23,9 @@ public class FingerHandler {
 
     public static final int DefaultMoveTriggerTime = 150; // ms
     public static final int DefaultMoveTriggerDistance = 10; // px
+    public static final int DefaultTwoFingerTapTime = 200;
+    public static final int DefaultTwoFingerChordTime = 100;
+    public static final int DefaultTwoFingerReleaseTime = 100;
     public static final int DefaultTwoFingerDragTriggerDistance = 300; // px
 
     private final Consumer<Gesture> callback;
@@ -31,6 +35,8 @@ public class FingerHandler {
     private Finger downFinger2;
     private Finger lastFinger1;
     private Finger lastFinger2;
+    private int releasedFingerId;
+    private long firstReleaseTime;
     private int moveTriggerTime = DefaultMoveTriggerTime; // move: actionTime - downTime > clickTriggerTime (ms)
     private int moveTriggerDistance = DefaultMoveTriggerDistance; // move: distance > clickTriggerDistance (px)
     private int twoFingerDragTriggerDistance = DefaultTwoFingerDragTriggerDistance; // distance <= twoFingerDragDistance ? scroll : drag
@@ -52,6 +58,13 @@ public class FingerHandler {
     }
 
     public void handleFinger(@NonNull Finger finger) {
+        if (finger.getAction() == Finger.Action.Down && fingerCount >= 2) {
+            processAdditionalFinger();
+            return;
+        }
+        if (downFinger2 != null && state != State.BLOCK &&
+                finger.getAction() != Finger.Action.Down && !isTrackedFinger(finger))
+            return;
         switch (state) {
             case IDLE -> processIdle(finger);
             case BLOCK -> processBlock(finger);
@@ -60,6 +73,7 @@ public class FingerHandler {
             case ONE_FINGER_MOVE_BLOCK -> processOneFingerMoveBlock(finger);
             case ONE_FINGER_MOVE_BLOCK_FINGER2_DOWN -> processOneFingerMoveBlockFinger2Down(finger);
             case TWO_FINGER_DOWN -> processTwoFingerDown(finger);
+            case TWO_FINGER_TAP_RELEASED -> processTwoFingerTapReleased(finger);
             case TWO_FINGER_MOVE_SCROLL -> processTwoFingerMoveScroll(finger);
             case TWO_FINGER_MOVE_SCROLL_BLOCK -> processTwoFingerMoveScrollBlock(finger);
             case TWO_FINGER_MOVE_DRAG -> processTwoFingerMoveDrag(finger);
@@ -80,7 +94,9 @@ public class FingerHandler {
     }
 
     private void processBlock(@NonNull Finger finger) {
-        if (finger.getAction() == Finger.Action.Up) {
+        if (finger.getAction() == Finger.Action.Down) {
+            fingerCount++;
+        } else if (finger.getAction() == Finger.Action.Up) {
             fingerCount--;
             if (fingerCount == 0) {
                 clearFingerCache();
@@ -155,8 +171,6 @@ public class FingerHandler {
         } else if (finger.getId() == downFinger2.getId()) {
             if (finger.getAction() == Finger.Action.Up) {
                 fingerCount--;
-                callback.accept(twoFingerClick(Gesture.Stage.START));
-                callback.accept(twoFingerClick(Gesture.Stage.FINISH));
                 downFinger2 = lastFinger2 = null;
                 state = State.ONE_FINGER_MOVE_BLOCK;
             }
@@ -165,21 +179,53 @@ public class FingerHandler {
     }
 
     private void processTwoFingerDown(@NonNull Finger finger) {
+        if (!isTrackedFinger(finger))
+            return;
         if (finger.getAction() == Finger.Action.Up) {
+            updateLastFinger(finger);
             fingerCount--;
-            state = State.BLOCK;
+            if (isTwoFingerTap(finger.getActionTime())) {
+                releasedFingerId = finger.getId();
+                firstReleaseTime = finger.getActionTime();
+                state = State.TWO_FINGER_TAP_RELEASED;
+            } else {
+                state = State.BLOCK;
+            }
         } else if (finger.getAction() == Finger.Action.Move) {
-            if (finger.getId() == downFinger1.getId())
-                lastFinger1 = finger;
-            else
-                lastFinger2 = finger;
-
-            if (fingerDistance(downFinger1, downFinger2) > twoFingerDragTriggerDistance)
-                state = State.TWO_FINGER_MOVE_DRAG;
-            else
-                state = State.TWO_FINGER_MOVE_SCROLL;
+            updateLastFinger(finger);
+            if (!isTwoFingerTap(finger.getActionTime())) {
+                if (fingerDistance(downFinger1, downFinger2) > twoFingerDragTriggerDistance)
+                    state = State.TWO_FINGER_MOVE_DRAG;
+                else
+                    state = State.TWO_FINGER_MOVE_SCROLL;
+            }
         }
-        // TODO: handle finger_3 here
+    }
+
+    private void processTwoFingerTapReleased(@NonNull Finger finger) {
+        if (finger.getAction() == Finger.Action.Down) {
+            fingerCount++;
+            state = State.BLOCK;
+            return;
+        }
+        if (!isTrackedFinger(finger) || finger.getId() == releasedFingerId)
+            return;
+        if (finger.getAction() == Finger.Action.Move) {
+            updateLastFinger(finger);
+            if (!isTwoFingerTap(finger.getActionTime()) ||
+                    finger.getActionTime() - firstReleaseTime > DefaultTwoFingerReleaseTime)
+                state = State.BLOCK;
+        } else if (finger.getAction() == Finger.Action.Up) {
+            updateLastFinger(finger);
+            fingerCount--;
+            if (isTwoFingerTap(finger.getActionTime()) &&
+                    finger.getActionTime() - firstReleaseTime <= DefaultTwoFingerReleaseTime) {
+                callback.accept(twoFingerClick(Gesture.Stage.START));
+                callback.accept(twoFingerClick(Gesture.Stage.FINISH));
+            }
+            clearFingerCache();
+            state = State.IDLE;
+        }
     }
 
     private void processTwoFingerMoveScroll(@NonNull Finger finger) {
@@ -259,11 +305,43 @@ public class FingerHandler {
         // TODO: handle finger_3 here
     }
 
+    private void processAdditionalFinger() {
+        if (state == State.TWO_FINGER_MOVE_DRAG_BLOCK)
+            callback.accept(twoFingerDrag(Gesture.Stage.FINISH, lastFinger1, lastFinger2));
+        else if (state == State.TWO_FINGER_MOVE_SCROLL_BLOCK) {
+            callback.accept(twoFingerVerticalScroll(Gesture.Stage.FINISH, lastFinger1, lastFinger1));
+            callback.accept(twoFingerHorizontalScroll(Gesture.Stage.FINISH, lastFinger1, lastFinger1));
+        }
+        fingerCount++;
+        state = State.BLOCK;
+    }
+
+    private boolean isTrackedFinger(@NonNull Finger finger) {
+        return finger.getId() == downFinger1.getId() || finger.getId() == downFinger2.getId();
+    }
+
+    private void updateLastFinger(@NonNull Finger finger) {
+        if (finger.getId() == downFinger1.getId())
+            lastFinger1 = finger;
+        else if (finger.getId() == downFinger2.getId())
+            lastFinger2 = finger;
+    }
+
+    private boolean isTwoFingerTap(long actionTime) {
+        return Math.abs(downFinger2.getActionTime() - downFinger1.getActionTime()) <=
+                DefaultTwoFingerChordTime &&
+                actionTime - downFinger1.getActionTime() <= DefaultTwoFingerTapTime &&
+                fingerDistance(lastFinger1, downFinger1) <= moveTriggerDistance &&
+                fingerDistance(lastFinger2, downFinger2) <= moveTriggerDistance;
+    }
+
     private void clearFingerCache() {
         downFinger1 = null;
         downFinger2 = null;
         lastFinger1 = null;
         lastFinger2 = null;
+        releasedFingerId = 0;
+        firstReleaseTime = 0;
     }
 
     @NonNull
