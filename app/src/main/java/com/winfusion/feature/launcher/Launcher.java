@@ -66,6 +66,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class Launcher {
 
@@ -85,6 +86,7 @@ public class Launcher {
     private final WaylandKeymap waylandKeymap;
     private final WaylandButtonKeymap waylandButtonKeymap;
     private final Context context;
+    private final AtomicBoolean cleaning = new AtomicBoolean();
     private ThreadPoolExecutor executor;
     private Callback callback;
     private SHMServer shmServer;
@@ -95,7 +97,7 @@ public class Launcher {
     private OverlayView overlayView;
     private ShellExecutor shellExecutor;
     private PrintWriter wineLogWriter;
-    private boolean launched = false;
+    private volatile boolean launched = false;
 
     public Launcher(@NonNull Context context, @NonNull LaunchMode mode, @NonNull String uuid) {
         this.context = context;
@@ -143,20 +145,28 @@ public class Launcher {
                 }
             }
 
-            if (!configureFinished)
+            if (!configureFinished || !launched)
                 return;
 
             callback.onStageChanged(true, 0);
 
             try {
                 startSHMServer();
+                if (!launched)
+                    return;
                 startWeston();
+                if (!launched)
+                    return;
                 startControlsOverlay();
 
                 // sleep for 1s to wait for shm and weston to start.
                 // FIXME: consider using a callback to detect when shm and weston have actually started.
                 Thread.sleep(1000);
+                if (!launched)
+                    return;
                 installWfm(context);
+                if (!launched)
+                    return;
                 startShell();
             } catch (Exception e) {
                 callback.onLaunchFailed(e.getMessage());
@@ -443,15 +453,52 @@ public class Launcher {
         }
     };
 
+    private void stopWineServer() throws IOException, InterruptedException {
+        Path wineBinary = profile.getWineBinaryPath();
+        Path box64Binary = profile.getBox64BinaryPath();
+        if (wineBinary == null || box64Binary == null || wineBinary.getParent() == null)
+            return;
+        Path wineServer = wineBinary.getParent().resolve("wineserver");
+        if (!Files.isRegularFile(wineServer))
+            return;
+
+        for (String option : new String[]{"-k", "-w"}) {
+            ShellExecutor command = new ShellExecutor()
+                    .setCommand(box64Binary.toString(), wineServer.toString(), option)
+                    .putEnv(profile.getEnv())
+                    .exec();
+            if (!command.waitFor(1, TimeUnit.SECONDS)) {
+                command.stop(true);
+                Log.w(TAG, "wineserver " + option + " timed out.");
+            }
+        }
+    }
+
     private void clean() {
+        if (!cleaning.compareAndSet(false, true))
+            return;
+        launched = false;
+        if (shellExecutor != null) {
+            try {
+                if (!shellExecutor.stopAndWait(true, 1, TimeUnit.SECONDS))
+                    Log.w(TAG, "Wine did not exit within 1 second.");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        try {
+            stopWineServer();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to stop wineserver.", e);
+        }
         if (shmServer != null)
             shmServer.stop();
         if (weston != null) {
             weston.stop();
             weston.destroy();
         }
-        if (shellExecutor != null)
-            shellExecutor.stop(true);
         closeWineLog();
         if (executor != null)
             executor.shutdown();

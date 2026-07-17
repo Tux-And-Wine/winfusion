@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
@@ -28,7 +29,7 @@ public class ShellExecutor {
     private final HashMap<String, String> environment = new HashMap<>();
     private final ArrayList<String> command = new ArrayList<>();
     private Path workingDir;
-    private Process process;
+    private volatile Process process;
     private CompletableFuture<Void> stdOutFuture;
     private CompletableFuture<Void> stdErrFuture;
     private CompletableFuture<Integer> execFuture;
@@ -208,12 +209,30 @@ public class ShellExecutor {
      * @param force 是否强制停止
      */
     public void stop(boolean force) {
-        if (process != null) {
+        Process activeProcess = process;
+        if (activeProcess != null) {
             if (force)
-                process.destroyForcibly();
+                activeProcess.destroyForcibly();
             else
-                process.destroy();
+                activeProcess.destroy();
         }
+    }
+
+    public boolean stopAndWait(boolean force, long timeout, @NonNull TimeUnit unit)
+            throws InterruptedException {
+        Process activeProcess = process;
+        if (activeProcess == null)
+            return true;
+        if (force)
+            activeProcess.destroyForcibly();
+        else
+            activeProcess.destroy();
+        return activeProcess.waitFor(timeout, unit);
+    }
+
+    public boolean waitFor(long timeout, @NonNull TimeUnit unit) throws InterruptedException {
+        Process activeProcess = process;
+        return activeProcess == null || activeProcess.waitFor(timeout, unit);
     }
 
     /**

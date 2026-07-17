@@ -30,7 +30,8 @@
         <activity
             android:name=".activity.WineActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
-            android:exported="true" />
+            android:exported="true"
+            android:screenOrientation="landscape" />
 
         <activity
             android:name=".activity.RegistryEditorActivity"
