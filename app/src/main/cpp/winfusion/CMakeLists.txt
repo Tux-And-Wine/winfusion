@@ -170,6 +170,37 @@ add_library(
 )
 
 add_library(
+        winfusion_game_controller_ipc STATIC
+        ${WINFUSION_SRC_DIR}/shm/drivers/game-controller-ipc.c
+)
+
+target_include_directories(
+        winfusion_game_controller_ipc PUBLIC
+        ${WINFUSION_INCLUDE_DIR}
+)
+
+target_compile_features(
+        winfusion_game_controller_ipc PUBLIC
+        c_std_99
+)
+
+set_target_properties(
+        winfusion_game_controller_ipc PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+)
+
+target_link_libraries(
+        winfusion_game_controller_ipc PUBLIC
+        Winfusion::SHMRing
+        Threads::Threads
+)
+
+add_library(
+        Winfusion::GameControllerIPC ALIAS
+        winfusion_game_controller_ipc
+)
+
+add_library(
         winfusion_alsa_ipc STATIC
         ${WINFUSION_SRC_DIR}/shm/drivers/alsa-ipc.c
 )
@@ -207,6 +238,8 @@ add_library(
         ${WINFUSION_SRC_DIR}/shm/shm-ring.c
         ${WINFUSION_SRC_DIR}/shm/drivers/midi-ipc.c
         ${WINFUSION_SRC_DIR}/shm/drivers/midi_driver.c
+        ${WINFUSION_SRC_DIR}/shm/drivers/game-controller-ipc.c
+        ${WINFUSION_SRC_DIR}/shm/drivers/game_controller_driver.c
         ${WINFUSION_SRC_DIR}/shm/drivers/alsa-ipc.c
         ${WINFUSION_SRC_DIR}/shm/drivers/alsa_driver.c
         ${WINFUSION_SRC_DIR}/wayland/weston.c

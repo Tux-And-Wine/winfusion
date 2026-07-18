@@ -2,6 +2,8 @@ package com.winfusion.activity;
 
 import android.os.Bundle;
 import android.util.Log;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
@@ -68,6 +70,15 @@ public class WineActivity extends AppCompatActivity {
         super.onStart();
         if (launcher == null)
             startLauncher();
+        if (launcher != null)
+            launcher.startControllerRouter();
+    }
+
+    @Override
+    protected void onStop() {
+        if (launcher != null)
+            launcher.stopControllerRouter();
+        super.onStop();
     }
 
     @Override
@@ -75,6 +86,20 @@ public class WineActivity extends AppCompatActivity {
         if (binding != null)
             binding.overlay.resetInputState();
         super.onPause();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
+        if (launcher != null && launcher.dispatchKeyEvent(event))
+            return true;
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(@NonNull MotionEvent event) {
+        if (launcher != null && launcher.dispatchGenericMotionEvent(event))
+            return true;
+        return super.dispatchGenericMotionEvent(event);
     }
 
     @Override

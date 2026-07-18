@@ -11,6 +11,8 @@ import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Log;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -22,6 +24,7 @@ import com.winfusion.core.shm.SHMServer;
 import com.winfusion.core.shm.SHMServerCallback;
 import com.winfusion.core.shm.driver.ALSADriver;
 import com.winfusion.core.shm.driver.BaseSHMDriver;
+import com.winfusion.core.shm.driver.GameControllerDriver;
 import com.winfusion.core.shm.driver.MIDIDriver;
 import com.winfusion.core.shm.exception.SHMServerException;
 import com.winfusion.core.wayland.Weston;
@@ -35,6 +38,7 @@ import com.winfusion.feature.input.event.KeyboardEvent;
 import com.winfusion.feature.input.event.MouseButtonEvent;
 import com.winfusion.feature.input.event.MousePointerEvent;
 import com.winfusion.feature.input.event.MouseScrollEvent;
+import com.winfusion.feature.input.controller.AndroidGameControllerRouter;
 import com.winfusion.feature.input.interfaces.InputInterface;
 import com.winfusion.feature.input.key.WaylandButtonKeymap;
 import com.winfusion.feature.input.key.WaylandKeymap;
@@ -89,6 +93,7 @@ public class Launcher {
     private final WaylandKeymap waylandKeymap;
     private final WaylandButtonKeymap waylandButtonKeymap;
     private final Context context;
+    private final AndroidGameControllerRouter controllerRouter;
     private final AtomicBoolean cleaning = new AtomicBoolean();
     private ThreadPoolExecutor executor;
     private Callback callback;
@@ -101,9 +106,11 @@ public class Launcher {
     private ShellExecutor shellExecutor;
     private PrintWriter wineLogWriter;
     private volatile boolean launched = false;
+    private GameControllerDriver controllerDriver;
 
     public Launcher(@NonNull Context context, @NonNull LaunchMode mode, @NonNull String uuid) {
         this.context = context;
+        controllerRouter = new AndroidGameControllerRouter(context);
         profile = new Profile(mode, uuid, Paths.get(context.getFilesDir().getAbsolutePath()));
         waylandKeymap = new WaylandKeymap();
         waylandButtonKeymap = new WaylandButtonKeymap();
@@ -193,6 +200,22 @@ public class Launcher {
         return inputInterface;
     }
 
+    public void startControllerRouter() {
+        controllerRouter.start();
+    }
+
+    public void stopControllerRouter() {
+        controllerRouter.stop();
+    }
+
+    public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
+        return controllerRouter.dispatchKeyEvent(event);
+    }
+
+    public boolean dispatchGenericMotionEvent(@NonNull MotionEvent event) {
+        return controllerRouter.dispatchGenericMotionEvent(event);
+    }
+
     private void startSHMServer() throws SHMServerException {
         String socketPath = profile.getRootfs().getTmpDir()
                 .resolve(SHM_SOCKET_NAME + "-" + SHM_SOCKET_ID).toString();
@@ -216,6 +239,10 @@ public class Launcher {
                     return new ALSADriver(gain, executor, (driver, exception) ->
                             callback.onRunningFatal(exception.toString()));
                 }
+                if (driverType == SHMDriverType.GameController)
+                    return new GameControllerDriver(executor,
+                            (driver, exception) -> callback.onRunningFatal(exception.toString()),
+                            controllerRouter::onRumble);
                 if (driverType != SHMDriverType.MIDISynth)
                     return null;
                 Path soundfontPath = profile.getSoundfontPath();
@@ -232,11 +259,19 @@ public class Launcher {
 
             @Override
             public void onDriverAttached(@NonNull BaseSHMDriver driver) {
+                if (driver instanceof GameControllerDriver) {
+                    controllerDriver = (GameControllerDriver) driver;
+                    controllerRouter.setDriver(controllerDriver);
+                }
                 Log.d(TAG, "Driver attached: " + driver.name() + " fd: " + driver.getSharedMemoryFd());
             }
 
             @Override
             public void onDriverDetached(@NonNull BaseSHMDriver driver) {
+                if (driver == controllerDriver) {
+                    controllerDriver = null;
+                    controllerRouter.setDriver(null);
+                }
                 Log.d(TAG, "Driver detached: " + driver.name());
             }
         });
@@ -396,12 +431,12 @@ public class Launcher {
     private final InputInterface inputInterface = new InputInterface() {
         @Override
         public void onControllerAxisEvent(@NonNull ControllerAxisEvent event) {
-            // TODO: 处理控制器轴事件
+            controllerRouter.onControllerAxisEvent(event);
         }
 
         @Override
         public void onControllerButtonEvent(@NonNull ControllerButtonEvent event) {
-            // TODO: 处理控制器按键事件
+            controllerRouter.onControllerButtonEvent(event);
         }
 
         @Override
@@ -509,6 +544,8 @@ public class Launcher {
         }
         if (shmServer != null)
             shmServer.stop();
+        controllerRouter.stop();
+        controllerDriver = null;
         if (weston != null) {
             weston.stop();
             weston.destroy();

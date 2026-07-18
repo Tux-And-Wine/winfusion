@@ -16,7 +16,7 @@ public class Binding {
 
     private final Type type;
     private final StandardItem item;
-    private final float value; // for MouseAction and ControllerAction TODO: ControllerAction not implemented yet
+    private final float value; // for MouseAction and ControllerAction
 
     public Binding(@NonNull Type type, @NonNull StandardItem item) {
         this.type = type;

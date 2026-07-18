@@ -6,6 +6,9 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 
 import com.winfusion.feature.input.interfaces.InputInterface;
+import com.winfusion.feature.input.event.ControllerAxisEvent;
+import com.winfusion.feature.input.event.ControllerButtonEvent;
+import com.winfusion.feature.input.event.ControllerState;
 import com.winfusion.feature.input.event.KeyState;
 import com.winfusion.feature.input.event.KeyboardEvent;
 import com.winfusion.feature.input.event.MouseButtonEvent;
@@ -110,11 +113,53 @@ public class BindingHandler {
     }
 
     private void handleControllerButtonBinding(boolean start) {
-
+        StandardButton button = (StandardButton) binding.getItem();
+        inputInterface.onControllerButtonEvent(new ControllerButtonEvent(
+                start ? KeyState.Pressed : KeyState.Released, button));
     }
 
     private void handleControllerActionBinding(boolean start) {
+        StandardAction action = (StandardAction) binding.getItem();
+        ControllerState state;
+        float value;
 
+        switch (action) {
+            case LeftThumbUp -> {
+                state = ControllerState.LeftThumbVertical;
+                value = -1;
+            }
+            case LeftThumbDown -> {
+                state = ControllerState.LeftThumbVertical;
+                value = 1;
+            }
+            case LeftThumbLeft -> {
+                state = ControllerState.LeftThumbHorizontal;
+                value = -1;
+            }
+            case LeftThumbRight -> {
+                state = ControllerState.LeftThumbHorizontal;
+                value = 1;
+            }
+            case RightThumbUp -> {
+                state = ControllerState.RightThumbVertical;
+                value = -1;
+            }
+            case RightThumbDown -> {
+                state = ControllerState.RightThumbVertical;
+                value = 1;
+            }
+            case RightThumbLeft -> {
+                state = ControllerState.RightThumbHorizontal;
+                value = -1;
+            }
+            case RightThumbRight -> {
+                state = ControllerState.RightThumbHorizontal;
+                value = 1;
+            }
+            default -> throw new IllegalArgumentException("Unsupported controller action: " + action.name());
+        }
+
+        inputInterface.onControllerAxisEvent(new ControllerAxisEvent(state, start ? value : 0));
     }
 
     @NonNull
