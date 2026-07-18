@@ -14,9 +14,9 @@ typedef struct {
 
 void rb_Init(ring_buffer_t *rb, void *buffer, uint32_t capacity, uint32_t elm_size);
 
-bool rb_Empty(ring_buffer_t *rb);
+bool rb_Empty(const ring_buffer_t *rb);
 
-bool rb_Full(ring_buffer_t *rb);
+bool rb_Full(const ring_buffer_t *rb);
 
 bool rb_Push(ring_buffer_t *rb, const void *data);
 

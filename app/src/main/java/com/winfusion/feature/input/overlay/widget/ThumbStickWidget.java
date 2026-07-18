@@ -99,6 +99,26 @@ public class ThumbStickWidget extends BaseDirWidget<ThumbStickWidget.Config> {
     }
 
     @Override
+    public void resetInputState() {
+        super.resetInputState();
+        boolean wasActive = handledFingerId != -1;
+        handledFingerId = -1;
+        stickCenter.set(center);
+        if (mouseXTask != null)
+            mouseXTask.stop();
+        if (mouseYTask != null)
+            mouseYTask.stop();
+        for (BindingHandler handler : bindingHandler) {
+            if (handler != null)
+                handler.stop();
+        }
+        lastState = Dir.NONE.mask;
+        if (wasActive && (config.mode == Mode.LeftThumbStick ||
+                config.mode == Mode.RightThumbStick) && controllerState != null)
+            inputInterface.onControllerAxisEvent(new ControllerAxisEvent(controllerState, 0, 0));
+    }
+
+    @Override
     protected void onConfigUpdated() {
         updatePaint();
         if (config.mode == Mode.LeftThumbStick)

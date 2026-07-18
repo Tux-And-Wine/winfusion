@@ -89,6 +89,14 @@ public abstract class BaseWidget<T extends BaseWidget.Config> {
         this.configUpdated = true;
     }
 
+    public void notifyInputInterfaceUpdated() {
+        inputInterface = widgetProvider.getInputInterface();
+    }
+
+    public void resetInputState() {
+        lastDragPoint = null;
+    }
+
     public void setSelected(boolean selected) {
         this.selected = selected;
     }

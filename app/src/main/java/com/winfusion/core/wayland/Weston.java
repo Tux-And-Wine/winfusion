@@ -80,7 +80,7 @@ public class Weston {
         jniHandle = create();
 
         this.westonConfig = new WestonConfig(jniHandle);
-        this.westonInput = new WestonInput(jniHandle);
+        this.westonInput = new WestonInput(jniHandle, lifecycleLock);
 
         if (jniHandle == NullPtr)
             throw new WaylandException("Failed to create jni handle.");

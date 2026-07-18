@@ -71,6 +71,20 @@ public class WineActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onPause() {
+        if (binding != null)
+            binding.overlay.resetInputState();
+        super.onPause();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus && binding != null)
+            binding.overlay.resetInputState();
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         binding = null;

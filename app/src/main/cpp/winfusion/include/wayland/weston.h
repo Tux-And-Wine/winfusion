@@ -19,7 +19,7 @@
 #define WestonNotifyPixmanBufferUpdateMethodSign "(Landroid/hardware/HardwareBuffer;II)V"
 #define WestonNotifyOutputStateMethodName "JNINotifyOutputState"
 #define WestonNotifyOutputStateMethodSign "(JZ)V"
-#define INPUT_EVENT_QUEUE_SIZE 128
+#define INPUT_EVENT_QUEUE_SIZE 4096
 
 typedef enum {
     WINFUSION_EVENT_TOUCH,

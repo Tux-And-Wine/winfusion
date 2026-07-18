@@ -4,34 +4,53 @@ public class WestonInput {
 
     private static final long NullPtr = 0;
 
+    private final Object lifecycleLock;
     private long jniHandle;
 
-    protected WestonInput(long jniHandle) {
+    protected WestonInput(long jniHandle, Object lifecycleLock) {
         this.jniHandle = jniHandle;
+        this.lifecycleLock = lifecycleLock;
     }
 
     protected void setJniHandle(long jniHandle) {
-        this.jniHandle = jniHandle;
+        synchronized (lifecycleLock) {
+            this.jniHandle = jniHandle;
+        }
     }
 
     public void performTouch(int touchId, int touchType, float x, float y) {
-        performTouch(jniHandle, touchId, touchType, x, y);
+        synchronized (lifecycleLock) {
+            if (jniHandle != NullPtr)
+                performTouch(jniHandle, touchId, touchType, x, y);
+        }
     }
 
     public void performKey(int key, int keyState) {
-        performKey(jniHandle, key, keyState);
+        synchronized (lifecycleLock) {
+            if (jniHandle != NullPtr)
+                performKey(jniHandle, key, keyState);
+        }
     }
 
     public void performPointer(int pointerType, float x, float y) {
-        performPointer(jniHandle, pointerType, x, y);
+        synchronized (lifecycleLock) {
+            if (jniHandle != NullPtr)
+                performPointer(jniHandle, pointerType, x, y);
+        }
     }
 
     public void performButton(int button, int buttonState) {
-        performButton(jniHandle, button, buttonState);
+        synchronized (lifecycleLock) {
+            if (jniHandle != NullPtr)
+                performButton(jniHandle, button, buttonState);
+        }
     }
 
     public void performAxis(int axisType, float value, boolean hasDiscrete, int discrete) {
-        performAxis(jniHandle, axisType, value, hasDiscrete, discrete);
+        synchronized (lifecycleLock) {
+            if (jniHandle != NullPtr)
+                performAxis(jniHandle, axisType, value, hasDiscrete, discrete);
+        }
     }
 
     private native void performTouch(long handle, int touchId, int touchType, float x, float y);

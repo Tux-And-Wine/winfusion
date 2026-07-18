@@ -1,4 +1,5 @@
 #include <jni.h>
+#include <errno.h>
 #include <wayland/weston.h>
 #include <sys/eventfd.h>
 #include <unistd.h>
@@ -107,20 +108,13 @@ int input_event_handler(int fd, uint32_t mask, void *data) {
     uint64_t val;
     ssize_t s = read(fd, &val, sizeof(val));
     input_event_t event;
-    bool has_event;
     struct weston_winfusion_backend_api *api = &weston_handle->backend_api;
     ring_buffer_t *rb = &weston_handle->input_rb;
 
     if (s != sizeof(val))
         return 1;
 
-    while (true) {
-        has_event = !rb_Empty(rb);
-        rb_Pop(rb, &event);
-
-        if (!has_event)
-            break;
-
+    while (rb_Pop(rb, &event)) {
         switch (event.type) {
             case WINFUSION_EVENT_TOUCH:
                 assert(api->input_touch);
@@ -158,8 +152,13 @@ int input_event_handler(int fd, uint32_t mask, void *data) {
 }
 
 static inline void push_input_event(weston_handle_t *handle, input_event_t *event) {
-    rb_Push(&handle->input_rb, event);
+    if (!rb_Push(&handle->input_rb, event))
+        return;
 
     static const uint64_t val = 1;
-    write(handle->input_event_fd, &val, sizeof(val));
+    ssize_t result;
+
+    do {
+        result = write(handle->input_event_fd, &val, sizeof(val));
+    } while (result < 0 && errno == EINTR);
 }

@@ -212,6 +212,16 @@ public class OverlayController implements WidgetProvider {
      */
     public void setInputInterface(@Nullable InputInterface inputInterface) {
         this.inputInterface = inputInterface;
+        for (BaseWidget<?> widget : widgets)
+            widget.notifyInputInterfaceUpdated();
+        touchpadWidget.notifyInputInterfaceUpdated();
+    }
+
+    public void resetInputState() {
+        for (BaseWidget<?> widget : widgets)
+            widget.resetInputState();
+        touchpadWidget.resetInputState();
+        overlayView.invalidate();
     }
 
     /**
@@ -227,6 +237,7 @@ public class OverlayController implements WidgetProvider {
      * 销毁控制器。
      */
     public void destroy() {
+        resetInputState();
         toolbar.destroy();
         editor.destroy();
     }

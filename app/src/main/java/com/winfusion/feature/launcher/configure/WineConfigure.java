@@ -59,6 +59,17 @@ public class WineConfigure extends Configure {
                 throw new LauncherException("Wine is not found: " + wineVersion);
             }
         }
+        Path wineAlsaPath = Paths.get(wfp.getWfpHome(), "lib/wine/x86_64-unix/winealsa.so");
+        if (!Files.isRegularFile(wineAlsaPath)) {
+            if (!fallbackBuiltin && !useBuiltin)
+                throw new LauncherException("Wine package does not include winealsa.so: " + wineVersion);
+            Utils.installBuiltinWfp(Constants.WINE_PACKAGE_NAME, context);
+            profile.refreshWfpContents();
+            wfp = Objects.requireNonNull(profile.getWfpContent(wineVersion));
+            wineAlsaPath = Paths.get(wfp.getWfpHome(), "lib/wine/x86_64-unix/winealsa.so");
+            if (!Files.isRegularFile(wineAlsaPath))
+                throw new LauncherException("Builtin Wine does not include winealsa.so.");
+        }
 
         if (fallbackBuiltin)
             profile.getSettingWrapper().setContainerWineVersion(BUILTIN_WINE_VERSION);

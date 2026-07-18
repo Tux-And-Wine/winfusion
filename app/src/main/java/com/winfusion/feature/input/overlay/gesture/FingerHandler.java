@@ -57,6 +57,19 @@ public class FingerHandler {
         twoFingerDragTriggerDistance = distance;
     }
 
+    public void reset() {
+        if (state == State.TWO_FINGER_MOVE_DRAG_BLOCK &&
+                lastFinger1 != null && lastFinger2 != null) {
+            callback.accept(twoFingerDrag(Gesture.Stage.FINISH, lastFinger1, lastFinger2));
+        } else if (state == State.TWO_FINGER_MOVE_SCROLL_BLOCK && lastFinger1 != null) {
+            callback.accept(twoFingerVerticalScroll(Gesture.Stage.FINISH, lastFinger1, lastFinger1));
+            callback.accept(twoFingerHorizontalScroll(Gesture.Stage.FINISH, lastFinger1, lastFinger1));
+        }
+        fingerCount = 0;
+        clearFingerCache();
+        state = State.IDLE;
+    }
+
     public void handleFinger(@NonNull Finger finger) {
         if (finger.getAction() == Finger.Action.Down && fingerCount >= 2) {
             processAdditionalFinger();
@@ -80,6 +93,8 @@ public class FingerHandler {
             case TWO_FINGER_MOVE_DRAG_BLOCK -> processTwoFingerMoveDragBlock(finger);
             default -> throw new IllegalStateException("Unhandled state: " + state.name());
         }
+        if (fingerCount < 0 || (fingerCount == 0 && state != State.IDLE))
+            reset();
     }
 
     private void processIdle(@NonNull Finger finger) {
@@ -135,11 +150,12 @@ public class FingerHandler {
             }
         } else if (finger.getAction() == Finger.Action.Up) {
             if (finger.getActionTime() - downFinger1.getActionTime() <= moveTriggerTime) {
-                fingerCount--;
                 callback.accept(oneFingerClick(Gesture.Stage.START));
                 callback.accept(oneFingerClick(Gesture.Stage.FINISH));
-                state = State.IDLE;
             }
+            fingerCount = 0;
+            clearFingerCache();
+            state = State.IDLE;
         }
     }
 

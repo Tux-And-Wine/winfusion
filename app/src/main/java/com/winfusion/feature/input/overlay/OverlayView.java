@@ -42,6 +42,13 @@ public class OverlayView extends View {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_CANCEL) {
+            resetInputState();
+            return true;
+        }
+        if (action == MotionEvent.ACTION_DOWN)
+            resetInputState();
         List<Finger> fingers = generateFingersFromEvent(event);
         Collection<BaseWidget<?>> widgets = controller.getWidgets();
 
@@ -90,6 +97,11 @@ public class OverlayView extends View {
         return controller;
     }
 
+    public void resetInputState() {
+        fingerHandleMap.clear();
+        controller.resetInputState();
+    }
+
     @NonNull
     private List<Finger> generateFingersFromEvent(@NonNull MotionEvent event) {
         ArrayList<Finger> fingers = new ArrayList<>();
@@ -97,8 +109,7 @@ public class OverlayView extends View {
 
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             fingers.add(buildFinger(Finger.Action.Down, event, event.getActionIndex()));
-        } else if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP ||
-                action == MotionEvent.ACTION_POINTER_UP) {
+        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
             fingers.add(buildFinger(Finger.Action.Up, event, event.getActionIndex()));
         } else if (action == MotionEvent.ACTION_MOVE) {
             int pointerCount = event.getPointerCount();

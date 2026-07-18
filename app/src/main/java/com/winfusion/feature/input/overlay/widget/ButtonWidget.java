@@ -86,6 +86,16 @@ public class ButtonWidget extends BaseWidget<ButtonWidget.Config> {
     }
 
     @Override
+    public void resetInputState() {
+        super.resetInputState();
+        handledFingerId = -1;
+        state = State.Released;
+        updateBorderPaint();
+        updateTextPaint();
+        performBindings(false);
+    }
+
+    @Override
     protected void onConfigUpdated() {
         updateBorderPaint();
         updateTextPaint();

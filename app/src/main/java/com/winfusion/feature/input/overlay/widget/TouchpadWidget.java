@@ -56,6 +56,12 @@ public class TouchpadWidget extends BaseWidget<TouchpadWidget.TouchpadConfig> {
     }
 
     @Override
+    public void resetInputState() {
+        super.resetInputState();
+        fingerHandler.reset();
+    }
+
+    @Override
     public void notifyConfigUpdated() {
         super.notifyConfigUpdated();
         inputInterface = widgetProvider.getInputInterface();

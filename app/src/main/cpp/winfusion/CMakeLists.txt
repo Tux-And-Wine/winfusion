@@ -169,6 +169,37 @@ add_library(
         winfusion_midi_ipc
 )
 
+add_library(
+        winfusion_alsa_ipc STATIC
+        ${WINFUSION_SRC_DIR}/shm/drivers/alsa-ipc.c
+)
+
+target_include_directories(
+        winfusion_alsa_ipc PUBLIC
+        ${WINFUSION_INCLUDE_DIR}
+)
+
+target_compile_features(
+        winfusion_alsa_ipc PUBLIC
+        c_std_99
+)
+
+set_target_properties(
+        winfusion_alsa_ipc PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+)
+
+target_link_libraries(
+        winfusion_alsa_ipc PUBLIC
+        Winfusion::SHMRing
+        Threads::Threads
+)
+
+add_library(
+        Winfusion::ALSAIPC ALIAS
+        winfusion_alsa_ipc
+)
+
 # winfusion
 add_library(
         winfusion SHARED
@@ -176,6 +207,8 @@ add_library(
         ${WINFUSION_SRC_DIR}/shm/shm-ring.c
         ${WINFUSION_SRC_DIR}/shm/drivers/midi-ipc.c
         ${WINFUSION_SRC_DIR}/shm/drivers/midi_driver.c
+        ${WINFUSION_SRC_DIR}/shm/drivers/alsa-ipc.c
+        ${WINFUSION_SRC_DIR}/shm/drivers/alsa_driver.c
         ${WINFUSION_SRC_DIR}/wayland/weston.c
         ${WINFUSION_SRC_DIR}/wayland/weston-config.c
         ${WINFUSION_SRC_DIR}/wayland/weston-input.c
@@ -193,6 +226,7 @@ target_link_libraries(
         Winfusion::SHMClient
         Threads::Threads
         ashmem
+        aaudio
         android
         EGL
         GLESv2

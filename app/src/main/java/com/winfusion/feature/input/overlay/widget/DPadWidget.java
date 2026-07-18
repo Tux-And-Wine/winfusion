@@ -112,6 +112,17 @@ public class DPadWidget extends BaseDirWidget<DPadWidget.Config> {
     }
 
     @Override
+    public void resetInputState() {
+        super.resetInputState();
+        handledFingerId = -1;
+        for (BindingHandler handler : bindingHandlers) {
+            if (handler != null)
+                handler.stop();
+        }
+        lastState = Dir.NONE.mask;
+    }
+
+    @Override
     protected void onConfigUpdated() {
         updatePaint();
     }

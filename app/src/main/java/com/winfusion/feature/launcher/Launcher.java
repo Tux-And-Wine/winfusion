@@ -20,6 +20,7 @@ import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.core.shm.SHMDriverType;
 import com.winfusion.core.shm.SHMServer;
 import com.winfusion.core.shm.SHMServerCallback;
+import com.winfusion.core.shm.driver.ALSADriver;
 import com.winfusion.core.shm.driver.BaseSHMDriver;
 import com.winfusion.core.shm.driver.MIDIDriver;
 import com.winfusion.core.shm.exception.SHMServerException;
@@ -40,6 +41,7 @@ import com.winfusion.feature.input.key.WaylandKeymap;
 import com.winfusion.feature.input.overlay.OverlayController;
 import com.winfusion.feature.input.overlay.OverlayView;
 import com.winfusion.feature.input.overlay.widget.WidgetProvider;
+import com.winfusion.feature.launcher.configure.AudioConfigure;
 import com.winfusion.feature.launcher.configure.Box64Configure;
 import com.winfusion.feature.launcher.configure.Configure;
 import com.winfusion.feature.launcher.configure.DirectXWrapperConfigure;
@@ -52,6 +54,7 @@ import com.winfusion.feature.launcher.configure.XkbConfigure;
 import com.winfusion.feature.manager.Overlay;
 import com.winfusion.feature.manager.OverlayManager;
 import com.winfusion.feature.manager.Rootfs;
+import com.winfusion.feature.setting.key.SettingOptions;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.FileUtils;
 import com.winfusion.utils.LaunchMode;
@@ -119,6 +122,7 @@ public class Launcher {
         this.callback = callback;
         this.westonSurfaceView = westonSurfaceView;
         this.overlayView = overlayView;
+        overlayView.getController().setInputInterface(getInputInterface());
         checkDirs();
 
         executor.submit(() -> {
@@ -128,6 +132,7 @@ public class Launcher {
                     new SoundfontConfigure(),
                     new Box64Configure(),
                     new WineConfigure(),
+                    new AudioConfigure(),
                     new VulkanDriverConfigure(),
                     new OpenglDriverConfigure(),
                     new DirectXWrapperConfigure()
@@ -201,7 +206,17 @@ public class Launcher {
             @Nullable
             @Override
             public BaseSHMDriver onRequireDriver(int clientType) {
-                if (SHMDriverType.fromValue(clientType) != SHMDriverType.MIDISynth)
+                SHMDriverType driverType = SHMDriverType.fromValue(clientType);
+                if (driverType == SHMDriverType.ALSARCM) {
+                    if (profile.getSettingWrapper().getContainerAudioDriver() !=
+                            SettingOptions.AudioDriver.ALSA)
+                        return null;
+                    int gain = profile.getSettingWrapper()
+                            .getContainerAudioVolumeGain();
+                    return new ALSADriver(gain, executor, (driver, exception) ->
+                            callback.onRunningFatal(exception.toString()));
+                }
+                if (driverType != SHMDriverType.MIDISynth)
                     return null;
                 Path soundfontPath = profile.getSoundfontPath();
                 if (soundfontPath == null) {
@@ -288,7 +303,6 @@ public class Launcher {
                                                    bottom, oldLeft, oldTop, oldRight,
                                                    oldBottom) ->
                     overlayController.updateScreenSize(right - left, bottom - top));
-            overlayController.setInputInterface(getInputInterface());
         });
     }
 
