@@ -69,7 +69,7 @@ public final class PulseAudioServer {
         String config = String.join("\n",
                 "load-module module-native-protocol-unix auth-anonymous=1 "
                         + "auth-cookie-enabled=0 socket=\"" + socket + "\"",
-                "load-module module-aaudio-sink",
+                "load-module module-aaudio-sink rate=44100 volume=1.0 performance_mode=0",
                 "set-default-sink AAudioSink",
                 ""
         );
@@ -79,21 +79,42 @@ public final class PulseAudioServer {
         String ldLibraryPath = String.format(Locale.US, "%s:%s:%s",
                 systemLibPath, nativeLibraryDir, modulesDir);
 
+        // -p overrides the compile-time module path baked into pulseaudio
+        // (e.g. /job/.../lib/pulse-13.0/modules) so modules load from app files.
+        Path runtimeDir = workDir.resolve("runtime");
+        Path stateDir = workDir.resolve("state");
+        Path configDir = workDir.resolve("config");
+        Files.createDirectories(runtimeDir);
+        Files.createDirectories(stateDir);
+        Files.createDirectories(configDir);
+        FileUtils.chmod(runtimeDir, 0700);
+        FileUtils.chmod(stateDir, 0700);
+        FileUtils.chmod(configDir, 0700);
+
         ShellExecutor executor = new ShellExecutor()
                 .setWorkingDir(workDir)
                 .putEnv("LD_LIBRARY_PATH", ldLibraryPath)
                 .putEnv("HOME", workDir.toString())
                 .putEnv("TMPDIR", filesDir.resolve("tmp").toString())
+                .putEnv("PULSE_RUNTIME_PATH", runtimeDir.toString())
+                .putEnv("PULSE_STATE_PATH", stateDir.toString())
+                .putEnv("PULSE_CONFIG_PATH", configDir.toString())
+                .putEnv("XDG_RUNTIME_DIR", runtimeDir.toString())
+                .putEnv("LANG", "C.UTF-8")
+                .putEnv("LC_ALL", "C.UTF-8")
                 .setCommand(
                         binary.toString(),
                         "--system=false",
                         "--disable-shm=true",
                         "--fail=false",
                         "-n",
+                        "-p", modulesDir.toString(),
                         "--file=" + configFile,
                         "--daemonize=false",
                         "--use-pid-file=false",
-                        "--exit-idle-time=-1"
+                        "--exit-idle-time=-1",
+                        "--log-target=stderr",
+                        "--log-level=info"
                 )
                 .onStdOut(line -> Log.d(TAG, line))
                 .onStdErr(line -> Log.w(TAG, line))
@@ -134,20 +155,62 @@ public final class PulseAudioServer {
 
     private static void installModules(@NonNull Context context, @NonNull Path workDir)
             throws IOException {
-        Path marker = workDir.resolve("modules/arm64/module-aaudio-sink.so");
-        if (Files.isRegularFile(marker))
+        Path modulesDir = workDir.resolve("modules/arm64");
+        Path stamp = workDir.resolve("modules.stamp");
+        String assetStamp = assetStamp(context);
+        String installedStamp = "";
+        if (Files.isRegularFile(stamp)) {
+            try {
+                installedStamp = new String(Files.readAllBytes(stamp), StandardCharsets.UTF_8)
+                        .trim();
+            } catch (IOException ignored) {
+                installedStamp = "";
+            }
+        }
+        Path marker = modulesDir.resolve("module-aaudio-sink.so");
+        if (Files.isRegularFile(marker) && assetStamp.equals(installedStamp))
             return;
+
+        Path modulesRoot = workDir.resolve("modules");
+        if (Files.isDirectory(modulesRoot)) {
+            try (Stream<Path> stream = Files.walk(modulesRoot)) {
+                stream.sorted((a, b) -> b.compareTo(a))
+                        .forEach(path -> {
+                            try {
+                                Files.deleteIfExists(path);
+                            } catch (IOException ignored) {
+                            }
+                        });
+            }
+        }
+
         try (InputStream in = context.getAssets().open(ASSET_MODULES)) {
             TarCompressor.extract(ArchiveType.TAR_ZST, in, workDir, null);
         } catch (Exception e) {
             throw new IOException("Failed to extract PulseAudio modules.", e);
         }
-        Path modulesRoot = workDir.resolve("modules");
         if (Files.isDirectory(modulesRoot)) {
             try (Stream<Path> stream = Files.walk(modulesRoot)) {
                 stream.filter(Files::isRegularFile)
                         .forEach(path -> FileUtils.chmod(path, 0755));
             }
+        }
+        Files.write(stamp, assetStamp.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @NonNull
+    private static String assetStamp(@NonNull Context context) throws IOException {
+        try (InputStream in = context.getAssets().open(ASSET_MODULES)) {
+            long size = 0;
+            long checksum = 0;
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                size += read;
+                for (int i = 0; i < read; i++)
+                    checksum = checksum * 31 + (buffer[i] & 0xff);
+            }
+            return size + ":" + Long.toHexString(checksum);
         }
     }
 }
