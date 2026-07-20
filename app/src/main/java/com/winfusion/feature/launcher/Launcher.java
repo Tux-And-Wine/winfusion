@@ -106,6 +106,7 @@ public class Launcher {
     private OverlayController overlayController;
     private OverlayView overlayView;
     private ShellExecutor shellExecutor;
+    private ShellExecutor taskManagerExecutor;
     private PrintWriter wineLogWriter;
     private volatile boolean launched = false;
     private GameControllerDriver controllerDriver;
@@ -372,6 +373,28 @@ public class Launcher {
                 .onStdErr(this::writeWineLog)
                 .onExit(i -> callback.onShellExit(i))
                 .exec();
+        startTaskManagerAgent();
+    }
+
+    private void startTaskManagerAgent() {
+        try {
+            if (profile.getBox64BinaryPath() == null || profile.getWineBinaryPath() == null)
+                return;
+            taskManagerExecutor = new ShellExecutor()
+                    .setCommand(
+                            profile.getBox64BinaryPath().toString(),
+                            profile.getWineBinaryPath().toString(),
+                            "wftm.exe"
+                    )
+                    .putEnv(profile.getEnv())
+                    .setWorkingDir(profile.getContainer().getUserHomeDir())
+                    .onStdOut(line -> Log.d(TAG, "wftm: " + line))
+                    .onStdErr(line -> Log.w(TAG, "wftm: " + line))
+                    .onExit(code -> Log.i(TAG, "wftm exited: " + code))
+                    .exec();
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to start TaskManager agent.", e);
+        }
     }
 
     private synchronized void writeWineLog(@NonNull String line) {
@@ -542,6 +565,14 @@ public class Launcher {
         if (!cleaning.compareAndSet(false, true))
             return;
         launched = false;
+        if (taskManagerExecutor != null) {
+            try {
+                if (!taskManagerExecutor.stopAndWait(true, 1, TimeUnit.SECONDS))
+                    Log.w(TAG, "TaskManager agent did not exit within 1 second.");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
         if (shellExecutor != null) {
             try {
                 if (!shellExecutor.stopAndWait(true, 1, TimeUnit.SECONDS))
@@ -575,6 +606,7 @@ public class Launcher {
         weston = null;
         westonInput = null;
         shellExecutor = null;
+        taskManagerExecutor = null;
         executor = null;
     }
 
