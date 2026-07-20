@@ -59,23 +59,32 @@ public class WestonSurfaceView extends GLSurfaceView {
     public void configureForRenderer(int rendererType, int width, int height,
                                      @NonNull Runnable configured) {
         post(() -> {
-            if (rendererType == Constants.WESTON_RENDERER_PIXMAN) {
+            /*
+             * Pixman and GL-AHB both present via AHardwareBuffer into this
+             * view's PixmanBufferRenderer. Keep the GLSurfaceView resumed.
+             * Window-GL fallback still needs a Surface; if the backend falls
+             * back, enableOutput supplies ANativeWindow (host must not keep
+             * a competing EGL connection — prefer AHB success path).
+             */
+            ConstraintLayout.LayoutParams params =
+                    (ConstraintLayout.LayoutParams) getLayoutParams();
+            params.width = 0;
+            params.height = 0;
+            params.startToStart = ConstraintSet.PARENT_ID;
+            params.endToEnd = ConstraintSet.PARENT_ID;
+            params.topToTop = ConstraintSet.PARENT_ID;
+            params.bottomToBottom = ConstraintSet.PARENT_ID;
+            params.horizontalBias = 0.5f;
+            params.verticalBias = 0.5f;
+            params.dimensionRatio = width + ":" + height;
+            setLayoutParams(params);
+            getHolder().setFixedSize(width, height);
+
+            if (rendererType == Constants.WESTON_RENDERER_PIXMAN ||
+                    rendererType == Constants.WESTON_RENDERER_GL) {
                 onResume();
             } else {
                 onPause();
-                ConstraintLayout.LayoutParams params =
-                        (ConstraintLayout.LayoutParams) getLayoutParams();
-                params.width = 0;
-                params.height = 0;
-                params.startToStart = ConstraintSet.PARENT_ID;
-                params.endToEnd = ConstraintSet.PARENT_ID;
-                params.topToTop = ConstraintSet.PARENT_ID;
-                params.bottomToBottom = ConstraintSet.PARENT_ID;
-                params.horizontalBias = 0.5f;
-                params.verticalBias = 0.5f;
-                params.dimensionRatio = width + ":" + height;
-                setLayoutParams(params);
-                getHolder().setFixedSize(width, height);
             }
             configured.run();
         });
