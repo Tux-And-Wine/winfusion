@@ -332,13 +332,21 @@ public class Launcher {
         westonConfig.setXkbConfigRootPath(rootfs.getXkbDir().toString());
         westonConfig.setXdgRuntimePath(rootfs.getTmpDir().toString());
         westonConfig.setRenderRefreshRate(wrapper.getContainerDisplayRefreshRate());
-        westonConfig.setRendererType(WESTON_RENDERER_GL);
+        westonConfig.setRendererType(mapDisplayRenderer(wrapper.getContainerDisplayRendererBackend()));
         String[] resolution = wrapper.getContainerDisplayResolution().toLowerCase().split("x");
         westonConfig.setScreenWidth(Integer.parseInt(resolution[0]));
         westonConfig.setScreenHeight(Integer.parseInt(resolution[1]));
 
         weston.start(executor);
         weston.setWestonGLSurfaceView(westonSurfaceView);
+    }
+
+    private static int mapDisplayRenderer(
+            @NonNull SettingOptions.DisplayRendererBackend backend) {
+        return switch (backend) {
+            case OpenGLESRenderer -> WESTON_RENDERER_GL;
+            case PixmanRenderer -> WESTON_RENDERER_PIXMAN;
+        };
     }
 
     private void startControlsOverlay() {
