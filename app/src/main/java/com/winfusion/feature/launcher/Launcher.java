@@ -26,6 +26,7 @@ import com.winfusion.core.shm.driver.ALSADriver;
 import com.winfusion.core.shm.driver.BaseSHMDriver;
 import com.winfusion.core.shm.driver.GameControllerDriver;
 import com.winfusion.core.shm.driver.MIDIDriver;
+import com.winfusion.core.shm.driver.TaskManagerDriver;
 import com.winfusion.core.shm.exception.SHMServerException;
 import com.winfusion.core.wayland.Weston;
 import com.winfusion.core.wayland.WestonConfig;
@@ -108,6 +109,7 @@ public class Launcher {
     private PrintWriter wineLogWriter;
     private volatile boolean launched = false;
     private GameControllerDriver controllerDriver;
+    private TaskManagerDriver taskManagerDriver;
 
     public Launcher(@NonNull Context context, @NonNull LaunchMode mode, @NonNull String uuid) {
         this.context = context;
@@ -209,6 +211,11 @@ public class Launcher {
         controllerRouter.stop();
     }
 
+    @Nullable
+    public TaskManagerDriver getTaskManagerDriver() {
+        return taskManagerDriver;
+    }
+
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
         return controllerRouter.dispatchKeyEvent(event);
     }
@@ -244,6 +251,9 @@ public class Launcher {
                     return new GameControllerDriver(executor,
                             (driver, exception) -> callback.onRunningFatal(exception.toString()),
                             controllerRouter::onRumble);
+                if (driverType == SHMDriverType.TaskManager)
+                    return new TaskManagerDriver(executor,
+                            (driver, exception) -> callback.onRunningFatal(exception.toString()));
                 if (driverType != SHMDriverType.MIDISynth)
                     return null;
                 Path soundfontPath = profile.getSoundfontPath();
@@ -264,6 +274,8 @@ public class Launcher {
                     controllerDriver = (GameControllerDriver) driver;
                     controllerRouter.setDriver(controllerDriver);
                 }
+                if (driver instanceof TaskManagerDriver)
+                    taskManagerDriver = (TaskManagerDriver) driver;
                 Log.d(TAG, "Driver attached: " + driver.name() + " fd: " + driver.getSharedMemoryFd());
             }
 
@@ -273,6 +285,8 @@ public class Launcher {
                     controllerDriver = null;
                     controllerRouter.setDriver(null);
                 }
+                if (driver == taskManagerDriver)
+                    taskManagerDriver = null;
                 Log.d(TAG, "Driver detached: " + driver.name());
             }
         });
@@ -547,6 +561,7 @@ public class Launcher {
             shmServer.stop();
         controllerRouter.stop();
         controllerDriver = null;
+        taskManagerDriver = null;
         PulseAudioServer.stop();
         if (weston != null) {
             weston.stop();
