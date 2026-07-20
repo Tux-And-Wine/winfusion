@@ -61,7 +61,7 @@ static bool update_xkb_rules(const void *, const char **, const char **, const c
 static void notify_output_create(const void *);
 static void notify_output_destroy(const void *);
 static void notify_output_set_size(const void *, int, int);
-static void notify_output_repaint_pixman(const void *, AHardwareBuffer *);
+static void notify_output_repaint_buffer(const void *, AHardwareBuffer *);
 static void notify_backend_destroy(const void *);
 static bool has_extension(const char *, const char *);
 static bool clear_gl_errors(void);
@@ -182,7 +182,8 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
     backend_api->notify_output_create = notify_output_create;
     backend_api->notify_output_destroy = notify_output_destroy;
     backend_api->notify_output_set_size = notify_output_set_size;
-    backend_api->notify_output_repaint_pixman = notify_output_repaint_pixman;
+    backend_api->notify_output_repaint_buffer = notify_output_repaint_buffer;
+    backend_api->notify_output_repaint_pixman = notify_output_repaint_buffer;
     backend_api->notify_backend_destroy = notify_backend_destroy;
     backend_api->handle = weston_handle;
 
@@ -721,7 +722,7 @@ static void notify_output_set_size(const void *handle, int width, int height) {
     LOGD(TAG, "notify_output_set_size was called.");
 }
 
-static void notify_output_repaint_pixman(const void *handle, AHardwareBuffer *buffer) {
+static void notify_output_repaint_buffer(const void *handle, AHardwareBuffer *buffer) {
     weston_handle_t *weston_handle = (weston_handle_t *) handle;
     jobject hardware_buffer;
     JNIEnv *env;
