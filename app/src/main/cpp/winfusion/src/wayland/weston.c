@@ -462,6 +462,17 @@ Java_com_winfusion_core_wayland_Weston_startDisplay(JNIEnv *env, jobject thiz, j
 
     LOGD(TAG, "Weston display terminated.");
 
+    /* Disable GL/Pixman output on the compositor thread before other
+     * threads tear down the native window. Avoids EGL_BAD_ACCESS from
+     * eglMakeCurrent during late destroy on a non-compositor thread. */
+    pthread_mutex_lock(&weston_handle->output_event_mutex);
+    weston_handle->output_events_accepting = false;
+    pthread_mutex_unlock(&weston_handle->output_event_mutex);
+    discard_pending_output_request(weston_handle);
+    if (weston_handle->output && weston_handle->output->enabled)
+        weston_output_disable(weston_handle->output);
+    release_native_window(weston_handle);
+
     atomic_store(&weston_handle->display_running, false);
 }
 

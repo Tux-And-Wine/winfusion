@@ -204,8 +204,13 @@ public class Weston {
             if (jniHandle == NullPtr)
                 return;
 
-            if (westonSurfaceView != null)
+            if (westonSurfaceView != null) {
                 westonSurfaceView.releasePixmanRenderer();
+                try {
+                    westonSurfaceView.onPause();
+                } catch (RuntimeException ignored) {
+                }
+            }
             destroy(jniHandle);
             jniHandle = NullPtr;
             westonConfig.setJniHandle(NullPtr);
