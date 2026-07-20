@@ -8,6 +8,7 @@ import com.winfusion.R;
 import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.launcher.audio.PulseAudioServer;
 import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.key.SettingOptions;
 import com.winfusion.utils.FileUtils;
@@ -29,22 +30,31 @@ public class AudioConfigure extends Configure {
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context)
             throws LauncherException {
-        if (profile.getSettingWrapper().getContainerAudioDriver() !=
-                SettingOptions.AudioDriver.ALSA)
+        SettingOptions.AudioDriver driver =
+                profile.getSettingWrapper().getContainerAudioDriver();
+        if (driver != SettingOptions.AudioDriver.ALSA &&
+                driver != SettingOptions.AudioDriver.PulseAudio) {
             profile.getSettingWrapper().setContainerAudioDriver(SettingOptions.AudioDriver.ALSA);
+            driver = SettingOptions.AudioDriver.ALSA;
+            profile.saveConfig();
+        }
         if (profile.getSettingWrapper().getContainerAudioBackend() !=
-                SettingOptions.AudioBackend.AAudio)
-            profile.getSettingWrapper().setContainerAudioBackend(SettingOptions.AudioBackend.AAudio);
-        profile.saveConfig();
+                SettingOptions.AudioBackend.AAudio) {
+            profile.getSettingWrapper().setContainerAudioBackend(
+                    SettingOptions.AudioBackend.AAudio);
+            profile.saveConfig();
+        }
+
         try {
-            installRuntime(profile.getRootfs(), context);
-            setupEnvironment(profile);
-            setupRegistry(profile);
+            if (driver == SettingOptions.AudioDriver.PulseAudio)
+                configurePulse(profile, context);
+            else
+                configureAlsa(profile, context);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new LauncherException("Failed to configure ALSA audio.", e);
+            throw new LauncherException("Failed to configure audio.", e);
         } catch (Exception e) {
-            throw new LauncherException("Failed to configure ALSA audio.", e);
+            throw new LauncherException("Failed to configure audio.", e);
         }
     }
 
@@ -53,7 +63,34 @@ public class AudioConfigure extends Configure {
         return R.string.audio;
     }
 
-    private void installRuntime(@NonNull Rootfs rootfs, @NonNull Context context)
+    private void configureAlsa(@NonNull Profile profile, @NonNull Context context)
+            throws Exception {
+        PulseAudioServer.stop();
+        installAlsaRuntime(profile.getRootfs(), context);
+        setupAlsaEnvironment(profile);
+        setupRegistry(profile, "alsa");
+    }
+
+    private void configurePulse(@NonNull Profile profile, @NonNull Context context)
+            throws Exception {
+        Path filesDir = profile.getFilesDir();
+        PulseAudioServer.start(context, filesDir);
+        try {
+            Path socket = PulseAudioServer.socketPath(filesDir);
+            Map<String, String> env = profile.getEnv();
+            env.put("PULSE_SERVER", "unix:" + socket);
+            env.put("PULSE_LATENCY_MSEC", "60");
+            env.remove("ALSA_CONFIG_PATH");
+            env.remove("ALSA_CONFIG_DIR");
+            env.remove("ALSA_PLUGIN_DIR");
+            setupRegistry(profile, "pulse");
+        } catch (Exception e) {
+            PulseAudioServer.stop();
+            throw e;
+        }
+    }
+
+    private void installAlsaRuntime(@NonNull Rootfs rootfs, @NonNull Context context)
             throws Exception {
         Path usr = rootfs.getRootfsDir().resolve("usr");
         Path libraryDirectory = usr.resolve("lib");
@@ -90,32 +127,36 @@ public class AudioConfigure extends Configure {
         }
     }
 
-    private void setupEnvironment(@NonNull Profile profile) {
+    private void setupAlsaEnvironment(@NonNull Profile profile) {
         Path usr = profile.getRootfs().getRootfsDir().resolve("usr");
         Map<String, String> env = profile.getEnv();
 
         env.put("ALSA_CONFIG_PATH", usr.resolve("share/alsa/winfusion.conf").toString());
         env.put("ALSA_CONFIG_DIR", usr.resolve("share/alsa").toString());
         env.put("ALSA_PLUGIN_DIR", usr.resolve("lib/alsa-lib").toString());
+        env.remove("PULSE_SERVER");
+        env.remove("PULSE_LATENCY_MSEC");
     }
 
-    private void setupRegistry(@NonNull Profile profile) throws Exception {
+    private void setupRegistry(@NonNull Profile profile, @NonNull String audioDriver)
+            throws Exception {
         Path userRegistry = profile.getContainer().getWinePrefixDir().resolve("user.reg");
+        String expected = "\"Audio\"=\"" + audioDriver + "\"";
         if (Files.isRegularFile(userRegistry)) {
             for (String line : Files.readAllLines(userRegistry)) {
-                if (line.trim().equals("\"Audio\"=\"alsa\""))
+                if (line.trim().equals(expected))
                     return;
             }
         }
         if (profile.getBox64BinaryPath() == null || profile.getWineBinaryPath() == null)
-            throw new IllegalStateException("Wine must be configured before ALSA.");
+            throw new IllegalStateException("Wine must be configured before audio.");
         ShellExecutor command = new ShellExecutor()
                 .putEnv(profile.getEnv())
                 .setCommand(
                         profile.getBox64BinaryPath().toString(),
                         profile.getWineBinaryPath().toString(),
                         "reg", "add", "HKCU\\Software\\Wine\\Drivers",
-                        "/v", "Audio", "/t", "REG_SZ", "/d", "alsa", "/f"
+                        "/v", "Audio", "/t", "REG_SZ", "/d", audioDriver, "/f"
                 )
                 .exec();
         if (!command.waitFor(30, TimeUnit.SECONDS)) {

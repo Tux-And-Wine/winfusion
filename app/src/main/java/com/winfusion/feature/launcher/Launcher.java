@@ -45,6 +45,7 @@ import com.winfusion.feature.input.key.WaylandKeymap;
 import com.winfusion.feature.input.overlay.OverlayController;
 import com.winfusion.feature.input.overlay.OverlayView;
 import com.winfusion.feature.input.overlay.widget.WidgetProvider;
+import com.winfusion.feature.launcher.audio.PulseAudioServer;
 import com.winfusion.feature.launcher.configure.AudioConfigure;
 import com.winfusion.feature.launcher.configure.Box64Configure;
 import com.winfusion.feature.launcher.configure.Configure;
@@ -546,6 +547,7 @@ public class Launcher {
             shmServer.stop();
         controllerRouter.stop();
         controllerDriver = null;
+        PulseAudioServer.stop();
         if (weston != null) {
             weston.stop();
             weston.destroy();

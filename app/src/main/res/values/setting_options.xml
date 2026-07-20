@@ -119,10 +119,12 @@
 
     <string-array name="audioDriverNames">
         <item>@string/alsa</item>
+        <item>@string/pulse_audio</item>
     </string-array>
 
     <string-array name="audioDriverValues">
         <item>alsa</item>
+        <item>pulse</item>
     </string-array>
 
     <!-- Audio Backend -->
