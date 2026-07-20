@@ -360,4 +360,15 @@
 
     <string name="import_reg_failed_description">导入reg失败，发生错误。</string>
     <string name="id">ID</string>
+
+    <string name="task_manager">任务管理器</string>
+    <string name="task_manager_empty">暂无进程信息。</string>
+    <string name="task_manager_unavailable">任务管理器未连接。</string>
+    <string name="processes">进程</string>
+    <string name="end_process">结束</string>
+    <string name="end_process_confirm">是否结束此进程？</string>
+    <string name="new_task">新任务</string>
+    <string name="new_task_hint">命令（例如 taskmgr.exe）</string>
+    <string name="pid">PID</string>
+    <string name="memory">内存</string>
 </resources>

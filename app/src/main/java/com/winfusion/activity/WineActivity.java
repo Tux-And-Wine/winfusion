@@ -9,11 +9,14 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.GravityCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.ActivityWineBinding;
 import com.winfusion.dialog.LaunchProgressDialogFragment;
+import com.winfusion.dialog.TaskManagerDialogFragment;
 import com.winfusion.dialog.WrappedDialogFragment;
 import com.winfusion.feature.launcher.Launcher;
 import com.winfusion.feature.manager.Container;
@@ -30,6 +33,7 @@ public class WineActivity extends AppCompatActivity {
 
     private static final String TAG = "WineActivity";
     private static final String LAUNCH_PROGRESS_DIALOG_TAG = "LaunchProgressDialog";
+    private static final String TASK_MANAGER_DIALOG_TAG = "TaskManagerDialog";
 
     private ActivityWineBinding binding;
     private Launcher launcher;
@@ -123,15 +127,45 @@ public class WineActivity extends AppCompatActivity {
     }
 
     private void setupDrawerLayout() {
-        // TODO: 实现侧边栏
+        binding.drawer.buttonTaskManager.setOnClickListener(v -> {
+            binding.getRoot().closeDrawer(GravityCompat.START);
+            showTaskManagerDialog();
+        });
+        binding.drawer.buttonExit.setOnClickListener(v -> {
+            binding.getRoot().closeDrawer(GravityCompat.START);
+            if (launcher != null)
+                launcher.terminator();
+            else
+                finish();
+        });
+    }
+
+    private void showTaskManagerDialog() {
+        TaskManagerDialogFragment existing =
+                (TaskManagerDialogFragment) getSupportFragmentManager()
+                        .findFragmentByTag(TASK_MANAGER_DIALOG_TAG);
+        if (existing != null && existing.isAdded()) {
+            existing.setDriver(launcher != null ? launcher.getTaskManagerDriver() : null);
+            return;
+        }
+        TaskManagerDialogFragment dialog = new TaskManagerDialogFragment(
+                launcher != null ? launcher.getTaskManagerDriver() : null);
+        dialog.show(getSupportFragmentManager(), TASK_MANAGER_DIALOG_TAG);
     }
 
     private void setupBackPress() {
         getOnBackPressedDispatcher().addCallback(new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                DrawerLayout drawerLayout = binding.getRoot();
+                if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                    drawerLayout.closeDrawer(GravityCompat.START);
+                    return;
+                }
                 if (launcher != null)
                     launcher.terminator();
+                else
+                    finish();
             }
         });
     }

@@ -359,4 +359,15 @@
 
     <string name="import_reg_failed_description">Import reg failed, error occurred.</string>
     <string name="id">ID</string>
+
+    <string name="task_manager">Task manager</string>
+    <string name="task_manager_empty">No processes reported yet.</string>
+    <string name="task_manager_unavailable">Task manager is not connected.</string>
+    <string name="processes">Processes</string>
+    <string name="end_process">End</string>
+    <string name="end_process_confirm">Do you want to end this process?</string>
+    <string name="new_task">New task</string>
+    <string name="new_task_hint">Command (e.g. taskmgr.exe)</string>
+    <string name="pid">PID</string>
+    <string name="memory">Memory</string>
 </resources>
