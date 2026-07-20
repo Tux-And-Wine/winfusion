@@ -127,12 +127,30 @@ public class WineActivity extends AppCompatActivity {
     }
 
     private void setupDrawerLayout() {
+        DrawerLayout drawerLayout = binding.getRoot();
+        // Keep the drawer locked closed so edge-swipe cannot open it (avoids fighting
+        // the system back gesture). Programmatic open/close still works.
+        drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED, GravityCompat.START);
+        drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+            @Override
+            public void onDrawerOpened(@NonNull android.view.View drawerView) {
+                // Stay open without re-enabling edge gestures.
+                drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_OPEN,
+                        GravityCompat.START);
+            }
+
+            @Override
+            public void onDrawerClosed(@NonNull android.view.View drawerView) {
+                drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED,
+                        GravityCompat.START);
+            }
+        });
         binding.drawer.buttonTaskManager.setOnClickListener(v -> {
-            binding.getRoot().closeDrawer(GravityCompat.START);
+            drawerLayout.closeDrawer(GravityCompat.START);
             showTaskManagerDialog();
         });
         binding.drawer.buttonExit.setOnClickListener(v -> {
-            binding.getRoot().closeDrawer(GravityCompat.START);
+            drawerLayout.closeDrawer(GravityCompat.START);
             if (launcher != null)
                 launcher.terminator();
             else
@@ -158,14 +176,10 @@ public class WineActivity extends AppCompatActivity {
             @Override
             public void handleOnBackPressed() {
                 DrawerLayout drawerLayout = binding.getRoot();
-                if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                if (drawerLayout.isDrawerOpen(GravityCompat.START))
                     drawerLayout.closeDrawer(GravityCompat.START);
-                    return;
-                }
-                if (launcher != null)
-                    launcher.terminator();
                 else
-                    finish();
+                    drawerLayout.openDrawer(GravityCompat.START);
             }
         });
     }
