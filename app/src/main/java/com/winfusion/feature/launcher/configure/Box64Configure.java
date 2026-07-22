@@ -12,7 +12,9 @@ import com.winfusion.core.wfp.Wfp;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
 import com.winfusion.feature.launcher.Utils;
+import com.winfusion.utils.FileUtils;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -32,6 +34,26 @@ public class Box64Configure extends Configure {
         return R.string.box64;
     }
 
+    @Override
+    public long getArchiveSize(@NonNull Profile profile, @NonNull Context context)
+            throws LauncherException {
+        if (!needsBuiltinInstall(profile))
+            return 0;
+        try {
+            return FileUtils.getAssetFileSize(context, BOX64_PACKAGE_NAME);
+        } catch (IOException e) {
+            throw new LauncherException(e);
+        }
+    }
+
+    private boolean needsBuiltinInstall(@NonNull Profile profile) {
+        String version = profile.getSettingWrapper().getContainerBox64Version();
+        if (!version.isEmpty() && !Objects.equals(version, BUILTIN_BOX64_VERSION))
+            return false;
+        Wfp wfp = profile.getWfpContent(BUILTIN_BOX64_VERSION);
+        return wfp == null || !Files.isRegularFile(Paths.get(wfp.getWfpHome(), "box64"));
+    }
+
     private void setupBox64BinaryPath(@NonNull Profile profile, @NonNull Context context)
             throws LauncherException {
 
@@ -46,9 +68,11 @@ public class Box64Configure extends Configure {
         }
 
         Wfp wfp = profile.getWfpContent(box64Version);
-        if (wfp == null) {
+        boolean builtinInvalid = wfp != null && (fallbackBuiltin || useBuiltin) &&
+                !Files.isRegularFile(Paths.get(wfp.getWfpHome(), "box64"));
+        if (wfp == null || builtinInvalid) {
             if (fallbackBuiltin || useBuiltin) {
-                Utils.installBuiltinWfp(BOX64_PACKAGE_NAME, context);
+                Utils.installBuiltinWfp(BOX64_PACKAGE_NAME, context, getProgressCallback());
                 profile.refreshWfpContents();
                 wfp = Objects.requireNonNull(profile.getWfpContent(box64Version));
             } else {

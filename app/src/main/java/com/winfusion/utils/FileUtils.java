@@ -338,6 +338,14 @@ public final class FileUtils {
         throw new IllegalStateException("Tried 1024 times but no available name found in: " + parentDir);
     }
 
+    public static long getAssetFileSize(@NonNull Context context, @NonNull String assetsPath)
+            throws IOException {
+        try (android.content.res.AssetFileDescriptor descriptor =
+                     context.getAssets().openFd(assetsPath)) {
+            return descriptor.getLength();
+        }
+    }
+
     /**
      * 将 Assets 中的文件复制到目标路径。
      *

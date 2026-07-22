@@ -19,6 +19,7 @@ import androidx.annotation.Nullable;
 import com.winfusion.application.WinfusionApplication;
 import com.winfusion.core.compression.ArchiveType;
 import com.winfusion.core.compression.ArchiveTypeDetector;
+import com.winfusion.core.compression.CompressCallback;
 import com.winfusion.core.compression.TarCompressor;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.soundfont.SoundFontInfo;
@@ -129,29 +130,52 @@ public final class ContentManager {
         return new WfpInstaller(wfp, contentsPath);
     }
 
-    public void installBuiltinWfp(@NonNull String path, @NonNull Context context) throws IOException,
+    public void installBuiltinWfp(@NonNull String path, @NonNull Context context,
+                                  @Nullable CompressCallback callback) throws IOException,
             CompressorException, WfpParser.BadWfpFormatException {
 
-        com.winfusion.core.wfp.Wfp wfp;
         ArchiveType type;
-
         try (InputStream inputStream = context.getAssets().open(path)) {
             type = ArchiveTypeDetector.detect(inputStream);
             if (type == null)
                 throw new CompressorException("Unknown archive type.");
         }
 
-        try (InputStream inputStream = context.getAssets().open(path);
-             InputStream inputStream2 = TarCompressor.extractFile(type, inputStream, Paths.get(WfpProfile))) {
+        Path cachePath = contentsPath.resolve(Cache).resolve(UUID.randomUUID().toString());
+        Files.createDirectories(cachePath);
+        try {
+            try (InputStream inputStream = context.getAssets().open(path)) {
+                TarCompressor.extract(type, inputStream, cachePath,
+                        FileUtils.getAssetFileSize(context, path), callback);
+            }
 
-            wfp = WfpParser.parse(inputStream2);
-        }
-
-        Path wfpHome = getWfpHomeById(wfp.toIdentifier());
-        Files.createDirectories(wfpHome);
-
-        try (InputStream inputStream = context.getAssets().open(path)) {
-            TarCompressor.extract(type, inputStream, wfpHome, null);
+            com.winfusion.core.wfp.Wfp wfp = WfpParser.parse(cachePath.resolve(WfpProfile));
+            Path wfpHome = getWfpHomeById(wfp.toIdentifier());
+            Path backupPath = contentsPath.resolve(Cache).resolve(
+                    wfpHome.getFileName() + ".backup-" + UUID.randomUUID());
+            Files.createDirectories(wfpHome.getParent());
+            boolean backedUp = false;
+            try {
+                if (Files.exists(wfpHome)) {
+                    Files.move(wfpHome, backupPath, StandardCopyOption.ATOMIC_MOVE);
+                    backedUp = true;
+                }
+                Files.move(cachePath, wfpHome, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException e) {
+                if (backedUp && !Files.exists(wfpHome))
+                    Files.move(backupPath, wfpHome, StandardCopyOption.ATOMIC_MOVE);
+                throw e;
+            }
+            if (backedUp) {
+                try {
+                    FileUtils.deleteDirectories(backupPath);
+                } catch (IOException e) {
+                    Log.w(TAG, "Failed to remove WFP backup: " + backupPath, e);
+                }
+            }
+        } finally {
+            if (Files.exists(cachePath))
+                FileUtils.deleteDirectories(cachePath);
         }
     }
 

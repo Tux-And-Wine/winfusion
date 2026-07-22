@@ -31,15 +31,34 @@ public class XkbConfigure extends Configure {
         return R.string.xkb;
     }
 
+    @Override
+    public long getArchiveSize(@NonNull Profile profile, @NonNull Context context)
+            throws LauncherException {
+        if (!needsInstall(profile))
+            return 0;
+        try {
+            return FileUtils.getAssetFileSize(context, Constants.XKB_PACKAGE_NAME);
+        } catch (IOException e) {
+            throw new LauncherException(e);
+        }
+    }
+
+    private boolean needsInstall(@NonNull Profile profile) {
+        Path xkbDir = profile.getRootfs().getXkbDir();
+        return !Files.isRegularFile(xkbDir.resolve("rules/evdev")) ||
+                !Files.isRegularFile(xkbDir.resolve("keycodes/evdev"));
+    }
+
     private void installXkbIfNeeded(@NonNull Profile profile, @NonNull Context context)
             throws LauncherException {
 
-        Path xkbDir = profile.getRootfs().getXkbDir();
-        if (Files.isDirectory(xkbDir) && !FileUtils.isDirectoryEmpty(xkbDir))
+        if (!needsInstall(profile))
             return;
 
         try (InputStream inputStream = context.getAssets().open(Constants.XKB_PACKAGE_NAME)) {
-            TarCompressor.extract(ArchiveType.TAR_XZ, inputStream, profile.getFilesDir(), null);
+            TarCompressor.extract(ArchiveType.TAR_XZ, inputStream, profile.getFilesDir(),
+                    FileUtils.getAssetFileSize(context, Constants.XKB_PACKAGE_NAME),
+                    getProgressCallback());
         } catch (IOException | CompressorException e) {
             throw new LauncherException(e);
         }

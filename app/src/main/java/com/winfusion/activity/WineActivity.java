@@ -42,6 +42,7 @@ public class WineActivity extends AppCompatActivity {
     private String title;
     private Container container;
     private Shortcut shortcut;
+    private int launchProgress = -1;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -195,8 +196,25 @@ public class WineActivity extends AppCompatActivity {
                     return;
                 }
 
-                getLaunchProgressDialog().setStage(String.format("%s %s…", getString(R.string.configuring),
-                        getString(resId)));
+                String stage = String.format("%s %s…", getString(R.string.configuring),
+                        getString(resId));
+                runOnUiThread(() -> getLaunchProgressDialog().setStage(stage));
+            }
+
+            @Override
+            public void onProgressChanged(long currentBytes, long totalBytes) {
+                int progress = totalBytes <= 0 ? -1 : (int) Math.min(100,
+                        Math.round(currentBytes * 100.0 / totalBytes));
+                if (progress == launchProgress)
+                    return;
+                launchProgress = progress;
+                runOnUiThread(() -> {
+                    LaunchProgressDialogFragment dialog = getLaunchProgressDialog();
+                    if (progress < 0)
+                        dialog.setIndeterminate();
+                    else
+                        dialog.setProgress(progress);
+                });
             }
 
             @Override

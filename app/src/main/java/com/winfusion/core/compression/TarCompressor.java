@@ -29,6 +29,7 @@ import java.io.BufferedOutputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -108,8 +109,16 @@ public final class TarCompressor {
                                @NonNull Path dest, @Nullable CompressCallback callback)
             throws IOException, CompressorException {
 
+        extract(type, inputStream, dest, -1, callback);
+    }
+
+    public static void extract(@NonNull ArchiveType type, @NonNull InputStream inputStream,
+                               @NonNull Path dest, long totalSize,
+                               @Nullable CompressCallback callback)
+            throws IOException, CompressorException {
+
         ProgressRecorder recorder = new ProgressRecorder(
-                "null", dest.toAbsolutePath().toString(), -1, 0, callback);
+                "null", dest.toAbsolutePath().toString(), totalSize, 0, callback);
 
         extract(type, inputStream, dest, recorder);
     }
@@ -142,8 +151,10 @@ public final class TarCompressor {
 
         Files.createDirectories(dest);
 
-        try (ArchiveInputStream<TarArchiveEntry> ais = new TarArchiveInputStream(
-                internalGetCompressorInputStream(type, source))) {
+        recorder.post();
+        try (InputStream progressStream = new ProgressInputStream(source, recorder);
+             ArchiveInputStream<TarArchiveEntry> ais = new TarArchiveInputStream(
+                     internalGetCompressorInputStream(type, progressStream))) {
 
             TarArchiveEntry entry;
             while ((entry = ais.getNextEntry()) != null) {
@@ -153,8 +164,6 @@ public final class TarCompressor {
                 Path path = dest.resolve(entry.getName());
 
                 recorder.dest = path.toAbsolutePath().toString();
-                recorder.currentRead = ais.getBytesRead();
-                recorder.post();
 
                 if (entry.isSymbolicLink()) {
                     Path target = Paths.get(entry.getLinkName());
@@ -169,13 +178,11 @@ public final class TarCompressor {
                     }
                 }
 
-                recorder.currentRead = ais.getBytesRead();
-                recorder.post();
-
                 if (!entry.isSymbolicLink())
                     Files.setPosixFilePermissions(path, PosixFilePermissions.fromString(X0755));
             }
         }
+        recorder.complete();
     }
 
     @NonNull
@@ -329,6 +336,42 @@ public final class TarCompressor {
         return new BufferedInputStream(Files.newInputStream(path));
     }
 
+    private static class ProgressInputStream extends FilterInputStream {
+
+        private static final long UPDATE_INTERVAL_BYTES = 256 * 1024;
+        private final ProgressRecorder recorder;
+        private long lastPosted;
+
+        ProgressInputStream(@NonNull InputStream source, @NonNull ProgressRecorder recorder) {
+            super(source);
+            this.recorder = recorder;
+        }
+
+        @Override
+        public int read() throws IOException {
+            int value = super.read();
+            if (value != -1)
+                recordRead(1);
+            return value;
+        }
+
+        @Override
+        public int read(@NonNull byte[] buffer, int offset, int length) throws IOException {
+            int read = super.read(buffer, offset, length);
+            if (read > 0)
+                recordRead(read);
+            return read;
+        }
+
+        private void recordRead(long read) {
+            recorder.currentRead += read;
+            if (recorder.currentRead - lastPosted >= UPDATE_INTERVAL_BYTES) {
+                lastPosted = recorder.currentRead;
+                recorder.post();
+            }
+        }
+    }
+
     private static class ProgressRecorder {
 
         public long totalSize;
@@ -351,6 +394,12 @@ public final class TarCompressor {
         public void post() {
             if (callback != null)
                 callback.onProgress(source, dest, totalSize, currentRead);
+        }
+
+        public void complete() {
+            if (totalSize >= 0)
+                currentRead = totalSize;
+            post();
         }
     }
 }

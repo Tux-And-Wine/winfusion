@@ -59,6 +59,19 @@ public class AudioConfigure extends Configure {
     }
 
     @Override
+    public long getArchiveSize(@NonNull Profile profile, @NonNull Context context)
+            throws LauncherException {
+        if (profile.getSettingWrapper().getContainerAudioDriver() !=
+                SettingOptions.AudioDriver.PulseAudio)
+            return 0;
+        try {
+            return PulseAudioServer.getInstallArchiveSize(context, profile.getFilesDir());
+        } catch (Exception e) {
+            throw new LauncherException("Failed to inspect PulseAudio modules.", e);
+        }
+    }
+
+    @Override
     public int stageResId() {
         return R.string.audio;
     }
@@ -74,7 +87,7 @@ public class AudioConfigure extends Configure {
     private void configurePulse(@NonNull Profile profile, @NonNull Context context)
             throws Exception {
         Path filesDir = profile.getFilesDir();
-        PulseAudioServer.start(context, filesDir);
+        PulseAudioServer.start(context, filesDir, getProgressCallback());
         try {
             Path socket = PulseAudioServer.socketPath(filesDir);
             Map<String, String> env = profile.getEnv();

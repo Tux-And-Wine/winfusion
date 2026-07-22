@@ -51,6 +51,10 @@ android {
         viewBinding = true
     }
 
+    androidResources {
+        noCompress += ["xz", "wfp", "tzst"]
+    }
+
     externalNativeBuild {
         cmake {
             path = file('src/main/cpp/CMakeLists.txt')

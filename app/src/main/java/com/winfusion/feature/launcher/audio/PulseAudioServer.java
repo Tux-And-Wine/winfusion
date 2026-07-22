@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.winfusion.core.compression.ArchiveType;
+import com.winfusion.core.compression.CompressCallback;
 import com.winfusion.core.compression.TarCompressor;
 import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.utils.FileUtils;
@@ -41,7 +42,8 @@ public final class PulseAudioServer {
         return filesDir.resolve(SOCKET_RELATIVE);
     }
 
-    public static void start(@NonNull Context context, @NonNull Path filesDir)
+    public static void start(@NonNull Context context, @NonNull Path filesDir,
+                             @Nullable CompressCallback progressCallback)
             throws IOException, InterruptedException {
         stop();
 
@@ -62,7 +64,7 @@ public final class PulseAudioServer {
         FileUtils.chmod(workDir, 0771);
         FileUtils.chmod(socketDir, 0771);
 
-        installModules(context, workDir);
+        installModules(context, workDir, progressCallback);
         if (!Files.isRegularFile(modulesDir.resolve("module-aaudio-sink.so")))
             throw new IOException("PulseAudio AAudio module is missing.");
 
@@ -153,7 +155,22 @@ public final class PulseAudioServer {
         return executor != null && executor.isRunning();
     }
 
-    private static void installModules(@NonNull Context context, @NonNull Path workDir)
+    public static long getInstallArchiveSize(@NonNull Context context, @NonNull Path filesDir)
+            throws IOException {
+        Path workDir = filesDir.resolve("pulseaudio");
+        Path modulesDir = workDir.resolve("modules/arm64");
+        Path stamp = workDir.resolve("modules.stamp");
+        Path marker = modulesDir.resolve("module-aaudio-sink.so");
+        String installedStamp = "";
+        if (Files.isRegularFile(stamp))
+            installedStamp = new String(Files.readAllBytes(stamp), StandardCharsets.UTF_8).trim();
+        if (Files.isRegularFile(marker) && assetStamp(context).equals(installedStamp))
+            return 0;
+        return FileUtils.getAssetFileSize(context, ASSET_MODULES);
+    }
+
+    private static void installModules(@NonNull Context context, @NonNull Path workDir,
+                                       @Nullable CompressCallback progressCallback)
             throws IOException {
         Path modulesDir = workDir.resolve("modules/arm64");
         Path stamp = workDir.resolve("modules.stamp");
@@ -185,7 +202,8 @@ public final class PulseAudioServer {
         }
 
         try (InputStream in = context.getAssets().open(ASSET_MODULES)) {
-            TarCompressor.extract(ArchiveType.TAR_ZST, in, workDir, null);
+            TarCompressor.extract(ArchiveType.TAR_ZST, in, workDir,
+                    FileUtils.getAssetFileSize(context, ASSET_MODULES), progressCallback);
         } catch (Exception e) {
             throw new IOException("Failed to extract PulseAudio modules.", e);
         }

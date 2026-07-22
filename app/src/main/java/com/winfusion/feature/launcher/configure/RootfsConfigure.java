@@ -20,6 +20,7 @@ import com.winfusion.utils.FileUtils;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.Objects;
 
@@ -36,18 +37,39 @@ public class RootfsConfigure extends Configure {
         return R.string.rootfs;
     }
 
+    @Override
+    public long getArchiveSize(@NonNull Profile profile, @NonNull Context context)
+            throws LauncherException {
+        if (!needsInstall(profile, context))
+            return 0;
+        try {
+            return FileUtils.getAssetFileSize(context, Constants.ROOTFS_PACKAGE_NAME);
+        } catch (IOException e) {
+            throw new LauncherException(e);
+        }
+    }
+
+    private boolean needsInstall(@NonNull Profile profile, @NonNull Context context) {
+        SharedPreferences sp = context.getSharedPreferences(Constants.CONFIG_NAME, MODE_PRIVATE);
+        Path rootfsDir = profile.getRootfs().getRootfsDir();
+        return !Objects.equals(sp.getString(Constants.KEY_BUILTIN_ROOTFS_VERSION, null),
+                Constants.BUILTIN_ROOTFS_VERSION) ||
+                !Files.isRegularFile(rootfsDir.resolve("usr/lib/libvulkan.so"));
+    }
+
     private void installRootfsIfNeeded(@NonNull Profile profile, @NonNull Context context)
             throws LauncherException {
 
         SharedPreferences sp = context.getSharedPreferences(Constants.CONFIG_NAME, MODE_PRIVATE);
         Rootfs rootfs = profile.getRootfs();
-        if (!Objects.equals(sp.getString(Constants.KEY_BUILTIN_ROOTFS_VERSION, null),
-                Constants.BUILTIN_ROOTFS_VERSION) ||
-                !Files.isDirectory(rootfs.getRootfsDir())) {
+        if (needsInstall(profile, context)) {
+            sp.edit().remove(Constants.KEY_BUILTIN_ROOTFS_VERSION).commit();
             try (InputStream inStream = context.getAssets().open(Constants.ROOTFS_PACKAGE_NAME)) {
                 if (Files.isDirectory(rootfs.getRootfsDir()))
                     FileUtils.deleteDirectories(rootfs.getRootfsDir());
-                TarCompressor.extract(ArchiveType.TAR_XZ, inStream, profile.getFilesDir(), null);
+                TarCompressor.extract(ArchiveType.TAR_XZ, inStream, profile.getFilesDir(),
+                        FileUtils.getAssetFileSize(context, Constants.ROOTFS_PACKAGE_NAME),
+                        getProgressCallback());
             } catch (Exception e) {
                 throw new LauncherException(e);
             }

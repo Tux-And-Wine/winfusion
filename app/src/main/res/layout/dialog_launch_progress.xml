@@ -37,11 +37,24 @@
             tools:text="Configuring…" />
 
         <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/progress_launch"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:indeterminate="true"
+            android:max="100"
             app:trackCornerRadius="4dp" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/text_progress"
+            style="?attr/textAppearanceBodySmall"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginTop="4dp"
+            android:visibility="gone"
+            tools:text="42%"
+            tools:visibility="visible" />
 
     </LinearLayout>
 

@@ -90,6 +90,7 @@ public class Launcher {
     private static final String WFM_DIRECTORY_NAME = "winfusion";
     private static final String WFM_FILE_NAME = "wfm.exe";
     private static final String WFM_WINDOWS_PATH = "C:\\winfusion\\wfm.exe";
+    private static final Object INSTALL_LOCK = new Object();
 
     private final Profile profile;
     private final WaylandKeymap waylandKeymap;
@@ -134,37 +135,13 @@ public class Launcher {
         this.westonSurfaceView = westonSurfaceView;
         this.overlayView = overlayView;
         overlayView.getController().setInputInterface(getInputInterface());
-        checkDirs();
 
         executor.submit(() -> {
-            Configure[] configures = new Configure[]{
-                    new RootfsConfigure(),
-                    new XkbConfigure(),
-                    new SoundfontConfigure(),
-                    new Box64Configure(),
-                    new WineConfigure(),
-                    new AudioConfigure(),
-                    new VulkanDriverConfigure(),
-                    new OpenglDriverConfigure(),
-                    new DirectXWrapperConfigure()
-            };
-
-            boolean configureFinished = true;
-            for (Configure configure : configures) {
-                callback.onStageChanged(false, configure.stageResId());
-                try {
-                    configure.configure(profile, context);
-                } catch (LauncherException e) {
-                    callback.onLaunchFailed(e.getMessage());
-                    configureFinished = false;
-                    break;
-                }
-            }
-
-            if (!configureFinished || !launched)
+            if (!configureComponents() || !launched)
                 return;
 
             callback.onStageChanged(true, 0);
+            checkDirs();
 
             try {
                 startSHMServer();
@@ -189,6 +166,59 @@ public class Launcher {
                 clean();
             }
         });
+    }
+
+    private boolean configureComponents() {
+        synchronized (INSTALL_LOCK) {
+            profile.refreshWfpContents();
+            Configure[] configures = new Configure[]{
+                    new RootfsConfigure(),
+                    new XkbConfigure(),
+                    new SoundfontConfigure(),
+                    new Box64Configure(),
+                    new WineConfigure(),
+                    new AudioConfigure(),
+                    new VulkanDriverConfigure(),
+                    new OpenglDriverConfigure(),
+                    new DirectXWrapperConfigure()
+            };
+
+            long[] configureSizes = new long[configures.length];
+            long totalSize = 0;
+            try {
+                for (int i = 0; i < configures.length; i++) {
+                    configureSizes[i] = configures[i].getArchiveSize(profile, context);
+                    totalSize += configureSizes[i];
+                }
+            } catch (LauncherException e) {
+                callback.onLaunchFailed(e.getMessage());
+                return false;
+            }
+
+            final long totalArchiveSize = totalSize;
+            callback.onProgressChanged(0, totalArchiveSize);
+            long completedSize = 0;
+            for (int i = 0; i < configures.length; i++) {
+                if (!launched)
+                    return false;
+                Configure configure = configures[i];
+                long baseSize = completedSize;
+                long plannedSize = configureSizes[i];
+                configure.setProgressCallback((source, dest, archiveSize, currentRead) ->
+                        callback.onProgressChanged(baseSize + Math.min(currentRead, plannedSize),
+                                totalArchiveSize));
+                callback.onStageChanged(false, configure.stageResId());
+                try {
+                    configure.configure(profile, context);
+                    completedSize += plannedSize;
+                    callback.onProgressChanged(completedSize, totalArchiveSize);
+                } catch (LauncherException e) {
+                    callback.onLaunchFailed(e.getMessage());
+                    return false;
+                }
+            }
+            return true;
+        }
     }
 
     public void terminator() {
@@ -621,6 +651,8 @@ public class Launcher {
     public interface Callback {
 
         void onStageChanged(boolean finished, @StringRes int resId);
+
+        void onProgressChanged(long currentBytes, long totalBytes);
 
         void onLaunchFailed(@Nullable String reason);
 
