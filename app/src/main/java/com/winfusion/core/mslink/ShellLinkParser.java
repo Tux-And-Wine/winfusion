@@ -34,7 +34,19 @@ import com.winfusion.core.mslink.section.ShellLinkHeader.ShowCommandType;
 import com.winfusion.core.mslink.section.StringData;
 import com.winfusion.core.mslink.section.VolumeID;
 import com.winfusion.core.mslink.section.VolumeID.DriveType;
+import com.winfusion.core.mslink.section.block.BaseExtraDataBlock;
+import com.winfusion.core.mslink.section.block.ConsoleDataBlock;
+import com.winfusion.core.mslink.section.block.ConsoleFEDataBlock;
+import com.winfusion.core.mslink.section.block.DarwinDataBlock;
+import com.winfusion.core.mslink.section.block.EnvironmentVariableDataBlock;
+import com.winfusion.core.mslink.section.block.IconEnvironmentDataBlock;
+import com.winfusion.core.mslink.section.block.KnownFolderDataBlock;
+import com.winfusion.core.mslink.section.block.PropertyStoreDataBlock;
 import com.winfusion.core.mslink.section.block.RawBlock;
+import com.winfusion.core.mslink.section.block.ShimDataBlock;
+import com.winfusion.core.mslink.section.block.SpecialFolderDataBlock;
+import com.winfusion.core.mslink.section.block.TrackerDataBlock;
+import com.winfusion.core.mslink.section.block.VistaAndAboveIDListDataBlock;
 
 import java.io.File;
 import java.io.IOException;
@@ -177,7 +189,7 @@ public final class ShellLinkParser {
                 shellLinkHeader.getLinkFlags().hasFlag(HasIconLocation)
         );
 
-        // try to parse ExtraData
+        // try to parse ExtraData (optional; may be empty or only a terminal block)
         position.extraDataStartPos = position.stringDataStartPos + position.stringDataSize;
         extraData = parseExtraData(buffer, position);
         if (extraData == null)
@@ -286,34 +298,41 @@ public final class ShellLinkParser {
                                                           @NonNull final Charset defaultCharset) {
 
         int startPos, readSize;
-        short idListSize, terminalID;
+        int idListSize;
+        short terminalID;
         LinkTargetIDList linkTargetIDList;
         ArrayList<ItemID> itemIDs;
 
         buffer.position(position.linkTargetIDListStartPos);
-        idListSize = buffer.getShort();
+        idListSize = buffer.getShort() & 0xFFFF;
         position.linkTargetIDListSize = idListSize + 2;
 
-        // IDListSize must be greater than 4 (IDListSize[2 bytes] it self and terminalID[2 bytes])
-        if (idListSize <= 4)
+        // IDListSize includes all ItemIDs and the 2-byte terminal ID.
+        if (idListSize < 2 || idListSize > buffer.remaining())
             return null;
 
+        int itemDataSize = idListSize - 2;
         itemIDs = new ArrayList<>();
         readSize = 0;
-        do {
+        while (readSize < itemDataSize) {
             ItemID itemID;
             startPos = buffer.position();
-            short itemIDSize = buffer.getShort();
+            if (itemDataSize - readSize < 2)
+                return null;
+            int itemIDSize = buffer.getShort() & 0xFFFF;
+            // ItemIDSize includes the 2-byte size field itself.
+            if (itemIDSize < 2 || itemIDSize > itemDataSize - readSize)
+                return null;
             byte[] data = new byte[itemIDSize - 2];
 
-            buffer.get(data, 0, data.length);
+            buffer.get(data);
 
             itemID = new ItemID();
             itemID.setData(new ByteData(defaultCharset, data));
             itemIDs.add(itemID);
 
             readSize += buffer.position() - startPos;
-        } while (readSize < idListSize - 2);
+        }
 
         // terminalID must be 0
         terminalID = buffer.getShort();
@@ -654,6 +673,8 @@ public final class ShellLinkParser {
 
     /**
      * Parses the {@link ExtraData} section of the {@link ShellLink} file.
+     * Walks standard ExtraData blocks (EnvironmentVariable, Tracker, Console, …)
+     * until the terminal block; unknown signatures are kept as {@link RawBlock}.
      *
      * @param buffer   The {@link ByteBuffer} containing ShellLink data.
      * @param position The current {@link Position} of the buffer and the parsed data positions.
@@ -663,31 +684,187 @@ public final class ShellLinkParser {
     private static ExtraData parseExtraData(@NonNull final ByteBuffer buffer,
                                             @NonNull final Position position) {
 
-        int rawBlockSize;
-        byte[] bytes;
-        ExtraData extraData;
-        RawBlock rawBlock;
-        int terminalBlock;
+        ExtraData extraData = new ExtraData();
+        int start = position.extraDataStartPos;
+        int limit = buffer.limit();
 
-        // TODO: Get standard blocks instead of raw data.
-
-        position.extraDataSize = 0;
-        buffer.position(buffer.limit() - 4);
-
-        terminalBlock = buffer.getInt();
-        if (terminalBlock >= 0x00000004)
+        if (start > limit)
             return null;
+        if (start == limit) {
+            position.extraDataSize = 0;
+            return extraData;
+        }
 
-        buffer.position(position.extraDataStartPos);
-        rawBlockSize = buffer.limit() - 4 - position.extraDataStartPos;
-        bytes = new byte[rawBlockSize];
-        buffer.get(bytes, 0, rawBlockSize);
+        buffer.position(start);
+        while (buffer.remaining() >= 4) {
+            int blockStart = buffer.position();
+            int blockSize = buffer.getInt();
 
-        rawBlock = new RawBlock(bytes);
-        extraData = new ExtraData();
-        extraData.addItem(rawBlock);
+            // Terminal block: size < 4 (MS-SHLLINK).
+            if (blockSize < 0x00000004) {
+                position.extraDataSize = blockStart + 4 - start;
+                return extraData;
+            }
 
+            if (blockSize < 8 || buffer.remaining() < blockSize - 4)
+                return null;
+
+            int signature = buffer.getInt();
+            int payloadSize = blockSize - 8;
+            byte[] payload = new byte[payloadSize];
+            if (payloadSize > 0)
+                buffer.get(payload);
+
+            BaseExtraDataBlock block = parseExtraDataBlock(signature, blockSize, payload);
+            if (block != null)
+                extraData.addItem(block);
+
+            // Defensive: ensure we advanced exactly blockSize from blockStart.
+            buffer.position(blockStart + blockSize);
+        }
+
+        // Missing terminal block is invalid per spec, but tolerate trailing padding.
+        position.extraDataSize = buffer.position() - start;
         return extraData;
+    }
+
+    /**
+     * Decodes one ExtraData block body (after BlockSize + BlockSignature).
+     */
+    @Nullable
+    private static BaseExtraDataBlock parseExtraDataBlock(int signature, int blockSize,
+                                                          @NonNull byte[] payload) {
+        ByteBuffer body = ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN);
+
+        switch (signature) {
+            case EnvironmentVariableDataBlock.SIGNATURE: {
+                if (payload.length < EnvironmentVariableDataBlock.ANSI_SIZE
+                        + EnvironmentVariableDataBlock.UNICODE_SIZE)
+                    return new RawBlock(blockSize, signature, payload);
+                EnvironmentVariableDataBlock block = new EnvironmentVariableDataBlock();
+                block.setTargetAnsi(readFixedAnsi(body, EnvironmentVariableDataBlock.ANSI_SIZE));
+                block.setTargetUnicode(readFixedUnicode(body,
+                        EnvironmentVariableDataBlock.UNICODE_SIZE));
+                return block;
+            }
+            case ConsoleDataBlock.SIGNATURE: {
+                ConsoleDataBlock block = new ConsoleDataBlock();
+                block.setData(payload.clone());
+                return block;
+            }
+            case TrackerDataBlock.SIGNATURE: {
+                if (payload.length < 0x58)
+                    return new RawBlock(blockSize, signature, payload);
+                TrackerDataBlock block = new TrackerDataBlock();
+                block.setLength(body.getInt());
+                block.setVersion(body.getInt());
+                byte[] machine = new byte[16];
+                body.get(machine);
+                block.setMachineId(new String(machine, StandardCharsets.US_ASCII).replace("\0", "").trim());
+                byte[] droid = new byte[32];
+                body.get(droid);
+                block.setDroid(droid);
+                byte[] droidBirth = new byte[32];
+                body.get(droidBirth);
+                block.setDroidBirth(droidBirth);
+                return block;
+            }
+            case ConsoleFEDataBlock.SIGNATURE: {
+                if (payload.length < 4)
+                    return new RawBlock(blockSize, signature, payload);
+                ConsoleFEDataBlock block = new ConsoleFEDataBlock();
+                block.setCodePage(body.getInt());
+                return block;
+            }
+            case SpecialFolderDataBlock.SIGNATURE: {
+                if (payload.length < 8)
+                    return new RawBlock(blockSize, signature, payload);
+                SpecialFolderDataBlock block = new SpecialFolderDataBlock();
+                block.setSpecialFolderId(body.getInt());
+                block.setOffset(body.getInt());
+                return block;
+            }
+            case DarwinDataBlock.SIGNATURE: {
+                if (payload.length < DarwinDataBlock.ANSI_SIZE + DarwinDataBlock.UNICODE_SIZE)
+                    return new RawBlock(blockSize, signature, payload);
+                DarwinDataBlock block = new DarwinDataBlock();
+                block.setDarwinDataAnsi(readFixedAnsi(body, DarwinDataBlock.ANSI_SIZE));
+                block.setDarwinDataUnicode(readFixedUnicode(body, DarwinDataBlock.UNICODE_SIZE));
+                return block;
+            }
+            case IconEnvironmentDataBlock.SIGNATURE: {
+                if (payload.length < IconEnvironmentDataBlock.ANSI_SIZE
+                        + IconEnvironmentDataBlock.UNICODE_SIZE)
+                    return new RawBlock(blockSize, signature, payload);
+                IconEnvironmentDataBlock block = new IconEnvironmentDataBlock();
+                block.setTargetAnsi(readFixedAnsi(body, IconEnvironmentDataBlock.ANSI_SIZE));
+                block.setTargetUnicode(readFixedUnicode(body,
+                        IconEnvironmentDataBlock.UNICODE_SIZE));
+                return block;
+            }
+            case ShimDataBlock.SIGNATURE: {
+                ShimDataBlock block = new ShimDataBlock();
+                block.setBlockSize(blockSize);
+                block.setLayerName(readFixedUnicode(body, payload.length));
+                return block;
+            }
+            case PropertyStoreDataBlock.SIGNATURE: {
+                PropertyStoreDataBlock block = new PropertyStoreDataBlock();
+                block.setBlockSize(blockSize);
+                block.setPropertyStore(payload.clone());
+                return block;
+            }
+            case KnownFolderDataBlock.SIGNATURE: {
+                if (payload.length < 20)
+                    return new RawBlock(blockSize, signature, payload);
+                KnownFolderDataBlock block = new KnownFolderDataBlock();
+                byte[] guid = new byte[16];
+                body.get(guid);
+                block.setKnownFolderId(guid);
+                block.setOffset(body.getInt());
+                return block;
+            }
+            case VistaAndAboveIDListDataBlock.SIGNATURE: {
+                VistaAndAboveIDListDataBlock block = new VistaAndAboveIDListDataBlock();
+                block.setBlockSize(blockSize);
+                block.setIdList(payload.clone());
+                return block;
+            }
+            default:
+                return new RawBlock(blockSize, signature, payload);
+        }
+    }
+
+    @Nullable
+    private static String readFixedAnsi(@NonNull ByteBuffer body, int size) {
+        if (body.remaining() < size)
+            return null;
+        byte[] bytes = new byte[size];
+        body.get(bytes);
+        int end = 0;
+        while (end < bytes.length && bytes[end] != 0)
+            end++;
+        if (end == 0)
+            return "";
+        return new String(bytes, 0, end, StandardCharsets.US_ASCII);
+    }
+
+    @Nullable
+    private static String readFixedUnicode(@NonNull ByteBuffer body, int sizeBytes) {
+        if (body.remaining() < sizeBytes)
+            return null;
+        byte[] bytes = new byte[sizeBytes];
+        body.get(bytes);
+        // UTF-16LE null-terminated
+        int end = 0;
+        while (end + 1 < bytes.length) {
+            if (bytes[end] == 0 && bytes[end + 1] == 0)
+                break;
+            end += 2;
+        }
+        if (end == 0)
+            return "";
+        return new String(bytes, 0, end, StandardCharsets.UTF_16LE);
     }
 
     /**

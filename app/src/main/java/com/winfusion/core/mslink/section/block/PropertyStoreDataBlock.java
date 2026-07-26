@@ -1,17 +1,39 @@
 package com.winfusion.core.mslink.section.block;
 
+import androidx.annotation.Nullable;
+
+/**
+ * PropertyStoreDataBlock (signature 0xA0000009) — serialized property store.
+ * Size is variable (minimum 0x0C including header).
+ */
 public class PropertyStoreDataBlock extends BaseExtraDataBlock {
 
-    private static final int BlockSignature = 0xA0000009;
-    private static final int BlockSize = 0x0000000C;
+    public static final int SIGNATURE = 0xA0000009;
+    public static final int MIN_SIZE = 0x0000000C;
+
+    private int blockSize = MIN_SIZE;
+    private byte[] propertyStore;
 
     @Override
     public int getBlockSignature() {
-        return BlockSignature;
+        return SIGNATURE;
     }
 
     @Override
     public int getBlockSize() {
-        return BlockSize;
+        return blockSize;
+    }
+
+    public void setBlockSize(int blockSize) {
+        this.blockSize = blockSize;
+    }
+
+    @Nullable
+    public byte[] getPropertyStore() {
+        return propertyStore;
+    }
+
+    public void setPropertyStore(@Nullable byte[] propertyStore) {
+        this.propertyStore = propertyStore;
     }
 }
