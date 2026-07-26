@@ -101,7 +101,11 @@ public enum SettingKeys implements Key {
     LabelDirectXWrapper8_11Choose(LabelDirectXWrapper8_11, "Choose"),
     LabelDirectXWrapper12(LabelDirectXWrapper, "12"),
     LabelDirectXWrapper12Choose(LabelDirectXWrapper12, "Choose"),
-    LabelDirectXWrapperConfig(LabelDirectXWrapper, "Config");
+    LabelDirectXWrapperConfig(LabelDirectXWrapper, "Config"),
+    LabelWine(Label, "Wine"),
+    LabelWineChoose(LabelWine, "Choose"),
+    LabelBox64(Label, "Box64"),
+    LabelBox64Choose(LabelBox64, "Choose");
 
     private final String key;
     private final ConfigElement defaultValue;

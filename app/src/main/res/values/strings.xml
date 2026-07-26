@@ -78,6 +78,9 @@
     <string name="choose_wine">Choose Wine</string>
     <string name="choose_box64">Choose Box64</string>
 
+    <string name="wine_version_description">Wine package used to run this container.</string>
+    <string name="box64_version_description">Box64 package used to translate x86_64 binaries.</string>
+
     <string name="empty_container_list_description">No containers found. Please create one first.</string>
     <string name="empty_shortcut_list_description">No shortcuts found. Please create one in a container first.</string>
     <string name="empty_content_list_description">No contents found. Please install one first.</string>

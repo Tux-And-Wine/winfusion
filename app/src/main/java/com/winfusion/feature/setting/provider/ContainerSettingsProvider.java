@@ -90,7 +90,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .setChildrenKeys(
                         SettingKeys.ContainerDisplay.key(),
                         SettingKeys.ContainerAudio.key(),
-                        SettingKeys.ContainerGraphics.key()
+                        SettingKeys.ContainerGraphics.key(),
+                        SettingKeys.ContainerWine.key(),
+                        SettingKeys.ContainerBox64.key()
                 )
                 .create();
         add(root);
@@ -446,6 +448,80 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                 new ActivityAction(
                                         null,
                                         null
+                                )
+                        )
+                        .create()
+        );
+
+        // container -> wine
+        add(
+                new GroupModel.Builder(SettingKeys.ContainerWine.key())
+                        .setIcon(R.drawable.ic_winehq)
+                        .setTitle(R.string.wine)
+                        .setDescription(R.string.wine_version_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setChildrenKeys(
+                                SettingKeys.LabelWineChoose.key()
+                        )
+                        .create()
+        );
+
+        // container -> wine -> choose wine
+        add(
+                new ActionModel.Builder(SettingKeys.LabelWineChoose.key())
+                        .setTitle(R.string.choose_wine)
+                        .setDescription(R.string.wine_version_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setSubModel(
+                                new SubModel.Builder(SettingKeys.ContainerWineVersion.key(), config)
+                                        .setDefaultSource(Config.SourceType.Global)
+                                        .create()
+                        )
+                        .setActions(
+                                new ActivityAction(
+                                        new ContentManagerActivityArgs.Builder(
+                                                getContentMode().name(),
+                                                uuid,
+                                                ContentManagerActivity.Filter.Wine.name()
+                                        ).build().toBundle(),
+                                        ContentManagerActivity.class
+                                )
+                        )
+                        .create()
+        );
+
+        // container -> box64
+        add(
+                new GroupModel.Builder(SettingKeys.ContainerBox64.key())
+                        .setIcon(R.drawable.ic_box64)
+                        .setTitle(R.string.box64)
+                        .setDescription(R.string.box64_version_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setChildrenKeys(
+                                SettingKeys.LabelBox64Choose.key()
+                        )
+                        .create()
+        );
+
+        // container -> box64 -> choose box64
+        add(
+                new ActionModel.Builder(SettingKeys.LabelBox64Choose.key())
+                        .setTitle(R.string.choose_box64)
+                        .setDescription(R.string.box64_version_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setSubModel(
+                                new SubModel.Builder(SettingKeys.ContainerBox64Version.key(), config)
+                                        .setDefaultSource(sourceType)
+                                        .create()
+                        )
+                        .setActions(
+                                new ActivityAction(
+                                        new ContentManagerActivityArgs.Builder(
+                                                getContentMode().name(),
+                                                uuid,
+                                                ContentManagerActivity.Filter.Box64.name()
+                                        ).build().toBundle(),
+                                        ContentManagerActivity.class
                                 )
                         )
                         .create()
