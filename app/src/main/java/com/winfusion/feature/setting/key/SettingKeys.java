@@ -34,7 +34,7 @@ public enum SettingKeys implements Key {
     ContainerDisplayScalingMode(ContainerDisplay, "ScalingMode",
             v(SettingOptions.DisplayScalingMode.Fit.option())),
     ContainerDisplayRendererBackend(ContainerDisplay, "RendererBackend",
-            v(SettingOptions.DisplayRendererBackend.PixmanRenderer.option())),
+            v(SettingOptions.DisplayRendererBackend.OpenGLESRenderer.option())),
 
     // audio
     ContainerAudio(Container, "Audio"),

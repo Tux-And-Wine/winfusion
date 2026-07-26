@@ -1,6 +1,6 @@
 package com.winfusion.core.wayland;
 
-import static com.winfusion.core.wayland.Constants.WESTON_RENDERER_PIXMAN;
+import static com.winfusion.core.wayland.Constants.WESTON_RENDERER_GL;
 import static com.winfusion.core.wayland.Constants.WL_TOUCH_CANCEL;
 import static com.winfusion.core.wayland.Constants.WL_TOUCH_DOWN;
 import static com.winfusion.core.wayland.Constants.WL_TOUCH_MOTION;
@@ -88,7 +88,7 @@ public class WestonActivity extends AppCompatActivity {
         config.setXkbConfigRootPath(filesDir.resolve("xkb").toString());
         config.setXdgRuntimePath(tmpDir.toString());
         config.setRenderRefreshRate(60);
-        config.setRendererType(WESTON_RENDERER_PIXMAN);
+        config.setRendererType(WESTON_RENDERER_GL);
         config.setScreenWidth(1920);
         config.setScreenHeight(1080);
 

@@ -23,6 +23,7 @@ import com.winfusion.feature.setting.model.SliderModel;
 import com.winfusion.feature.setting.model.SubModel;
 import com.winfusion.feature.setting.model.action.ActivityAction;
 import com.winfusion.feature.setting.model.common.DetailsFormatter;
+import com.winfusion.feature.setting.model.common.IntegerElementCreator;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.TextChecker;
 
@@ -133,6 +134,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setTextChecker(refreshRateTextChecker)
                         .setAutoNamesId(R.array.displayRefreshRateNames)
                         .setAutoValuesId(R.array.displayRefreshRateValues)
+                        .setElementCreator(IntegerElementCreator.INSTANCE)
                         .setDefaultSource(sourceType)
                         .create()
         );

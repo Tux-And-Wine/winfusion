@@ -175,6 +175,8 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
     backend_config->renderer = weston_config->renderer_type;
     LOGD(TAG, "Using renderer type: %d (2=pixman, 3=gl).",
          weston_config->renderer_type);
+    LOGD(TAG, "Using output refresh: %d mHz (%d Hz).",
+         backend_config->refresh, weston_config->renderer_refresh_rate);
 
     // setup winfusion side backend api
     backend_api->magic = WESTON_WINFUSION_BACKEND_API_MAGIC;

@@ -1,6 +1,6 @@
 package com.winfusion.core.wayland;
 
-import static com.winfusion.core.wayland.Constants.WESTON_RENDERER_PIXMAN;
+import static com.winfusion.core.wayland.Constants.WESTON_RENDERER_GL;
 
 import androidx.annotation.NonNull;
 
@@ -9,7 +9,7 @@ public class WestonConfig {
     private long jniHandle;
 
     public static final int DefaultRenderRefreshRate = 60;
-    public static final int DefaultRendererType = WESTON_RENDERER_PIXMAN;
+    public static final int DefaultRendererType = WESTON_RENDERER_GL;
     public static final String DefaultXkbRule = "evdev";
     public static final String DefaultXkbModel = "pc105";
     public static final String DefaultXkbLayout = "us";
