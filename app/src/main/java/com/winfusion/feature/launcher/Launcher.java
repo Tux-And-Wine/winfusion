@@ -535,8 +535,6 @@ public class Launcher {
             if (westonInput == null)
                 return;
 
-            Log.d(TAG, event.toString());
-
             switch (event.getType()) {
                 case Relative -> westonInput.performPointer(WESTON_POINTER_MOTION_REL, event.getX(),
                         event.getY());
