@@ -8,6 +8,8 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.winfusion.feature.manager.ContentManager;
+
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -38,6 +40,8 @@ public class WinfusionApplication extends Application {
         registerActivityLifecycleCallbacks(mActivityLifecycleCallbacks);
         mThreadPoolExecutor = new ThreadPoolExecutor(4, 16, 10,
                 TimeUnit.SECONDS, new LinkedBlockingQueue<>(), new ThreadPoolExecutor.CallerRunsPolicy());
+        mThreadPoolExecutor.execute(() ->
+                ContentManager.getInstance().installBuiltinBox64Packages());
     }
 
     private final ActivityLifecycleCallbacks mActivityLifecycleCallbacks = new ActivityLifecycleCallbacks() {
