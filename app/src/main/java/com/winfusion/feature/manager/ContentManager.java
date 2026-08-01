@@ -1,8 +1,8 @@
 package com.winfusion.feature.manager;
 
-import static com.winfusion.feature.manager.Constants.BuiltinBox64Packages;
 import static com.winfusion.feature.manager.Constants.BuiltinSoundfont;
 import static com.winfusion.feature.manager.Constants.BuiltinSoundfontAsset;
+import static com.winfusion.feature.manager.Constants.BuiltinWfpPackages;
 import static com.winfusion.feature.manager.Constants.Cache;
 import static com.winfusion.feature.manager.Constants.Contents;
 import static com.winfusion.feature.manager.Constants.Soundfont;
@@ -186,25 +186,26 @@ public final class ContentManager {
             FileUtils.deleteDirectories(wfpHome);
     }
 
-    public void installBuiltinBox64Packages() {
-        for (String packageName : BuiltinBox64Packages) {
-            if (isBuiltinBox64PackageInstalled(packageName))
-                continue;
-            try {
-                installBuiltinWfp(packageName, WinfusionApplication.getInstance(), null);
-            } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
-                Log.e(TAG, "Failed to install builtin box64 package: " + packageName, e);
+    public void installAllBuiltinPackages() {
+        synchronized (this) {
+            for (String packageName : BuiltinWfpPackages) {
+                if (isBuiltinPackageInstalled(packageName))
+                    continue;
+                try {
+                    installBuiltinWfp(packageName, WinfusionApplication.getInstance(), null);
+                } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
+                    Log.e(TAG, "Failed to install builtin package: " + packageName, e);
+                }
             }
         }
     }
 
-    private boolean isBuiltinBox64PackageInstalled(@NonNull String packageName) {
-        Path wfpHome = getWfpHomeById(box64VersionOf(packageName));
-        return Files.isRegularFile(wfpHome.resolve(WfpProfile)) &&
-                Files.isRegularFile(wfpHome.resolve("box64"));
+    private boolean isBuiltinPackageInstalled(@NonNull String packageName) {
+        Path wfpHome = getWfpHomeById(identifierOf(packageName));
+        return Files.isRegularFile(wfpHome.resolve(WfpProfile));
     }
 
-    private static String box64VersionOf(@NonNull String packageName) {
+    private static String identifierOf(@NonNull String packageName) {
         String fileName = packageName.substring(packageName.lastIndexOf('/') + 1);
         return fileName.substring(0, fileName.length() - ".wfp".length());
     }

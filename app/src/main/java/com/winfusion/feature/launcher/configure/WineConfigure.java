@@ -9,10 +9,8 @@ import androidx.annotation.NonNull;
 import com.winfusion.R;
 import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.core.wfp.Wfp;
-import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
-import com.winfusion.feature.launcher.Utils;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.FileUtils;
 
@@ -26,7 +24,7 @@ public class WineConfigure extends Configure {
 
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context) throws LauncherException {
-        setupWineBinaryPath(profile, context);
+        setupWineBinaryPath(profile);
         setupEnv(profile);
         setupWinePrefixIfNeeded(profile);
     }
@@ -36,70 +34,23 @@ public class WineConfigure extends Configure {
         return R.string.wine;
     }
 
-    @Override
-    public long getArchiveSize(@NonNull Profile profile, @NonNull Context context)
-            throws LauncherException {
-        if (!needsBuiltinInstall(profile))
-            return 0;
-        try {
-            return FileUtils.getAssetFileSize(context, Constants.WINE_PACKAGE_NAME);
-        } catch (IOException e) {
-            throw new LauncherException(e);
-        }
-    }
-
-    private boolean needsBuiltinInstall(@NonNull Profile profile) {
-        String version = profile.getSettingWrapper().getContainerWineVersion();
-        if (!version.isEmpty() && !Objects.equals(version, BUILTIN_WINE_VERSION))
-            return false;
-        Wfp wfp = profile.getWfpContent(BUILTIN_WINE_VERSION);
-        return wfp == null || !Files.isRegularFile(Paths.get(
-                wfp.getWfpHome(), "lib/wine/x86_64-unix/winealsa.so"));
-    }
-
-    private void setupWineBinaryPath(@NonNull Profile profile, @NonNull Context context)
-            throws LauncherException {
-
+    private void setupWineBinaryPath(@NonNull Profile profile) throws LauncherException {
         String wineVersion = profile.getSettingWrapper().getContainerWineVersion();
-        boolean fallbackBuiltin = false;
-        boolean useBuiltin = false;
-        if (wineVersion.isEmpty()) {
-            fallbackBuiltin = true;
+        if (wineVersion.isEmpty())
             wineVersion = BUILTIN_WINE_VERSION;
-        } else if (Objects.equals(wineVersion, BUILTIN_WINE_VERSION)) {
-            useBuiltin = true;
-        }
 
         Wfp wfp = profile.getWfpContent(wineVersion);
-        if (wfp == null) {
-            if (fallbackBuiltin || useBuiltin) {
-                Utils.installBuiltinWfp(Constants.WINE_PACKAGE_NAME, context,
-                        getProgressCallback());
-                profile.refreshWfpContents();
-                wfp = Objects.requireNonNull(profile.getWfpContent(wineVersion));
-            } else {
-                throw new LauncherException("Wine is not found: " + wineVersion);
-            }
-        }
-        Path wineAlsaPath = Paths.get(wfp.getWfpHome(), "lib/wine/x86_64-unix/winealsa.so");
-        if (!Files.isRegularFile(wineAlsaPath)) {
-            if (!fallbackBuiltin && !useBuiltin)
-                throw new LauncherException("Wine package does not include winealsa.so: " + wineVersion);
-            Utils.installBuiltinWfp(Constants.WINE_PACKAGE_NAME, context,
-                    getProgressCallback());
-            profile.refreshWfpContents();
-            wfp = Objects.requireNonNull(profile.getWfpContent(wineVersion));
-            wineAlsaPath = Paths.get(wfp.getWfpHome(), "lib/wine/x86_64-unix/winealsa.so");
-            if (!Files.isRegularFile(wineAlsaPath))
-                throw new LauncherException("Builtin Wine does not include winealsa.so.");
-        }
+        if (wfp == null || wfp.getWfpHome() == null)
+            throw new LauncherException("Wine is not found: " + wineVersion);
 
-        if (fallbackBuiltin)
-            profile.getSettingWrapper().setContainerWineVersion(BUILTIN_WINE_VERSION);
+        Path wfpHome = Paths.get(wfp.getWfpHome());
+        Path wineAlsaPath = wfpHome.resolve("lib/wine/x86_64-unix/winealsa.so");
+        if (!Files.isRegularFile(wineAlsaPath))
+            throw new LauncherException("Wine package does not include winealsa.so: " + wineVersion);
 
-        Path wineBinaryPath = Paths.get(wfp.getWfpHome(), "bin/wine");
+        Path wineBinaryPath = wfpHome.resolve("bin/wine");
         if (!Files.isRegularFile(wineBinaryPath)) {
-            wineBinaryPath = Paths.get(wfp.getWfpHome(), "lib/wine/x86_64-unix/wine");
+            wineBinaryPath = wfpHome.resolve("lib/wine/x86_64-unix/wine");
             if (!Files.isRegularFile(wineBinaryPath))
                 throw new LauncherException("Wine binary is not found: " + wineVersion);
         }

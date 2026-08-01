@@ -12,11 +12,18 @@ public final class Constants {
     public static final String WfpProfile = "info.json";
     public static final String BuiltinSoundfont = "wt_210k_G.sf2";
     public static final String BuiltinSoundfontAsset = "builtin/" + BuiltinSoundfont;
-    public static final String[] BuiltinBox64Packages = {
+    public static final String[] BuiltinWfpPackages = {
+            // box64
             "builtin/box64/box64-0.3.5.wfp",
             "builtin/box64/box64-0.4.0.wfp",
             "builtin/box64/box64-0.4.2.wfp",
             "builtin/box64/box64-0.4.3.wfp",
+            // dxvk
+            "builtin/dxvk/dxvk-1.10.3.wfp",
+            "builtin/dxvk/dxvk-2.3.1.wfp",
+            "builtin/dxvk/dxvk-2.4.1.wfp",
+            // wine
+            "builtin/wine-10.5_x86_64.wfp",
     };
     public static final String[] contentDirs = {Soundfont, Wfp};
 }

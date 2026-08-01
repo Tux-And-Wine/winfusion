@@ -41,7 +41,7 @@ public class WinfusionApplication extends Application {
         mThreadPoolExecutor = new ThreadPoolExecutor(4, 16, 10,
                 TimeUnit.SECONDS, new LinkedBlockingQueue<>(), new ThreadPoolExecutor.CallerRunsPolicy());
         mThreadPoolExecutor.execute(() ->
-                ContentManager.getInstance().installBuiltinBox64Packages());
+                ContentManager.getInstance().installAllBuiltinPackages());
     }
 
     private final ActivityLifecycleCallbacks mActivityLifecycleCallbacks = new ActivityLifecycleCallbacks() {

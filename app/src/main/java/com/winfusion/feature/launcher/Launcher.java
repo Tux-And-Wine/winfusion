@@ -58,6 +58,7 @@ import com.winfusion.feature.launcher.configure.SoundfontConfigure;
 import com.winfusion.feature.launcher.configure.VulkanDriverConfigure;
 import com.winfusion.feature.launcher.configure.WineConfigure;
 import com.winfusion.feature.launcher.configure.XkbConfigure;
+import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.manager.Overlay;
 import com.winfusion.feature.manager.OverlayManager;
 import com.winfusion.feature.manager.Rootfs;
@@ -138,6 +139,7 @@ public class Launcher {
         overlayView.getController().setInputInterface(getInputInterface());
 
         executor.submit(() -> {
+            ContentManager.getInstance().installAllBuiltinPackages();
             if (!configureComponents() || !launched)
                 return;
 
