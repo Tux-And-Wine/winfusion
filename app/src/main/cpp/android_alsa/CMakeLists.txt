@@ -2,40 +2,11 @@ cmake_minimum_required(VERSION 3.22.1)
 
 project(winfusion_alsa_plugin C)
 
-if(NOT DEFINED ROOTFS_DIR)
-    if(NOT DEFINED ROOTFS_ARCHIVE OR NOT EXISTS "${ROOTFS_ARCHIVE}")
-        message(FATAL_ERROR "ROOTFS_ARCHIVE or ROOTFS_DIR is required")
-    endif()
+set(ALSA_SDK_DIR "${CMAKE_CURRENT_LIST_DIR}/sdk")
 
-    get_filename_component(ROOTFS_ARCHIVE "${ROOTFS_ARCHIVE}" ABSOLUTE)
-    set(ROOTFS_SDK_DIR "${CMAKE_CURRENT_BINARY_DIR}/rootfs-sdk")
-    set(ROOTFS_STAMP "${ROOTFS_SDK_DIR}/archive.sha256")
-    file(SHA256 "${ROOTFS_ARCHIVE}" ROOTFS_ARCHIVE_HASH)
-    set(ROOTFS_STAMP_HASH "")
-    if(EXISTS "${ROOTFS_STAMP}")
-        file(READ "${ROOTFS_STAMP}" ROOTFS_STAMP_HASH)
-        string(STRIP "${ROOTFS_STAMP_HASH}" ROOTFS_STAMP_HASH)
-    endif()
-    if(NOT ROOTFS_STAMP_HASH STREQUAL ROOTFS_ARCHIVE_HASH)
-        file(REMOVE_RECURSE "${ROOTFS_SDK_DIR}")
-        file(MAKE_DIRECTORY "${ROOTFS_SDK_DIR}")
-        file(ARCHIVE_EXTRACT
-                INPUT "${ROOTFS_ARCHIVE}"
-                DESTINATION "${ROOTFS_SDK_DIR}"
-                PATTERNS
-                "rootfs/usr/include/alsa/*"
-                "rootfs/usr/lib/libasound.so"
-        )
-        file(WRITE "${ROOTFS_STAMP}" "${ROOTFS_ARCHIVE_HASH}\n")
-    endif()
-    set(ROOTFS_DIR "${ROOTFS_SDK_DIR}/rootfs")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-            "${ROOTFS_ARCHIVE}")
-endif()
-
-if(NOT EXISTS "${ROOTFS_DIR}/usr/include/alsa/asoundlib.h" OR
-        NOT EXISTS "${ROOTFS_DIR}/usr/lib/libasound.so")
-    message(FATAL_ERROR "ALSA headers or library are missing from ROOTFS_DIR")
+if(NOT EXISTS "${ALSA_SDK_DIR}/include/alsa/asoundlib.h" OR
+        NOT EXISTS "${ALSA_SDK_DIR}/lib/libasound.so")
+    message(FATAL_ERROR "ALSA headers or library are missing from ALSA_SDK_DIR")
 endif()
 
 get_filename_component(WINFUSION_DIR "${CMAKE_CURRENT_LIST_DIR}/../winfusion" REALPATH)
@@ -43,7 +14,7 @@ get_filename_component(WINFUSION_DIR "${CMAKE_CURRENT_LIST_DIR}/../winfusion" RE
 add_library(winfusion_asound SHARED IMPORTED)
 set_target_properties(
         winfusion_asound PROPERTIES
-        IMPORTED_LOCATION "${ROOTFS_DIR}/usr/lib/libasound.so"
+        IMPORTED_LOCATION "${ALSA_SDK_DIR}/lib/libasound.so"
 )
 
 add_library(
@@ -56,7 +27,7 @@ add_library(
 
 target_include_directories(
         asound_module_pcm_winfusion PRIVATE
-        "${ROOTFS_DIR}/usr/include"
+        "${ALSA_SDK_DIR}/include"
         "${WINFUSION_DIR}/include"
 )
 

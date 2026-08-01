@@ -2,7 +2,6 @@ cmake_minimum_required(VERSION 3.22.1)
 project(WinFusion)
 
 set(SCRIPTS_BIN_DIR ${CMAKE_CURRENT_SOURCE_DIR}/scripts/bin)
-set(ROOTFS_ARCHIVE "${CMAKE_CURRENT_SOURCE_DIR}/../assets/builtin/rootfs.tar.xz")
 
 include(scripts/utils.cmake)
 include(scripts/wayland-scanner.cmake)
