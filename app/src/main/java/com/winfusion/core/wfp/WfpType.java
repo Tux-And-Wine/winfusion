@@ -14,6 +14,9 @@ public enum WfpType {
     VKD3D("vkd3d"),
     WineD3D("wined3d"),
 
+    // graphics driver
+    Mesa("mesa"),
+
     // vulkan
     MesaTurnip("mesa_turnip"),
     MesaVenus("mesa_venus"),

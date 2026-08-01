@@ -110,7 +110,7 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
                     case Wine -> R.drawable.ic_winehq;
                     case Box64 -> R.drawable.ic_box64;
                     case DXVK, VKD3D, WineD3D -> R.drawable.ic_build;
-                    case MesaTurnip, MesaVenus, MesaWrapper, MesaZink, MesaVirGL ->
+                    case Mesa, MesaTurnip, MesaVenus, MesaWrapper, MesaZink, MesaVirGL ->
                             R.drawable.ic_mesa;
                     case Unknown -> 0;
                 };

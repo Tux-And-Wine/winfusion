@@ -460,7 +460,7 @@ public class ContentManagerActivity extends AppCompatActivity {
         } else if (filter == Filter.DirectX_12) {
             applyFilterWfp(list, Set.of(WfpType.VKD3D));
         } else if (filter == Filter.Graphics_Driver) {
-            applyFilterWfp(list, Set.of(WfpType.MesaTurnip, WfpType.MesaVenus, WfpType.MesaWrapper,
+            applyFilterWfp(list, Set.of(WfpType.Mesa, WfpType.MesaTurnip, WfpType.MesaVenus, WfpType.MesaWrapper,
                     WfpType.MesaZink, WfpType.MesaVirGL));
         } else if (filter == Filter.Vulkan_Driver) {
             applyFilterWfp(list, Set.of(WfpType.MesaTurnip, WfpType.MesaVenus, WfpType.MesaWrapper));

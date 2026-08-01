@@ -52,10 +52,9 @@ import com.winfusion.feature.launcher.configure.AudioConfigure;
 import com.winfusion.feature.launcher.configure.Box64Configure;
 import com.winfusion.feature.launcher.configure.Configure;
 import com.winfusion.feature.launcher.configure.DirectXWrapperConfigure;
-import com.winfusion.feature.launcher.configure.OpenglDriverConfigure;
+import com.winfusion.feature.launcher.configure.GraphicsDriverConfigure;
 import com.winfusion.feature.launcher.configure.RootfsConfigure;
 import com.winfusion.feature.launcher.configure.SoundfontConfigure;
-import com.winfusion.feature.launcher.configure.VulkanDriverConfigure;
 import com.winfusion.feature.launcher.configure.WineConfigure;
 import com.winfusion.feature.launcher.configure.XkbConfigure;
 import com.winfusion.feature.manager.ContentManager;
@@ -181,8 +180,7 @@ public class Launcher {
                     new Box64Configure(),
                     new WineConfigure(),
                     new AudioConfigure(),
-                    new VulkanDriverConfigure(),
-                    new OpenglDriverConfigure(),
+                    new GraphicsDriverConfigure(),
                     new DirectXWrapperConfigure()
             };
 
