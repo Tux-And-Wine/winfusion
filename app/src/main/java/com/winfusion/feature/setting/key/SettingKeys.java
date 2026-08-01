@@ -66,6 +66,9 @@ public enum SettingKeys implements Key {
     ContainerBox64Preset(ContainerBox64, "Preset", v("builtin")),
     ContainerBox64RunControlFile(ContainerBox64, "RunControlFile", v("builtin")),
 
+    // environment variables
+    ContainerEnvVarsList(Container, "EnvVarsList", v(Constants.DEFAULT_ENV_VARS)),
+
     // control overlay
     ContainerControlOverlay(Container, "ControlOverlay"),
     ContainerControlOverlayProfile(ContainerControlOverlay, "Profile", v("default-1.json")),
@@ -105,7 +108,8 @@ public enum SettingKeys implements Key {
     LabelWine(Label, "Wine"),
     LabelWineChoose(LabelWine, "Choose"),
     LabelBox64(Label, "Box64"),
-    LabelBox64Choose(LabelBox64, "Choose");
+    LabelBox64Choose(LabelBox64, "Choose"),
+    LabelEnvVars(Label, "EnvVars");
 
     private final String key;
     private final ConfigElement defaultValue;

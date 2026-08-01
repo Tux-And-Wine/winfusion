@@ -20,5 +20,8 @@ public final class Constants {
     public static final String BOX64_PACKAGE_NAME = "builtin/box64/box64-0.3.5.wfp";
     public static final String WFM_PACKAGE_NAME = "builtin/wfm.exe";
 
+    public static final String DEFAULT_ENV_VARS = "mesa_glthread=true " +
+            "MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB";
+
     public static final String USER_NAME = "xuser";
 }

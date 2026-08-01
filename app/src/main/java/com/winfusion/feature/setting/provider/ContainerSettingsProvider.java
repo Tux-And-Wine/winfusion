@@ -5,12 +5,15 @@ import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_DETAILS;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_ICON;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_TITLE;
 
+import android.os.Bundle;
+
 import androidx.annotation.NonNull;
 
 import com.winfusion.R;
 import com.winfusion.feature.content.ContentManagerActivity;
 import com.winfusion.feature.content.ContentManagerActivityArgs;
 import com.winfusion.feature.setting.Config;
+import com.winfusion.feature.setting.EnvVarsActivity;
 import com.winfusion.feature.setting.key.SettingKeys;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.feature.setting.model.ActionModel;
@@ -92,7 +95,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerAudio.key(),
                         SettingKeys.ContainerGraphics.key(),
                         SettingKeys.ContainerWine.key(),
-                        SettingKeys.ContainerBox64.key()
+                        SettingKeys.ContainerBox64.key(),
+                        SettingKeys.LabelEnvVars.key()
                 )
                 .create();
         add(root);
@@ -523,6 +527,22 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                         ).build().toBundle(),
                                         ContentManagerActivity.class
                                 )
+                        )
+                        .create()
+        );
+
+        // container -> environment variables
+        Bundle envVarsArgs = new Bundle();
+        envVarsArgs.putString(EnvVarsActivity.EXTRA_MODE, buildType.name());
+        envVarsArgs.putString(EnvVarsActivity.EXTRA_UUID, uuid);
+        add(
+                new ActionModel.Builder(SettingKeys.LabelEnvVars.key())
+                        .setIcon(R.drawable.ic_settings_outlined)
+                        .setTitle(R.string.env_vars)
+                        .setDescription(R.string.container_env_vars_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setActions(
+                                new ActivityAction(envVarsArgs, EnvVarsActivity.class)
                         )
                         .create()
         );

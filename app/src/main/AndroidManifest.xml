@@ -50,6 +50,11 @@
             android:exported="true" />
 
         <activity
+            android:name=".feature.setting.EnvVarsActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="true" />
+
+        <activity
             android:name=".core.wayland.WestonActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode" />
 

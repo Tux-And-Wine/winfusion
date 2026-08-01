@@ -18,6 +18,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
+import com.winfusion.core.env.EnvVars;
 import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.core.shm.SHMDriverType;
 import com.winfusion.core.shm.SHMServer;
@@ -403,6 +404,10 @@ public class Launcher {
         }
 
         profile.getEnv().put("WINFUSION_HOME", profile.getFilesDir().toString());
+        EnvVars envVars = new EnvVars(
+                profile.getSettingWrapper().getContainerEnvVars());
+        for (String name : envVars)
+            profile.getEnv().put(name, envVars.get(name));
         shellExecutor = new ShellExecutor()
                 .setCommand(buildCommand())
                 .putEnv(profile.getEnv())

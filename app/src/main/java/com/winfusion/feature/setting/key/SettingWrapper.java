@@ -535,6 +535,27 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取容器的环境变量列表。
+     * 关联 {@link SettingKeys#ContainerEnvVarsList}
+     *
+     * @return 容器的环境变量列表
+     */
+    @NonNull
+    public String getContainerEnvVars() {
+        return getFromLocalPriority(SettingKeys.ContainerEnvVarsList).getAsString();
+    }
+
+    /**
+     * 设定容器的环境变量列表。
+     * 关联 {@link SettingKeys#ContainerEnvVarsList}
+     *
+     * @param envVars 容器的环境变量列表
+     */
+    public void setContainerEnvVars(@NonNull String envVars) {
+        setForLocalPriority(SettingKeys.ContainerEnvVarsList, new ConfigPrimitive(envVars));
+    }
+
+    /**
      * 获取容器的控制覆盖层。
      * 关联 {@link SettingKeys#ContainerControlOverlayProfile}
      *

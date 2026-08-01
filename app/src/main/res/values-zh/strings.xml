@@ -82,6 +82,13 @@
     <string name="wine_version_description">此容器运行使用的 Wine 包。</string>
     <string name="box64_version_description">用于翻译 x86_64 程序的 Box64 包。</string>
 
+    <string name="env_vars">环境变量</string>
+    <string name="container_env_vars_description">注入到启动进程的环境变量。</string>
+    <string name="env_var_name">名称</string>
+    <string name="env_var_value">值</string>
+    <string name="env_var_add">添加变量</string>
+    <string name="env_vars_empty">还没有环境变量，点击右上角 + 添加一个。</string>
+
     <string name="empty_container_list_description">未找到容器，请先创建一个。</string>
     <string name="empty_shortcut_list_description">未找到快捷方式，请先在容器中创建一个。</string>
     <string name="empty_content_list_description">未找到内容，请先安装一个。</string>

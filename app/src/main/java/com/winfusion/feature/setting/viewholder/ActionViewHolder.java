@@ -30,7 +30,7 @@ public class ActionViewHolder extends CommonViewHolder<ActionModel> {
             binding.textSettingDetails.setText(
                     model.getDetailsFormatter().getFormattedValue(model.getSubModel().getValue()));
         } else {
-            binding.textSettingDescription.setVisibility(GONE);
+            binding.textSettingDetails.setVisibility(GONE);
         }
         SavableModel subModel = model.getSubModel();
         if (subModel != null) {
