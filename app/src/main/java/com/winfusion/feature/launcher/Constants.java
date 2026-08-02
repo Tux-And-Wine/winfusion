@@ -19,7 +19,15 @@ public final class Constants {
     public static final String WFM_PACKAGE_NAME = "builtin/wfm.exe";
 
     public static final String DEFAULT_ENV_VARS = "mesa_glthread=true " +
-            "MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB";
+            "MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB " +
+            "ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact " +
+            "TU_OVERRIDE_HEAP_SIZE=4096 TU_DEBUG=sysmem,noconform " +
+            "MESA_VK_WSI_PRESENT_MODE=mailbox " +
+            "vblank_mode=0 " +
+            "MESA_DEBUG=silent " +
+            "MESA_NO_ERROR=1 " +
+            "MANGOHUD=1 " +
+            "MANGOHUD_CONFIG=fps,frame_timing=0,ram,gpu_name,vulkan_driver,cpu_mhz,arch,exec_name,swap,font_size=24,engine_version,position=top-left,background_alpha=0.0,hud_no_margin";
 
     public static final String USER_NAME = "xuser";
 }
