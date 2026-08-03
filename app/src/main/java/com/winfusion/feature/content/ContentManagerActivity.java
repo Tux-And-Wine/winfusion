@@ -463,9 +463,9 @@ public class ContentManagerActivity extends AppCompatActivity {
             applyFilterWfp(list, Set.of(WfpType.Mesa, WfpType.MesaTurnip, WfpType.MesaVenus, WfpType.MesaWrapper,
                     WfpType.MesaZink, WfpType.MesaVirGL));
         } else if (filter == Filter.Vulkan_Driver) {
-            applyFilterWfp(list, Set.of(WfpType.MesaTurnip, WfpType.MesaVenus, WfpType.MesaWrapper));
+            applyFilterWfp(list, Set.of(WfpType.Mesa, WfpType.MesaTurnip, WfpType.MesaVenus, WfpType.MesaWrapper));
         } else if (filter == Filter.OpenGL_Driver) {
-            applyFilterWfp(list, Set.of(WfpType.MesaZink, WfpType.MesaVirGL));
+            applyFilterWfp(list, Set.of(WfpType.Mesa, WfpType.MesaZink, WfpType.MesaVirGL));
         } else if (filter == Filter.Soundfont) {
             applyFilterSoundfont(list);
         }
