@@ -50,11 +50,11 @@ public enum SettingKeys implements Key {
     // graphics
     ContainerGraphics(Container, "Graphics"),
     ContainerGraphicsDriver(ContainerGraphics, "Driver"),
-    ContainerGraphicsDriverVulkan(ContainerGraphicsDriver, "Vulkan", v("builtin")),
-    ContainerGraphicsDriverOpenGL(ContainerGraphicsDriver, "OpenGL", v("builtin")),
+    ContainerGraphicsDriverVulkan(ContainerGraphicsDriver, "Vulkan", v(Constants.BUILTIN_MESA_VERSION)),
+    ContainerGraphicsDriverOpenGL(ContainerGraphicsDriver, "OpenGL", v(Constants.BUILTIN_MESA_VERSION)),
     ContainerGraphicsDirectXWrapper(ContainerGraphics, "DirectXWrapper"),
-    ContainerGraphicsDirectXWrapper8_11(ContainerGraphicsDirectXWrapper, "8_11", v("builtin")),
-    ContainerGraphicsDirectXWrapper12(ContainerGraphicsDirectXWrapper, "12", v("builtin")),
+    ContainerGraphicsDirectXWrapper8_11(ContainerGraphicsDirectXWrapper, "8_11", v(Constants.BUILTIN_DXVK_VERSION)),
+    ContainerGraphicsDirectXWrapper12(ContainerGraphicsDirectXWrapper, "12", v(Constants.BUILTIN_VKD3D_VERSION)),
 
     // wine
     ContainerWine(Container, "Wine"), // group
@@ -68,6 +68,9 @@ public enum SettingKeys implements Key {
 
     // environment variables
     ContainerEnvVarsList(Container, "EnvVarsList", v(Constants.DEFAULT_ENV_VARS)),
+
+    // drives
+    ContainerDrives(Container, "Drives", v(Constants.DEFAULT_DRIVES)),
 
     // control overlay
     ContainerControlOverlay(Container, "ControlOverlay"),
@@ -109,7 +112,8 @@ public enum SettingKeys implements Key {
     LabelWineChoose(LabelWine, "Choose"),
     LabelBox64(Label, "Box64"),
     LabelBox64Choose(LabelBox64, "Choose"),
-    LabelEnvVars(Label, "EnvVars");
+    LabelEnvVars(Label, "EnvVars"),
+    LabelDrives(Label, "Drives");
 
     private final String key;
     private final ConfigElement defaultValue;

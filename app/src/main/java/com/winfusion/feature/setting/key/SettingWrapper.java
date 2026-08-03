@@ -556,6 +556,27 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取容器的挂载盘列表。
+     * 关联 {@link SettingKeys#ContainerDrives}
+     *
+     * @return 容器的挂载盘列表
+     */
+    @NonNull
+    public String getContainerDrives() {
+        return getFromLocalPriority(SettingKeys.ContainerDrives).getAsString();
+    }
+
+    /**
+     * 设定容器的挂载盘列表。
+     * 关联 {@link SettingKeys#ContainerDrives}
+     *
+     * @param drives 容器的挂载盘列表
+     */
+    public void setContainerDrives(@NonNull String drives) {
+        setForLocalPriority(SettingKeys.ContainerDrives, new ConfigPrimitive(drives));
+    }
+
+    /**
      * 获取容器的控制覆盖层。
      * 关联 {@link SettingKeys#ContainerControlOverlayProfile}
      *

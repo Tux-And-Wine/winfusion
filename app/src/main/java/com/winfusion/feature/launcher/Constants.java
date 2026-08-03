@@ -1,5 +1,7 @@
 package com.winfusion.feature.launcher;
 
+import android.os.Environment;
+
 public final class Constants {
 
     private Constants() {
@@ -11,6 +13,9 @@ public final class Constants {
     public static final String BUILTIN_ROOTFS_VERSION = "0.0.4";
     public static final String BUILTIN_WINE_VERSION = "wine-10.5_x86_64";
     public static final String BUILTIN_BOX64_VERSION = "box64-0.3.5";
+    public static final String BUILTIN_MESA_VERSION = "mesa-26.2.0";
+    public static final String BUILTIN_DXVK_VERSION = "dxvk-2.3.1";
+    public static final String BUILTIN_VKD3D_VERSION = "vkd3d-2.14.1";
 
     public static final String KEY_BUILTIN_ROOTFS_VERSION = "builtin_rootfs_version";
 
@@ -30,4 +35,8 @@ public final class Constants {
             "MANGOHUD_CONFIG=fps,frame_timing=0,ram,gpu_name,vulkan_driver,cpu_mhz,arch,exec_name,swap,font_size=24,engine_version,position=top-left,background_alpha=0.0,hud_no_margin";
 
     public static final String USER_NAME = "xuser";
+
+    public static final String DEFAULT_DRIVES = "D:" +
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) +
+            "E:" + Environment.getExternalStorageDirectory();
 }

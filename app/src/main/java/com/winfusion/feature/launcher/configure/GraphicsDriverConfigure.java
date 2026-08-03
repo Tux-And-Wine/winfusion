@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.winfusion.R;
+import com.winfusion.feature.launcher.Constants;
 import com.winfusion.core.wfp.Wfp;
 import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.launcher.LauncherException;
@@ -31,8 +32,6 @@ import java.util.Map;
  */
 public class GraphicsDriverConfigure extends Configure {
 
-    private static final String BUILTIN_MESA_DRIVER = "mesa-26.2.0";
-
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context)
             throws LauncherException {
@@ -54,7 +53,7 @@ public class GraphicsDriverConfigure extends Configure {
         Wfp vulkanWfp = profile.getWfpContent(vulkan);
         if (vulkanWfp != null && vulkanWfp.getWfpType() == WfpType.Mesa)
             return vulkan;
-        return BUILTIN_MESA_DRIVER;
+        return Constants.BUILTIN_MESA_VERSION;
     }
 
     private void applyMesa(@NonNull Profile profile, @NonNull String driver)
