@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?android:attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="72dp"
+    android:orientation="horizontal"
+    android:padding="16dp">
+
+    <ImageView
+        android:id="@+id/image_drive_icon"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="24dp"
+        android:src="@drawable/ic_storage"
+        app:tint="?attr/colorOnSurfaceVariant"
+        tools:ignore="ContentDescription" />
+
+    <EditText
+        android:id="@+id/edit_letter"
+        android:layout_width="48dp"
+        android:layout_height="wrap_content"
+        android:background="@null"
+        android:hint="@string/drive_letter"
+        android:importantForAutofill="no"
+        android:inputType="textCapCharacters"
+        android:maxLength="1"
+        android:singleLine="true"
+        android:textAppearance="?attr/textAppearanceTitleMedium"
+        tools:text="D" />
+
+    <EditText
+        android:id="@+id/edit_path"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:background="@null"
+        android:hint="@string/drive_path"
+        android:importantForAutofill="no"
+        android:inputType="textNoSuggestions"
+        android:singleLine="true"
+        android:textAppearance="?attr/textAppearanceBodyMedium"
+        tools:text="/storage/emulated/0/Download" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_remove"
+        style="@style/Widget.Material3.Button.IconButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:icon="@drawable/ic_remove"
+        app:iconSize="24dp"
+        app:rippleColor="?attr/colorControlHighlight" />
+
+</LinearLayout>

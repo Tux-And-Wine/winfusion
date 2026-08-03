@@ -88,6 +88,12 @@
     <string name="env_var_value">值</string>
     <string name="env_var_add">添加变量</string>
     <string name="env_vars_empty">还没有环境变量，点击右上角 + 添加一个。</string>
+    <string name="drives">挂载盘</string>
+    <string name="container_drives_description">挂载到 Wine 前缀的磁盘。</string>
+    <string name="drive_letter">盘符</string>
+    <string name="drive_path">路径</string>
+    <string name="drive_add">添加磁盘</string>
+    <string name="drives_empty">还没有挂载盘，点击右上角 + 添加一个。</string>
 
     <string name="empty_container_list_description">未找到容器，请先创建一个。</string>
     <string name="empty_shortcut_list_description">未找到快捷方式，请先在容器中创建一个。</string>

@@ -87,6 +87,12 @@
     <string name="env_var_value">Value</string>
     <string name="env_var_add">Add variable</string>
     <string name="env_vars_empty">No environment variables yet. Tap + to add one.</string>
+    <string name="drives">Drives</string>
+    <string name="container_drives_description">Drives mounted into the Wine prefix.</string>
+    <string name="drive_letter">Letter</string>
+    <string name="drive_path">Path</string>
+    <string name="drive_add">Add drive</string>
+    <string name="drives_empty">No drives yet. Tap + to add one.</string>
 
     <string name="empty_container_list_description">No containers found. Please create one first.</string>
     <string name="empty_shortcut_list_description">No shortcuts found. Please create one in a container first.</string>

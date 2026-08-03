@@ -1,15 +1,20 @@
 package com.winfusion.activity;
 
+import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
+import android.Manifest;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.View;
 import android.view.ViewPropertyAnimator;
 import android.view.animation.PathInterpolator;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
@@ -22,6 +27,8 @@ import com.winfusion.utils.UiUtils;
 
 public class MainActivity extends AppCompatActivity {
 
+    private static final int REQUEST_STORAGE_PERMISSION = 1;
+
     private ActivityMainBinding binding;
 
     @Override
@@ -31,10 +38,33 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(binding.getRoot());
         UiUtils.setActivityNotFullscreen(this);
+        requestStoragePermissionIfNeeded();
         setupNavController();
         setupShowNavigationControl();
 
         binding.navView.post(() -> showNavigation(true, false));
+    }
+
+    /**
+     * 首次启动请求外部存储权限（挂载盘 D:/E: 需要访问 /storage/emulated/0）。
+     */
+    private void requestStoragePermissionIfNeeded() {
+        String[] permissions = {
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+        };
+        for (String permission : permissions) {
+            if (ContextCompat.checkSelfPermission(this, permission) != PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, permissions, REQUEST_STORAGE_PERMISSION);
+                return;
+            }
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+                                           @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
     @Override

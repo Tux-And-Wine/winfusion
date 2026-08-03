@@ -52,6 +52,7 @@ import com.winfusion.feature.launcher.configure.AudioConfigure;
 import com.winfusion.feature.launcher.configure.Box64Configure;
 import com.winfusion.feature.launcher.configure.Configure;
 import com.winfusion.feature.launcher.configure.DirectXWrapperConfigure;
+import com.winfusion.feature.launcher.configure.DriveConfigure;
 import com.winfusion.feature.launcher.configure.GraphicsDriverConfigure;
 import com.winfusion.feature.launcher.configure.RootfsConfigure;
 import com.winfusion.feature.launcher.configure.SoundfontConfigure;
@@ -179,6 +180,7 @@ public class Launcher {
                     new SoundfontConfigure(),
                     new Box64Configure(),
                     new WineConfigure(),
+                    new DriveConfigure(),
                     new AudioConfigure(),
                     new GraphicsDriverConfigure(),
                     new DirectXWrapperConfigure()

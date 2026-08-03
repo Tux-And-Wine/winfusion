@@ -13,6 +13,7 @@ import com.winfusion.R;
 import com.winfusion.feature.content.ContentManagerActivity;
 import com.winfusion.feature.content.ContentManagerActivityArgs;
 import com.winfusion.feature.setting.Config;
+import com.winfusion.feature.setting.DrivesActivity;
 import com.winfusion.feature.setting.EnvVarsActivity;
 import com.winfusion.feature.setting.key.SettingKeys;
 import com.winfusion.feature.setting.key.SettingWrapper;
@@ -96,27 +97,28 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerGraphics.key(),
                         SettingKeys.ContainerWine.key(),
                         SettingKeys.ContainerBox64.key(),
+                        SettingKeys.LabelDrives.key(),
                         SettingKeys.LabelEnvVars.key()
                 )
                 .create();
         add(root);
 
         // container -> display
-        add(
-                new GroupModel.Builder(SettingKeys.ContainerDisplay.key())
-                        .setIcon(R.drawable.ic_monitor)
-                        .setTitle(R.string.display)
-                        .setDescription(R.string.container_display_description)
-                        .setFlags(FLAG_NORMAL)
-                        .setChildrenKeys(
-                                SettingKeys.ContainerDisplayResolution.key(),
-                                SettingKeys.ContainerDisplayRefreshRate.key(),
-                                SettingKeys.ContainerDisplayScalingMode.key(),
-                                SettingKeys.ContainerDisplayOrientation.key(),
-                                SettingKeys.ContainerDisplayRendererBackend.key()
-                        )
-                        .create()
-        );
+        GroupModel displayModel = new GroupModel.Builder(SettingKeys.ContainerDisplay.key())
+                .setIcon(R.drawable.ic_monitor)
+                .setTitle(R.string.display)
+                .setDescription(R.string.container_display_description)
+                .setFlags(FLAG_NORMAL)
+                .setChildrenKeys(
+                        SettingKeys.ContainerDisplayResolution.key(),
+                        SettingKeys.ContainerDisplayRefreshRate.key(),
+                        SettingKeys.ContainerDisplayScalingMode.key(),
+                        SettingKeys.ContainerDisplayOrientation.key(),
+                        SettingKeys.ContainerDisplayRendererBackend.key()
+                )
+                .create();
+        displayModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(displayModel);
 
         // container -> display -> resolution
         add(
@@ -180,21 +182,21 @@ public class ContainerSettingsProvider implements SettingsProvider {
         );
 
         // container -> audio
-        add(
-                new GroupModel.Builder(SettingKeys.ContainerAudio.key())
-                        .setIcon(R.drawable.ic_tune)
-                        .setTitle(R.string.audio)
-                        .setDescription(R.string.container_audio_description)
-                        .setFlags(FLAG_NORMAL)
-                        .setChildrenKeys(
-                                SettingKeys.ContainerAudioDriver.key(),
-                                SettingKeys.ContainerAudioVolumeGain.key(),
-                                SettingKeys.LabelMIDI.key(),
-                                SettingKeys.LabelMIDISoundfont.key(),
-                                SettingKeys.ContainerAudioMIDIVolumeGain.key()
-                        )
-                        .create()
-        );
+        GroupModel audioModel = new GroupModel.Builder(SettingKeys.ContainerAudio.key())
+                .setIcon(R.drawable.ic_tune)
+                .setTitle(R.string.audio)
+                .setDescription(R.string.container_audio_description)
+                .setFlags(FLAG_NORMAL)
+                .setChildrenKeys(
+                        SettingKeys.ContainerAudioDriver.key(),
+                        SettingKeys.ContainerAudioVolumeGain.key(),
+                        SettingKeys.LabelMIDI.key(),
+                        SettingKeys.LabelMIDISoundfont.key(),
+                        SettingKeys.ContainerAudioMIDIVolumeGain.key()
+                )
+                .create();
+        audioModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(audioModel);
 
         // container -> audio -> driver
         add(
@@ -277,22 +279,22 @@ public class ContainerSettingsProvider implements SettingsProvider {
         );
 
         // container -> graphics
-        add(
-                new GroupModel.Builder(SettingKeys.ContainerGraphics.key())
-                        .setIcon(R.drawable.ic_developer_board)
-                        .setTitle(R.string.graphics)
-                        .setDescription(R.string.container_graphics_description)
-                        .setFlags(FLAG_NORMAL)
-                        .setChildrenKeys(
-                                SettingKeys.LabelOpenGL.key(),
-                                SettingKeys.LabelOpenGLChoose.key(),
-                                SettingKeys.LabelDirectXWrapper.key(),
-                                SettingKeys.LabelDirectXWrapper8_11Choose.key(),
-                                SettingKeys.LabelDirectXWrapper12Choose.key(),
-                                SettingKeys.LabelDirectXWrapperConfig.key()
-                        )
-                        .create()
-        );
+        GroupModel graphicsModel = new GroupModel.Builder(SettingKeys.ContainerGraphics.key())
+                .setIcon(R.drawable.ic_developer_board)
+                .setTitle(R.string.graphics)
+                .setDescription(R.string.container_graphics_description)
+                .setFlags(FLAG_NORMAL)
+                .setChildrenKeys(
+                        SettingKeys.LabelOpenGL.key(),
+                        SettingKeys.LabelOpenGLChoose.key(),
+                        SettingKeys.LabelDirectXWrapper.key(),
+                        SettingKeys.LabelDirectXWrapper8_11Choose.key(),
+                        SettingKeys.LabelDirectXWrapper12Choose.key(),
+                        SettingKeys.LabelDirectXWrapperConfig.key()
+                )
+                .create();
+        graphicsModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(graphicsModel);
 
         add(
                 new LabelModel.Builder(SettingKeys.LabelOpenGL.key(), R.string.graphics_driver)
@@ -465,21 +467,37 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .create()
         );
 
+        // container -> drives
+        Bundle drivesArgs = new Bundle();
+        drivesArgs.putString(DrivesActivity.EXTRA_MODE, buildType.name());
+        drivesArgs.putString(DrivesActivity.EXTRA_UUID, uuid);
+        ActionModel drivesModel = new ActionModel.Builder(SettingKeys.LabelDrives.key())
+                .setIcon(R.drawable.ic_drive)
+                .setTitle(R.string.drives)
+                .setDescription(R.string.container_drives_description)
+                .setFlags(FLAG_NORMAL)
+                .setActions(
+                        new ActivityAction(drivesArgs, DrivesActivity.class)
+                )
+                .create();
+        drivesModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(drivesModel);
+
         // container -> environment variables
         Bundle envVarsArgs = new Bundle();
         envVarsArgs.putString(EnvVarsActivity.EXTRA_MODE, buildType.name());
         envVarsArgs.putString(EnvVarsActivity.EXTRA_UUID, uuid);
-        add(
-                new ActionModel.Builder(SettingKeys.LabelEnvVars.key())
-                        .setIcon(R.drawable.ic_settings_outlined)
-                        .setTitle(R.string.env_vars)
-                        .setDescription(R.string.container_env_vars_description)
-                        .setFlags(FLAG_NORMAL)
-                        .setActions(
-                                new ActivityAction(envVarsArgs, EnvVarsActivity.class)
-                        )
-                        .create()
-        );
+        ActionModel envVarsModel = new ActionModel.Builder(SettingKeys.LabelEnvVars.key())
+                .setIcon(R.drawable.ic_settings_outlined)
+                .setTitle(R.string.env_vars)
+                .setDescription(R.string.container_env_vars_description)
+                .setFlags(FLAG_NORMAL)
+                .setActions(
+                        new ActivityAction(envVarsArgs, EnvVarsActivity.class)
+                )
+                .create();
+        envVarsModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(envVarsModel);
     }
 
     private void add(@NonNull BaseModel model) {

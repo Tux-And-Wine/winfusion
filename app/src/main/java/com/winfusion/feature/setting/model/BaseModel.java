@@ -68,6 +68,27 @@ public abstract class BaseModel {
         return iconId;
     }
 
+    private int iconTintAttr;
+
+    /**
+     * 获取图标主题色属性（如 {@code R.attr.colorOnSurfaceVariant}）。
+     * 为 0 表示不染色。
+     *
+     * @return 主题属性资源 id
+     */
+    public int getIconTintAttr() {
+        return iconTintAttr;
+    }
+
+    /**
+     * 设定图标主题色属性。设置后图标在显示时用主题色重新染色。
+     *
+     * @param iconTintAttr 主题属性资源 id，0 表示不染色
+     */
+    public void setIconTintAttr(int iconTintAttr) {
+        this.iconTintAttr = iconTintAttr;
+    }
+
     /**
      * 获取设置项标题的资源 id。
      * 一定是 string 资源。

@@ -27,6 +27,15 @@ public class CommonViewHolder<T extends BaseModel>
     public void bind(@NonNull T model) {
         if (model.hasFlag(FLAG_SHOW_ICON) && model.getIconId() != INVALID_RES_ID) {
             binding.imageSettingIcon.setImageResource(model.getIconId());
+            if (model.getIconTintAttr() != 0) {
+                android.util.TypedValue value = new android.util.TypedValue();
+                binding.getRoot().getContext().getTheme()
+                        .resolveAttribute(model.getIconTintAttr(), value, true);
+                binding.imageSettingIcon.setImageTintList(
+                        android.content.res.ColorStateList.valueOf(value.data));
+            } else {
+                binding.imageSettingIcon.setImageTintList(null);
+            }
             binding.imageSettingIcon.setVisibility(VISIBLE);
         } else {
             binding.imageSettingIcon.setVisibility(GONE);

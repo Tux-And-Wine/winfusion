@@ -55,6 +55,11 @@
             android:exported="true" />
 
         <activity
+            android:name=".feature.setting.DrivesActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="true" />
+
+        <activity
             android:name=".core.wayland.WestonActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode" />
 
