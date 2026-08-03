@@ -49,7 +49,7 @@ public class ContainerAdapter extends BaseListAdapter<ContainerModel, ContainerA
             binding.textTitle.setText(model.getName());
             binding.textTitle.setSelected(true);
 
-            binding.imageIcon.setImageResource(R.drawable.ic_settings_filled);
+            binding.imageIcon.setImageResource(R.drawable.ic_container);
 
             binding.cardMain.setOnClickListener(v -> containerCallback.startContainer(model));
 

@@ -27,7 +27,8 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
                 app:shapeAppearance="?attr/shapeAppearanceCornerExtraSmall"
-                tools:src="@drawable/ic_settings_filled" />
+                app:tint="?attr/colorOnSurfaceVariant"
+                tools:src="@drawable/ic_container" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/text_title"

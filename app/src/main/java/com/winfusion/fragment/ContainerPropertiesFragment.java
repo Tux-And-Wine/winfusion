@@ -106,7 +106,7 @@ public class ContainerPropertiesFragment extends Fragment {
     }
 
     private void updateContainerIcon() {
-        binding.imageIcon.setImageResource(R.drawable.ic_settings_filled);
+        binding.imageIcon.setImageResource(R.drawable.ic_container);
     }
 
     private void setupModelList() {
