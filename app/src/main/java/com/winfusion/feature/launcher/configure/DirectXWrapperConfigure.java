@@ -5,6 +5,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 
 import com.winfusion.R;
+import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.core.registry.WineRegistryConfigurator;
 import com.winfusion.core.registry.exception.RegistryException;
 import com.winfusion.core.registry.exporter.WineRegExporter;
@@ -17,9 +18,11 @@ import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.setting.key.SettingWrapper;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 public class DirectXWrapperConfigure extends Configure {
 
@@ -38,18 +41,63 @@ public class DirectXWrapperConfigure extends Configure {
         applyWrapper(profile, installContext,
                 dx12, wrapper.getContainerInstallDirectXWrapper12());
 
-        wrapper.setContainerInstalledDirectXWrapper8_11(dx8_11);
-        wrapper.setContainerInstallDirectXWrapper12(dx12);
-        profile.saveConfig();
+        stopWineServer(profile);
+
+        Path userRegistry = profile.getContainer().getRegistryPath(WineRegExporter.RegType.User);
+        if (!Files.isRegularFile(userRegistry))
+            throw new LauncherException("Wine user registry is not ready: " + userRegistry);
 
         try {
             WineRegistryConfigurator.applyDirect3DLibOverrides(
-                    profile.getContainer().getRegistryPath(WineRegExporter.RegType.User),
+                    userRegistry,
                     isNative(dx8_11),
                     isNative(dx12)
             );
         } catch (IOException | RegistryException e) {
             throw new LauncherException(e);
+        }
+
+        wrapper.setContainerInstalledDirectXWrapper8_11(dx8_11);
+        wrapper.setContainerInstallDirectXWrapper12(dx12);
+        profile.saveConfig();
+    }
+
+    /**
+     * 完整停止 wineserver，确保其缓存的注册表已经落盘。
+     * <p>
+     * wineboot 或前面的 reg 命令可能留下仍在运行的 wineserver。直接改写
+     * user.reg 会和它的内存状态竞争，退出时还可能覆盖刚写入的 DllOverrides。
+     * 先执行 {@code -k}，再执行 {@code -w} 等待它完全退出，后续启动会创建
+     * 一个全新的 wineserver。
+     * </p>
+     */
+    private void stopWineServer(@NonNull Profile profile) throws LauncherException {
+        if (profile.getBox64BinaryPath() == null || profile.getWineBinaryPath() == null)
+            return;
+        Path wineserver = profile.getWineBinaryPath().getParent().resolve("wineserver");
+        if (!Files.isRegularFile(wineserver))
+            return;
+        try {
+            runWineServerCommand(profile, wineserver, "-k");
+            runWineServerCommand(profile, wineserver, "-w");
+        } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException)
+                Thread.currentThread().interrupt();
+            else
+                throw new LauncherException(e);
+        }
+    }
+
+    private void runWineServerCommand(@NonNull Profile profile, @NonNull Path wineserver,
+                                      @NonNull String option)
+            throws IOException, InterruptedException, LauncherException {
+        ShellExecutor command = new ShellExecutor()
+                .putEnv(profile.getEnv())
+                .setCommand(profile.getBox64BinaryPath().toString(), wineserver.toString(), option)
+                .exec();
+        if (!command.waitFor(5, TimeUnit.SECONDS)) {
+            command.stopAndWait(true, 1, TimeUnit.SECONDS);
+            throw new LauncherException("Timed out waiting for wineserver " + option + ".");
         }
     }
 
