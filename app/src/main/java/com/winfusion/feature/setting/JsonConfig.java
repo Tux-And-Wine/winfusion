@@ -18,11 +18,16 @@ import com.winfusion.feature.setting.value.ConfigNull;
 import com.winfusion.feature.setting.value.ConfigPrimitive;
 
 import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 
 public class JsonConfig implements Config {
 
@@ -157,8 +162,25 @@ public class JsonConfig implements Config {
 
         @Override
         public void save(@NonNull Path path) throws IOException {
-            try (FileWriter writer = new FileWriter(path.toFile())) {
-                new GsonBuilder().setPrettyPrinting().create().toJson(json, writer);
+            Path parent = path.toAbsolutePath().normalize().getParent();
+            if (parent == null)
+                throw new IOException("Config path has no parent: " + path);
+            Path temporary = parent.resolve("." + path.getFileName() + "." + UUID.randomUUID() +
+                    ".tmp");
+            try {
+                try (Writer writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8,
+                        StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                    new GsonBuilder().setPrettyPrinting().create().toJson(json, writer);
+                }
+                Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException e) {
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException cleanupError) {
+                    e.addSuppressed(cleanupError);
+                }
+                throw e;
             }
         }
 

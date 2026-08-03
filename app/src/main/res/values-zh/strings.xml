@@ -213,6 +213,7 @@
     <string name="graphics_directx12_description">运行最新Windows游戏所需。</string>
     <string name="graphics_opengl_driver_description">提供OpenGL实现，WineD3D所需。</string>
     <string name="graphics_vulkan_driver_description">提供Vulkan实现，DXVK、VKD3D和Zink所需。</string>
+    <string name="graphics_driver_description">提供Mesa Vulkan和OpenGL图形栈。</string>
     <string name="null_data">(未知)</string>
 
     <string name="sound_engine">音效引擎</string>

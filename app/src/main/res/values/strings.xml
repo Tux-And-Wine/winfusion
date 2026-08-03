@@ -212,6 +212,7 @@
     <string name="graphics_directx12_description">Required to run the latest Windows games.</string>
     <string name="graphics_opengl_driver_description">Provides OpenGL implementation, required by WineD3D.</string>
     <string name="graphics_vulkan_driver_description">Provides Vulkan implementation, required by DXVK, VKD3D and Zink.</string>
+    <string name="graphics_driver_description">Provides the Mesa Vulkan and OpenGL graphics stack.</string>
     <string name="null_data">(unknown)</string>
 
     <string name="sound_engine">Sound engine</string>

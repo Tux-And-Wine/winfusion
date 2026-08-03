@@ -2,6 +2,7 @@ package com.winfusion.feature.manager;
 
 import static com.winfusion.feature.manager.Constants.BuiltinSoundfont;
 import static com.winfusion.feature.manager.Constants.BuiltinSoundfontAsset;
+import static com.winfusion.feature.manager.Constants.BuiltinVersion;
 import static com.winfusion.feature.manager.Constants.BuiltinWfpPackages;
 import static com.winfusion.feature.manager.Constants.Cache;
 import static com.winfusion.feature.manager.Constants.Contents;
@@ -36,6 +37,7 @@ import com.winfusion.utils.UriUtils;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -134,6 +136,12 @@ public final class ContentManager {
     public void installBuiltinWfp(@NonNull String path, @NonNull Context context,
                                   @Nullable CompressCallback callback) throws IOException,
             CompressorException, WfpParser.BadWfpFormatException {
+        installBuiltinWfp(path, "1", context, callback);
+    }
+
+    private void installBuiltinWfp(@NonNull String path, @NonNull String version,
+                                   @NonNull Context context, @Nullable CompressCallback callback)
+            throws IOException, CompressorException, WfpParser.BadWfpFormatException {
 
         ArchiveType type;
         try (InputStream inputStream = context.getAssets().open(path)) {
@@ -151,6 +159,7 @@ public final class ContentManager {
             }
 
             com.winfusion.core.wfp.Wfp wfp = WfpParser.parse(cachePath.resolve(WfpProfile));
+            Files.write(cachePath.resolve(BuiltinVersion), version.getBytes(StandardCharsets.UTF_8));
             Path wfpHome = getWfpHomeById(wfp.toIdentifier());
             Path backupPath = contentsPath.resolve(Cache).resolve(
                     wfpHome.getFileName() + ".backup-" + UUID.randomUUID());
@@ -189,10 +198,11 @@ public final class ContentManager {
     public void installAllBuiltinPackages() {
         synchronized (this) {
             for (String packageName : BuiltinWfpPackages) {
-                if (isBuiltinPackageInstalled(packageName))
+                String version = builtinVersion(packageName);
+                if (isBuiltinPackageInstalled(packageName, version))
                     continue;
                 try {
-                    installBuiltinWfp(packageName, WinfusionApplication.getInstance(), null);
+                    installBuiltinWfp(packageName, version, WinfusionApplication.getInstance(), null);
                 } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
                     Log.e(TAG, "Failed to install builtin package: " + packageName, e);
                 }
@@ -200,9 +210,25 @@ public final class ContentManager {
         }
     }
 
-    private boolean isBuiltinPackageInstalled(@NonNull String packageName) {
+    private boolean isBuiltinPackageInstalled(@NonNull String packageName,
+                                              @NonNull String version) {
         Path wfpHome = getWfpHomeById(identifierOf(packageName));
-        return Files.isRegularFile(wfpHome.resolve(WfpProfile));
+        if (!Files.isRegularFile(wfpHome.resolve(WfpProfile)))
+            return false;
+        if (version.equals("1"))
+            return true;
+        try {
+            return version.equals(new String(Files.readAllBytes(wfpHome.resolve(BuiltinVersion)),
+                    StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    @NonNull
+    private static String builtinVersion(@NonNull String packageName) {
+        return packageName.endsWith("mesa-26.2.0.wfp") ||
+                packageName.endsWith("wine-10.5_x86_64.wfp") ? "2" : "1";
     }
 
     private static String identifierOf(@NonNull String packageName) {

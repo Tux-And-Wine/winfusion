@@ -4,14 +4,18 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.winfusion.R;
 import com.winfusion.core.wfp.Wfp;
+import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
 import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.key.SettingWrapper;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -37,27 +41,20 @@ public class GraphicsDriverConfigure extends Configure {
         String vulkan = wrapper.getContainerGraphicsDriverVulkan();
         String opengl = wrapper.getContainerGraphicsDriverOpenGL();
 
-        String mesa = pick(opengl, vulkan);
-        if (mesa.isEmpty())
-            mesa = BUILTIN_MESA_DRIVER;
-
+        String mesa = pick(profile, opengl, vulkan);
         applyMesa(profile, mesa);
     }
 
-    /**
-     * 在两个驱动设置中取一个 Mesa 包（都自包含同一 Mesa 栈）。
-     * 优先使用显式选择的版本，否则回退到内置。
-     */
     @NonNull
-    private static String pick(@NonNull String opengl, @NonNull String vulkan) {
-        String a = normalize(opengl);
-        String b = normalize(vulkan);
-        return a.isEmpty() ? b : a;
-    }
-
-    @NonNull
-    private static String normalize(@NonNull String selected) {
-        return selected.isEmpty() || selected.equals("builtin") ? "" : selected;
+    private static String pick(@NonNull Profile profile, @NonNull String opengl,
+                               @NonNull String vulkan) {
+        Wfp openglWfp = profile.getWfpContent(opengl);
+        if (openglWfp != null && openglWfp.getWfpType() == WfpType.Mesa)
+            return opengl;
+        Wfp vulkanWfp = profile.getWfpContent(vulkan);
+        if (vulkanWfp != null && vulkanWfp.getWfpType() == WfpType.Mesa)
+            return vulkan;
+        return BUILTIN_MESA_DRIVER;
     }
 
     private void applyMesa(@NonNull Profile profile, @NonNull String driver)
@@ -81,8 +78,7 @@ public class GraphicsDriverConfigure extends Configure {
         String existing = env.get("LD_LIBRARY_PATH");
         env.put("LD_LIBRARY_PATH", existing == null || existing.isEmpty()
                 ? ld : ld + ":" + existing);
-        env.put("VK_ICD_FILENAMES", optMesa.resolve(
-                "share/vulkan/icd.d/freedreno_icd.aarch64.json").toString());
+        env.put("VK_ICD_FILENAMES", createIcdManifest(profile, mesaSource, libDir));
         env.put("LIBGL_DRIVERS_PATH", libDir.resolve("dri").toString());
         env.put("MESA_LOADER_DRIVER_OVERRIDE", "zink");
         env.put("GALLIUM_DRIVER", "zink");
@@ -105,6 +101,32 @@ public class GraphicsDriverConfigure extends Configure {
             Files.deleteIfExists(optMesa);
             Files.createSymbolicLink(optMesa, mesaSource.toAbsolutePath());
         } catch (IOException e) {
+            throw new LauncherException(e);
+        }
+    }
+
+    @NonNull
+    private String createIcdManifest(@NonNull Profile profile, @NonNull Path mesaSource,
+                                     @NonNull Path libDir) throws LauncherException {
+        Path directory = profile.getRootfs().getRootfsDir().resolve("usr/etc/vulkan/icd.d");
+        Path manifest = directory.resolve("winfusion_freedreno.aarch64.json");
+        Path source = mesaSource.resolve("share/vulkan/icd.d/freedreno_icd.aarch64.json");
+        try {
+            JsonObject root;
+            try (java.io.Reader reader = Files.newBufferedReader(source, StandardCharsets.UTF_8)) {
+                root = JsonParser.parseReader(reader).getAsJsonObject();
+            }
+            JsonObject icd = root.getAsJsonObject("ICD");
+            if (icd == null)
+                throw new IOException("Mesa ICD manifest has no ICD object.");
+            icd.addProperty("library_path", libDir.resolve("libvulkan_freedreno.so").toString());
+            Files.createDirectories(directory);
+            try (java.io.Writer writer = Files.newBufferedWriter(manifest,
+                    StandardCharsets.UTF_8)) {
+                writer.write(root.toString());
+            }
+            return manifest.toString();
+        } catch (IOException | RuntimeException e) {
             throw new LauncherException(e);
         }
     }

@@ -8,7 +8,7 @@ public final class Constants {
 
     public static final String CONFIG_NAME = "launcher_state";
 
-    public static final String BUILTIN_ROOTFS_VERSION = "0.0.3";
+    public static final String BUILTIN_ROOTFS_VERSION = "0.0.4";
     public static final String BUILTIN_WINE_VERSION = "wine-10.5_x86_64";
     public static final String BUILTIN_BOX64_VERSION = "box64-0.3.5";
 

@@ -2,8 +2,12 @@ package com.winfusion.core.env;
 
 import androidx.annotation.NonNull;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * 环境变量集合。
@@ -25,16 +29,26 @@ public class EnvVars implements Iterable<String> {
     }
 
     public void putAll(@NonNull String values) {
-        if (values == null || values.isEmpty())
+        if (values.isEmpty())
             return;
-        String[] parts = values.split(" ");
+        String trimmed = values.trim();
+        if (trimmed.startsWith("{")) {
+            try {
+                JsonObject json = JsonParser.parseString(trimmed).getAsJsonObject();
+                for (Map.Entry<String, com.google.gson.JsonElement> entry : json.entrySet())
+                    if (entry.getValue().isJsonPrimitive())
+                        data.put(entry.getKey(), entry.getValue().getAsString());
+                return;
+            } catch (RuntimeException ignored) {
+            }
+        }
+        String[] parts = trimmed.split(" ");
         for (String part : parts) {
             int index = part.indexOf('=');
-            if (index == -1)
+            if (index <= 0)
                 continue;
             String name = part.substring(0, index);
-            String value = part.substring(index + 1);
-            data.put(name, value);
+            data.put(name, part.substring(index + 1));
         }
     }
 
@@ -70,7 +84,10 @@ public class EnvVars implements Iterable<String> {
     @NonNull
     @Override
     public String toString() {
-        return String.join(" ", toStringArray());
+        JsonObject json = new JsonObject();
+        for (Map.Entry<String, String> entry : data.entrySet())
+            json.addProperty(entry.getKey(), entry.getValue());
+        return json.toString();
     }
 
     @NonNull

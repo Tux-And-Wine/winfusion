@@ -286,10 +286,6 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setChildrenKeys(
                                 SettingKeys.LabelOpenGL.key(),
                                 SettingKeys.LabelOpenGLChoose.key(),
-                                SettingKeys.LabelOpenGLConfig.key(),
-                                SettingKeys.LabelVulkan.key(),
-                                SettingKeys.LabelVulkanChoose.key(),
-                                SettingKeys.LabelVulkanConfig.key(),
                                 SettingKeys.LabelDirectXWrapper.key(),
                                 SettingKeys.LabelDirectXWrapper8_11Choose.key(),
                                 SettingKeys.LabelDirectXWrapper12Choose.key(),
@@ -298,17 +294,15 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .create()
         );
 
-        // container -> graphics -> label opengl
         add(
-                new LabelModel.Builder(SettingKeys.LabelOpenGL.key(), R.string.opengl)
+                new LabelModel.Builder(SettingKeys.LabelOpenGL.key(), R.string.graphics_driver)
                         .create()
         );
 
-        // container -> graphics -> choose opengl
         add(
                 new ActionModel.Builder(SettingKeys.LabelOpenGLChoose.key())
-                        .setTitle(R.string.choose_opengl_driver)
-                        .setDescription(R.string.graphics_opengl_driver_description)
+                        .setTitle(R.string.graphics_driver)
+                        .setDescription(R.string.graphics_driver_description)
                         .setFlags(FLAG_DETAIL)
                         .setSubModel(
                                 new SubModel.Builder(SettingKeys.ContainerGraphicsDriverOpenGL.key(), config)
@@ -323,66 +317,6 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                                 ContentManagerActivity.Filter.OpenGL_Driver.name()
                                         ).build().toBundle(),
                                         ContentManagerActivity.class
-                                )
-                        )
-                        .create()
-        );
-
-        // container -> graphics -> config opengl
-        add(
-                new ActionModel.Builder(SettingKeys.LabelOpenGLConfig.key())
-                        .setTitle(R.string.config_opengl_driver)
-                        .setFlags(FLAG_NORMAL)
-                        .setActions(
-                                // TODO: 实现 activity
-                                new ActivityAction(
-                                        null,
-                                        null
-                                )
-                        )
-                        .create()
-        );
-
-        // container -> graphics -> label vulkan
-        add(
-                new LabelModel.Builder(SettingKeys.LabelVulkan.key(), R.string.vulkan)
-                        .create()
-        );
-
-        // container -> graphics -> choose vulkan
-        add(
-                new ActionModel.Builder(SettingKeys.LabelVulkanChoose.key())
-                        .setTitle(R.string.choose_vulkan_driver)
-                        .setDescription(R.string.graphics_vulkan_driver_description)
-                        .setFlags(FLAG_DETAIL)
-                        .setSubModel(
-                                new SubModel.Builder(SettingKeys.ContainerGraphicsDriverVulkan.key(), config)
-                                        .setDefaultSource(sourceType)
-                                        .create()
-                        )
-                        .setActions(
-                                new ActivityAction(
-                                        new ContentManagerActivityArgs.Builder(
-                                                getContentMode().name(),
-                                                uuid,
-                                                ContentManagerActivity.Filter.Vulkan_Driver.name()
-                                        ).build().toBundle(),
-                                        ContentManagerActivity.class
-                                )
-                        )
-                        .create()
-        );
-
-        // container -> graphics -> config vulkan
-        add(
-                new ActionModel.Builder(SettingKeys.LabelVulkanConfig.key())
-                        .setTitle(R.string.config_vulkan_driver)
-                        .setFlags(FLAG_NORMAL)
-                        .setActions(
-                                // TODO: 实现 activity
-                                new ActivityAction(
-                                        null,
-                                        null
                                 )
                         )
                         .create()
