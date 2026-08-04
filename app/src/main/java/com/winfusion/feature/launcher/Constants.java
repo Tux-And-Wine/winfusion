@@ -15,7 +15,7 @@ public final class Constants {
     public static final String BUILTIN_BOX64_VERSION = "box64-0.3.5";
     public static final String BUILTIN_MESA_VERSION = "mesa-26.2.0";
     public static final String BUILTIN_DXVK_VERSION = "dxvk-2.3.1";
-    public static final String BUILTIN_VKD3D_VERSION = "vkd3d-2.14.1";
+    public static final String BUILTIN_VKD3D_VERSION = "vkd3d-3.1.0";
 
     public static final String KEY_BUILTIN_ROOTFS_VERSION = "builtin_rootfs_version";
 

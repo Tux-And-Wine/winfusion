@@ -25,6 +25,9 @@ public final class Constants {
             "builtin/dxvk/dxvk-2.4.1.wfp",
             // vkd3d
             "builtin/vkd3d/vkd3d-2.14.1.wfp",
+            "builtin/vkd3d/vkd3d-3.0.wfp",
+            "builtin/vkd3d/vkd3d-3.0.1.wfp",
+            "builtin/vkd3d/vkd3d-3.1.0.wfp",
             // graphics drivers
             "builtin/drivers/mesa-26.2.0.wfp",
             // wine
