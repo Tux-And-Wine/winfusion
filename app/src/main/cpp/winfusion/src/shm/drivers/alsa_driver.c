@@ -45,11 +45,8 @@ struct alsa_driver_handle {
     uint64_t callbackFrames;
     uint64_t lastDataFrame;
     int64_t readBase;
-    uint32_t underrunCallbacks;
-    uint32_t underrunLimit;
     double volumeFactor;
     int32_t streamError;
-    uint32_t xrun;
     uint32_t stopping;
     bool running;
     bool paused;
@@ -125,7 +122,6 @@ static aaudio_data_callback_result_t stream_data_callback(
     uint32_t offset;
     uint32_t frames;
     uint32_t first_frames;
-    uint32_t expected;
 
     (void) stream;
     if (!handle || !audio_data || num_frames <= 0)
@@ -163,19 +159,6 @@ static aaudio_data_callback_result_t stream_data_callback(
                          __ATOMIC_RELEASE);
     __atomic_store_n(&handle->consumerFrames, consumer + frames,
                      __ATOMIC_RELEASE);
-    if (frames < (uint32_t) num_frames &&
-        !__atomic_load_n(&handle->draining, __ATOMIC_ACQUIRE)) {
-        uint32_t underruns = __atomic_add_fetch(&handle->underrunCallbacks, 1,
-                                                __ATOMIC_ACQ_REL);
-
-        if (underruns >= handle->underrunLimit) {
-            expected = 0;
-            __atomic_compare_exchange_n(&handle->xrun, &expected, 1, false,
-                                        __ATOMIC_RELEASE, __ATOMIC_RELAXED);
-        }
-    } else {
-        __atomic_store_n(&handle->underrunCallbacks, 0, __ATOMIC_RELEASE);
-    }
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 
@@ -352,10 +335,8 @@ static void reset_audio_buffer_locked(struct alsa_driver_handle *handle) {
     __atomic_store_n(&handle->queuedEnd, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&handle->callbackFrames, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&handle->lastDataFrame, 0, __ATOMIC_RELEASE);
-    __atomic_store_n(&handle->underrunCallbacks, 0, __ATOMIC_RELEASE);
     handle->readBase = 0;
     __atomic_store_n(&handle->streamError, 0, __ATOMIC_RELEASE);
-    __atomic_store_n(&handle->xrun, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&handle->draining, false, __ATOMIC_RELEASE);
     handle->started = false;
 }
@@ -390,7 +371,6 @@ static int sink_prepare(void *user_data, uint32_t format, uint32_t channels,
     aaudio_format_t aaudio_format;
     aaudio_stream_state_t stream_state;
     aaudio_result_t result;
-    uint64_t underrun_limit;
     int32_t buffer_result;
     int32_t callback_frames;
 
@@ -458,10 +438,6 @@ static int sink_prepare(void *user_data, uint32_t format, uint32_t channels,
     __atomic_store_n(&handle->paused, false, __ATOMIC_RELEASE);
     pthread_mutex_unlock(&handle->audioMutex);
     close_audio_stream(handle, old_stream);
-    underrun_limit = ((uint64_t) rate + (uint64_t) period_frames * 4 - 1) /
-                     ((uint64_t) period_frames * 4);
-    if (underrun_limit < 3)
-        underrun_limit = 3;
     pthread_mutex_lock(&handle->audioMutex);
     handle->stream = stream;
     handle->format = format;
@@ -469,7 +445,6 @@ static int sink_prepare(void *user_data, uint32_t format, uint32_t channels,
     handle->rate = rate;
     handle->bufferFrames = buffer_frames;
     handle->periodFrames = period_frames;
-    handle->underrunLimit = (uint32_t) underrun_limit;
     __atomic_store_n(&handle->running, false, __ATOMIC_RELEASE);
     __atomic_store_n(&handle->paused, false, __ATOMIC_RELEASE);
     reset_audio_buffer_locked(handle);
@@ -665,10 +640,6 @@ static int sink_write(void *user_data, const void *data, uint32_t offset,
         pthread_mutex_unlock(&handle->audioMutex);
         return EBADFD;
     }
-    if (__atomic_load_n(&handle->xrun, __ATOMIC_ACQUIRE)) {
-        pthread_mutex_unlock(&handle->audioMutex);
-        return EPIPE;
-    }
     consumer = __atomic_load_n(&handle->consumerFrames, __ATOMIC_ACQUIRE);
     queued_end = __atomic_load_n(&handle->queuedEnd, __ATOMIC_RELAXED);
     available = queued_end > consumer ? queued_end - consumer : 0;
@@ -803,11 +774,7 @@ static int sink_pointer(void *user_data, uint32_t *frame_out) {
     AAudioStream *stream;
     aaudio_stream_state_t state;
     uint64_t consumer;
-    uint64_t queued_end;
-    uint64_t queued_frames;
     uint32_t buffer_frames;
-    uint32_t xrun;
-    bool report_xrun = false;
     int error;
 
     if (!frame_out)
@@ -819,28 +786,9 @@ static int sink_pointer(void *user_data, uint32_t *frame_out) {
         return EBADFD;
     }
     error = __atomic_load_n(&handle->streamError, __ATOMIC_ACQUIRE);
-    xrun = __atomic_load_n(&handle->xrun, __ATOMIC_ACQUIRE);
-    if (!error && xrun) {
-        uint32_t expected = xrun;
-
-        error = EPIPE;
-        if (!(xrun & UINT32_C(0x80000000)) &&
-            __atomic_compare_exchange_n(&handle->xrun, &expected,
-                                        xrun | UINT32_C(0x80000000), false,
-                                        __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
-            report_xrun = true;
-    }
     consumer = __atomic_load_n(&handle->consumerFrames, __ATOMIC_ACQUIRE);
-    queued_end = __atomic_load_n(&handle->queuedEnd, __ATOMIC_ACQUIRE);
-    queued_frames = queued_end > consumer ? queued_end - consumer : 0;
     buffer_frames = handle->bufferFrames;
     pthread_mutex_unlock(&handle->audioMutex);
-    if (report_xrun)
-        LOGE(ALSA_DRIVER_TAG,
-             "AAudio ring xrun: reason=%u queued=%llu written=%lld read=%lld",
-             xrun, (unsigned long long) queued_frames,
-             (long long) AAudioStream_getFramesWritten(stream),
-             (long long) AAudioStream_getFramesRead(stream));
     if (error)
         return error;
     state = AAudioStream_getState(stream);
