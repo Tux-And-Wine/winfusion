@@ -20,6 +20,7 @@
     <string name="vulkan">Vulkan</string>
     <string name="opengl">OpenGL</string>
     <string name="directx_wrapper">DirectX Wrapper</string>
+    <string name="direct3d_component">Direct3D Component</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
 

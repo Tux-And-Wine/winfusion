@@ -22,6 +22,8 @@ public final class Constants {
     public static final String ROOTFS_PACKAGE_NAME = "builtin/rootfs.tar.xz";
     public static final String XKB_PACKAGE_NAME = "builtin/xkb.tar.xz";
     public static final String WFM_PACKAGE_NAME = "builtin/wfm.exe";
+    public static final String WINE_DLL_OVERRIDES_ASSET = "builtin/wineprefix/wine_dll_overrides.json";
+    public static final String DIRECT3D_COMPONENT_ASSET = "builtin/wineprefix/wincomponents/direct3d.tzst";
 
     public static final String DEFAULT_ENV_VARS = "mesa_glthread=true " +
             "MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB " +

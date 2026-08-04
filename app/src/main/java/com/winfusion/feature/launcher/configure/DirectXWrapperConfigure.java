@@ -5,13 +5,16 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 
 import com.winfusion.R;
-import com.winfusion.core.shell.ShellExecutor;
+import com.winfusion.core.registry.WineDllOverrides;
+import com.winfusion.core.registry.WineDllOverridesParser;
 import com.winfusion.core.registry.WineRegistryConfigurator;
 import com.winfusion.core.registry.exception.RegistryException;
 import com.winfusion.core.registry.exporter.WineRegExporter;
+import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.core.wfp.Wfp;
 import com.winfusion.core.wfp.install.WfpInstallContext;
 import com.winfusion.core.wfp.install.WfpInstallers;
+import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
 import com.winfusion.feature.manager.Container;
@@ -21,10 +24,15 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 public class DirectXWrapperConfigure extends Configure {
+
+    private static final String NATIVE = "native,builtin";
+    private static final String BUILTIN = "builtin";
 
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context)
@@ -48,11 +56,16 @@ public class DirectXWrapperConfigure extends Configure {
             throw new LauncherException("Wine user registry is not ready: " + userRegistry);
 
         try {
-            WineRegistryConfigurator.applyDirect3DLibOverrides(
-                    userRegistry,
-                    isNative(dx8_11),
-                    isNative(dx12)
-            );
+            WineDllOverrides dllOverrides = WineDllOverridesParser.parseFromAssets(
+                    Constants.WINE_DLL_OVERRIDES_ASSET, context);
+
+            Map<String, String> overrides = new HashMap<>(dllOverrides.getDefaults());
+            for (String lib : dllOverrides.getDirect3d("dx8_11"))
+                overrides.put(lib, isNative(dx8_11) ? NATIVE : BUILTIN);
+            for (String lib : dllOverrides.getDirect3d("dx12"))
+                overrides.put(lib, isNative(dx12) ? NATIVE : BUILTIN);
+
+            WineRegistryConfigurator.applyDllOverrides(userRegistry, overrides);
         } catch (IOException | RegistryException e) {
             throw new LauncherException(e);
         }

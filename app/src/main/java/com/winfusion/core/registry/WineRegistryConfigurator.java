@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 /**
  * Wine 注册表配置器。
@@ -22,32 +23,33 @@ import java.nio.file.Path;
  * {@code Software\Wine\DllOverrides}，使 Wine 优先加载原生 DLL 而不是内置 wined3d。
  * </p>
  * 复用 {@link WineRegParser} / {@link WineRegExporter} 完成读写，仅在值发生变化时写回。
+ * 具体的库清单由 {@link WineDllOverrides}（{@code builtin/wineprefix/wine_dll_overrides.json}）提供。
  */
 public final class WineRegistryConfigurator {
 
     private static final String DLL_OVERRIDES_KEY = "Software\\Wine\\DllOverrides";
-    private static final String[] DX8_11_LIBS = {"d3d8", "d3d9", "d3d10", "d3d10_1",
-            "d3d10core", "d3d11", "dxgi", "ddraw"};
-    private static final String[] DX12_LIBS = {"d3d12", "d3d12core"};
-    private static final String NATIVE = "native,builtin";
-    private static final String BUILTIN = "builtin";
 
     private WineRegistryConfigurator() {
     }
 
     /**
-     * 应用 D3D 库的 DllOverrides。
+     * 批量应用 DllOverrides。
+     * <p>
+     * 映射的键为库名（不带 {@code .dll} 后缀），值为覆盖优先级字符串
+     * （如 {@code native,builtin}）；值为 {@code null} 时删除该库的覆盖，
+     * 恢复为 Wine 默认加载行为。仅在值发生变化时写回注册表文件。
+     * </p>
      *
-     * @param userRegPath  user.reg 文件路径
-     * @param dx8_11Native DX8-11 是否使用原生包装器（如 DXVK）
-     * @param dx12Native   DX12 是否使用原生包装器（如 VKD3D）
+     * @param userRegPath user.reg 文件路径
+     * @param overrides   库名到覆盖值的映射
      * @throws IOException       如果读写注册表文件失败
      * @throws RegistryException 如果解析或导出注册表失败
      */
-    public static void applyDirect3DLibOverrides(@NonNull Path userRegPath,
-                                                 boolean dx8_11Native, boolean dx12Native)
+    public static void applyDllOverrides(@NonNull Path userRegPath,
+                                         @NonNull Map<String, String> overrides)
             throws IOException, RegistryException {
-
+        if (overrides.isEmpty())
+            return;
         if (!Files.isRegularFile(userRegPath))
             return;
 
@@ -57,17 +59,23 @@ public final class WineRegistryConfigurator {
         if (context == null)
             context = registry.createItem(key);
 
-        boolean changed = applyOverrides(context, DX8_11_LIBS, dx8_11Native ? NATIVE : BUILTIN);
-        changed |= applyOverrides(context, DX12_LIBS, dx12Native ? NATIVE : BUILTIN);
-
-        if (changed)
+        if (applyOverrides(context, overrides))
             new WineRegExporter(registry).export(userRegPath, WineRegExporter.RegType.User);
     }
 
     private static boolean applyOverrides(@NonNull RegistryItemContext context,
-                                          @NonNull String[] libs, @NonNull String value) {
+                                          @NonNull Map<String, String> overrides) {
         boolean changed = false;
-        for (String lib : libs) {
+        for (Map.Entry<String, String> entry : overrides.entrySet()) {
+            String lib = entry.getKey();
+            String value = entry.getValue();
+            if (value == null) {
+                if (context.hasValue(lib)) {
+                    context.deleteValue(lib);
+                    changed = true;
+                }
+                continue;
+            }
             RegistryData data = context.getValue(lib);
             String current = data != null && data.isData(DataType.REG_SZ)
                     ? data.getAsString().getString() : null;

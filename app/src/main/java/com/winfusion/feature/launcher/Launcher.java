@@ -51,6 +51,7 @@ import com.winfusion.feature.launcher.audio.PulseAudioServer;
 import com.winfusion.feature.launcher.configure.AudioConfigure;
 import com.winfusion.feature.launcher.configure.Box64Configure;
 import com.winfusion.feature.launcher.configure.Configure;
+import com.winfusion.feature.launcher.configure.Direct3DComponentConfigure;
 import com.winfusion.feature.launcher.configure.DirectXWrapperConfigure;
 import com.winfusion.feature.launcher.configure.DriveConfigure;
 import com.winfusion.feature.launcher.configure.GraphicsDriverConfigure;
@@ -183,6 +184,7 @@ public class Launcher {
                     new DriveConfigure(),
                     new AudioConfigure(),
                     new GraphicsDriverConfigure(),
+                    new Direct3DComponentConfigure(),
                     new DirectXWrapperConfigure()
             };
 
