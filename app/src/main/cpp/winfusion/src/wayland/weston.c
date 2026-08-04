@@ -418,7 +418,6 @@ Java_com_winfusion_core_wayland_Weston_destroy(JNIEnv *env, jobject thiz, jlong 
 
     if (compositor) {
         compositor->shutting_down = true;
-        wl_display_destroy_clients(display);
         weston_compositor_destroy(compositor);
         weston_handle->compositor = NULL;
         weston_handle->output = NULL;
