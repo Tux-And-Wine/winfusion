@@ -23,6 +23,14 @@
         android:text="@string/task_manager"
         tools:ignore="SpeakableTextPresentCheck" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_keyboard"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/mobile_keyboard" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="0dp"

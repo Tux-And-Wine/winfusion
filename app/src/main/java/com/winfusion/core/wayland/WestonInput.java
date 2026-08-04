@@ -1,5 +1,7 @@
 package com.winfusion.core.wayland;
 
+import androidx.annotation.Nullable;
+
 public class WestonInput {
 
     private static final long NullPtr = 0;
@@ -53,6 +55,14 @@ public class WestonInput {
         }
     }
 
+    public void updateText(@Nullable byte[] preedit, int cursorBegin, int cursorEnd,
+                           @Nullable byte[] commit) {
+        synchronized (lifecycleLock) {
+            if (jniHandle != NullPtr)
+                updateText(jniHandle, preedit, cursorBegin, cursorEnd, commit);
+        }
+    }
+
     private native void performTouch(long handle, int touchId, int touchType, float x, float y);
 
     private native void performKey(long handle, int key, int keyState);
@@ -63,4 +73,7 @@ public class WestonInput {
 
     private native void performAxis(long handle, int axisType, float value, boolean hasDiscrete,
                                     int discrete);
+
+    private native void updateText(long handle, @Nullable byte[] preedit, int cursorBegin,
+                                   int cursorEnd, @Nullable byte[] commit);
 }

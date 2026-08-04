@@ -1,11 +1,14 @@
 #include <jni.h>
 #include <errno.h>
 #include <wayland/weston.h>
+#include <wayland/weston-text-input.h>
 #include <sys/eventfd.h>
+#include <stdlib.h>
 #include <unistd.h>
 
 static inline weston_handle_t *get_weston_handle(jlong);
 static inline void push_input_event(weston_handle_t *handle, input_event_t *event);
+static char *copy_utf8(JNIEnv *env, jbyteArray bytes);
 
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_WestonInput_performTouch(JNIEnv *env, jobject thiz, jlong handle,
@@ -99,6 +102,46 @@ Java_com_winfusion_core_wayland_WestonInput_performAxis(JNIEnv *env, jobject thi
     push_input_event(weston_handle, &event);
 }
 
+JNIEXPORT void JNICALL
+Java_com_winfusion_core_wayland_WestonInput_updateText(JNIEnv *env, jobject thiz, jlong handle,
+                                                       jbyteArray preedit_bytes,
+                                                       jint cursor_begin, jint cursor_end,
+                                                       jbyteArray commit_bytes) {
+    weston_handle_t *weston_handle = get_weston_handle(handle);
+    input_event_t event = {
+        .type = WINFUSION_EVENT_TEXT,
+        .data.text = {
+            .cursor_begin = cursor_begin,
+            .cursor_end = cursor_end
+        }
+    };
+
+    (void) thiz;
+    assert(weston_handle);
+    if (preedit_bytes && !(event.data.text.preedit = copy_utf8(env, preedit_bytes)))
+        return;
+    if (commit_bytes && !(event.data.text.commit = copy_utf8(env, commit_bytes))) {
+        free(event.data.text.preedit);
+        return;
+    }
+    push_input_event(weston_handle, &event);
+}
+
+static char *copy_utf8(JNIEnv *env, jbyteArray bytes) {
+    jsize length = (*env)->GetArrayLength(env, bytes);
+    char *copy = malloc((size_t) length + 1);
+
+    if (!copy)
+        return NULL;
+    (*env)->GetByteArrayRegion(env, bytes, 0, length, (jbyte *) copy);
+    if ((*env)->ExceptionCheck(env)) {
+        free(copy);
+        return NULL;
+    }
+    copy[length] = '\0';
+    return copy;
+}
+
 static inline weston_handle_t *get_weston_handle(jlong handle) {
     return (weston_handle_t *) handle;
 }
@@ -143,6 +186,13 @@ int input_event_handler(int fd, uint32_t mask, void *data) {
                                 event.data.axis.value, event.data.axis.has_discrete,
                                 event.data.axis.discrete);
                 break;
+            case WINFUSION_EVENT_TEXT:
+                winfusion_text_backend_update(weston_handle->text_backend,
+                        event.data.text.preedit, event.data.text.cursor_begin,
+                        event.data.text.cursor_end, event.data.text.commit);
+                free(event.data.text.preedit);
+                free(event.data.text.commit);
+                break;
             default:
                 assert(0 && "Got an unsupported input event type.");
         }
@@ -152,8 +202,16 @@ int input_event_handler(int fd, uint32_t mask, void *data) {
 }
 
 static inline void push_input_event(weston_handle_t *handle, input_event_t *event) {
-    if (!rb_Push(&handle->input_rb, event))
+    pthread_mutex_lock(&handle->input_event_mutex);
+    if (!handle->input_events_accepting || !rb_Push(&handle->input_rb, event)) {
+        pthread_mutex_unlock(&handle->input_event_mutex);
+        if (event->type == WINFUSION_EVENT_TEXT) {
+            free(event->data.text.preedit);
+            free(event->data.text.commit);
+        }
         return;
+    }
+    pthread_mutex_unlock(&handle->input_event_mutex);
 
     static const uint64_t val = 1;
     ssize_t result;
@@ -161,4 +219,17 @@ static inline void push_input_event(weston_handle_t *handle, input_event_t *even
     do {
         result = write(handle->input_event_fd, &val, sizeof(val));
     } while (result < 0 && errno == EINTR);
+}
+
+void discard_pending_input_events(weston_handle_t *handle) {
+    input_event_t event;
+
+    pthread_mutex_lock(&handle->input_event_mutex);
+    while (rb_Pop(&handle->input_rb, &event)) {
+        if (event.type == WINFUSION_EVENT_TEXT) {
+            free(event.data.text.preedit);
+            free(event.data.text.commit);
+        }
+    }
+    pthread_mutex_unlock(&handle->input_event_mutex);
 }

@@ -18,6 +18,7 @@ import com.winfusion.databinding.ActivityWineBinding;
 import com.winfusion.dialog.LaunchProgressDialogFragment;
 import com.winfusion.dialog.TaskManagerDialogFragment;
 import com.winfusion.dialog.WrappedDialogFragment;
+import com.winfusion.core.wayland.WestonInputConnection;
 import com.winfusion.feature.launcher.Launcher;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
@@ -150,6 +151,10 @@ public class WineActivity extends AppCompatActivity {
             drawerLayout.closeDrawer(GravityCompat.START);
             showTaskManagerDialog();
         });
+        binding.drawer.buttonKeyboard.setOnClickListener(v -> {
+            drawerLayout.closeDrawer(GravityCompat.START);
+            binding.textInput.showKeyboard();
+        });
         binding.drawer.buttonExit.setOnClickListener(v -> {
             drawerLayout.closeDrawer(GravityCompat.START);
             if (launcher != null)
@@ -187,6 +192,19 @@ public class WineActivity extends AppCompatActivity {
 
     private void startLauncher() {
         launcher = new Launcher(this, mode, uuid);
+        binding.textInput.setCallback(new WestonInputConnection.Callback() {
+            @Override
+            public void onTextUpdate(@Nullable byte[] preedit, int cursorBegin,
+                                     int cursorEnd, @Nullable byte[] commit) {
+                if (launcher != null)
+                    launcher.updateText(preedit, cursorBegin, cursorEnd, commit);
+            }
+
+            @Override
+            public boolean onKeyEvent(@NonNull KeyEvent event) {
+                return launcher != null && launcher.dispatchImeKeyEvent(event);
+            }
+        });
         getLaunchProgressDialog().setTitle(title);
         launcher.launch(new Launcher.Callback() {
             @Override

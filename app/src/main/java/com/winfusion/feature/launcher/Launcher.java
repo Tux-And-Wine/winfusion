@@ -42,6 +42,7 @@ import com.winfusion.feature.input.event.MousePointerEvent;
 import com.winfusion.feature.input.event.MouseScrollEvent;
 import com.winfusion.feature.input.controller.AndroidGameControllerRouter;
 import com.winfusion.feature.input.interfaces.InputInterface;
+import com.winfusion.feature.input.key.AndroidKeymap;
 import com.winfusion.feature.input.key.WaylandButtonKeymap;
 import com.winfusion.feature.input.key.WaylandKeymap;
 import com.winfusion.feature.input.overlay.OverlayController;
@@ -97,6 +98,7 @@ public class Launcher {
 
     private final Profile profile;
     private final WaylandKeymap waylandKeymap;
+    private final AndroidKeymap androidKeymap;
     private final WaylandButtonKeymap waylandButtonKeymap;
     private final Context context;
     private final AndroidGameControllerRouter controllerRouter;
@@ -121,6 +123,7 @@ public class Launcher {
         controllerRouter = new AndroidGameControllerRouter(context);
         profile = new Profile(mode, uuid, Paths.get(context.getFilesDir().getAbsolutePath()));
         waylandKeymap = new WaylandKeymap();
+        androidKeymap = new AndroidKeymap();
         waylandButtonKeymap = new WaylandButtonKeymap();
     }
 
@@ -258,6 +261,24 @@ public class Launcher {
 
     public boolean dispatchGenericMotionEvent(@NonNull MotionEvent event) {
         return controllerRouter.dispatchGenericMotionEvent(event);
+    }
+
+    public void updateText(@Nullable byte[] preedit, int cursorBegin, int cursorEnd,
+                           @Nullable byte[] commit) {
+        if (westonInput != null)
+            westonInput.updateText(preedit, cursorBegin, cursorEnd, commit);
+    }
+
+    public boolean dispatchImeKeyEvent(@NonNull KeyEvent event) {
+        if (westonInput == null || (event.getAction() != KeyEvent.ACTION_DOWN &&
+                event.getAction() != KeyEvent.ACTION_UP))
+            return false;
+        int key = waylandKeymap.toCode(androidKeymap.toKey(event.getKeyCode()));
+        if (key == 0)
+            return false;
+        westonInput.performKey(key, event.getAction() == KeyEvent.ACTION_DOWN ?
+                WL_KEYBOARD_KEY_STATE_PRESSED : WL_KEYBOARD_KEY_STATE_RELEASED);
+        return true;
     }
 
     private void startSHMServer() throws SHMServerException {

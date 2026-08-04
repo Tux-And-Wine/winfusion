@@ -278,6 +278,7 @@ add_library(
         ${WINFUSION_SRC_DIR}/wayland/weston.c
         ${WINFUSION_SRC_DIR}/wayland/weston-config.c
         ${WINFUSION_SRC_DIR}/wayland/weston-input.c
+        ${WINFUSION_SRC_DIR}/wayland/weston-text-input.c
 )
 
 target_include_directories(
@@ -298,5 +299,6 @@ target_link_libraries(
         GLESv2
         fluidsynth
         weston
+        wayland-protocols-text-input-unstable-v3
         pixman
 )

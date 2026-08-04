@@ -12,6 +12,8 @@
 #include <libweston/backend-winfusion.h>
 #include <common/ring_buffer.h>
 
+struct winfusion_text_backend;
+
 #define XKB_STR_MAX 32
 #define WaylandExceptionClassName "com/winfusion/core/wayland/exception/WaylandException"
 #define WaylandRuntimeExceptionClassName "com/winfusion/core/wayland/exception/WaylandRuntimeException"
@@ -26,7 +28,8 @@ typedef enum {
     WINFUSION_EVENT_KEYBOARD,
     WINFUSION_EVENT_POINTER,
     WINFUSION_EVENT_BUTTON,
-    WINFUSION_EVENT_AXIS
+    WINFUSION_EVENT_AXIS,
+    WINFUSION_EVENT_TEXT
 } input_event_type;
 
 typedef struct {
@@ -57,6 +60,12 @@ typedef struct {
             bool has_discrete;
             int discrete;
         } axis;
+        struct {
+            char *preedit;
+            int cursor_begin;
+            int cursor_end;
+            char *commit;
+        } text;
     } data;
 } input_event_t;
 
@@ -91,6 +100,7 @@ typedef struct {
     struct weston_compositor *compositor;
     struct weston_output *output;
     struct weston_log_context *log_context;
+    struct winfusion_text_backend *text_backend;
     struct wl_event_source *signals[3];
 
     atomic_bool display_running;
@@ -114,10 +124,13 @@ typedef struct {
 
     int input_event_fd;
     struct wl_event_source *input_event_source;
+    pthread_mutex_t input_event_mutex;
+    bool input_events_accepting;
     ring_buffer_t input_rb;
     input_event_t input_buffer[INPUT_EVENT_QUEUE_SIZE];
 } weston_handle_t;
 
 int input_event_handler(int fd, uint32_t mask, void *data);
+void discard_pending_input_events(weston_handle_t *handle);
 
 #endif //WINFUSION_WESTON_H

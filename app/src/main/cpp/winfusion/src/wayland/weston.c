@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <common/log.h>
 #include <wayland/weston.h>
+#include <wayland/weston-text-input.h>
 #include <android/native_window_jni.h>
 #include <android/hardware_buffer_jni.h>
 #include <libweston/windowed-output-api.h>
@@ -80,6 +81,11 @@ Java_com_winfusion_core_wayland_Weston_create(JNIEnv *env, jobject thiz) {
     weston_handle->output_event_fd = -1;
     atomic_init(&weston_handle->display_running, false);
     if (pthread_mutex_init(&weston_handle->output_event_mutex, NULL)) {
+        free(weston_handle);
+        return 0;
+    }
+    if (pthread_mutex_init(&weston_handle->input_event_mutex, NULL)) {
+        pthread_mutex_destroy(&weston_handle->output_event_mutex);
         free(weston_handle);
         return 0;
     }
@@ -205,6 +211,12 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
         goto error_free;
     }
 
+    weston_handle->text_backend = winfusion_text_backend_create(compositor);
+    if (!weston_handle->text_backend) {
+        ThrowWaylandException("Failed to initialize text input.");
+        goto error_free;
+    }
+
     // create head for output and check the result
     if (!(api = weston_windowed_output_get_api(compositor, WESTON_WINDOWED_OUTPUT_WINFUSION))) {
         ThrowWaylandException("Failed to get weston windowed output api.");
@@ -296,6 +308,9 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
         ThrowWaylandException("Failed to add input event source to loop.");
         goto error_free;
     }
+    pthread_mutex_lock(&weston_handle->input_event_mutex);
+    weston_handle->input_events_accepting = true;
+    pthread_mutex_unlock(&weston_handle->input_event_mutex);
 
     weston_handle->output_event_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
     if (weston_handle->output_event_fd == -1) {
@@ -337,6 +352,11 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
 error_free:
     free(backend_config);
 
+    pthread_mutex_lock(&weston_handle->input_event_mutex);
+    weston_handle->input_events_accepting = false;
+    pthread_mutex_unlock(&weston_handle->input_event_mutex);
+    discard_pending_input_events(weston_handle);
+
     if (weston_handle->weston_object) {
         (*env)->DeleteGlobalRef(env, weston_handle->weston_object);
         weston_handle->weston_object = NULL;
@@ -364,6 +384,10 @@ error_free:
         weston_handle->input_event_fd = -1;
     }
 
+    if (weston_handle->text_backend) {
+        winfusion_text_backend_destroy(weston_handle->text_backend);
+        weston_handle->text_backend = NULL;
+    }
     if (compositor)
         weston_compositor_destroy(compositor);
 
@@ -399,6 +423,10 @@ Java_com_winfusion_core_wayland_Weston_destroy(JNIEnv *env, jobject thiz, jlong 
 
     discard_pending_output_request(weston_handle);
 
+    pthread_mutex_lock(&weston_handle->input_event_mutex);
+    weston_handle->input_events_accepting = false;
+    pthread_mutex_unlock(&weston_handle->input_event_mutex);
+
     if (weston_handle->output_event_source) {
         wl_event_source_remove(weston_handle->output_event_source);
         weston_handle->output_event_source = NULL;
@@ -414,6 +442,12 @@ Java_com_winfusion_core_wayland_Weston_destroy(JNIEnv *env, jobject thiz, jlong 
     if (weston_handle->input_event_fd != -1) {
         close(weston_handle->input_event_fd);
         weston_handle->input_event_fd = -1;
+    }
+    discard_pending_input_events(weston_handle);
+
+    if (weston_handle->text_backend) {
+        winfusion_text_backend_destroy(weston_handle->text_backend);
+        weston_handle->text_backend = NULL;
     }
 
     if (compositor) {
@@ -441,6 +475,7 @@ Java_com_winfusion_core_wayland_Weston_destroy(JNIEnv *env, jobject thiz, jlong 
         sem_destroy(&weston_handle->pixman_updated_sem);
 
     pthread_mutex_destroy(&weston_handle->output_event_mutex);
+    pthread_mutex_destroy(&weston_handle->input_event_mutex);
     free(weston_handle);
 }
 
