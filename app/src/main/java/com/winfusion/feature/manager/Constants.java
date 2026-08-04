@@ -19,15 +19,14 @@ public final class Constants {
             "builtin/box64/box64-0.4.0.wfp",
             "builtin/box64/box64-0.4.2.wfp",
             "builtin/box64/box64-0.4.3.wfp",
-            // dxvk
-            "builtin/dxvk/dxvk-1.10.3.wfp",
-            "builtin/dxvk/dxvk-2.3.1.wfp",
-            "builtin/dxvk/dxvk-2.4.1.wfp",
-            // vkd3d
-            "builtin/vkd3d/vkd3d-2.14.1.wfp",
-            "builtin/vkd3d/vkd3d-3.0.wfp",
-            "builtin/vkd3d/vkd3d-3.0.1.wfp",
-            "builtin/vkd3d/vkd3d-3.1.0.wfp",
+            // graphics: dxvk / vkd3d
+            "builtin/graphic/dxvk-1.10.3.wfp",
+            "builtin/graphic/dxvk-2.3.1.wfp",
+            "builtin/graphic/dxvk-2.4.1.wfp",
+            "builtin/graphic/vkd3d-2.14.1.wfp",
+            "builtin/graphic/vkd3d-3.0.wfp",
+            "builtin/graphic/vkd3d-3.0.1.wfp",
+            "builtin/graphic/vkd3d-3.1.0.wfp",
             // graphics drivers
             "builtin/drivers/mesa-26.2.0.wfp",
             // wine
