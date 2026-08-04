@@ -289,8 +289,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.LabelOpenGLChoose.key(),
                         SettingKeys.LabelDirectXWrapper.key(),
                         SettingKeys.LabelDirectXWrapper8_11Choose.key(),
-                        SettingKeys.LabelDirectXWrapper12Choose.key(),
-                        SettingKeys.LabelDirectXWrapperConfig.key()
+                        SettingKeys.LabelDirectXWrapper12Choose.key()
                 )
                 .create();
         graphicsModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
@@ -373,21 +372,6 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                                 ContentManagerActivity.Filter.DirectX_12.name()
                                         ).build().toBundle(),
                                         ContentManagerActivity.class
-                                )
-                        )
-                        .create()
-        );
-
-        // container -> graphics -> config directx wrapper
-        add(
-                new ActionModel.Builder(SettingKeys.LabelDirectXWrapperConfig.key())
-                        .setTitle(R.string.config_directx_wrapper)
-                        .setFlags(FLAG_NORMAL)
-                        .setActions(
-                                // TODO: 实现 activity
-                                new ActivityAction(
-                                        null,
-                                        null
                                 )
                         )
                         .create()
