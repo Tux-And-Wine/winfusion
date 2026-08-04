@@ -1,6 +1,7 @@
 package com.winfusion.dialog;
 
 import android.app.Dialog;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -111,7 +112,50 @@ public class TaskManagerDialogFragment extends DialogFragment {
             ((AlertDialog) dialog).getButton(AlertDialog.BUTTON_POSITIVE)
                     .setOnClickListener(v -> showNewTaskPrompt());
         }
+        if (binding != null)
+            binding.getRoot().post(this::adjustListHeight);
         handler.post(refreshRunnable);
+    }
+
+    /**
+     * 横屏时为对话框底部按钮预留空间，避免固定高度的列表被窗口底部裁掉。
+     */
+    private void adjustListHeight() {
+        if (binding == null || !(getDialog() instanceof AlertDialog dialog))
+            return;
+
+        View positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        View negativeButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        if (positiveButton == null || negativeButton == null)
+            return;
+
+        View list = binding.listProcesses;
+        int[] listLocation = new int[2];
+        int[] positiveLocation = new int[2];
+        int[] negativeLocation = new int[2];
+        list.getLocationOnScreen(listLocation);
+        positiveButton.getLocationOnScreen(positiveLocation);
+        negativeButton.getLocationOnScreen(negativeLocation);
+
+        int actionTop = Math.min(positiveLocation[1], negativeLocation[1]);
+        if (actionTop <= listLocation[1])
+            return;
+        Rect visibleFrame = new Rect();
+        list.getWindowVisibleDisplayFrame(visibleFrame);
+        int visibleBottom = visibleFrame.bottom - dp(56);
+        int availableBottom = Math.min(actionTop, visibleBottom);
+        int availableHeight = availableBottom - listLocation[1] - dp(8);
+        int height = Math.max(dp(96), Math.min(dp(320), availableHeight));
+
+        ViewGroup.LayoutParams params = list.getLayoutParams();
+        if (params.height != height) {
+            params.height = height;
+            list.setLayoutParams(params);
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     @Override

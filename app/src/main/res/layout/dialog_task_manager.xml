@@ -29,7 +29,9 @@
         android:id="@+id/list_processes"
         android:layout_width="match_parent"
         android:layout_height="320dp"
+        android:clipToPadding="false"
         android:fadeScrollbars="false"
+        android:paddingBottom="16dp"
         android:scrollbars="vertical"
         tools:listitem="@layout/list_item_process" />
 
