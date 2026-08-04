@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -91,5 +92,33 @@ public class RootfsConfigure extends Configure {
         env.put("FONTCONFIG_PATH", rootfs.getRootfsDir().resolve("usr/etc/fonts").toString());
         env.put("FONTCONFIG_FILE", rootfs.getRootfsDir().resolve("usr/etc/fonts/fonts.conf").toString());
         env.put("FONTCONFIG_CACHE", rootfs.getRootfsDir().resolve("usr/var/cache/fontconfig").toString());
+
+        String locale = resolveWineLocale(profile.getSettingWrapper().getContainerInfoRegion());
+        env.put("LANG", locale);
+        env.put("LC_ALL", locale);
+        env.put("LANGUAGE", locale);
+    }
+
+    private static String resolveWineLocale(@NonNull String region) {
+        if (region != null && !region.isEmpty() &&
+                region.matches("[a-zA-Z]{2,3}_[a-zA-Z]{2}"))
+            return region + ".UTF-8";
+        return resolveWineLocale();
+    }
+
+    private static String resolveWineLocale() {
+        Locale locale = Locale.getDefault();
+        String language = locale.getLanguage();
+        String country = locale.getCountry();
+        String name;
+        if ("zh".equals(language) && !"TW".equals(country) && !"HK".equals(country))
+            name = "zh_CN";
+        else if ("en".equals(language) || language.isEmpty())
+            name = "en_US";
+        else if (country.isEmpty())
+            name = language;
+        else
+            name = language + "_" + country;
+        return name + ".UTF-8";
     }
 }
