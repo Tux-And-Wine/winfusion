@@ -55,7 +55,7 @@ public final class RootfsInstaller {
         try (InputStream inStream = context.getAssets().open(Constants.ROOTFS_PACKAGE_NAME)) {
             if (Files.isDirectory(rootfsDir))
                 FileUtils.deleteDirectories(rootfsDir);
-            TarCompressor.extract(ArchiveType.TAR_XZ, inStream, Rootfs.INSTANCE.getFilesDir(),
+            TarCompressor.extract(ArchiveType.TAR_ZST, inStream, Rootfs.INSTANCE.getFilesDir(),
                     getArchiveSize(context), callback);
         }
 
