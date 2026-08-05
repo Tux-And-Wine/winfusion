@@ -216,7 +216,13 @@ public class WineActivity extends AppCompatActivity {
 
                 String stage = String.format("%s %s…", getString(R.string.configuring),
                         getString(resId));
-                runOnUiThread(() -> getLaunchProgressDialog().setStage(stage));
+                launchProgress = -1;
+                runOnUiThread(() -> {
+                    LaunchProgressDialogFragment dialog = getLaunchProgressDialog();
+                    dialog.setStage(stage);
+                    // 阶段开始先显示循环动画，等有真实进度数据时再切回百分比
+                    dialog.setIndeterminate();
+                });
             }
 
             @Override
