@@ -196,18 +196,52 @@ public final class ContentManager {
     }
 
     public void installAllBuiltinPackages() {
+        installAllBuiltinPackages(null);
+    }
+
+    public void installAllBuiltinPackages(@Nullable CompressCallback callback) {
+        synchronized (this) {
+            long completed = 0;
+            for (String packageName : BuiltinWfpPackages) {
+                String version = builtinVersion(packageName);
+                if (isBuiltinPackageInstalled(packageName, version))
+                    continue;
+                long size;
+                try {
+                    size = FileUtils.getAssetFileSize(WinfusionApplication.getInstance(), packageName);
+                } catch (IOException e) {
+                    Log.e(TAG, "Failed to read builtin package size: " + packageName, e);
+                    continue;
+                }
+                long base = completed;
+                try {
+                    installBuiltinWfp(packageName, version, WinfusionApplication.getInstance(),
+                            callback == null ? null : (source, dest, totalSize, currentRead) ->
+                                    callback.onProgress(source, dest, base + size,
+                                            base + Math.min(currentRead, size)));
+                } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
+                    Log.e(TAG, "Failed to install builtin package: " + packageName, e);
+                }
+                completed += size;
+            }
+        }
+    }
+
+    public long getPendingBuiltinWfpSize(@NonNull Context context) {
+        long total = 0;
         synchronized (this) {
             for (String packageName : BuiltinWfpPackages) {
                 String version = builtinVersion(packageName);
                 if (isBuiltinPackageInstalled(packageName, version))
                     continue;
                 try {
-                    installBuiltinWfp(packageName, version, WinfusionApplication.getInstance(), null);
-                } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
-                    Log.e(TAG, "Failed to install builtin package: " + packageName, e);
+                    total += FileUtils.getAssetFileSize(context, packageName);
+                } catch (IOException e) {
+                    Log.e(TAG, "Failed to read builtin package size: " + packageName, e);
                 }
             }
         }
+        return total;
     }
 
     private boolean isBuiltinPackageInstalled(@NonNull String packageName,

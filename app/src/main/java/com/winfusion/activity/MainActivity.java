@@ -19,15 +19,23 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.navigation.NavigationBarView;
 import com.winfusion.R;
+import com.winfusion.application.WinfusionApplication;
 import com.winfusion.databinding.ActivityMainBinding;
+import com.winfusion.dialog.EnvironmentProgressDialogFragment;
+import com.winfusion.feature.launcher.configure.RootfsInstaller;
+import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.model.MainActivityViewModel;
 import com.winfusion.utils.UiUtils;
+
+import java.io.IOException;
 
 public class MainActivity extends AppCompatActivity {
 
     private static final int REQUEST_STORAGE_PERMISSION = 1;
+    private static final String ENVIRONMENT_INSTALL_DIALOG_TAG = "EnvironmentInstallDialog";
 
     private ActivityMainBinding binding;
 
@@ -47,6 +55,7 @@ public class MainActivity extends AppCompatActivity {
 
     /**
      * 首次启动请求外部存储权限（挂载盘 D:/E: 需要访问 /storage/emulated/0）。
+     * 权限授予后立即检查并配置环境（Rootfs + 内置 WFP 包）。
      */
     private void requestStoragePermissionIfNeeded() {
         String[] permissions = {
@@ -59,12 +68,75 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
         }
+        installEnvironmentIfNeeded();
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
                                            @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQUEST_STORAGE_PERMISSION)
+            return;
+        for (int result : grantResults) {
+            if (result != PERMISSION_GRANTED)
+                return;
+        }
+        installEnvironmentIfNeeded();
+    }
+
+    private void installEnvironmentIfNeeded() {
+        boolean needRootfs = RootfsInstaller.needsInstall(this);
+        long wfpSize = ContentManager.getInstance().getPendingBuiltinWfpSize(this);
+        if (!needRootfs && wfpSize <= 0)
+            return;
+
+        long rootfsSize = 0;
+        if (needRootfs) {
+            try {
+                rootfsSize = RootfsInstaller.getArchiveSize(this);
+            } catch (IOException e) {
+                showEnvironmentInstallError();
+                return;
+            }
+        }
+        final long totalSize = rootfsSize + wfpSize;
+        final long rootfsPlanned = rootfsSize;
+
+        EnvironmentProgressDialogFragment progressDialog = new EnvironmentProgressDialogFragment();
+        progressDialog.setTitle(getString(R.string.environment_configuring));
+        progressDialog.setIndeterminate();
+        progressDialog.show(getSupportFragmentManager(), ENVIRONMENT_INSTALL_DIALOG_TAG);
+
+        WinfusionApplication.getInstance().getExecutor().execute(() -> {
+            boolean success = false;
+            try {
+                if (needRootfs) {
+                    RootfsInstaller.install(this, (source, dest, size, currentRead) ->
+                            progressDialog.setProgress((int) Math.min(100,
+                                    Math.round(currentRead * 100.0 / totalSize))));
+                }
+                ContentManager.getInstance().installAllBuiltinPackages(
+                        (source, dest, size, currentRead) ->
+                                progressDialog.setProgress((int) Math.min(100,
+                                        Math.round((rootfsPlanned + currentRead) * 100.0 / totalSize))));
+                success = true;
+            } catch (Exception ignored) {
+            }
+
+            runOnUiThread(() -> {
+                progressDialog.dismiss();
+                if (!success)
+                    showEnvironmentInstallError();
+            });
+        });
+    }
+
+    private void showEnvironmentInstallError() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.environment_install_failed)
+                .setMessage(R.string.unknown_error)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     @Override

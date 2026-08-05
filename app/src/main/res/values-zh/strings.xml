@@ -369,6 +369,8 @@
 
     <string name="unlimited">无限制</string>
     <string name="rootfs">Rootfs</string>
+    <string name="environment_configuring">配置环境中</string>
+    <string name="environment_install_failed">环境配置失败</string>
     <string name="xkb">XKB</string>
 
     <string name="opensl">OpenSL</string>

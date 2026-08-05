@@ -369,6 +369,8 @@
 
     <string name="unlimited">Unlimited</string>
     <string name="rootfs">Rootfs</string>
+    <string name="environment_configuring">Configuring environment</string>
+    <string name="environment_install_failed">Failed to configure environment</string>
     <string name="xkb">XKB</string>
 
     <string name="opensl">OpenSL</string>
