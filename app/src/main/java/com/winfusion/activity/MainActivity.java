@@ -123,9 +123,10 @@ public class MainActivity extends AppCompatActivity {
             } catch (Exception ignored) {
             }
 
+            boolean installed = success;
             runOnUiThread(() -> {
                 progressDialog.dismiss();
-                if (!success)
+                if (!installed)
                     showEnvironmentInstallError();
             });
         });

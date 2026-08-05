@@ -7,14 +7,19 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 
 import com.winfusion.R;
+import com.winfusion.core.compression.ArchiveType;
+import com.winfusion.core.compression.TarCompressor;
+import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.core.wfp.Wfp;
+import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.FileUtils;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -26,7 +31,7 @@ public class WineConfigure extends Configure {
     public void configure(@NonNull Profile profile, @NonNull Context context) throws LauncherException {
         setupWineBinaryPath(profile);
         setupEnv(profile);
-        setupWinePrefixIfNeeded(profile);
+        setupWinePrefixIfNeeded(profile, context);
     }
 
     @Override
@@ -64,9 +69,12 @@ public class WineConfigure extends Configure {
         profile.getEnv().put("WINEPREFIX", profile.getContainer().getWinePrefixDir().toString());
     }
 
-    private void setupWinePrefixIfNeeded(@NonNull Profile profile) throws LauncherException {
+    private void setupWinePrefixIfNeeded(@NonNull Profile profile, @NonNull Context context)
+            throws LauncherException {
         Path prefixPath = profile.getContainer().getWinePrefixDir();
-        if (Files.exists(prefixPath) && !FileUtils.isDirectoryEmpty(prefixPath))
+        // 判断前缀是否已初始化：checkContainerDirs 会预创建空的 prefix 目录，
+        // 所以不能只凭目录存在与否判断，必须以 wineboot 的产物为准。
+        if (Files.isRegularFile(prefixPath.resolve("system.reg")))
             return;
 
         if (profile.getBox64BinaryPath() == null)
@@ -82,12 +90,28 @@ public class WineConfigure extends Configure {
                     )
                     .exec()
                     .waitFor();
-        } catch (IOException | InterruptedException e) {
+            installFonts(profile.getContainer().getWinePrefixDir(), context);
+        } catch (IOException | InterruptedException | CompressorException e) {
             throw new LauncherException(e);
         }
 
         SettingWrapper wrapper = profile.getSettingWrapper();
         wrapper.setContainerInfoWineVersionAtCreation(wrapper.getContainerWineVersion());
         profile.saveConfig();
+    }
+
+    private void installFonts(@NonNull Path prefixPath, @NonNull Context context)
+            throws IOException, CompressorException {
+        Path fontsDir = prefixPath.resolve("drive_c/windows/Fonts");
+        if (Files.isRegularFile(fontsDir.resolve("msyh.ttc")))
+            return;
+
+        try (InputStream inStream = context.getAssets()
+                .open(Constants.FONTS_COMPONENT_ASSET)) {
+            TarCompressor.extract(ArchiveType.TAR_ZST, inStream,
+                    prefixPath.resolve("drive_c/windows"),
+                    FileUtils.getAssetFileSize(context, Constants.FONTS_COMPONENT_ASSET),
+                    getProgressCallback());
+        }
     }
 }
