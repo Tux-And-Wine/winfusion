@@ -63,7 +63,7 @@ public enum SettingKeys implements Key {
     // box64
     ContainerBox64(Container, "Box64"), // group
     ContainerBox64Version(ContainerBox64, "Version", v(Constants.BUILTIN_BOX64_VERSION)),
-    ContainerBox64Preset(ContainerBox64, "Preset", v("builtin")),
+    ContainerBox64Preset(ContainerBox64, "Preset", v("compatibility")),
     ContainerBox64RunControlFile(ContainerBox64, "RunControlFile", v("builtin")),
 
     // environment variables

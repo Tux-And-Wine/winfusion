@@ -104,7 +104,6 @@
     </string-array>
 
     <!-- RendererBackend -->
-
     <string-array name="displayRendererBackendNames">
         <item>@string/pixman_renderer</item>
         <item>@string/opengles_renderer</item>
@@ -135,6 +134,22 @@
 
     <string-array name="audioBackendValues">
         <item>aaudio</item>
+    </string-array>
+
+    <!-- Box64 Preset -->
+
+    <string-array name="box64PresetNames">
+        <item>@string/stability</item>
+        <item>@string/compatibility</item>
+        <item>@string/intermediate</item>
+        <item>@string/performance</item>
+    </string-array>
+
+    <string-array name="box64PresetValues">
+        <item>stability</item>
+        <item>compatibility</item>
+        <item>intermediate</item>
+        <item>performance</item>
     </string-array>
 
 </resources>

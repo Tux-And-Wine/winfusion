@@ -77,6 +77,8 @@
 
     <string name="choose_wine">Choose Wine</string>
     <string name="choose_box64">Choose Box64</string>
+    <string name="box64_preset">Box64 Preset</string>
+    <string name="box64_preset_description">Box64 dynarec preset injected into the launched process.</string>
 
     <string name="wine_version_description">Wine package used to run this container.</string>
     <string name="box64_version_description">Box64 package used to translate x86_64 binaries.</string>
@@ -84,6 +86,10 @@
     <string name="env_vars">Environment Variables</string>
     <string name="container_env_vars_description">Environment variables injected into the launched process.</string>
     <string name="env_var_name">Name</string>
+    <string name="stability">Stability</string>
+    <string name="compatibility">Compatibility</string>
+    <string name="intermediate">Intermediate</string>
+    <string name="performance">Performance</string>
     <string name="env_var_value">Value</string>
     <string name="env_var_add">Add variable</string>
     <string name="env_vars_empty">No environment variables yet. Tap + to add one.</string>

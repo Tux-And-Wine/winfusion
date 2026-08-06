@@ -422,8 +422,21 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setDescription(R.string.box64_version_description)
                         .setFlags(FLAG_NORMAL)
                         .setChildrenKeys(
-                                SettingKeys.LabelBox64Choose.key()
+                                SettingKeys.LabelBox64Choose.key(),
+                                SettingKeys.ContainerBox64Preset.key()
                         )
+                        .create()
+        );
+
+        // container -> box64 -> choose box64 preset
+        add(
+                new SingleChoiceModel.Builder(SettingKeys.ContainerBox64Preset.key(), config)
+                        .setTitle(R.string.box64_preset)
+                        .setDescription(R.string.box64_preset_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.box64PresetNames)
+                        .setChoiceValuesId(R.array.box64PresetValues)
+                        .setDefaultSource(sourceType)
                         .create()
         );
 
