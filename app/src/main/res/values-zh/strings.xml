@@ -128,7 +128,8 @@
     <string name="empty_shortcut_list_description">未找到快捷方式，请先在容器中创建一个。</string>
     <string name="empty_content_list_description">未找到内容，请先安装一个。</string>
 
-    <string name="contents_manager">内容管理器</string>
+    <string name="contents_manager">组件管理</string>
+    <string name="contents_manager_description">安装和卸载 Wine、Box64、显卡驱动等组件。</string>
 
     <string name="add">添加</string>
     <string name="create">创建</string>

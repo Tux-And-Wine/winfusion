@@ -128,7 +128,8 @@
     <string name="empty_shortcut_list_description">No shortcuts found. Please create one in a container first.</string>
     <string name="empty_content_list_description">No contents found. Please install one first.</string>
 
-    <string name="contents_manager">Contents Manager</string>
+    <string name="contents_manager">Components</string>
+    <string name="contents_manager_description">Install and uninstall Wine, Box64, graphics drivers and other components.</string>
 
     <string name="add">Add</string>
     <string name="create">Create</string>
