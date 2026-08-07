@@ -89,7 +89,7 @@ public class Launcher {
     public static final int SHM_SOCKET_ID = 0;
     public static final String WAYLAND_SOCKET_NAME = "wayland";
     public static final int WAYLAND_SOCKET_ID = 0;
-    private static final String LOG_DIRECTORY_NAME = "winfusion";
+    private static final String LOG_DIRECTORY_NAME = "WinFusion";
     private static final String WINE_LOG_NAME = "wine_log.txt";
     private static final String WFM_DIRECTORY_NAME = "winfusion";
     private static final String WFM_FILE_NAME = "wfm.exe";

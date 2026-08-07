@@ -1,30 +1,158 @@
 package com.winfusion.activity;
 
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.ViewGroup;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.winfusion.R;
+import com.winfusion.core.box64.Box64Preset;
+import com.winfusion.core.box64.Box64PresetManager;
+import com.winfusion.core.box64.EnvItem;
+import com.winfusion.core.box64.exception.Box64ProfileBadFormatException;
+import com.winfusion.databinding.ActivityBox64PresetEditorBinding;
+import com.winfusion.databinding.ListItemBox64PresetBinding;
+import com.winfusion.dialog.Box64PresetNameDialog;
+import com.winfusion.utils.UiUtils;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Box64PresetEditorActivity extends AppCompatActivity {
 
-    // TODO: 实现box64预设编辑器
-    // 将box64预设选择页面和overlay选择页面进行一个抽象，继续使用fragment
-    // ok 对所有recyclerView滚动时隐藏右下角按钮的功能进行抽象，抽象到UiUtils
-    // 预设编辑器第一页是可视化编辑，第二页是纯ini编辑
-    // 对于可视化编辑，我们根据Key匹配我们的预设值，但是要允许意外的预设值存在而不报错
-    // 对于可视化编辑器，我们需要给出一些Key的文档来帮助用户理解
-    // 设计这整个的部分时要考虑到抽象，因为这部分几乎肯定会在未来的mangohud或者dxvk里面复用
-    // 同时也要考虑到被box64rc部分复用的可能性
+    private ActivityBox64PresetEditorBinding binding;
+    private PresetAdapter adapter;
+    private final List<Box64Preset> presets = new ArrayList<>();
 
-    // 正在完全重构settings模块
-    // 所有equals的实现需要修改，需要改成:
-    //    if (this == obj) {
-    //        return true;
-    //    }
-    //    if (obj == null || getClass() != obj.getClass()) {
-    //        return false;
-    //    }
-    //    // 接下来是字段对比
-    // 同时注意实现了equals的类还需要实现hashcode
+    private final ActivityResultLauncher<String> importLauncher = registerForActivityResult(
+            new ActivityResultContracts.GetContent(), this::onImportResult);
 
-    // ok 设计一个类，用于提供所有配置的获取和设置接口，代替使用Key操作Config
-    // 将Weston和WestonActivity结合，通过某种方式，让Weston从WestonActivity获得，而不是外部创建，这能够很好的解决Weston中的生命周期问题
-    // ok 将OverlayController和OverlayView结合，通过某种方式，让OverlayController从OverlayView获得，而不是外部创建，者能够简化Overlay的使用
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        binding = ActivityBox64PresetEditorBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
+        UiUtils.setActivityNotFullscreen(this);
+
+        binding.layoutAppbar.textTitle.setText(R.string.manage_box64_presets);
+        binding.layoutAppbar.toolbar.setNavigationOnClickListener(v -> finish());
+
+        binding.listPresets.setLayoutManager(new LinearLayoutManager(this));
+        adapter = new PresetAdapter();
+        binding.listPresets.setAdapter(adapter);
+
+        binding.buttonImport.setOnClickListener(v -> importLauncher.launch("application/json"));
+
+        refreshPresets();
+    }
+
+    private void refreshPresets() {
+        presets.clear();
+        presets.addAll(Box64PresetManager.getCustomPresets(this));
+        adapter.notifyDataSetChanged();
+    }
+
+    private void showViewDialog(@NonNull Box64Preset preset) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(preset.getName())
+                .setMessage(formatParams(preset))
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    private String formatParams(@NonNull Box64Preset preset) {
+        StringBuilder sb = new StringBuilder();
+        for (EnvItem item : preset.getEnvItems())
+            sb.append(item.getKey()).append(" = ").append(item.getValue()).append('\n');
+        return sb.toString();
+    }
+
+    private void onImportResult(@Nullable Uri uri) {
+        if (uri == null)
+            return;
+        try {
+            Box64Preset preset = Box64PresetManager.parsePresetFromUri(this, uri);
+            Box64PresetNameDialog.confirmAndRenameIfConflict(this, preset.getName(),
+                    finalName -> {
+                        preset.setName(finalName);
+                        try {
+                            Box64PresetManager.addCustomPreset(this, preset);
+                            refreshPresets();
+                            Toast.makeText(this, R.string.preset_imported, Toast.LENGTH_SHORT).show();
+                        } catch (IOException e) {
+                            Toast.makeText(this, R.string.preset_import_failed, Toast.LENGTH_SHORT).show();
+                        }
+                    });
+        } catch (IOException | Box64ProfileBadFormatException e) {
+            Toast.makeText(this, R.string.preset_import_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void exportPreset(@NonNull Box64Preset preset) {
+        try {
+            Uri uri = Box64PresetManager.exportPreset(this, preset);
+            Toast.makeText(this, R.string.preset_exported + " " + uri.getPath(),
+                    Toast.LENGTH_SHORT).show();
+        } catch (IOException e) {
+            Toast.makeText(this, R.string.preset_import_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void deletePreset(@NonNull Box64Preset preset) {
+        new MaterialAlertDialogBuilder(this)
+                .setMessage(R.string.delete_preset_confirm)
+                .setPositiveButton(R.string.delete_preset, (dialog, which) -> {
+                    try {
+                        Box64PresetManager.removeCustomPreset(this, preset.getName());
+                        refreshPresets();
+                    } catch (IOException ignored) {
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private class PresetAdapter extends RecyclerView.Adapter<PresetAdapter.Holder> {
+
+        @NonNull
+        @Override
+        public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            ListItemBox64PresetBinding itemBinding = ListItemBox64PresetBinding.inflate(
+                    getLayoutInflater(), parent, false);
+            return new Holder(itemBinding);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull Holder holder, int position) {
+            Box64Preset preset = presets.get(position);
+            holder.binding.textPresetName.setText(preset.getName());
+            holder.binding.buttonView.setOnClickListener(v -> showViewDialog(preset));
+            holder.binding.buttonExport.setOnClickListener(v -> exportPreset(preset));
+            holder.binding.buttonDelete.setOnClickListener(v -> deletePreset(preset));
+        }
+
+        @Override
+        public int getItemCount() {
+            return presets.size();
+        }
+
+        class Holder extends RecyclerView.ViewHolder {
+            final ListItemBox64PresetBinding binding;
+
+            Holder(@NonNull ListItemBox64PresetBinding binding) {
+                super(binding.getRoot());
+                this.binding = binding;
+            }
+        }
+    }
 }
