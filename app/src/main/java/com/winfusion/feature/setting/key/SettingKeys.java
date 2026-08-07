@@ -28,7 +28,7 @@ public enum SettingKeys implements Key {
     // display
     ContainerDisplay(Container, "Display"),
     ContainerDisplayResolution(ContainerDisplay, "Resolution", v("1280x720")),
-    ContainerDisplayRefreshRate(ContainerDisplay, "RefreshRate", v(60)),
+    ContainerDisplayRefreshRate(ContainerDisplay, "RefreshRate", v(120)),
     ContainerDisplayOrientation(ContainerDisplay, "Orientation",
             v(SettingOptions.DisplayOrientation.Landscape.option())),
     ContainerDisplayScalingMode(ContainerDisplay, "ScalingMode",

@@ -8,7 +8,7 @@ public class WestonConfig {
 
     private long jniHandle;
 
-    public static final int DefaultRenderRefreshRate = 60;
+    public static final int DefaultRenderRefreshRate = 120;
     public static final int DefaultRendererType = WESTON_RENDERER_GL;
     public static final String DefaultXkbRule = "evdev";
     public static final String DefaultXkbModel = "pc105";
