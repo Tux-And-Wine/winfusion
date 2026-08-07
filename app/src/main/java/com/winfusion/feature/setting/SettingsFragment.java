@@ -115,6 +115,13 @@ public abstract class SettingsFragment extends Fragment {
     protected abstract SettingsProvider getProvider();
 
     @NonNull
+    protected SettingAdapter getAdapter() {
+        if (adapter == null)
+            throw new IllegalStateException("Adapter has not been created.");
+        return adapter;
+    }
+
+    @NonNull
     protected abstract String getUUID();
 
     @NonNull
@@ -201,6 +208,14 @@ public abstract class SettingsFragment extends Fragment {
         binding.listSettings.setLayoutManager(layoutManager);
         adapter = new SettingAdapter(getProvider().models(), getProvider().root().getLabelKey(), agent);
         binding.listSettings.setAdapter(adapter);
+        onSettingAdapterCreated();
+    }
+
+    /**
+     * 设置项列表 adapter 创建完成后的钩子。
+     * 子类可在此为提供器注入刷新回调等。
+     */
+    protected void onSettingAdapterCreated() {
     }
 
     private void setupAppbar() {

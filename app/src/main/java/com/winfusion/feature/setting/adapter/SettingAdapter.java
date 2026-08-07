@@ -137,6 +137,15 @@ public class SettingAdapter
         return true;
     }
 
+    /**
+     * 强制重绘全部可见项（不走 diff，用于模型数据变更后刷新）。
+     */
+    public void notifyAllItemsChanged() {
+        int count = getItemCount();
+        if (count > 0)
+            notifyItemRangeChanged(0, count);
+    }
+
     private void setupViewHolderCallback() {
         viewHolderCallback = new ViewHolderCallback() {
             @Override

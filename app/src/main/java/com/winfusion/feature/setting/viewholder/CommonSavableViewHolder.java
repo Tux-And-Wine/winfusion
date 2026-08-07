@@ -5,12 +5,16 @@ import static android.view.View.VISIBLE;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_DETAILS;
 
 import android.view.View;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 
 import com.winfusion.databinding.ListItemSettingsCommonBinding;
 import com.winfusion.feature.setting.model.SavableModel;
 import com.winfusion.feature.setting.model.SingleChoiceModel;
+
+import java.util.List;
 
 public class CommonSavableViewHolder extends CommonViewHolder<SavableModel> {
 
@@ -32,6 +36,49 @@ public class CommonSavableViewHolder extends CommonViewHolder<SavableModel> {
         binding.buttonClear.setVisibility(model.canFollowed() ? VISIBLE : GONE);
         binding.buttonClear.setOnClickListener(v ->
                 viewHolderCallback.onItemClearButtonClick(getAdapterPosition()));
+
+        bindTrailingButtons(model);
+    }
+
+    private void bindTrailingButtons(@NonNull SavableModel model) {
+        List<SingleChoiceModel.TrailingButton> buttons =
+                model instanceof SingleChoiceModel singleChoiceModel
+                        ? singleChoiceModel.getTrailingButtons()
+                        : List.of();
+        if (buttons.isEmpty()) {
+            binding.layoutTrailingButtons.setVisibility(GONE);
+            binding.layoutTrailingButtons.removeAllViews();
+            return;
+        }
+        binding.layoutTrailingButtons.setVisibility(VISIBLE);
+        binding.switchWidget.setVisibility(GONE);
+        binding.layoutTrailingButtons.removeAllViews();
+        for (SingleChoiceModel.TrailingButton button : buttons) {
+            ImageButton imageButton = new ImageButton(itemView.getContext());
+            imageButton.setImageResource(button.getIconRes());
+            imageButton.setBackground(getSelectableBackground());
+            imageButton.setContentDescription(button.getContentDescription());
+            int size = dp(40);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+            lp.setMarginStart(dp(4));
+            imageButton.setLayoutParams(lp);
+            imageButton.setOnClickListener(v -> button.getOnClick().run());
+            binding.layoutTrailingButtons.addView(imageButton);
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * itemView.getResources().getDisplayMetrics().density);
+    }
+
+    private android.graphics.drawable.Drawable getSelectableBackground() {
+        int[] attrs = {android.R.attr.selectableItemBackgroundBorderless};
+        android.content.res.TypedArray ta = itemView.getContext().obtainStyledAttributes(attrs);
+        try {
+            return ta.getDrawable(0);
+        } finally {
+            ta.recycle();
+        }
     }
 
     @NonNull
@@ -39,6 +86,15 @@ public class CommonSavableViewHolder extends CommonViewHolder<SavableModel> {
         String value = model.getValue().getAsString();
         if (model instanceof SingleChoiceModel singleChoiceModel) {
             // 单选项按选项名显示，避免摘要显示原始值而非本地化名称
+            if (singleChoiceModel.hasDynamicChoices()) {
+                String[] values = singleChoiceModel.getChoiceValues();
+                String[] names = singleChoiceModel.getChoiceNames();
+                for (int i = 0; i < values.length && i < names.length; i++) {
+                    if (values[i].equals(value))
+                        return names[i];
+                }
+                return value;
+            }
             String[] values = itemView.getResources().getStringArray(
                     singleChoiceModel.getChoiceValuesId());
             String[] names = itemView.getResources().getStringArray(

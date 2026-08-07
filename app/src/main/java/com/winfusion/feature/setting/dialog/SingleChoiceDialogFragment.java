@@ -28,11 +28,25 @@ public class SingleChoiceDialogFragment extends BaseDialogFragment {
     @NonNull
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        if (model.hasDynamicChoices()) {
+            return new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(model.getTitleId())
+                    .setSingleChoiceItems(
+                            model.getChoiceNames(),
+                            getCheckedItemFromModel(),
+                            (dialog, which) -> {
+                                model.setValue(model.getElementCreator().create(
+                                        model.getChoiceValues()[which]));
+                                dismiss();
+                            }
+                    )
+                    .create();
+        }
         return new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(model.getTitleId())
                 .setSingleChoiceItems(
                         model.getChoiceNamesId(),
-                        getCheckedItemFromModel(model),
+                        getCheckedItemFromModel(),
                         (dialog, which) -> {
                             String v = getResources().getStringArray(model.getChoiceValuesId())[which];
                             model.setValue(model.getElementCreator().create(v));
@@ -42,7 +56,16 @@ public class SingleChoiceDialogFragment extends BaseDialogFragment {
                 .create();
     }
 
-    private int getCheckedItemFromModel(@NonNull SingleChoiceModel model) {
+    private int getCheckedItemFromModel() {
+        if (model.hasDynamicChoices()) {
+            String value = model.getValue().getAsString();
+            String[] values = model.getChoiceValues();
+            for (int i = 0; i < values.length; i++) {
+                if (values[i].equals(value))
+                    return i;
+            }
+            return 0;
+        }
         return TextUtils.tryGetStringPosInArrayRes(requireContext(), model.getChoiceValuesId(),
                 model.getValue().getAsString());
     }
