@@ -236,6 +236,21 @@ public final class FileUtils {
     }
 
     /**
+     * 获取 WinFusion 下载目录 {@code Download/WinFusion}，不存在时创建。
+     *
+     * @return 下载目录路径
+     * @throws IOException 如果创建目录失败
+     */
+    @NonNull
+    public static Path getOrCreateWinFusionDir() throws IOException {
+        Path downloadDir = Paths.get(
+                Environment.getExternalStoragePublicDirectory(DIRECTORY_DOWNLOADS).getAbsolutePath(),
+                "WinFusion");
+        Files.createDirectories(downloadDir);
+        return downloadDir;
+    }
+
+    /**
      * 获取一个可用的手机内部存储的文件路径。
      * 这个方法通常用于需要导出文件到手机存储时，生成一个包含时间戳的文件路径。
      * 例如 {@code "/sdcard/downloads/winfusion/prefix-20250101_120000.suffix"}。
@@ -245,15 +260,14 @@ public final class FileUtils {
      * @return 可用的文件路径
      */
     public static Path getStoragePath(@Nullable String prefix, @Nullable String suffix) {
-        Path downloadDir = Paths.get(
-                Environment.getExternalStoragePublicDirectory(DIRECTORY_DOWNLOADS).getAbsolutePath(),
-                "winfusion");
-        if (!Files.isDirectory(downloadDir)) {
-            try {
-                Files.createDirectories(downloadDir);
-            } catch (IOException e) {
-                Log.e(TAG, "Failed to create downloads storage", e);
-            }
+        Path downloadDir;
+        try {
+            downloadDir = getOrCreateWinFusionDir();
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to create downloads storage", e);
+            downloadDir = Paths.get(
+                    Environment.getExternalStoragePublicDirectory(DIRECTORY_DOWNLOADS).getAbsolutePath(),
+                    "WinFusion");
         }
         String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
         return downloadDir.resolve((prefix == null ? "" : prefix + "-") + timestamp +
@@ -343,6 +357,28 @@ public final class FileUtils {
         try (android.content.res.AssetFileDescriptor descriptor =
                      context.getAssets().openFd(assetsPath)) {
             return descriptor.getLength();
+        }
+    }
+
+    /**
+     * 读取 Assets 中文本文件的全部内容。
+     *
+     * @param context    上下文对象
+     * @param assetsPath Assets 路径
+     * @return 文件内容字符串
+     * @throws IOException 如果发生读写错误
+     */
+    @NonNull
+    public static String readTextFromAssets(@NonNull Context context, @NonNull String assetsPath)
+            throws IOException {
+
+        try (InputStream is = context.getAssets().open(assetsPath)) {
+            ByteArrayOutputStream os = new ByteArrayOutputStream();
+            byte[] buffer = new byte[BUFFER_SIZE];
+            int len;
+            while ((len = is.read(buffer)) != -1)
+                os.write(buffer, 0, len);
+            return os.toString("UTF-8");
         }
     }
 
