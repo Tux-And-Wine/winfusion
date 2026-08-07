@@ -5,11 +5,22 @@ import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_DETAILS;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_ICON;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_TITLE;
 
+import android.content.Context;
 import android.os.Bundle;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
+import com.winfusion.activity.Box64PresetEditorActivity;
+import com.winfusion.core.box64.Box64Preset;
+import com.winfusion.core.box64.Box64PresetManager;
+import com.winfusion.core.box64.exception.Box64ProfileBadFormatException;
+import com.winfusion.dialog.Box64PresetEditDialogFragment;
+import com.winfusion.dialog.Box64PresetNameDialog;
 import com.winfusion.feature.content.ContentManagerActivity;
 import com.winfusion.feature.content.ContentManagerActivityArgs;
 import com.winfusion.feature.setting.Config;
@@ -31,7 +42,10 @@ import com.winfusion.feature.setting.model.common.IntegerElementCreator;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.TextChecker;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -44,20 +58,26 @@ public class ContainerSettingsProvider implements SettingsProvider {
     private static final int FLAG_DETAIL = FLAG_NORMAL | FLAG_SHOW_DETAILS;
 
     private GroupModel root;
+    private final Context context;
     private final Config config;
     private final HashMap<String, BaseModel> modelMap = new HashMap<>();
     private final LaunchMode buildType;
     private final String uuid;
     private final Config.SourceType sourceType;
+    private Runnable modelRefreshListener;
+    private final List<SingleChoiceModel> dynamicModels = new ArrayList<>();
 
     /**
      * 构造函数。
      *
+     * @param context   上下文
      * @param config    配置对象
      * @param buildType 构造目标
      * @throws IllegalArgumentException 如果 buildType 是 {@link LaunchMode#Standalone}
      */
-    public ContainerSettingsProvider(@NonNull Config config, @NonNull LaunchMode buildType) {
+    public ContainerSettingsProvider(@NonNull Context context, @NonNull Config config,
+                                     @NonNull LaunchMode buildType) {
+        this.context = context;
         this.config = config;
         this.buildType = buildType;
         SettingWrapper wrapper = new SettingWrapper(config);
@@ -423,22 +443,29 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setFlags(FLAG_NORMAL)
                         .setChildrenKeys(
                                 SettingKeys.LabelBox64Choose.key(),
-                                SettingKeys.ContainerBox64Preset.key()
+                                SettingKeys.ContainerBox64Preset.key(),
+                                SettingKeys.LabelBox64ManagePresets.key()
+                        )
+                        .create()
+        );
+
+        // container -> box64 -> manage presets
+        add(
+                new ActionModel.Builder(SettingKeys.LabelBox64ManagePresets.key())
+                        .setTitle(R.string.manage_box64_presets)
+                        .setDescription(R.string.manage_box64_presets_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setActions(
+                                new ActivityAction(
+                                        new Bundle(),
+                                        Box64PresetEditorActivity.class
+                                )
                         )
                         .create()
         );
 
         // container -> box64 -> choose box64 preset
-        add(
-                new SingleChoiceModel.Builder(SettingKeys.ContainerBox64Preset.key(), config)
-                        .setTitle(R.string.box64_preset)
-                        .setDescription(R.string.box64_preset_description)
-                        .setFlags(FLAG_DETAIL)
-                        .setChoiceNamesId(R.array.box64PresetNames)
-                        .setChoiceValuesId(R.array.box64PresetValues)
-                        .setDefaultSource(sourceType)
-                        .create()
-        );
+        add(createBox64PresetModel(sourceType));
 
         // container -> box64 -> choose box64
         add(
@@ -495,6 +522,207 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .create();
         envVarsModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(envVarsModel);
+    }
+
+    /**
+     * 设置模型数据变更后的刷新回调（由设置页注入，用于重绘列表）。
+     */
+    public void setModelRefreshListener(@NonNull Runnable listener) {
+        this.modelRefreshListener = listener;
+    }
+
+    /**
+     * 通知设置页重绘列表。数据变更（如预设增删改）后必须调用。
+     */
+    private void notifyModelsChanged() {
+        if (modelRefreshListener != null)
+            modelRefreshListener.run();
+    }
+
+    /**
+     * 刷新全部动态选项模型并重绘列表。
+     * 用于从外部页面（如管理页导入预设）返回后同步下拉选项。
+     */
+    public void refreshDynamicModels() {
+        for (SingleChoiceModel model : dynamicModels)
+            refreshBox64PresetChoices(model);
+        notifyModelsChanged();
+    }
+
+    @NonNull
+    private SingleChoiceModel createBox64PresetModel(@NonNull Config.SourceType sourceType) {
+        SingleChoiceModel model = new SingleChoiceModel.Builder(SettingKeys.ContainerBox64Preset.key(), config)
+                .setTitle(R.string.box64_preset)
+                .setDescription(R.string.box64_preset_description)
+                .setFlags(FLAG_DETAIL)
+                .setDefaultSource(sourceType)
+                .create();
+        model.getTrailingButtons().addAll(createPresetTrailingButtons(model));
+        refreshBox64PresetChoices(model);
+        dynamicModels.add(model);
+        return model;
+    }
+
+    @NonNull
+    private List<SingleChoiceModel.TrailingButton> createPresetTrailingButtons(
+            @NonNull SingleChoiceModel model) {
+        List<SingleChoiceModel.TrailingButton> buttons = new ArrayList<>();
+        buttons.add(new SingleChoiceModel.TrailingButton(R.drawable.ic_add,
+                () -> showPresetEditDialog(model, null, false)));
+        buttons.add(new SingleChoiceModel.TrailingButton(R.drawable.ic_edit,
+                () -> {
+                    Box64Preset selected = getSelectedPreset(model);
+                    if (selected == null)
+                        return;
+                    if (selected.isBuiltin()) {
+                        showMessageDialog(R.string.builtin_preset_edit_hint);
+                        return;
+                    }
+                    showPresetEditDialog(model, selected, false);
+                }));
+        buttons.add(new SingleChoiceModel.TrailingButton(R.drawable.ic_content_copy,
+                () -> {
+                    Box64Preset selected = getSelectedPreset(model);
+                    if (selected == null)
+                        return;
+                    String baseName = selected.isBuiltin()
+                            ? getLocalizedPresetName(selected.getName()) : selected.getName();
+                    String defaultName = baseName + context.getString(R.string.preset_copy_suffix);
+                    Box64PresetNameDialog.confirmAndRenameIfConflict(context, defaultName,
+                            finalName -> {
+                                try {
+                                    Box64PresetManager.duplicatePreset(context,
+                                            selected.getName(), finalName);
+                                    refreshBox64PresetChoices(model);
+                                    notifyModelsChanged();
+                                    showToast(R.string.preset_duplicated);
+                                } catch (IOException | Box64ProfileBadFormatException e) {
+                                    showToast(R.string.preset_import_failed);
+                                }
+                            });
+                }));
+        buttons.add(new SingleChoiceModel.TrailingButton(R.drawable.ic_delete,
+                () -> {
+                    Box64Preset selected = getSelectedPreset(model);
+                    if (selected == null)
+                        return;
+                    if (selected.isBuiltin()) {
+                        showMessageDialog(R.string.builtin_preset_delete_hint);
+                        return;
+                    }
+                    confirmDeletePreset(model, selected);
+                }));
+        return buttons;
+    }
+
+    private void showPresetEditDialog(@NonNull SingleChoiceModel model,
+                                      @Nullable Box64Preset preset, boolean readonly) {
+        if (!(context instanceof androidx.fragment.app.FragmentActivity activity))
+            return;
+        Box64Preset editTarget = preset != null ? preset : createEmptyPreset();
+        Box64PresetEditDialogFragment dialog = new Box64PresetEditDialogFragment(editTarget,
+                readonly, saved -> {
+            try {
+                Box64PresetManager.updatePreset(context, saved);
+                refreshBox64PresetChoices(model);
+                model.setValue(model.getElementCreator().create(saved.getName()));
+                notifyModelsChanged();
+            } catch (IOException e) {
+                showToast(R.string.preset_import_failed);
+            }
+        });
+        dialog.show(activity.getSupportFragmentManager(), "box64_preset_edit");
+    }
+
+    private void confirmDeletePreset(@NonNull SingleChoiceModel model,
+                                     @NonNull Box64Preset preset) {
+        if (!(context instanceof androidx.fragment.app.FragmentActivity activity))
+            return;
+        new MaterialAlertDialogBuilder(activity)
+                .setMessage(R.string.delete_preset_confirm)
+                .setPositiveButton(R.string.delete_preset, (dialog, which) -> {
+                    try {
+                        Box64PresetManager.removeCustomPreset(context, preset.getName());
+                        refreshBox64PresetChoices(model);
+                        // 当前选中已删除，回归默认值
+                        model.resetToDefault();
+                        notifyModelsChanged();
+                    } catch (IOException e) {
+                        showToast(R.string.preset_import_failed);
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showToast(@StringRes int resId) {
+        if (context instanceof androidx.fragment.app.FragmentActivity activity)
+            Toast.makeText(activity, resId, Toast.LENGTH_SHORT).show();
+    }
+
+    private void showMessageDialog(@StringRes int resId) {
+        if (!(context instanceof androidx.fragment.app.FragmentActivity activity))
+            return;
+        new MaterialAlertDialogBuilder(activity)
+                .setMessage(resId)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    @Nullable
+    private Box64Preset getSelectedPreset(@NonNull SingleChoiceModel model) {
+        String selected = model.getValue().getAsString();
+        try {
+            Box64Preset preset = Box64PresetManager.findPreset(context, selected);
+            if (preset == null) {
+                List<Box64Preset> all = Box64PresetManager.getAllPresets(context);
+                return all.isEmpty() ? null : all.get(0);
+            }
+            return preset;
+        } catch (IOException | Box64ProfileBadFormatException e) {
+            return null;
+        }
+    }
+
+    @NonNull
+    private Box64Preset createEmptyPreset() {
+        Box64Preset preset = new Box64Preset();
+        preset.setName(getDefaultPresetName());
+        return preset;
+    }
+
+    @NonNull
+    private String getDefaultPresetName() {
+        return context.getString(R.string.preset_name) + "-" +
+                (Box64PresetManager.getCustomPresets(context).size() + 1);
+    }
+
+    /**
+     * 将预设下拉选项刷新为 内置 + 自定义 列表。
+     * 内置档显示本地化名称，自定义档显示用户命名。
+     */
+    private void refreshBox64PresetChoices(@NonNull SingleChoiceModel model) {
+        try {
+            List<Box64Preset> presets = Box64PresetManager.getAllPresets(context);
+            String[] names = new String[presets.size()];
+            String[] values = new String[presets.size()];
+            for (int i = 0; i < presets.size(); i++) {
+                Box64Preset preset = presets.get(i);
+                values[i] = preset.getName();
+                names[i] = preset.isBuiltin() ? getLocalizedPresetName(preset.getName()) : preset.getName();
+            }
+            model.setDynamicChoices(names, values);
+        } catch (IOException | Box64ProfileBadFormatException e) {
+            model.setDynamicChoices(new String[0], new String[0]);
+        }
+    }
+
+    /**
+     * 将内置预设名映射为本地化名称，未知名称原样返回。
+     */
+    @NonNull
+    private String getLocalizedPresetName(@NonNull String presetName) {
+        return Box64PresetManager.getLocalizedPresetName(context, presetName);
     }
 
     private void add(@NonNull BaseModel model) {

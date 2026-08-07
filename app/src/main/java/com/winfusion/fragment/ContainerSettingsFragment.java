@@ -23,12 +23,32 @@ public class ContainerSettingsFragment extends SettingsFragment {
         super.onCreate(savedInstanceState);
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        // 从管理页等外部页面返回后，刷新动态下拉（导入/导出可能改变了自定义预设）
+        if (provider instanceof ContainerSettingsProvider containerProvider)
+            containerProvider.refreshDynamicModels();
+    }
+
     @NonNull
     @Override
     protected SettingsProvider getProvider() {
         if (provider == null)
-            provider = new ContainerSettingsProvider(getConfig(), mode);
+            provider = new ContainerSettingsProvider(requireContext(), getConfig(), mode);
         return provider;
+    }
+
+    /**
+     * 为提供器注入模型刷新回调：预设数据变更后重绘列表。
+     * 必须在 adapter 创建完成后调用。
+     */
+    @Override
+    protected void onSettingAdapterCreated() {
+        if (provider instanceof ContainerSettingsProvider containerProvider) {
+            containerProvider.setModelRefreshListener(() ->
+                    getAdapter().notifyAllItemsChanged());
+        }
     }
 
     @NonNull

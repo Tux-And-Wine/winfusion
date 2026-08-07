@@ -111,6 +111,7 @@ public enum SettingKeys implements Key {
     LabelWineChoose(LabelWine, "Choose"),
     LabelBox64(Label, "Box64"),
     LabelBox64Choose(LabelBox64, "Choose"),
+    LabelBox64ManagePresets(LabelBox64, "ManagePresets"),
     LabelEnvVars(Label, "EnvVars"),
     LabelDrives(Label, "Drives");
 
