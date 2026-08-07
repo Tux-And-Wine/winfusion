@@ -83,9 +83,9 @@ public class CommonSavableViewHolder extends CommonViewHolder<SavableModel> {
 
     @NonNull
     private String getDetailsText(@NonNull SavableModel model) {
-        String value = model.getValue().getAsString();
         if (model instanceof SingleChoiceModel singleChoiceModel) {
-            // 单选项按选项名显示，避免摘要显示原始值而非本地化名称
+            // 单选项的值一定是字符串（预设名/选项值），按选项名显示
+            String value = model.getValue().getAsString();
             if (singleChoiceModel.hasDynamicChoices()) {
                 String[] values = singleChoiceModel.getChoiceValues();
                 String[] names = singleChoiceModel.getChoiceNames();
@@ -105,6 +105,7 @@ public class CommonSavableViewHolder extends CommonViewHolder<SavableModel> {
             }
             return value;
         }
+        // 非单选项（数值类等）用各自的格式化器，避免 getAsString 对数值抛异常
         return model.getDetailsFormatter().getFormattedValue(model.getValue());
     }
 }
