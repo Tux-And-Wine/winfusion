@@ -66,8 +66,12 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
 
         @Override
         protected void setup(@NonNull BaseContentModel model) {
-            binding.getRoot().setOnClickListener(v -> binding.radioSelect.performClick());
-            binding.getRoot().setOnLongClickListener(v -> itemCallback.onLongClick(getAdapterPosition()));
+            binding.getRoot().setOnClickListener(v -> {
+                if (model.isSelectable())
+                    binding.radioSelect.performClick();
+                else
+                    itemCallback.onClick(getAdapterPosition());
+            });
             binding.radioSelect.setOnCheckedChangeListener((buttonView, isChecked) -> {
                 if (fromUser && isChecked)
                     internalSetSelectedPosition(getAdapterPosition());

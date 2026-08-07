@@ -172,17 +172,11 @@ public class ContentManagerActivity extends AppCompatActivity {
                 if (position < 0 || position >= models.size())
                     return;
 
-                if (mode == LaunchMode.Standalone)
-                    showContentDetailsDialog(models.get(position));
+                showMenuDialog(models.get(position));
             }
 
             @Override
             public boolean onLongClick(int position) {
-                List<BaseContentModel> models = adapter.getCurrentList();
-                if (position < 0 || position >= models.size())
-                    return false;
-
-                showMenuDialog(models.get(position));
                 return false;
             }
 
@@ -437,6 +431,15 @@ public class ContentManagerActivity extends AppCompatActivity {
 
     private void updateContentModels() {
         List<BaseContentModel> models = ContentManager.getInstance().generateModels();
+        if (mode == LaunchMode.Standalone) {
+            // 组件管理页只展示 WFP 包，音色库由容器设置选择页展示
+            List<BaseContentModel> wfpModels = new ArrayList<>();
+            for (BaseContentModel model : models) {
+                if (model instanceof WfpModel)
+                    wfpModels.add(model);
+            }
+            models = wfpModels;
+        }
         if (mode == LaunchMode.Shortcut || mode == LaunchMode.Container) {
             for (BaseContentModel model : models)
                 model.setSelectable(true);
