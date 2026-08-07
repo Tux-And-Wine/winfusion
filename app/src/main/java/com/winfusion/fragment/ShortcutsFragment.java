@@ -21,6 +21,7 @@ import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.model.MainActivityViewModel;
 import com.winfusion.model.ShortcutModel;
+import com.winfusion.utils.LaunchMode;
 
 import java.util.ArrayList;
 
@@ -68,7 +69,11 @@ public class ShortcutsFragment extends Fragment {
 
             @Override
             public void startShortcut(@NonNull ShortcutModel model) {
-                // TODO: 启动快捷方式
+                ShortcutsFragmentDirections.ActionToWine action =
+                        ShortcutsFragmentDirections.actionToWine(
+                                LaunchMode.Shortcut.name(),
+                                model.getShortcut().getUUID());
+                NavHostFragment.findNavController(ShortcutsFragment.this).navigate(action);
             }
 
             @Override

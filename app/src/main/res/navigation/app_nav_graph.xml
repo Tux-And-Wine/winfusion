@@ -17,6 +17,14 @@
             app:popEnterAnim="@anim/anim_fade_in"
             app:popExitAnim="@anim/anim_slide_out" />
 
+        <action
+            android:id="@+id/action_to_wine"
+            app:destination="@id/activity_wine"
+            app:enterAnim="@anim/anim_slide_in"
+            app:exitAnim="@anim/anim_fade_out"
+            app:popEnterAnim="@anim/anim_fade_in"
+            app:popExitAnim="@anim/anim_slide_out" />
+
     </fragment>
 
     <fragment
@@ -27,6 +35,14 @@
         <action
             android:id="@+id/action_to_shortcut_properties"
             app:destination="@id/nav_shortcut_properties"
+            app:enterAnim="@anim/anim_slide_in"
+            app:exitAnim="@anim/anim_fade_out"
+            app:popEnterAnim="@anim/anim_fade_in"
+            app:popExitAnim="@anim/anim_slide_out" />
+
+        <action
+            android:id="@+id/action_to_wine"
+            app:destination="@id/activity_wine"
             app:enterAnim="@anim/anim_slide_in"
             app:exitAnim="@anim/anim_fade_out"
             app:popEnterAnim="@anim/anim_fade_in"

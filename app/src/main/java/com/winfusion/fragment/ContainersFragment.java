@@ -23,6 +23,7 @@ import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.model.ContainerModel;
 import com.winfusion.model.MainActivityViewModel;
+import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.UiUtils;
 
 import java.util.ArrayList;
@@ -73,7 +74,11 @@ public class ContainersFragment extends Fragment {
         containerAdapter = new ContainerAdapter(new ArrayList<>(), new ContainerAdapter.ContainerCallback() {
             @Override
             public void startContainer(@NonNull ContainerModel model) {
-                // TODO: 启动当前容器
+                ContainersFragmentDirections.ActionToWine action =
+                        ContainersFragmentDirections.actionToWine(
+                                LaunchMode.Container.name(),
+                                model.getContainer().getUUID());
+                NavHostFragment.findNavController(ContainersFragment.this).navigate(action);
             }
 
             @Override
