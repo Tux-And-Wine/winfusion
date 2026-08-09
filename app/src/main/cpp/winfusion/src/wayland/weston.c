@@ -79,13 +79,31 @@ Java_com_winfusion_core_wayland_Weston_create(JNIEnv *env, jobject thiz) {
 
     weston_handle->input_event_fd = -1;
     weston_handle->output_event_fd = -1;
+    /* Accept output enable/disable requests as soon as the handle exists.
+     * They are queued and processed once the display loop starts running
+     * on the display thread. This must not wait for initialize(), since
+     * initialize() now runs on the display thread too and the surface
+     * callbacks may fire before it completes. */
+    weston_handle->output_events_accepting = true;
+    /* The eventfd must also exist before initialize(): surface callbacks
+     * may enqueue an output enable request as soon as the handle is
+     * created, and signal_output_event_locked() refuses to run without a
+     * valid fd. initialize() only attaches it to the event loop. */
+    weston_handle->output_event_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    if (weston_handle->output_event_fd == -1) {
+        LOGE(TAG, "Failed to create output eventfd: %s", strerror(errno));
+        free(weston_handle);
+        return 0;
+    }
     atomic_init(&weston_handle->display_running, false);
     if (pthread_mutex_init(&weston_handle->output_event_mutex, NULL)) {
+        close(weston_handle->output_event_fd);
         free(weston_handle);
         return 0;
     }
     if (pthread_mutex_init(&weston_handle->input_event_mutex, NULL)) {
         pthread_mutex_destroy(&weston_handle->output_event_mutex);
+        close(weston_handle->output_event_fd);
         free(weston_handle);
         return 0;
     }
@@ -196,14 +214,18 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
     backend_api->handle = weston_handle;
 
     // load winfusion backend
+    weston_log("winfusion: loading winfusion backend, renderer=%d\n",
+               weston_config->renderer_type);
     backend = weston_compositor_load_backend(compositor, WESTON_BACKEND_WINFUSION,
             (struct weston_backend_config *) backend_config);
     free(backend_config);
     backend_config = NULL;
     if (!backend) {
+        weston_log("winfusion: winfusion backend failed to load\n");
         ThrowWaylandException("Failed to load winfusion backend.");
         goto error_free;
     }
+    weston_log("winfusion: winfusion backend loaded ok\n");
 
     // call backends loaded after loading winfusion backend
     if (weston_compositor_backends_loaded(compositor)) {
@@ -311,12 +333,6 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
     pthread_mutex_lock(&weston_handle->input_event_mutex);
     weston_handle->input_events_accepting = true;
     pthread_mutex_unlock(&weston_handle->input_event_mutex);
-
-    weston_handle->output_event_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
-    if (weston_handle->output_event_fd == -1) {
-        ThrowWaylandExceptionWithErrno("Failed to create output eventfd.");
-        goto error_free;
-    }
 
     weston_handle->output_event_source = wl_event_loop_add_fd(
             loop, weston_handle->output_event_fd, WL_EVENT_READABLE,
