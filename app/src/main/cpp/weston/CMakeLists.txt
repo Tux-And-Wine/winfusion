@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22.1)
 project(weston)
 
 set(WESTON_PACKAGE "weston")
-set(WESTON_VERSION "14.0.1")
+set(WESTON_VERSION "16.0.0")
 
 set(WESTON_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 set(WESTON_SRC_DIR ${WESTON_DIR}/repo/libweston)
@@ -111,21 +111,59 @@ configure_file(
         @ONLY
 )
 
-# Generate fragment.h
-xxd(
-        ${PY_XXD_TOOL_PATH}
-        ${WESTON_SRC_DIR}/renderer-gl/fragment.glsl
-        ${AUTOGEN_DIR}/shaders/fragment-shader.h
-        fragment_shader
+# Generate fragment-shader.h
+# 1) Configure-time: force regeneration so a clean build always gets the
+#    latest shader, even if the build tree was wiped.
+execute_process(
+        COMMAND ${Python3_EXECUTABLE} ${PY_XXD_TOOL_PATH}
+                ${WESTON_SRC_DIR}/renderer-gl/fragment.glsl
+                ${AUTOGEN_DIR}/shaders/fragment-shader.h
+                -n fragment_shader
+        ERROR_VARIABLE error_out
+        RESULT_VARIABLE ret
 )
+if (NOT ret EQUAL 0)
+    message(FATAL_ERROR "Exec: xxd fragment.glsl Error: ${error_out}")
+endif ()
 
-# Generate vertex.h
-xxd(
-        ${PY_XXD_TOOL_PATH}
-        ${WESTON_SRC_DIR}/renderer-gl/vertex.glsl
-        ${AUTOGEN_DIR}/shaders/vertex-shader.h
-        vertex_shader
+# 2) Build-time: regenerate whenever the .glsl changes during incremental
+#    builds (re-runs configure otherwise).
+add_custom_command(
+        OUTPUT ${AUTOGEN_DIR}/shaders/fragment-shader.h
+        COMMAND ${Python3_EXECUTABLE} ${PY_XXD_TOOL_PATH}
+                ${WESTON_SRC_DIR}/renderer-gl/fragment.glsl
+                ${AUTOGEN_DIR}/shaders/fragment-shader.h
+                -n fragment_shader
+        DEPENDS ${WESTON_SRC_DIR}/renderer-gl/fragment.glsl
+        COMMENT "Regenerating fragment-shader.h"
+        VERBATIM
 )
+add_custom_target(weston-fragment-header DEPENDS ${AUTOGEN_DIR}/shaders/fragment-shader.h)
+
+# Generate vertex-shader.h
+execute_process(
+        COMMAND ${Python3_EXECUTABLE} ${PY_XXD_TOOL_PATH}
+                ${WESTON_SRC_DIR}/renderer-gl/vertex.glsl
+                ${AUTOGEN_DIR}/shaders/vertex-shader.h
+                -n vertex_shader
+        ERROR_VARIABLE error_out
+        RESULT_VARIABLE ret
+)
+if (NOT ret EQUAL 0)
+    message(FATAL_ERROR "Exec: xxd vertex.glsl Error: ${error_out}")
+endif ()
+
+add_custom_command(
+        OUTPUT ${AUTOGEN_DIR}/shaders/vertex-shader.h
+        COMMAND ${Python3_EXECUTABLE} ${PY_XXD_TOOL_PATH}
+                ${WESTON_SRC_DIR}/renderer-gl/vertex.glsl
+                ${AUTOGEN_DIR}/shaders/vertex-shader.h
+                -n vertex_shader
+        DEPENDS ${WESTON_SRC_DIR}/renderer-gl/vertex.glsl
+        COMMENT "Regenerating vertex-shader.h"
+        VERBATIM
+)
+add_custom_target(weston-vertex-header DEPENDS ${AUTOGEN_DIR}/shaders/vertex-shader.h)
 
 # Install weston protocols
 file(GLOB_RECURSE WESTON_INTERNAL_PROTOCOLS "${WESTON_PROTOCOL_DIR}/*.xml")
@@ -146,9 +184,14 @@ endforeach ()
 
 # Install headers
 set(WESTON_HEADERS
+        ${WESTON_INCLUDE_DIR}/libweston/colorimetry.h
         ${WESTON_INCLUDE_DIR}/libweston/config-parser.h
         ${WESTON_INCLUDE_DIR}/libweston/libweston.h
         ${WESTON_INCLUDE_DIR}/libweston/desktop.h
+        ${WESTON_INCLUDE_DIR}/libweston/linalg.h
+        ${WESTON_INCLUDE_DIR}/libweston/linalg-3.h
+        ${WESTON_INCLUDE_DIR}/libweston/linalg-4.h
+        ${WESTON_INCLUDE_DIR}/libweston/linalg-types.h
         ${WESTON_INCLUDE_DIR}/libweston/matrix.h
         ${WESTON_INCLUDE_DIR}/libweston/plugin-registry.h
         ${WESTON_INCLUDE_DIR}/libweston/windowed-output-api.h
@@ -220,6 +263,7 @@ target_link_libraries(
 target_include_directories(
         weston-shared PUBLIC
         ${WESTON_SHARED_DIR}
+        ${WESTON_DIR}/repo
         ${AUTOGEN_DIR}/include
 )
 
@@ -232,6 +276,7 @@ target_include_directories(
 add_library(
         weston SHARED
         # libweston
+        ${WESTON_SRC_DIR}/alpha-modifier.c
         ${WESTON_SRC_DIR}/animation.c
         ${WESTON_SRC_DIR}/auth.c
         ${WESTON_SRC_DIR}/bindings.c
@@ -239,12 +284,16 @@ add_library(
         ${WESTON_SRC_DIR}/color.c
         ${WESTON_SRC_DIR}/color-properties.c
         ${WESTON_SRC_DIR}/color-management.c
+        ${WESTON_SRC_DIR}/color-representation.c
         ${WESTON_SRC_DIR}/color-noop.c
+        ${WESTON_SRC_DIR}/color-operations.c
         ${WESTON_SRC_DIR}/color-profile-param-builder.c
         ${WESTON_SRC_DIR}/compositor.c
         ${WESTON_SRC_DIR}/content-protection.c
+        ${WESTON_SRC_DIR}/commit-timing.c
         ${WESTON_SRC_DIR}/data-device.c
         ${WESTON_SRC_DIR}/drm-formats.c
+        ${WESTON_SRC_DIR}/fifo.c
         ${WESTON_SRC_DIR}/id-number-allocator.c
         ${WESTON_SRC_DIR}/input.c
         ${WESTON_SRC_DIR}/linux-dmabuf.c
@@ -256,7 +305,8 @@ add_library(
         ${WESTON_SRC_DIR}/pixel-formats.c
         ${WESTON_SRC_DIR}/pixman-renderer.c
         ${WESTON_SRC_DIR}/plugin-registry.c
-        ${WESTON_SRC_DIR}/screenshooter.c
+        ${WESTON_SRC_DIR}/renderer-borders.c
+        ${WESTON_SRC_DIR}/surface-state.c
         ${WESTON_SRC_DIR}/timeline.c
         ${WESTON_SRC_DIR}/touch-calibration.c
         ${WESTON_SRC_DIR}/weston-log-wayland.c
@@ -285,8 +335,14 @@ target_link_libraries(
         EGL
         weston-shared
         matrix_c
+        cairo
+        cairo-shared
         # libweston
-        weston-color-management-v1
+        wayland-protocols-alpha-modifier-v1
+        wayland-protocols-color-management-v1
+        wayland-protocols-color-representation-v1
+        wayland-protocols-commit-timing-v1
+        wayland-protocols-fifo-v1
         wayland-protocols-linux-dmabuf-unstable-v1
         wayland-protocols-linux-explicit-synchronization-unstable-v1
         wayland-protocols-input-method-unstable-v1
@@ -321,6 +377,7 @@ target_include_directories(
         ${AUTOGEN_DIR}/config
         ${WESTON_SRC_DIR}
         ${WESTON_DIR}/repo
+        ${WESTON_DIR}/../cairo/autogen/include
 )
 
 # libcairo-shared
@@ -345,30 +402,6 @@ target_include_directories(
         ${WESTON_DIR}/repo
 )
 
-# libgl-borders
-add_library(
-        gl-borders STATIC
-        ${WESTON_SRC_DIR}/gl-borders.c
-)
-
-target_link_libraries(
-        gl-borders PUBLIC
-        cairo-shared
-        EGL
-)
-
-target_include_directories(
-        gl-borders PUBLIC
-        ${AUTOGEN_DIR}/include
-)
-
-target_include_directories(
-        gl-borders PRIVATE
-        ${WESTON_SRC_DIR}
-        ${WESTON_DIR}/repo
-        ${AUTOGEN_DIR}/config
-)
-
 # libwinfusion-backend
 add_library(
         winfusion-backend SHARED
@@ -378,7 +411,6 @@ add_library(
 target_link_libraries(
         winfusion-backend PUBLIC
         weston
-        gl-borders
         GLESv2
 )
 
@@ -410,34 +442,6 @@ target_include_directories(
         ${WESTON_DIR}/repo/frontend
         ${AUTOGEN_DIR}/config
 )
-
-# libfullscreen-shell
-add_library(
-        fullscreen-shell SHARED
-        ${WESTON_DIR}/repo/fullscreen-shell/fullscreen-shell.c
-)
-
-target_link_libraries(
-        fullscreen-shell PUBLIC
-        weston
-        winfusion-frontend
-        wayland-protocols-fullscreen-shell-unstable-v1
-)
-
-target_include_directories(
-        fullscreen-shell PUBLIC
-        ${AUTOGEN_DIR}/include
-)
-
-target_include_directories(
-        fullscreen-shell PRIVATE
-        ${WESTON_SRC_DIR}
-        ${WESTON_INCLUDE_DIR}
-        ${WESTON_DIR}/repo
-        ${AUTOGEN_DIR}/config
-)
-
-set_target_properties(fullscreen-shell PROPERTIES PREFIX "")
 
 # libdesktop-shell
 add_library(
@@ -476,6 +480,7 @@ add_library(
         ${WESTON_SRC_DIR}/renderer-gl/gl-renderer.c
         ${WESTON_SRC_DIR}/renderer-gl/gl-shader-config-color-transformation.c
         ${WESTON_SRC_DIR}/renderer-gl/gl-shaders.c
+        ${WESTON_SRC_DIR}/renderer-gl/gl-utils.c
         ${WESTON_SRC_DIR}/vertex-clipping.c
 )
 
@@ -483,6 +488,12 @@ target_link_libraries(
         gl-renderer PUBLIC
         weston
         GLESv3
+)
+
+add_dependencies(
+        gl-renderer
+        weston-fragment-header
+        weston-vertex-header
 )
 
 target_include_directories(
@@ -509,7 +520,8 @@ target_link_libraries(
         matrix_c
         wayland-cursor
         weston-shared
-        weston-color-management-v1
+        wayland-protocols-color-management-v1
+        wayland-protocols-single-pixel-buffer-v1
         weston-text-cursor-position
         wayland-protocols-pointer-constraints-unstable-v1
         wayland-protocols-relative-pointer-unstable-v1
@@ -550,6 +562,31 @@ target_include_directories(
 )
 
 set_target_properties(winfusion-desktop PROPERTIES OUTPUT_NAME "winfusion-desktop.so")
+
+# client winfusion-desktop-full (debug: full Weston desktop-shell client)
+add_executable(
+        winfusion-desktop-full
+        ${WESTON_DIR}/repo/clients/desktop-shell.c
+)
+
+target_link_libraries(
+        winfusion-desktop-full PRIVATE
+        wayland-client
+        cairo-shared
+        weston-weston-desktop-shell
+        weston-window-kit
+        wayland-protocols-tablet-unstable-v2
+)
+
+target_include_directories(
+        winfusion-desktop-full PRIVATE
+        ${WESTON_INCLUDE_DIR}
+        ${WESTON_DIR}/repo
+        ${AUTOGEN_DIR}/config
+        ${WESTON_DIR}/../cairo/autogen/include
+)
+
+set_target_properties(winfusion-desktop-full PROPERTIES OUTPUT_NAME "winfusion-desktop-full.so")
 
 # client weston-simple-shm
 add_executable(
