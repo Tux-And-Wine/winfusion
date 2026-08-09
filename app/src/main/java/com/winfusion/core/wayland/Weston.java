@@ -46,6 +46,7 @@ public class Weston {
     private final class DisplayTask extends FutureTask<Void> {
         private DisplayTask(long handle) {
             super(() -> {
+                initialize(handle);
                 startDisplay(handle);
                 return null;
             });
@@ -119,7 +120,6 @@ public class Weston {
                 throw new WaylandRuntimeException("Weston has been initialized already.");
 
             long handle = jniHandle;
-            initialize(handle);
             initialized = true;
             displayTask = new DisplayTask(handle);
             displayFuture = displayTask;
