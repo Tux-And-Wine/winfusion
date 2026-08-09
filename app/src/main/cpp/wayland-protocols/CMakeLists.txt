@@ -19,6 +19,7 @@ set(PROTOCOLS_LIST_STR "
         staging,    alpha-modifier,                 v1  ;
         staging,    ext-workspace,                  v1  ;
         staging,    color-management,               v1  ;
+        staging,    color-representation,           v1  ;
         staging,    commit-timing,                  v1  ;
         staging,    content-type,                   v1  ;
         staging,    cursor-shape,                   v1  ;
