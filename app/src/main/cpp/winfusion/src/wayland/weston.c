@@ -684,27 +684,26 @@ static int output_event_handler(int fd, uint32_t mask, void *data) {
     weston_handle->pending_output_generation = 0;
     pthread_mutex_unlock(&weston_handle->output_event_mutex);
 
-    if (force_disable || request == OUTPUT_REQUEST_DISABLE) {
-        if (weston_handle->output->enabled)
-            weston_output_disable(weston_handle->output);
+    if (force_disable || request == OUTPUT_REQUEST_DISABLE)
         release_native_window(weston_handle);
-    }
 
     if (request == OUTPUT_REQUEST_ENABLE) {
-        if (!force_disable && weston_handle->output->enabled &&
-            weston_handle->backend_api.window == window) {
+        if (weston_handle->backend_api.window == window) {
             ANativeWindow_release(window);
             window = NULL;
         } else {
-            if (weston_handle->output->enabled)
-                weston_output_disable(weston_handle->output);
             release_native_window(weston_handle);
             weston_handle->backend_api.window = window;
             window = NULL;
-            if (weston_output_enable(weston_handle->output)) {
-                LOGE(TAG, "Failed to enable Weston output.");
-                release_native_window(weston_handle);
-            }
+        }
+
+        /* Pixman and GL both present through AHardwareBuffer. The Android
+         * ANativeWindow is only a lifecycle token, so Surface recreation
+         * must not tear down and rebuild the Weston renderer output. */
+        if (!weston_handle->output->enabled &&
+            weston_output_enable(weston_handle->output)) {
+            LOGE(TAG, "Failed to enable Weston output.");
+            release_native_window(weston_handle);
         }
         repaint = true;
     }
@@ -715,7 +714,9 @@ static int output_event_handler(int fd, uint32_t mask, void *data) {
         weston_compositor_damage_all(weston_handle->compositor);
     if (request != OUTPUT_REQUEST_NONE)
         notify_output_state(weston_handle, generation,
-                            weston_handle->output->enabled);
+                            request == OUTPUT_REQUEST_ENABLE &&
+                            weston_handle->output->enabled &&
+                            weston_handle->backend_api.window != NULL);
 
     return 0;
 }
