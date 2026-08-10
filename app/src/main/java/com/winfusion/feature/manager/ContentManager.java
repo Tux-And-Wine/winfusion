@@ -262,7 +262,7 @@ public final class ContentManager {
     @NonNull
     private static String builtinVersion(@NonNull String packageName) {
         if (packageName.endsWith("wine-10.5_x86_64.wfp"))
-            return "4";
+            return "8";
         return packageName.endsWith("mesa-26.2.0.wfp") ? "3" : "1";
     }
 
