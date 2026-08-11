@@ -281,6 +281,16 @@ public class Launcher {
         return inputInterface;
     }
 
+    /**
+     * 持久化当前容器的控件方案。
+     *
+     * @param fileName 控件方案文件名
+     */
+    public void setControlOverlayProfile(@NonNull String fileName) {
+        profile.getSettingWrapper().setContainerControlOverlayProfile(fileName);
+        profile.saveConfig();
+    }
+
     public void startControllerRouter() {
         controllerRouter.start();
     }

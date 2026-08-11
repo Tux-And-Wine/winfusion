@@ -416,6 +416,8 @@
 
     <string name="task_manager">任务管理器</string>
     <string name="mobile_keyboard">手机键盘</string>
+    <string name="control_overlay">虚拟按键</string>
+    <string name="control_overlay_off">关闭</string>
     <string name="task_manager_empty">暂无进程信息。</string>
     <string name="task_manager_unavailable">任务管理器未连接。</string>
     <string name="processes">进程</string>

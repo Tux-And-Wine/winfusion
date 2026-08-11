@@ -35,6 +35,7 @@ public class WinfusionApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        com.google.android.material.color.DynamicColors.applyToActivitiesIfAvailable(this);
         registerActivityLifecycleCallbacks(mActivityLifecycleCallbacks);
         mThreadPoolExecutor = new ThreadPoolExecutor(4, 16, 10,
                 TimeUnit.SECONDS, new LinkedBlockingQueue<>(), new ThreadPoolExecutor.CallerRunsPolicy());

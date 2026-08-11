@@ -1,5 +1,8 @@
 package com.winfusion.activity;
 
+import static android.view.View.GONE;
+import static android.view.View.VISIBLE;
+
 import android.os.Bundle;
 import android.util.Log;
 import android.view.KeyEvent;
@@ -22,11 +25,15 @@ import com.winfusion.core.wayland.WestonInputConnection;
 import com.winfusion.feature.launcher.Launcher;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
+import com.winfusion.feature.manager.Overlay;
+import com.winfusion.feature.manager.OverlayManager;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.UiUtils;
+
+import java.util.ArrayList;
 
 import java.util.Objects;
 
@@ -155,6 +162,10 @@ public class WineActivity extends AppCompatActivity {
             drawerLayout.closeDrawer(GravityCompat.START);
             binding.textInput.showKeyboard();
         });
+        binding.drawer.buttonControlOverlay.setOnClickListener(v -> {
+            drawerLayout.closeDrawer(GravityCompat.START);
+            showControlOverlayDialog();
+        });
         binding.drawer.buttonExit.setOnClickListener(v -> {
             drawerLayout.closeDrawer(GravityCompat.START);
             if (launcher != null)
@@ -162,6 +173,33 @@ public class WineActivity extends AppCompatActivity {
             else
                 finish();
         });
+    }
+
+    private void showControlOverlayDialog() {
+        ArrayList<String> items = new ArrayList<>();
+        items.add(getString(R.string.control_overlay_off));
+
+        ArrayList<Overlay> overlays = new ArrayList<>(OverlayManager.getInstance().getOverlays());
+        for (Overlay overlay : overlays)
+            items.add(overlay.getFileName());
+
+        String[] itemArray = items.toArray(new String[0]);
+        new WrappedDialogFragment(
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.control_overlay)
+                        .setItems(itemArray, (dialog, which) -> {
+                            if (which == 0) {
+                                binding.overlay.setVisibility(GONE);
+                                return;
+                            }
+                            Overlay overlay = overlays.get(which - 1);
+                            binding.overlay.getController().setProfile(overlay.getProfile());
+                            binding.overlay.setVisibility(VISIBLE);
+                            if (launcher != null)
+                                launcher.setControlOverlayProfile(overlay.getFileName());
+                        })
+                        .create()
+        ).show(getSupportFragmentManager(), null);
     }
 
     private void showTaskManagerDialog() {

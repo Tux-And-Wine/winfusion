@@ -31,6 +31,14 @@
         android:layout_marginTop="8dp"
         android:text="@string/mobile_keyboard" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_control_overlay"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/control_overlay" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="0dp"

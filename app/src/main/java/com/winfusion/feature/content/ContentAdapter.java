@@ -4,6 +4,8 @@ import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
@@ -85,7 +87,6 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
             updateSelectStatus(model);
             updateStatus(model);
             updateComment(model);
-            updateLabel(model);
             updateIcon(model);
         }
 
@@ -97,14 +98,26 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
             binding.textStatus.setVisibility(VISIBLE);
 
             boolean installed = !(model instanceof RemoteContentModel);
+            Context context = binding.getRoot().getContext();
 
             if (installed) {
                 binding.textStatus.setText(R.string.installed);
                 binding.textStatus.setBackgroundResource(R.drawable.bg_status_installed);
+                binding.textStatus.setTextColor(resolveColor(context,
+                        com.google.android.material.R.attr.colorOnPrimaryContainer));
             } else {
                 binding.textStatus.setText(R.string.not_installed);
                 binding.textStatus.setBackgroundResource(R.drawable.bg_status_not_installed);
+                binding.textStatus.setTextColor(resolveColor(context,
+                        com.google.android.material.R.attr.colorOnTertiaryContainer));
             }
+        }
+
+        private static int resolveColor(@NonNull Context context, int attr) {
+            TypedValue value = new TypedValue();
+            if (context.getTheme().resolveAttribute(attr, value, true))
+                return value.data;
+            return 0xFF000000;
         }
 
         private void updateSelectStatus(@NonNull BaseContentModel model) {
@@ -152,15 +165,6 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
             }
 
             binding.imageIcon.setImageResource(iconId);
-        }
-
-        private void updateLabel(@NonNull BaseContentModel model) {
-            if (model instanceof WfpModel wfpModel)
-                binding.textLabel.setText(wfpModel.getWfp().getWfpType().name());
-            else if (model instanceof RemoteContentModel remoteContentModel)
-                binding.textLabel.setText(remoteContentModel.getContent().getType().name());
-            else if (model instanceof SoundfontModel)
-                binding.textLabel.setText(R.string.soundfont);
         }
     }
 }
