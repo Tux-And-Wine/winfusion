@@ -11,10 +11,12 @@ import androidx.annotation.Nullable;
 import com.winfusion.core.wayland.exception.WaylandException;
 import com.winfusion.core.wayland.exception.WaylandRuntimeException;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
 public class Weston {
 
@@ -24,6 +26,7 @@ public class Weston {
 
     private static final String TAG = "Weston";
     private static final long NullPtr = 0;
+    private static final long SURFACE_RELEASE_TIMEOUT_MS = 2000;
 
     private final Object lifecycleLock = new Object();
     private final Object pixmanLock = new Object();
@@ -40,6 +43,8 @@ public class Weston {
     private volatile boolean destroying;
     private boolean pixmanUpdatesEnabled = true;
     private boolean pixmanSurfaceAvailable;
+    private CountDownLatch outputReleasedLatch;
+    private long outputReleasedGeneration;
 
     private final Runnable pixmanRenderDone = this::completePixmanRender;
 
@@ -94,7 +99,8 @@ public class Weston {
             westonSurfaceView.getHolder().addCallback(surfaceHolderCallback);
         }
         westonSurfaceView.configureForRenderer(westonConfig.getRendererType(),
-                westonConfig.getScreenWidth(), westonConfig.getScreenHeight(), () -> {
+                westonConfig.getScreenWidth(), westonConfig.getScreenHeight(),
+                westonConfig.getRenderRefreshRate(), () -> {
                     synchronized (lifecycleLock) {
                         surfaceConfigured = true;
                         if (!destroying && jniHandle != NullPtr && westonSurfaceView.isSurfaceReady())
@@ -258,10 +264,43 @@ public class Weston {
 
         @Override
         public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
+            CountDownLatch released = null;
+
             synchronized (lifecycleLock) {
                 if (!destroying && jniHandle != NullPtr) {
                     setPixmanSurfaceAvailable(false);
-                    disableOutput(jniHandle, ++outputGeneration);
+                    long generation = ++outputGeneration;
+                    if (isDisplayRunning(jniHandle)) {
+                        released = new CountDownLatch(1);
+                        outputReleasedLatch = released;
+                        outputReleasedGeneration = generation;
+                    }
+                    try {
+                        disableOutput(jniHandle, generation);
+                    } catch (RuntimeException e) {
+                        /* The request never reached the compositor, so no
+                         * reply is coming and there is nothing to wait for. */
+                        if (outputReleasedLatch == released)
+                            outputReleasedLatch = null;
+                        throw e;
+                    }
+                }
+            }
+
+            /* We must not return while the compositor may still render into
+             * this Surface, so wait for it to drop the output. Awaited
+             * outside the lock, since the compositor takes it to reply. */
+            if (released == null)
+                return;
+            try {
+                if (!released.await(SURFACE_RELEASE_TIMEOUT_MS, TimeUnit.MILLISECONDS))
+                    Log.w(TAG, "Timed out waiting for compositor to release the surface.");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                synchronized (lifecycleLock) {
+                    if (outputReleasedLatch == released)
+                        outputReleasedLatch = null;
                 }
             }
         }
@@ -357,10 +396,23 @@ public class Weston {
     }
 
     @SuppressWarnings("unused")
-    private void JNINotifyOutputState(long generation, boolean enabled) {
+    private void JNINotifyOutputState(long generation, boolean enabled,
+                                      boolean directPresent) {
         synchronized (lifecycleLock) {
-            if (!destroying && jniHandle != NullPtr && generation == outputGeneration)
-                setPixmanSurfaceAvailable(enabled);
+            if (!enabled && outputReleasedLatch != null &&
+                    generation == outputReleasedGeneration) {
+                outputReleasedLatch.countDown();
+                outputReleasedLatch = null;
+            }
+
+            if (destroying || jniHandle == NullPtr || generation != outputGeneration)
+                return;
+
+            /* Direct present means Weston draws into the Surface itself, so
+             * no buffers are handed to us and our renderer must stay off. */
+            setPixmanSurfaceAvailable(enabled && !directPresent);
+            if (westonSurfaceView != null)
+                westonSurfaceView.updatePresentMode(enabled, directPresent);
         }
     }
 

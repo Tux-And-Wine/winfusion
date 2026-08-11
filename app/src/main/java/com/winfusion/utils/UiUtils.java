@@ -2,8 +2,10 @@ package com.winfusion.utils;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.os.Build;
 import android.util.TypedValue;
+import android.view.Display;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -13,6 +15,7 @@ import android.widget.Toast;
 
 import androidx.annotation.ArrayRes;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
@@ -63,6 +66,67 @@ public final class UiUtils {
                 return entries[i];
         }
         throw new IllegalStateException("Value not found: " + value);
+    }
+
+    /**
+     * 从 Context 链上向外找到宿主 Activity，找不到返回 null。
+     */
+    @Nullable
+    public static Activity findActivity(@Nullable Context context) {
+        while (context instanceof ContextWrapper wrapper) {
+            if (context instanceof Activity activity)
+                return activity;
+            context = wrapper.getBaseContext();
+        }
+        return null;
+    }
+
+    /**
+     * 请求窗口以不低于 {@code targetHz} 的刷新率显示，返回实际选中的刷新率。
+     *
+     * <p>Android 默认把窗口停在显示屏的基准模式（通常 60 Hz），高刷必须由应用
+     * 显式申请。只在与当前模式同分辨率的模式里挑选，避免顺带改变分辨率；优先取
+     * 达标模式中最低的一档，达不到目标时退而取最快的一档。
+     */
+    public static float setWindowRefreshRate(@NonNull Activity activity, float targetHz) {
+        Display display;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            display = activity.getDisplay();
+        else
+            display = activity.getWindowManager().getDefaultDisplay();
+
+        if (display == null)
+            return 0f;
+
+        Display.Mode current = display.getMode();
+        Display.Mode best = null;
+        Display.Mode fastest = null;
+
+        for (Display.Mode mode : display.getSupportedModes()) {
+            if (mode.getPhysicalWidth() != current.getPhysicalWidth() ||
+                    mode.getPhysicalHeight() != current.getPhysicalHeight())
+                continue;
+            if (fastest == null || mode.getRefreshRate() > fastest.getRefreshRate())
+                fastest = mode;
+            // 容忍 59.94 这类非整数上报
+            if (mode.getRefreshRate() + 0.5f < targetHz)
+                continue;
+            if (best == null || mode.getRefreshRate() < best.getRefreshRate())
+                best = mode;
+        }
+
+        if (best == null)
+            best = fastest;
+        if (best == null)
+            return current.getRefreshRate();
+
+        Window window = activity.getWindow();
+        WindowManager.LayoutParams params = window.getAttributes();
+        if (params.preferredDisplayModeId != best.getModeId()) {
+            params.preferredDisplayModeId = best.getModeId();
+            window.setAttributes(params);
+        }
+        return best.getRefreshRate();
     }
 
     /**

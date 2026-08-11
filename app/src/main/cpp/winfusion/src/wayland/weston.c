@@ -564,10 +564,11 @@ static void display_started_handler(void *data) {
 static void notify_output_state(weston_handle_t *weston_handle,
                                 uint64_t generation, bool enabled) {
     JNIEnv *env = weston_handle->weston_thread;
+    bool direct = enabled && weston_handle->backend_api.direct_present;
 
     (*env)->CallVoidMethod(env, weston_handle->weston_object,
                            weston_handle->output_state_method_id,
-                           (jlong) generation, enabled);
+                           (jlong) generation, enabled, direct);
     if ((*env)->ExceptionCheck(env)) {
         (*env)->ExceptionDescribe(env);
         (*env)->ExceptionClear(env);
@@ -684,22 +685,30 @@ static int output_event_handler(int fd, uint32_t mask, void *data) {
     weston_handle->pending_output_generation = 0;
     pthread_mutex_unlock(&weston_handle->output_event_mutex);
 
-    if (force_disable || request == OUTPUT_REQUEST_DISABLE)
+    if (force_disable || request == OUTPUT_REQUEST_DISABLE) {
+        /* Destroy the renderer output first: with the GL window path its
+         * EGLSurface refers to this ANativeWindow and must not outlive it. */
+        weston_output_disable(weston_handle->output);
         release_native_window(weston_handle);
+    }
 
     if (request == OUTPUT_REQUEST_ENABLE) {
-        if (weston_handle->backend_api.window == window) {
+        bool window_changed = weston_handle->backend_api.window != window;
+
+        if (!window_changed) {
             ANativeWindow_release(window);
             window = NULL;
         } else {
+            /* The GL window path binds an EGLSurface to this very
+             * ANativeWindow, so a new Surface invalidates the renderer
+             * output. Tear it down before adopting the new window; the
+             * offscreen paths simply rebuild an equivalent output. */
+            weston_output_disable(weston_handle->output);
             release_native_window(weston_handle);
             weston_handle->backend_api.window = window;
             window = NULL;
         }
 
-        /* Pixman and GL both present through AHardwareBuffer. The Android
-         * ANativeWindow is only a lifecycle token, so Surface recreation
-         * must not tear down and rebuild the Weston renderer output. */
         if (!weston_handle->output->enabled &&
             weston_output_enable(weston_handle->output)) {
             LOGE(TAG, "Failed to enable Weston output.");

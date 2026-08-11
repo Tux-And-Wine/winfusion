@@ -20,7 +20,7 @@ struct winfusion_text_backend;
 #define WestonNotifyPixmanBufferUpdateMethodName "JNINotifyHardwareBufferUpdate"
 #define WestonNotifyPixmanBufferUpdateMethodSign "(Landroid/hardware/HardwareBuffer;II)V"
 #define WestonNotifyOutputStateMethodName "JNINotifyOutputState"
-#define WestonNotifyOutputStateMethodSign "(JZ)V"
+#define WestonNotifyOutputStateMethodSign "(JZZ)V"
 #define INPUT_EVENT_QUEUE_SIZE 4096
 
 typedef enum {

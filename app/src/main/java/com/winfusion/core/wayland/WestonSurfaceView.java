@@ -1,19 +1,27 @@
 package com.winfusion.core.wayland;
 
+import android.app.Activity;
 import android.content.Context;
 import android.hardware.HardwareBuffer;
 import android.opengl.GLSurfaceView;
 import android.util.AttributeSet;
+import android.util.Log;
 import android.view.SurfaceHolder;
 
 import androidx.annotation.NonNull;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintSet;
 
+import com.winfusion.utils.UiUtils;
+
 public class WestonSurfaceView extends GLSurfaceView {
+
+    private static final String TAG = "WestonSurfaceView";
 
     private PixmanBufferRenderer pixmanRenderer;
     private volatile boolean surfaceReady = false;
+    private int rendererType;
+    private Boolean renderingStarted;
 
     public WestonSurfaceView(Context context) {
         super(context);
@@ -56,16 +64,11 @@ public class WestonSurfaceView extends GLSurfaceView {
         }
     }
 
-    public void configureForRenderer(int rendererType, int width, int height,
+    public void configureForRenderer(int rendererType, int width, int height, int refreshRate,
                                      @NonNull Runnable configured) {
         post(() -> {
-            /*
-             * Pixman and GL-AHB both present via AHardwareBuffer into this
-             * view's PixmanBufferRenderer. Keep the GLSurfaceView resumed.
-             * Window-GL fallback still needs a Surface; if the backend falls
-             * back, enableOutput supplies ANativeWindow (host must not keep
-             * a competing EGL connection — prefer AHB success path).
-             */
+            requestRefreshRate(refreshRate);
+
             ConstraintLayout.LayoutParams params =
                     (ConstraintLayout.LayoutParams) getLayoutParams();
             params.width = 0;
@@ -80,14 +83,65 @@ public class WestonSurfaceView extends GLSurfaceView {
             setLayoutParams(params);
             getHolder().setFixedSize(width, height);
 
-            if (rendererType == Constants.WESTON_RENDERER_PIXMAN ||
-                    rendererType == Constants.WESTON_RENDERER_GL) {
-                onResume();
-            } else {
-                onPause();
-            }
+            /*
+             * Stay paused so no EGL connection is made to this Surface:
+             * Weston prefers to render into it directly and would fail to
+             * create its window surface if we got there first. The renderer
+             * is only started if the compositor reports it fell back to
+             * presenting through an AHardwareBuffer.
+             */
+            this.rendererType = rendererType;
+            onPause();
             configured.run();
         });
+    }
+
+    /**
+     * Called once the compositor knows how it presents. Direct present means
+     * Weston renders into this Surface itself and nothing may be composited
+     * here; otherwise frames arrive as AHardwareBuffers and need our renderer.
+     */
+    public void updatePresentMode(boolean outputEnabled, boolean directPresent) {
+        post(() -> {
+            boolean needsRenderer = outputEnabled && !directPresent &&
+                    (rendererType == Constants.WESTON_RENDERER_PIXMAN ||
+                            rendererType == Constants.WESTON_RENDERER_GL);
+
+            if (renderingStarted != null && renderingStarted == needsRenderer)
+                return;
+            renderingStarted = needsRenderer;
+
+            if (needsRenderer)
+                onResume();
+            else
+                onPause();
+        });
+    }
+
+    /**
+     * 让宿主窗口切到不低于容器刷新率的显示模式。
+     *
+     * <p>直接呈现路径下合成器的节拍完全由 eglSwapBuffers() 的 vsync 决定，
+     * 窗口停在 60 Hz 就意味着容器无论配置多高都只能跑到 60 fps。
+     */
+    private void requestRefreshRate(int refreshRate) {
+        if (refreshRate <= 0)
+            return;
+
+        Activity activity = UiUtils.findActivity(getContext());
+        if (activity == null) {
+            Log.w(TAG, "No host activity, cannot raise the display refresh rate.");
+            return;
+        }
+
+        float applied = UiUtils.setWindowRefreshRate(activity, refreshRate);
+        if (applied > 0f && applied + 0.5f < refreshRate) {
+            Log.w(TAG, "Display tops out at " + applied + " Hz, below the requested " +
+                    refreshRate + " Hz.");
+        } else {
+            Log.d(TAG, "Requested display mode at " + applied + " Hz for " +
+                    refreshRate + " Hz output.");
+        }
     }
 
     private void init() {
