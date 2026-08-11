@@ -83,11 +83,6 @@ public class ShortcutsFragment extends Fragment {
                                 model.getShortcut().getUUID());
                 NavHostFragment.findNavController(ShortcutsFragment.this).navigate(action);
             }
-
-            @Override
-            public void requireIcon(@NonNull ShortcutModel model) {
-                // TODO: 请求图标
-            }
         });
 
         binding.listShortcuts.setAdapter(shortcutAdapter);

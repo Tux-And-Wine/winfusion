@@ -214,9 +214,8 @@ public final class IconLoader {
      */
     @Nullable
     private Bitmap loadIconFromTarget() {
-        // FIXME: 获取真实的 exe 可执行文件路径。
-        Path exePath = shortcut.getContainer().getHomeDir().resolve("xxx");
-        if (!Files.isRegularFile(exePath))
+        Path exePath = resolveTargetExe();
+        if (exePath == null || !Files.isRegularFile(exePath))
             return null;
 
         ByteBuffer buffer;
@@ -241,6 +240,37 @@ public final class IconLoader {
             return null;
 
         return bitmap;
+    }
+
+    /**
+     * 把快捷方式目标（wine 路径）解析为容器内的真实文件路径。
+     *
+     * @return 解析后的路径；无法解析时返回 null
+     */
+    @Nullable
+    private Path resolveTargetExe() {
+        SettingWrapper wrapper = new SettingWrapper(shortcut.getConfig());
+        String target = wrapper.getShortcutInfoTarget();
+        if (target == null || target.isEmpty())
+            return null;
+
+        String path = target.trim();
+        int space = path.indexOf(' ');
+        if (space > 0)
+            path = path.substring(0, space);
+
+        if (path.length() < 3 || path.charAt(1) != ':')
+            return null;
+        char drive = Character.toLowerCase(path.charAt(0));
+        if (drive != 'c')
+            return null;
+
+        String rest = path.substring(2).replace('\\', '/');
+        while (rest.startsWith("/"))
+            rest = rest.substring(1);
+
+        return shortcut.getContainer().getWinePrefixDir()
+                .resolve("drive_c").resolve(rest);
     }
 
     private boolean saveBitmapToCacheFile(@NonNull Bitmap bitmap) {

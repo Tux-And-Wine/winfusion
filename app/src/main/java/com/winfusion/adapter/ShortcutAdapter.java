@@ -1,6 +1,7 @@
 package com.winfusion.adapter;
 
 import android.annotation.SuppressLint;
+import android.graphics.Bitmap;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
@@ -50,16 +51,11 @@ public class ShortcutAdapter extends BaseListAdapter<ShortcutModel, ShortcutAdap
             binding.textTitle.setSelected(true);
             binding.textDescription.setText(model.getContainerName());
 
-            // TODO: 实现图标加载
-            binding.imageIcon.setImageResource(R.drawable.ic_settings_filled);
-
-//            Bitmap icon = ShortcutManager.getInstance().getIconLoader().getIcon(model.getShortcutUUID());
-//            if (icon == null) {
-//                binding.imageIcon.setImageResource(R.drawable.ic_settings_filled);
-//                shortcutCallback.requireIcon(model);
-//            } else {
-//                binding.imageIcon.setImageBitmap(icon);
-//            }
+            Bitmap icon = model.getShortcut().getIconLoader().getIcon();
+            if (icon != null)
+                binding.imageIcon.setImageBitmap(icon);
+            else
+                binding.imageIcon.setImageResource(R.drawable.ic_settings_filled);
 
             binding.cardMain.setOnClickListener(v -> shortcutCallback.startShortcut(model));
 
@@ -75,7 +71,5 @@ public class ShortcutAdapter extends BaseListAdapter<ShortcutModel, ShortcutAdap
         void startShortcut(@NonNull ShortcutModel model);
 
         void editShortcut(@NonNull ShortcutModel model);
-
-        void requireIcon(@NonNull ShortcutModel model);
     }
 }

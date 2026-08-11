@@ -77,6 +77,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -559,10 +560,29 @@ public class Launcher {
     private String[] buildCommand() {
         if (profile.getBox64BinaryPath() == null || profile.getWineBinaryPath() == null)
             throw new IllegalArgumentException("Binary path is not set.");
+
+        String resolution = profile.getSettingWrapper().getContainerDisplayResolution().toLowerCase();
+
+        if (profile.getMode() == LaunchMode.Shortcut) {
+            SettingWrapper wrapper = profile.getSettingWrapper();
+            String target = wrapper.getShortcutInfoTarget();
+            if (target == null || target.isEmpty())
+                throw new IllegalArgumentException("Shortcut target is not set.");
+            String args = wrapper.getShortcutInfoExecArgs();
+            ArrayList<String> command = new ArrayList<>();
+            command.add(profile.getBox64BinaryPath().toString());
+            command.add(profile.getWineBinaryPath().toString());
+            command.add("explorer.exe");
+            command.add("/desktop=shell," + resolution);
+            command.add(target);
+            if (args != null && !args.isEmpty())
+                command.addAll(Arrays.asList(args.trim().split("\\s+")));
+            return command.toArray(new String[0]);
+        }
+
         if (wfmPath == null)
             throw new IllegalArgumentException("WFM path is not set.");
 
-        String resolution = profile.getSettingWrapper().getContainerDisplayResolution().toLowerCase();
         return new String[]{
                 profile.getBox64BinaryPath().toString(),
                 profile.getWineBinaryPath().toString(),
