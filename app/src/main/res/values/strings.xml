@@ -266,9 +266,9 @@
     <string name="comment">Comment</string>
     <string name="software">Software</string>
 
-    <string name="install_content_description">"Please select a Wfp file, typically a .wfp, or alternatively a .tar.xz, .tar.zst, .tar.gz, or .zip file. You may also select a SoundFont file, usually a .sf2. Please make sure the file comes from a safe source."</string>
+    <string name="install_content_description">"Please select a WFP file, typically a .wfp, or alternatively a .tar.xz, .tar.zst, .tar.gz, or .zip file."</string>
     <string name="install_sf2_description">Please select a SoundFont file, usually a .sf2</string>
-    <string name="install_wfp_description">Please select a Wfp file, typically a .wfp, or alternatively a .tar.xz, .tar.zst, .tar.gz, or .zip file.</string>
+    <string name="install_wfp_description">Please select a WFP file, typically a .wfp, or alternatively a .tar.xz, .tar.zst, .tar.gz, or .zip file.</string>
     <string name="select_file">Select file</string>
     <string name="uninstall">Uninstall</string>
     <string name="uninstall_content_description">Do you want to uninstall this content?</string>

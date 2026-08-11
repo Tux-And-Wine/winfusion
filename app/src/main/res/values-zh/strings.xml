@@ -266,9 +266,9 @@
     <string name="comment">备注</string>
     <string name="software">软件</string>
 
-    <string name="install_content_description">"请选择Wfp文件，通常是.wfp格式，或者是.tar.xz、.tar.zst、.tar.gz或.zip文件。您也可以选择SoundFont文件，通常是.sf2格式。请确保文件来自安全来源。"</string>
+    <string name="install_content_description">"请选择WFP文件，通常是.wfp格式，或者是.tar.xz、.tar.zst、.tar.gz或.zip文件。"</string>
     <string name="install_sf2_description">请选择SoundFont文件，通常是.sf2格式</string>
-    <string name="install_wfp_description">请选择Wfp文件，通常是.wfp格式，或者是.tar.xz、.tar.zst、.tar.gz或.zip文件。</string>
+    <string name="install_wfp_description">请选择WFP文件，通常是.wfp格式，或者是.tar.xz、.tar.zst、.tar.gz或.zip文件。</string>
     <string name="select_file">选择文件</string>
     <string name="uninstall">卸载</string>
     <string name="uninstall_content_description">是否卸载此内容？</string>
