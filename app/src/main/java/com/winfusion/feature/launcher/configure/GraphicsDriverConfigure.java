@@ -4,8 +4,6 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.winfusion.R;
 import com.winfusion.feature.launcher.Constants;
 import com.winfusion.core.wfp.Wfp;
@@ -16,7 +14,6 @@ import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.key.SettingWrapper;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -77,7 +74,8 @@ public class GraphicsDriverConfigure extends Configure {
         String existing = env.get("LD_LIBRARY_PATH");
         env.put("LD_LIBRARY_PATH", existing == null || existing.isEmpty()
                 ? ld : ld + ":" + existing);
-        env.put("VK_ICD_FILENAMES", createIcdManifest(profile, mesaSource, libDir));
+        env.put("VK_ICD_FILENAMES", mesaSource.resolve(
+                "share/vulkan/icd.d/freedreno_icd.aarch64.json").toString());
         env.put("LIBGL_DRIVERS_PATH", libDir.resolve("dri").toString());
         env.put("MESA_LOADER_DRIVER_OVERRIDE", "zink");
         env.put("GALLIUM_DRIVER", "zink");
@@ -100,32 +98,6 @@ public class GraphicsDriverConfigure extends Configure {
             Files.deleteIfExists(optMesa);
             Files.createSymbolicLink(optMesa, mesaSource.toAbsolutePath());
         } catch (IOException e) {
-            throw new LauncherException(e);
-        }
-    }
-
-    @NonNull
-    private String createIcdManifest(@NonNull Profile profile, @NonNull Path mesaSource,
-                                     @NonNull Path libDir) throws LauncherException {
-        Path directory = profile.getRootfs().getRootfsDir().resolve("usr/etc/vulkan/icd.d");
-        Path manifest = directory.resolve("winfusion_freedreno.aarch64.json");
-        Path source = mesaSource.resolve("share/vulkan/icd.d/freedreno_icd.aarch64.json");
-        try {
-            JsonObject root;
-            try (java.io.Reader reader = Files.newBufferedReader(source, StandardCharsets.UTF_8)) {
-                root = JsonParser.parseReader(reader).getAsJsonObject();
-            }
-            JsonObject icd = root.getAsJsonObject("ICD");
-            if (icd == null)
-                throw new IOException("Mesa ICD manifest has no ICD object.");
-            icd.addProperty("library_path", libDir.resolve("libvulkan_freedreno.so").toString());
-            Files.createDirectories(directory);
-            try (java.io.Writer writer = Files.newBufferedWriter(manifest,
-                    StandardCharsets.UTF_8)) {
-                writer.write(root.toString());
-            }
-            return manifest.toString();
-        } catch (IOException | RuntimeException e) {
             throw new LauncherException(e);
         }
     }

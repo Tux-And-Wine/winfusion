@@ -26,11 +26,20 @@ import com.winfusion.core.compression.TarCompressor;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.soundfont.SoundFontInfo;
 import com.winfusion.core.soundfont.SoundFontParser;
+import com.winfusion.core.wfp.RemoteContent;
+import com.winfusion.core.wfp.RemoteContentParser;
+import com.winfusion.core.wfp.Downloader;
 import com.winfusion.core.wfp.Wfp;
 import com.winfusion.core.wfp.WfpParser;
 import com.winfusion.feature.content.model.BaseContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
 import com.winfusion.feature.content.model.WfpModel;
+import com.winfusion.feature.launcher.Constants;
+import com.winfusion.feature.manager.Container;
+import com.winfusion.feature.manager.ContainerManager;
+import com.winfusion.feature.manager.Shortcut;
+import com.winfusion.feature.manager.ShortcutManager;
+import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.FileUtils;
 import com.winfusion.utils.UriUtils;
 
@@ -44,6 +53,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -73,6 +84,19 @@ public final class ContentManager {
         ArrayList<BaseContentModel> models = new ArrayList<>();
         generateSoundfontModels(models);
         generateWfpModels(models);
+        return models;
+    }
+
+    /**
+     * 只包含已安装组件的模型列表，不读取 assets 包内容。
+     */
+    @NonNull
+    public List<BaseContentModel> generateInstalledModels() {
+        createContentDirs();
+        installBuiltinSoundfont();
+        ArrayList<BaseContentModel> models = new ArrayList<>();
+        generateSoundfontModels(models);
+        generateInstalledWfpModels(models);
         return models;
     }
 
@@ -133,10 +157,70 @@ public final class ContentManager {
         return new WfpInstaller(wfp, contentsPath);
     }
 
-    public void installBuiltinWfp(@NonNull String path, @NonNull Context context,
-                                  @Nullable CompressCallback callback) throws IOException,
-            CompressorException, WfpParser.BadWfpFormatException {
-        installBuiltinWfp(path, "1", context, callback);
+    /**
+     * 下载远程内容包并解压到缓存，返回待确认安装的实例。
+     *
+     * @param content  远程内容信息
+     * @param callback 下载进度回调
+     */
+    @NonNull
+    public WfpInstaller installRemoteContent(@NonNull RemoteContent content,
+                                             @Nullable Downloader.OnProgressListener callback)
+            throws IOException, CompressorException, WfpParser.BadWfpFormatException,
+            WfpAlreadyExistsException {
+
+        Path downloadPath = contentsPath.resolve(Cache)
+                .resolve("remote-" + UUID.randomUUID());
+        boolean downloaded = Downloader.downloadFile(content.getRemoteUrl(), downloadPath,
+                callback, null);
+        if (!downloaded)
+            throw new IOException("Failed to download: " + content.getRemoteUrl());
+
+        try {
+            ArchiveType type = ArchiveTypeDetector.detect(downloadPath);
+            if (type == null)
+                throw new CompressorException("Unknown archive type.");
+            return installFromArchive(type, downloadPath);
+        } finally {
+            Files.deleteIfExists(downloadPath);
+        }
+    }
+
+    /**
+     * 从压缩包文件校验并解压到缓存，返回待确认安装的实例。
+     */
+    @NonNull
+    private WfpInstaller installFromArchive(@NonNull ArchiveType type, @NonNull Path source)
+            throws IOException, CompressorException, WfpParser.BadWfpFormatException,
+            WfpAlreadyExistsException {
+
+        Wfp wfp;
+        try (InputStream inputStream = TarCompressor.extractFile(type, source,
+                Paths.get(WfpProfile))) {
+            wfp = WfpParser.parse(inputStream);
+        }
+
+        if (!checkWfpUnique(wfp))
+            throw new WfpAlreadyExistsException(wfp);
+
+        Path cachePath = contentsPath.resolve(Cache).resolve(UUID.randomUUID().toString());
+        Files.createDirectories(cachePath);
+        wfp.setWfpHome(cachePath.toAbsolutePath().toString());
+
+        TarCompressor.extract(type, source, cachePath, null);
+
+        return new WfpInstaller(wfp, contentsPath);
+    }
+
+    /**
+     * 从远程仓库地址拉取内容清单。
+     */
+    @NonNull
+    public List<RemoteContent> fetchRemoteContents(@NonNull String url) {
+        StringBuilder json = new StringBuilder();
+        if (!Downloader.downloadString(url, json))
+            return new ArrayList<>();
+        return RemoteContentParser.parse(json.toString());
     }
 
     private void installBuiltinWfp(@NonNull String path, @NonNull String version,
@@ -189,55 +273,142 @@ public final class ContentManager {
         }
     }
 
-    public void uninstallWfp(@NonNull String wfpIdentifier) throws IOException {
+    public void uninstallWfp(@NonNull String wfpIdentifier) throws IOException, WfpInUseException {
+        if (isWfpReferenced(wfpIdentifier))
+            throw new WfpInUseException(wfpIdentifier);
+
         Path wfpHome = getWfpHomeById(wfpIdentifier);
         if (Files.isDirectory(wfpHome))
             FileUtils.deleteDirectories(wfpHome);
     }
 
-    public void installAllBuiltinPackages() {
-        installAllBuiltinPackages(null);
+    /**
+     * 检查包是否被任意容器或快捷方式的配置引用。
+     */
+    public boolean isWfpReferenced(@NonNull String wfpIdentifier) {
+        for (Container container : ContainerManager.getInstance().getContainers()) {
+            if (configReferencesWfp(new SettingWrapper(container.getConfig()), wfpIdentifier))
+                return true;
+        }
+        for (Shortcut shortcut : ShortcutManager.getInstance().getShortcuts()) {
+            if (configReferencesWfp(new SettingWrapper(shortcut.getConfig()), wfpIdentifier))
+                return true;
+        }
+        return false;
     }
 
-    public void installAllBuiltinPackages(@Nullable CompressCallback callback) {
+    private static boolean configReferencesWfp(@NonNull SettingWrapper wrapper,
+                                               @NonNull String wfpIdentifier) {
+        if (wrapper.getContainerWineVersion().equals(wfpIdentifier))
+            return true;
+        if (wrapper.getContainerBox64Version().equals(wfpIdentifier))
+            return true;
+        if (wrapper.getContainerGraphicsDirectXWrapper8_11().equals(wfpIdentifier))
+            return true;
+        if (wrapper.getContainerGraphicsDirectXWrapper12().equals(wfpIdentifier))
+            return true;
+        if (wrapper.getContainerGraphicsDriverVulkan().equals(wfpIdentifier))
+            return true;
+        if (wrapper.getContainerGraphicsDriverOpenGL().equals(wfpIdentifier))
+            return true;
+
+        // 未显式配置的项按默认值引用
+        if (wrapper.getContainerWineVersion().isEmpty() &&
+                com.winfusion.feature.launcher.Constants.BUILTIN_WINE_VERSION.equals(wfpIdentifier))
+            return true;
+        if (wrapper.getContainerBox64Version().isEmpty() &&
+                com.winfusion.feature.launcher.Constants.BUILTIN_BOX64_VERSION.equals(wfpIdentifier))
+            return true;
+        if (wrapper.getContainerGraphicsDriverVulkan().isEmpty() &&
+                com.winfusion.feature.launcher.Constants.BUILTIN_MESA_VERSION.equals(wfpIdentifier))
+            return true;
+        if (wrapper.getContainerGraphicsDriverOpenGL().isEmpty() &&
+                com.winfusion.feature.launcher.Constants.BUILTIN_MESA_VERSION.equals(wfpIdentifier))
+            return true;
+        return false;
+    }
+
+    public static class WfpInUseException extends Exception {
+
+        public WfpInUseException(@NonNull String wfpIdentifier) {
+            super("Wfp is in use: " + wfpIdentifier);
+        }
+    }
+
+    /**
+     * 安装默认内置包（wine / box64 / mesa 默认版本），缺失才安装。
+     */
+    public void installDefaultBuiltinPackages(@Nullable CompressCallback callback) {
+        installRequiredBuiltinPackages(Arrays.asList(Constants.DEFAULT_BUILTIN_PACKAGES), callback);
+    }
+
+    /**
+     * 按需安装内置包：仅补装指定的包中尚未安装的部分。
+     *
+     * @param ids 需要的包标识（即 info.json 的 name）
+     */
+    public void installRequiredBuiltinPackages(@NonNull Collection<String> ids) {
+        installRequiredBuiltinPackages(ids, null);
+    }
+
+    private void installRequiredBuiltinPackages(@NonNull Collection<String> ids,
+                                                @Nullable CompressCallback callback) {
         synchronized (this) {
             long completed = 0;
-            for (String packageName : BuiltinWfpPackages) {
-                String version = builtinVersion(packageName);
-                if (isBuiltinPackageInstalled(packageName, version))
+            for (String id : ids) {
+                String path = builtinAssetPathById(id);
+                if (path == null || isBuiltinPackageInstalled(path, builtinVersion(path)))
                     continue;
-                long size;
+                long size = 0;
                 try {
-                    size = FileUtils.getAssetFileSize(WinfusionApplication.getInstance(), packageName);
+                    size = FileUtils.getAssetFileSize(WinfusionApplication.getInstance(), path);
                 } catch (IOException e) {
-                    Log.e(TAG, "Failed to read builtin package size: " + packageName, e);
-                    continue;
+                    Log.e(TAG, "Failed to read builtin package size: " + path, e);
                 }
                 long base = completed;
+                final long packageSize = size;
+                final long packageBase = base;
                 try {
-                    installBuiltinWfp(packageName, version, WinfusionApplication.getInstance(),
+                    installBuiltinWfp(path, builtinVersion(path),
+                            WinfusionApplication.getInstance(),
                             callback == null ? null : (source, dest, totalSize, currentRead) ->
-                                    callback.onProgress(source, dest, base + size,
-                                            base + Math.min(currentRead, size)));
+                                    callback.onProgress(source, dest, packageBase + packageSize,
+                                            packageBase + Math.min(currentRead, packageSize)));
                 } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
-                    Log.e(TAG, "Failed to install builtin package: " + packageName, e);
+                    Log.e(TAG, "Failed to install builtin package: " + id, e);
                 }
                 completed += size;
             }
         }
     }
 
-    public long getPendingBuiltinWfpSize(@NonNull Context context) {
+    /**
+     * 安装指定的内置包，无论其是否已安装。
+     *
+     * @param id 包标识（info.json 的 name）
+     */
+    public void installBuiltinWfpById(@NonNull String id) throws IOException,
+            CompressorException, WfpParser.BadWfpFormatException {
+        String path = builtinAssetPathById(id);
+        if (path == null)
+            throw new IOException("No builtin package: " + id);
+        installBuiltinWfp(path, builtinVersion(path), WinfusionApplication.getInstance(), null);
+    }
+
+    /**
+     * 默认内置包中尚未安装部分的总体积。
+     */
+    public long getPendingDefaultBuiltinWfpSize(@NonNull Context context) {
         long total = 0;
         synchronized (this) {
-            for (String packageName : BuiltinWfpPackages) {
-                String version = builtinVersion(packageName);
-                if (isBuiltinPackageInstalled(packageName, version))
+            for (String id : Constants.DEFAULT_BUILTIN_PACKAGES) {
+                String path = builtinAssetPathById(id);
+                if (path == null || isBuiltinPackageInstalled(path, builtinVersion(path)))
                     continue;
                 try {
-                    total += FileUtils.getAssetFileSize(context, packageName);
+                    total += FileUtils.getAssetFileSize(context, path);
                 } catch (IOException e) {
-                    Log.e(TAG, "Failed to read builtin package size: " + packageName, e);
+                    Log.e(TAG, "Failed to read builtin package size: " + path, e);
                 }
             }
         }
@@ -261,9 +432,7 @@ public final class ContentManager {
 
     @NonNull
     private static String builtinVersion(@NonNull String packageName) {
-        if (packageName.endsWith("wine-10.5_x86_64.wfp"))
-            return "10";
-        return packageName.endsWith("mesa-26.2.0.wfp") ? "3" : "1";
+        return "1";
     }
 
     private static String identifierOf(@NonNull String packageName) {
@@ -271,6 +440,24 @@ public final class ContentManager {
         return fileName.substring(0, fileName.length() - ".wfp".length());
     }
 
+    /**
+     * 查找内置包标识对应的 assets 路径。
+     *
+     * @param id 包标识（info.json 的 name）
+     * @return assets 路径；未找到返回 null
+     */
+    @Nullable
+    private static String builtinAssetPathById(@NonNull String id) {
+        for (String packageName : BuiltinWfpPackages) {
+            if (identifierOf(packageName).equals(id))
+                return packageName;
+        }
+        return null;
+    }
+
+    /**
+     * 检查包是否可以安装：同名包已安装则拒绝。
+     */
     public boolean checkWfpUnique(@NonNull Wfp wfp) {
         return !Files.isRegularFile(getWfpHomeById(wfp.toIdentifier()).resolve(WfpProfile));
     }
@@ -373,6 +560,11 @@ public final class ContentManager {
     }
 
     private void generateWfpModels(@NonNull List<BaseContentModel> list) {
+        generateInstalledWfpModels(list);
+        addBuiltinWfpCandidates(list);
+    }
+
+    private void generateInstalledWfpModels(@NonNull List<BaseContentModel> list) {
         Path wfpDir = getWfpDir();
 
         try (DirectoryStream<Path> paths = Files.newDirectoryStream(wfpDir)) {
@@ -392,6 +584,59 @@ public final class ContentManager {
             }
         } catch (IOException e) {
             Log.d(TAG, "Failed to read wfp dir.");
+        }
+    }
+
+    /**
+     * 把未安装的内置包作为可安装候选加入列表。
+     */
+    private void addBuiltinWfpCandidates(@NonNull List<BaseContentModel> list) {
+        for (String packageName : BuiltinWfpPackages) {
+            String id = identifierOf(packageName);
+            boolean installed = false;
+            for (BaseContentModel model : list) {
+                if (model instanceof WfpModel wfpModel &&
+                        wfpModel.getWfp().toIdentifier().equals(id)) {
+                    installed = true;
+                    break;
+                }
+            }
+            if (installed)
+                continue;
+
+            Wfp wfp = readBuiltinProfile(packageName);
+            if (wfp == null)
+                continue;
+
+            WfpModel model = new WfpModel(wfp);
+            model.setTitle(wfp.getName());
+            model.setBuiltin(true);
+            model.setInstalled(false);
+            list.add(model);
+        }
+    }
+
+    /**
+     * 读取内置压缩包内的 info.json，不展开包内容。
+     */
+    @Nullable
+    private Wfp readBuiltinProfile(@NonNull String packageName) {
+        Context context = WinfusionApplication.getInstance();
+        ArchiveType type;
+        try (InputStream inputStream = context.getAssets().open(packageName)) {
+            type = ArchiveTypeDetector.detect(inputStream);
+            if (type == null)
+                return null;
+        } catch (IOException e) {
+            return null;
+        }
+
+        try (InputStream inputStream = context.getAssets().open(packageName);
+             InputStream profileStream = TarCompressor.extractFile(type, inputStream,
+                     Paths.get(WfpProfile))) {
+            return WfpParser.parse(profileStream);
+        } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
+            return null;
         }
     }
 

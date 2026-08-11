@@ -138,6 +138,8 @@
     <string name="name">Name</string>
     <string name="value">Value</string>
     <string name="type">Type</string>
+    <string name="by">By</string>
+    <string name="url">URL</string>
     <string name="decimal">Decimal</string>
     <string name="hexadecimal">Hexadecimal</string>
     <string name="edit">Edit</string>
@@ -153,6 +155,8 @@
     <string name="shortcut_settings_description">Edit settings specific to this shortcut</string>
 
     <string name="install">Install</string>
+    <string name="installed">Installed</string>
+    <string name="not_installed">Not installed</string>
     <string name="all">All</string>
 
     <string name="info">Info</string>
@@ -262,13 +266,6 @@
     <string name="comment">Comment</string>
     <string name="software">Software</string>
 
-    <string name="author">Author</string>
-    <string name="package_copyright">Package copyright</string>
-    <string name="package_license">Package license</string>
-    <string name="library_copyright">Library copyright</string>
-    <string name="library_license">Library license</string>
-    <string name="property">Property</string>
-
     <string name="install_content_description">"Please select a Wfp file, typically a .wfp, or alternatively a .tar.xz, .tar.zst, .tar.gz, or .zip file. You may also select a SoundFont file, usually a .sf2. Please make sure the file comes from a safe source."</string>
     <string name="install_sf2_description">Please select a SoundFont file, usually a .sf2</string>
     <string name="install_wfp_description">Please select a Wfp file, typically a .wfp, or alternatively a .tar.xz, .tar.zst, .tar.gz, or .zip file.</string>
@@ -281,9 +278,15 @@
     <string name="invalid_file_format_description">Unrecognized file format.</string>
 
     <string name="install_success_description">Installation successful!</string>
+    <string name="switch_content">Switch component</string>
+    <string name="switch_content_description">Switch to "%1$s"? The component will be installed first if needed.</string>
+    <string name="switch_content_success">Component switched.</string>
+    <string name="download_and_install">Download and install</string>
+    <string name="download_content_description">Download and install "%1$s"?</string>
 
     <string name="wfp_already_exists_description">This content package has been installed already.</string>
     <string name="wfp_broken_description">This content package is broken.</string>
+    <string name="wfp_in_use_description">This content package is in use by a container or shortcut.</string>
 
     <string name="renderer_backend">Renderer backend</string>
 

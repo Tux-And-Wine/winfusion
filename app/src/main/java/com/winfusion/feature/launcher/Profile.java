@@ -211,7 +211,7 @@ public class Profile {
      */
     public void refreshWfpContents() {
         wfpMap.clear();
-        List<BaseContentModel> models = ContentManager.getInstance().generateModels();
+        List<BaseContentModel> models = ContentManager.getInstance().generateInstalledModels();
         for (BaseContentModel model : models) {
             if (model instanceof WfpModel wfpModel) {
                 Wfp wfp = wfpModel.getWfp();

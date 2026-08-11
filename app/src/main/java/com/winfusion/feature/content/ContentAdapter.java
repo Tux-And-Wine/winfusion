@@ -15,6 +15,7 @@ import com.winfusion.adapter.common.ItemCallback;
 import com.winfusion.adapter.common.SelectableListAdapter;
 import com.winfusion.databinding.CardContentBinding;
 import com.winfusion.feature.content.model.BaseContentModel;
+import com.winfusion.feature.content.model.RemoteContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
 import com.winfusion.feature.content.model.WfpModel;
 
@@ -82,9 +83,26 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
         protected void update(@NonNull BaseContentModel model) {
             binding.textTitle.setText(model.getTitle());
             updateSelectStatus(model);
+            updateStatus(model);
             updateComment(model);
             updateLabel(model);
             updateIcon(model);
+        }
+
+        private void updateStatus(@NonNull BaseContentModel model) {
+            boolean installed = true;
+            if (model instanceof WfpModel wfpModel)
+                installed = wfpModel.isInstalled();
+            else if (model instanceof RemoteContentModel)
+                installed = false;
+
+            if (installed) {
+                binding.textStatus.setText(R.string.installed);
+                binding.textStatus.setBackgroundResource(R.drawable.bg_status_installed);
+            } else {
+                binding.textStatus.setText(R.string.not_installed);
+                binding.textStatus.setBackgroundResource(R.drawable.bg_status_not_installed);
+            }
         }
 
         private void updateSelectStatus(@NonNull BaseContentModel model) {
@@ -98,7 +116,7 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
             String description = null;
 
             if (model instanceof WfpModel wfpModel)
-                description = wfpModel.getWfp().getComment();
+                description = wfpModel.getWfp().getDetails();
             else if (model instanceof SoundfontModel soundfontModel)
                 description = soundfontModel.getInfo().getName();
 
@@ -118,6 +136,15 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
                             R.drawable.ic_mesa;
                     case Unknown -> 0;
                 };
+            } else if (model instanceof RemoteContentModel remoteContentModel) {
+                iconId = switch (remoteContentModel.getContent().getType()) {
+                    case Wine -> R.drawable.ic_winehq;
+                    case Box64 -> R.drawable.ic_box64;
+                    case DXVK, VKD3D, WineD3D -> R.drawable.ic_build;
+                    case Mesa, MesaTurnip, MesaVenus, MesaWrapper, MesaZink, MesaVirGL ->
+                            R.drawable.ic_mesa;
+                    case Unknown -> 0;
+                };
             } else if (model instanceof SoundfontModel soundfontModel) {
                 iconId = R.drawable.ic_piano;
             }
@@ -128,6 +155,8 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
         private void updateLabel(@NonNull BaseContentModel model) {
             if (model instanceof WfpModel wfpModel)
                 binding.textLabel.setText(wfpModel.getWfp().getWfpType().name());
+            else if (model instanceof RemoteContentModel remoteContentModel)
+                binding.textLabel.setText(remoteContentModel.getContent().getType().name());
             else if (model instanceof SoundfontModel)
                 binding.textLabel.setText(R.string.soundfont);
         }

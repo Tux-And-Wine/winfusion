@@ -145,4 +145,7 @@
     <color name="winfusion_overlay_editor_secondary">#354A53</color>
     <color name="winfusion_overlay_editor_onSecondary">#CFE6F2</color>
     <color name="winfusion_overlay_editor_outlined">#8A9296</color>
+
+    <color name="content_status_installed">#4CAF50</color>
+    <color name="content_status_not_installed">#B89B2E</color>
 </resources>

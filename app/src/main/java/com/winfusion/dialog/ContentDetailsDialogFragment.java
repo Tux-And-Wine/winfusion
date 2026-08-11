@@ -23,8 +23,6 @@ import com.winfusion.databinding.DialogContentDetailsBinding;
 import com.winfusion.utils.TextUtils;
 import com.winfusion.utils.UiUtils;
 
-import java.util.Map;
-
 public class ContentDetailsDialogFragment extends DialogFragment {
 
     private DialogContentDetailsBinding binding;
@@ -128,26 +126,11 @@ public class ContentDetailsDialogFragment extends DialogFragment {
     private void setupWfpUi() {
         addRow(R.string.type, wfp.getWfpType().name());
         addRow(R.string.name, wfp.getName());
-        addRow(R.string.author, wfp.getAuthor());
-        addRow(R.string.package_copyright, wfp.getPackageCopyright());
-        addRow(R.string.package_license, wfp.getPackageLicense());
-        addRow(R.string.library_copyright, wfp.getLibraryCopyright());
-        addRow(R.string.library_license, wfp.getLibraryLicense());
-        addRow(R.string.comment, wfp.getComment());
+        if (wfp.getBy() != null)
+            addRow(R.string.by, wfp.getBy());
+        if (wfp.getUrl() != null)
+            addRow(R.string.url, wfp.getUrl());
         addRow(R.string.details, wfp.getDetails());
-        addRow(R.string.property, buildPropertyStringFromMap(wfp.getProperty()));
-    }
-
-    @Nullable
-    private String buildPropertyStringFromMap(@Nullable Map<String, String> map) {
-        if (map == null)
-            return null;
-
-        StringBuilder builder = new StringBuilder();
-        for (Map.Entry<String, String> entry : map.entrySet())
-            builder.append(entry.getKey()).append(": ").append(entry.getValue()).append("\n");
-
-        return builder.toString();
     }
 
     @Nullable

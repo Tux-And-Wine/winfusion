@@ -1,6 +1,6 @@
 package com.winfusion.feature.input.overlay.utils;
 
-import static com.winfusion.core.wfp.Wfp.VERSION_1;
+import static com.winfusion.feature.input.overlay.OverlayProfile.VERSION_1;
 import static com.winfusion.feature.input.overlay.utils.Constants.*;
 
 import android.content.Context;

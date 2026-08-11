@@ -26,6 +26,7 @@ import com.winfusion.R;
 import com.winfusion.adapter.common.ItemCallback;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.compression.exception.TarEntryNotFoundException;
+import com.winfusion.core.wfp.RemoteContent;
 import com.winfusion.core.wfp.WfpParser;
 import com.winfusion.core.wfp.WfpType;
 import com.winfusion.databinding.ActivityContentManagerBinding;
@@ -38,6 +39,7 @@ import com.winfusion.dialog.MenuDialogFragment;
 import com.winfusion.dialog.MenuDialogFragmentArgs;
 import com.winfusion.dialog.WrappedDialogFragment;
 import com.winfusion.feature.content.model.BaseContentModel;
+import com.winfusion.feature.content.model.RemoteContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
 import com.winfusion.feature.content.model.WfpModel;
 import com.winfusion.feature.manager.Container;
@@ -55,6 +57,7 @@ import com.winfusion.utils.UriUtils;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -62,6 +65,9 @@ import java.util.Set;
 public class ContentManagerActivity extends AppCompatActivity {
 
     private static final String ProgressDialogTag = "ProgressDialog";
+    // 占位：远程组件仓库发布后替换为实际地址（winfusion-packages 仓库的 contents.json）
+    private static final String RemoteContentsUrl =
+            "https://raw.githubusercontent.com/Tux-And-Wine/winfusion-packages/main/contents.json";
 
     private ActivityContentManagerBinding binding;
     private ContentManagerActivityArgs args;
@@ -70,6 +76,7 @@ public class ContentManagerActivity extends AppCompatActivity {
     private Filter currentFilter;
     private SettingWrapper settingWrapper;
     private List<BaseContentModel> contentModels;
+    private List<BaseContentModel> remoteModels = new ArrayList<>();
     private ContentAdapter adapter;
     private GridLayoutManager layoutManager;
     private String selectedContentId;
@@ -114,6 +121,34 @@ public class ContentManagerActivity extends AppCompatActivity {
             binding.textLayoutType.setVisibility(GONE);
             updateFilter(modeFilter);
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mode == LaunchMode.Standalone)
+            fetchRemoteContents();
+    }
+
+    private void fetchRemoteContents() {
+        new Thread(() -> {
+            List<RemoteContent> contents =
+                    ContentManager.getInstance().fetchRemoteContents(RemoteContentsUrl);
+            if (contents.isEmpty())
+                return;
+
+            ArrayList<BaseContentModel> models = new ArrayList<>();
+            for (RemoteContent content : contents) {
+                RemoteContentModel model = new RemoteContentModel(content);
+                model.setTitle(content.getName());
+                models.add(model);
+            }
+
+            runOnUiThread(() -> {
+                remoteModels = models;
+                refreshModelsAsync();
+            });
+        }).start();
     }
 
     @Override
@@ -194,7 +229,10 @@ public class ContentManagerActivity extends AppCompatActivity {
                 if (contentId == null)
                     return;
 
-                updateSelectToConfig(contentId);
+                if (model instanceof WfpModel wfpModel && !wfpModel.isInstalled())
+                    confirmSwitchWfp(wfpModel);
+                else
+                    updateSelectToConfig(contentId);
             }
         });
 
@@ -217,6 +255,44 @@ public class ContentManagerActivity extends AppCompatActivity {
         }
     }
 
+    private void confirmSwitchWfp(@NonNull WfpModel model) {
+        new WrappedDialogFragment(
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.switch_content)
+                        .setMessage(getString(R.string.switch_content_description, model.getWfp().getName()))
+                        .setPositiveButton(android.R.string.ok, (dialog, which) ->
+                                installAndSelectWfp(model))
+                        .setNegativeButton(android.R.string.cancel, (dialog, which) ->
+                                updateFilter(currentFilter))
+                        .create()
+        ).show(getSupportFragmentManager(), null);
+    }
+
+    private void installAndSelectWfp(@NonNull WfpModel model) {
+        showProgressDialog();
+        new Thread(() -> {
+            String errorMsg = null;
+            try {
+                ContentManager.getInstance().installBuiltinWfpById(model.getWfp().toIdentifier());
+            } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
+                errorMsg = getErrorMsg(e.toString());
+            }
+
+            String contentId = model.getWfp().toIdentifier();
+            String finalErrorMsg = errorMsg;
+            runOnUiThread(() -> {
+                dismissProgressDialog();
+                if (finalErrorMsg != null) {
+                    showErrorDialog(finalErrorMsg, false);
+                    return;
+                }
+                updateSelectToConfig(contentId);
+                UiUtils.showShortToast(this, R.string.switch_content_success);
+                refreshModelsAsync();
+            });
+        }).start();
+    }
+
     private void setupTitle() {
         if (mode == LaunchMode.Standalone) {
             binding.layoutAppbar.textTitle.setText(R.string.contents_manager);
@@ -229,9 +305,14 @@ public class ContentManagerActivity extends AppCompatActivity {
 
     private void setupSwipeRefresh() {
         binding.swipeRefresh.setOnRefreshListener(() -> {
-            updateContentModels();
-            updateFilter(currentFilter);
-            binding.swipeRefresh.setRefreshing(false);
+            new Thread(() -> {
+                List<BaseContentModel> models = buildContentModels();
+                runOnUiThread(() -> {
+                    contentModels = models;
+                    updateFilter(currentFilter);
+                    binding.swipeRefresh.setRefreshing(false);
+                });
+            }).start();
         });
     }
 
@@ -270,8 +351,6 @@ public class ContentManagerActivity extends AppCompatActivity {
                 R.string.directx_wrapper, Filter.DirectX_Wrapper, getString(R.string.directx_wrapper)));
         items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_developer_board,
                 R.string.graphics_driver, Filter.Graphics_Driver, getString(R.string.graphics_driver)));
-        items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_piano, R.string.soundfont,
-                Filter.Soundfont, getString(R.string.soundfont)));
 
         ContentDropdownArrayAdapter adapter = new ContentDropdownArrayAdapter(this, items);
         binding.autoTextType.setAdapter(adapter);
@@ -301,15 +380,86 @@ public class ContentManagerActivity extends AppCompatActivity {
 
     private void showMenuDialog(@NonNull BaseContentModel model) {
         ArrayList<MenuModel> list = new ArrayList<>();
-        list.add(new MenuModel(R.drawable.ic_file, R.string.details, true, () ->
-                showContentDetailsDialog(model)));
-        if (!model.isBuiltin())
-            list.add(new MenuModel(R.drawable.ic_delete_forever, R.string.uninstall, true, () ->
-                    showDeleteContentDialog(model)));
+
+        if (model instanceof RemoteContentModel remoteContentModel) {
+            list.add(new MenuModel(R.drawable.ic_file_download, R.string.download_and_install, true, () ->
+                    downloadRemoteContent(remoteContentModel)));
+        } else {
+            list.add(new MenuModel(R.drawable.ic_file, R.string.details, true, () ->
+                    showContentDetailsDialog(model)));
+
+            if (model instanceof WfpModel wfpModel && !wfpModel.isInstalled()) {
+                list.add(new MenuModel(R.drawable.ic_file_download, R.string.install, true, () ->
+                        installBuiltinWfp(wfpModel)));
+            } else if (!model.isBuiltin()) {
+                list.add(new MenuModel(R.drawable.ic_delete_forever, R.string.uninstall, true, () ->
+                        showDeleteContentDialog(model)));
+            }
+        }
 
         MenuDialogFragment dialog = new MenuDialogFragment(list);
         dialog.setArguments(new MenuDialogFragmentArgs.Builder(R.string.edit).build().toBundle());
         dialog.show(getSupportFragmentManager(), null);
+    }
+
+    private void downloadRemoteContent(@NonNull RemoteContentModel model) {
+        new WrappedDialogFragment(
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.download_and_install)
+                        .setMessage(getString(R.string.download_content_description,
+                                model.getContent().getName()))
+                        .setPositiveButton(android.R.string.ok, (dialog, which) ->
+                                startRemoteContentDownload(model))
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .create()
+        ).show(getSupportFragmentManager(), null);
+    }
+
+    private void startRemoteContentDownload(@NonNull RemoteContentModel model) {
+        showProgressDialog();
+        new Thread(() -> {
+            ContentManager.WfpInstaller installer = null;
+            String errorMsg = null;
+            try {
+                installer = ContentManager.getInstance().installRemoteContent(
+                        model.getContent(), null);
+            } catch (ContentManager.WfpAlreadyExistsException e) {
+                errorMsg = getErrorMsg(R.string.wfp_already_exists_description);
+            } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
+                errorMsg = getErrorMsg(e.toString());
+            }
+
+            ContentManager.WfpInstaller finalInstaller = installer;
+            String finalErrorMsg = errorMsg;
+            runOnUiThread(() -> {
+                dismissProgressDialog();
+                if (finalInstaller == null) {
+                    showErrorDialog(finalErrorMsg, false);
+                    return;
+                }
+                showInstallConfirmDialog(finalInstaller);
+            });
+        }).start();
+    }
+
+    private void installBuiltinWfp(@NonNull WfpModel model) {
+        showProgressDialog();
+        new Thread(() -> {
+            String errorMsg = null;
+            try {
+                ContentManager.getInstance().installBuiltinWfpById(model.getWfp().toIdentifier());
+            } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
+                errorMsg = getErrorMsg(e.toString());
+            }
+
+            String finalErrorMsg = errorMsg;
+            runOnUiThread(() -> {
+                dismissProgressDialog();
+                if (finalErrorMsg != null)
+                    showErrorDialog(finalErrorMsg, false);
+                refreshModelsAsync();
+            });
+        }).start();
     }
 
     private void showDeleteContentDialog(@NonNull BaseContentModel model) {
@@ -323,17 +473,20 @@ public class ContentManagerActivity extends AppCompatActivity {
                             if (model instanceof SoundfontModel soundfontModel) {
                                 ContentManager.getInstance().uninstallSoundfont(soundfontModel.getFileName());
                             } else if (model instanceof WfpModel wfpModel) {
-                                if (wfpModel.getWfp().getWfpHome() == null)
+                                if (wfpModel.getWfp().toIdentifier() == null)
                                     return;
                                 try {
-                                    ContentManager.getInstance().uninstallWfp(wfpModel.getWfp().getWfpHome());
+                                    ContentManager.getInstance().uninstallWfp(
+                                            wfpModel.getWfp().toIdentifier());
+                                } catch (ContentManager.WfpInUseException e) {
+                                    showErrorDialog(getString(R.string.wfp_in_use_description), false);
+                                    return;
                                 } catch (IOException e) {
                                     showErrorDialog(e.toString(), false);
                                 }
                             }
 
-                            updateContentModels();
-                            updateFilter(currentFilter);
+                            refreshModelsAsync();
                         })
                         .setNegativeButton(android.R.string.cancel, null)
                         .create()
@@ -351,8 +504,7 @@ public class ContentManagerActivity extends AppCompatActivity {
                 showErrorDialog(getErrorMsg(e.toString()), false);
             }
 
-            updateContentModels();
-            updateFilter(currentFilter);
+            refreshModelsAsync();
             ContentManager.getInstance().clearInstallCache();
         };
 
@@ -430,21 +582,38 @@ public class ContentManagerActivity extends AppCompatActivity {
     }
 
     private void updateContentModels() {
+        contentModels = buildContentModels();
+    }
+
+    @NonNull
+    private List<BaseContentModel> buildContentModels() {
         List<BaseContentModel> models = ContentManager.getInstance().generateModels();
         if (mode == LaunchMode.Standalone) {
-            // 组件管理页只展示 WFP 包，音色库由容器设置选择页展示
             List<BaseContentModel> wfpModels = new ArrayList<>();
             for (BaseContentModel model : models) {
                 if (model instanceof WfpModel)
                     wfpModels.add(model);
             }
             models = wfpModels;
+            models.addAll(remoteModels);
         }
         if (mode == LaunchMode.Shortcut || mode == LaunchMode.Container) {
             for (BaseContentModel model : models)
                 model.setSelectable(true);
         }
-        contentModels = models;
+        models.sort(Comparator.comparing(model -> model.getTitle() == null ? "" : model.getTitle(),
+                String.CASE_INSENSITIVE_ORDER));
+        return models;
+    }
+
+    private void refreshModelsAsync() {
+        new Thread(() -> {
+            List<BaseContentModel> models = buildContentModels();
+            runOnUiThread(() -> {
+                contentModels = models;
+                updateFilter(currentFilter);
+            });
+        }).start();
     }
 
     private void updateFilter(@NonNull Filter filter) {
@@ -475,7 +644,9 @@ public class ContentManagerActivity extends AppCompatActivity {
 
         currentFilter = filter;
         adapter.submitList(list, () -> {
-            if (mode == LaunchMode.Container || mode == LaunchMode.Shortcut)
+            if (mode == LaunchMode.Standalone)
+                binding.listContents.scrollToPosition(0);
+            else if (mode == LaunchMode.Container || mode == LaunchMode.Shortcut)
                 updateSelection();
         });
     }
@@ -498,6 +669,9 @@ public class ContentManagerActivity extends AppCompatActivity {
     private void applyFilterWfp(@NonNull List<BaseContentModel> list, @NonNull Set<WfpType> types) {
         for (BaseContentModel model : contentModels) {
             if (model instanceof WfpModel wfpModel && types.contains(wfpModel.getWfp().getWfpType()))
+                list.add(model);
+            else if (model instanceof RemoteContentModel remoteContentModel &&
+                    types.contains(remoteContentModel.getContent().getType()))
                 list.add(model);
         }
     }

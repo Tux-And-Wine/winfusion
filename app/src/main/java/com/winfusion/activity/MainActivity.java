@@ -86,19 +86,17 @@ public class MainActivity extends AppCompatActivity {
 
     private void installEnvironmentIfNeeded() {
         boolean needRootfs = RootfsInstaller.needsInstall(this);
-        long wfpSize = ContentManager.getInstance().getPendingBuiltinWfpSize(this);
-        if (!needRootfs && wfpSize <= 0)
+        if (!needRootfs)
             return;
 
-        long rootfsSize = 0;
-        if (needRootfs) {
-            try {
-                rootfsSize = RootfsInstaller.getArchiveSize(this);
-            } catch (IOException e) {
-                showEnvironmentInstallError();
-                return;
-            }
+        long rootfsSize;
+        try {
+            rootfsSize = RootfsInstaller.getArchiveSize(this);
+        } catch (IOException e) {
+            showEnvironmentInstallError();
+            return;
         }
+        long wfpSize = ContentManager.getInstance().getPendingDefaultBuiltinWfpSize(this);
         final long totalSize = rootfsSize + wfpSize;
         final long rootfsPlanned = rootfsSize;
 
@@ -110,12 +108,10 @@ public class MainActivity extends AppCompatActivity {
         WinfusionApplication.getInstance().getExecutor().execute(() -> {
             boolean success = false;
             try {
-                if (needRootfs) {
-                    RootfsInstaller.install(this, (source, dest, size, currentRead) ->
-                            progressDialog.setProgress((int) Math.min(100,
-                                    Math.round(currentRead * 100.0 / totalSize))));
-                }
-                ContentManager.getInstance().installAllBuiltinPackages(
+                RootfsInstaller.install(this, (source, dest, size, currentRead) ->
+                        progressDialog.setProgress((int) Math.min(100,
+                                Math.round(currentRead * 100.0 / totalSize))));
+                ContentManager.getInstance().installDefaultBuiltinPackages(
                         (source, dest, size, currentRead) ->
                                 progressDialog.setProgress((int) Math.min(100,
                                         Math.round((rootfsPlanned + currentRead) * 100.0 / totalSize))));
