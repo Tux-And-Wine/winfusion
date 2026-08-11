@@ -229,7 +229,7 @@ public class ContentManagerActivity extends AppCompatActivity {
                 if (contentId == null)
                     return;
 
-                if (model instanceof WfpModel wfpModel && !wfpModel.isInstalled())
+                if (model instanceof WfpModel wfpModel)
                     confirmSwitchWfp(wfpModel);
                 else
                     updateSelectToConfig(contentId);
@@ -272,10 +272,12 @@ public class ContentManagerActivity extends AppCompatActivity {
         showProgressDialog();
         new Thread(() -> {
             String errorMsg = null;
-            try {
-                ContentManager.getInstance().installBuiltinWfpById(model.getWfp().toIdentifier());
-            } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
-                errorMsg = getErrorMsg(e.toString());
+            if (!model.isInstalled()) {
+                try {
+                    ContentManager.getInstance().installBuiltinWfpById(model.getWfp().toIdentifier());
+                } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
+                    errorMsg = getErrorMsg(e.toString());
+                }
             }
 
             String contentId = model.getWfp().toIdentifier();

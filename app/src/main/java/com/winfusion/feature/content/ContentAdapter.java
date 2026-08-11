@@ -90,11 +90,13 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
         }
 
         private void updateStatus(@NonNull BaseContentModel model) {
-            boolean installed = true;
-            if (model instanceof WfpModel wfpModel)
-                installed = wfpModel.isInstalled();
-            else if (model instanceof RemoteContentModel)
-                installed = false;
+            if (model.isSelectable()) {
+                binding.textStatus.setVisibility(GONE);
+                return;
+            }
+            binding.textStatus.setVisibility(VISIBLE);
+
+            boolean installed = !(model instanceof RemoteContentModel);
 
             if (installed) {
                 binding.textStatus.setText(R.string.installed);

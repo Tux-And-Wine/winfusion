@@ -20,6 +20,7 @@ import com.winfusion.databinding.FragmentContainersBinding;
 import com.winfusion.dialog.EditTextDialogFragment;
 import com.winfusion.dialog.EditTextDialogFragmentArgs;
 import com.winfusion.feature.manager.Container;
+import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.model.ContainerModel;
 import com.winfusion.model.MainActivityViewModel;
@@ -120,8 +121,22 @@ public class ContainersFragment extends Fragment {
                 }, null);
 
         dialogFragment.setArguments(new EditTextDialogFragmentArgs.Builder(R.string.container_name,
-                getString(R.string.untitled_container)).build().toBundle());
+                nextContainerName()).build().toBundle());
 
         dialogFragment.show(getParentFragmentManager(), null);
+    }
+
+    private String nextContainerName() {
+        int max = 0;
+        for (Container container : ContainerManager.getInstance().getContainers()) {
+            String name = new SettingWrapper(container.getConfig()).getContainerInfoName();
+            if (name != null && name.matches("容器\\d+")) {
+                try {
+                    max = Math.max(max, Integer.parseInt(name.substring(2)));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return getString(R.string.container_default_name, max + 1);
     }
 }
