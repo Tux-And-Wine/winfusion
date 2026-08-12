@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/nav_task_manager"
+        android:icon="@drawable/ic_tune"
+        android:title="@string/task_manager" />
+
+    <item
+        android:id="@+id/nav_keyboard"
+        android:icon="@drawable/ic_keyboard"
+        android:title="@string/mobile_keyboard" />
+
+    <item
+        android:id="@+id/nav_control_overlay"
+        android:icon="@drawable/ic_gamepad"
+        android:title="@string/control_overlay" />
+
+    <item
+        android:id="@+id/nav_quit"
+        android:icon="@drawable/ic_logout"
+        android:title="@string/quit" />
+
+</menu>

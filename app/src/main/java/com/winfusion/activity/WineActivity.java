@@ -154,24 +154,22 @@ public class WineActivity extends AppCompatActivity {
                         GravityCompat.START);
             }
         });
-        binding.drawer.buttonTaskManager.setOnClickListener(v -> {
+        binding.drawer.navView.setNavigationItemSelectedListener(item -> {
             drawerLayout.closeDrawer(GravityCompat.START);
-            showTaskManagerDialog();
-        });
-        binding.drawer.buttonKeyboard.setOnClickListener(v -> {
-            drawerLayout.closeDrawer(GravityCompat.START);
-            binding.textInput.showKeyboard();
-        });
-        binding.drawer.buttonControlOverlay.setOnClickListener(v -> {
-            drawerLayout.closeDrawer(GravityCompat.START);
-            showControlOverlayDialog();
-        });
-        binding.drawer.buttonExit.setOnClickListener(v -> {
-            drawerLayout.closeDrawer(GravityCompat.START);
-            if (launcher != null)
-                launcher.terminator();
-            else
-                finish();
+            int itemId = item.getItemId();
+            if (itemId == R.id.nav_task_manager) {
+                showTaskManagerDialog();
+            } else if (itemId == R.id.nav_keyboard) {
+                binding.textInput.showKeyboard();
+            } else if (itemId == R.id.nav_control_overlay) {
+                showControlOverlayDialog();
+            } else if (itemId == R.id.nav_quit) {
+                if (launcher != null)
+                    launcher.terminator();
+                else
+                    finish();
+            }
+            return true;
         });
     }
 
