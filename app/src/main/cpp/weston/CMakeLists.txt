@@ -297,6 +297,7 @@ add_library(
         ${WESTON_SRC_DIR}/id-number-allocator.c
         ${WESTON_SRC_DIR}/input.c
         ${WESTON_SRC_DIR}/linux-dmabuf.c
+        ${WESTON_SRC_DIR}/linux-drm-syncobj.c
         ${WESTON_SRC_DIR}/linux-explicit-synchronization.c
         ${WESTON_SRC_DIR}/linux-sync-file.c
         ${WESTON_SRC_DIR}/log.c
@@ -345,6 +346,7 @@ target_link_libraries(
         wayland-protocols-commit-timing-v1
         wayland-protocols-fifo-v1
         wayland-protocols-linux-dmabuf-unstable-v1
+        wayland-protocols-linux-drm-syncobj-v1
         wayland-protocols-linux-explicit-synchronization-unstable-v1
         wayland-protocols-input-method-unstable-v1
         wayland-protocols-input-timestamps-unstable-v1
