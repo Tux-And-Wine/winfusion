@@ -1,5 +1,7 @@
 package com.winfusion.dialog;
 
+import android.app.Dialog;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -11,12 +13,14 @@ import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
+import androidx.fragment.app.DialogFragment;
+import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.core.shm.driver.TaskManagerDriver;
@@ -29,7 +33,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Consumer;
 
-public class TaskManagerDialogFragment extends BottomSheetDialogFragment {
+public class TaskManagerDialogFragment extends DialogFragment {
 
     private static final long REFRESH_MS = 1000L;
 
@@ -58,7 +62,8 @@ public class TaskManagerDialogFragment extends BottomSheetDialogFragment {
         if (this.driver != null)
             this.driver.removeListener(listener);
         this.driver = driver;
-        if (this.driver != null && isAdded()) {
+        if (this.driver != null &&
+                getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
             this.driver.addListener(listener);
             refreshFromDriver();
         }
@@ -70,61 +75,111 @@ public class TaskManagerDialogFragment extends BottomSheetDialogFragment {
         setCancelable(true);
     }
 
-    @Nullable
+    @NonNull
     @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
-                             @Nullable Bundle savedInstanceState) {
-        binding = DialogTaskManagerBinding.inflate(inflater, container, false);
+    public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        binding = DialogTaskManagerBinding.inflate(getLayoutInflater());
         adapter = new ProcessAdapter(this::confirmEndProcess);
         binding.listProcesses.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.listProcesses.setAdapter(adapter);
-        binding.buttonClose.setOnClickListener(v -> dismiss());
-        binding.buttonNewTask.setOnClickListener(v -> showNewTaskPrompt());
-        if (driver != null) {
-            driver.addListener(listener);
-            refreshFromDriver();
-        } else {
-            binding.textEmpty.setVisibility(View.VISIBLE);
+        if (driver == null) {
+            binding.layoutEmpty.setVisibility(View.VISIBLE);
             binding.textEmpty.setText(R.string.task_manager_unavailable);
             binding.listProcesses.setVisibility(View.GONE);
             binding.textProcessCount.setText(getString(R.string.processes) + ": 0");
         }
-        return binding.getRoot();
+        return new MaterialAlertDialogBuilder(requireContext())
+                .setView(binding.getRoot())
+                .setPositiveButton(R.string.new_task, null)
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
     }
 
     @Override
     public void onStart() {
         super.onStart();
-        handler.post(refreshRunnable);
+        Dialog dialog = getDialog();
+        if (dialog instanceof AlertDialog) {
+            ((AlertDialog) dialog).getButton(AlertDialog.BUTTON_POSITIVE)
+                    .setOnClickListener(v -> showNewTaskPrompt());
+        }
+        if (binding != null)
+            binding.getRoot().post(this::adjustListHeight);
+        if (driver != null)
+            driver.addListener(listener);
+        refreshFromDriver();
+    }
+
+    /**
+     * 屏幕较矮（如横屏）时压缩列表高度，避免对话框连同底部按钮溢出屏幕；
+     * 高度被限制在 96dp ~ 320dp 之间。
+     */
+    private void adjustListHeight() {
+        if (binding == null || !(getDialog() instanceof AlertDialog dialog))
+            return;
+
+        View positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        View negativeButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        if (positiveButton == null || negativeButton == null)
+            return;
+
+        View list = binding.listProcesses;
+        int[] listLocation = new int[2];
+        int[] positiveLocation = new int[2];
+        int[] negativeLocation = new int[2];
+        list.getLocationOnScreen(listLocation);
+        positiveButton.getLocationOnScreen(positiveLocation);
+        negativeButton.getLocationOnScreen(negativeLocation);
+
+        int actionTop = Math.min(positiveLocation[1], negativeLocation[1]);
+        if (actionTop <= listLocation[1])
+            return;
+        Rect visibleFrame = new Rect();
+        list.getWindowVisibleDisplayFrame(visibleFrame);
+        int visibleBottom = visibleFrame.bottom - dp(56);
+        int availableBottom = Math.min(actionTop, visibleBottom);
+        int availableHeight = availableBottom - listLocation[1] - dp(8);
+        int height = Math.max(dp(96), Math.min(dp(320), availableHeight));
+
+        ViewGroup.LayoutParams params = list.getLayoutParams();
+        if (params.height != height) {
+            params.height = height;
+            list.setLayoutParams(params);
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     @Override
     public void onStop() {
+        if (driver != null)
+            driver.removeListener(listener);
         handler.removeCallbacks(refreshRunnable);
         super.onStop();
     }
 
     @Override
-    public void onDestroyView() {
-        if (driver != null)
-            driver.removeListener(listener);
+    public void onDestroy() {
         handler.removeCallbacks(refreshRunnable);
-        super.onDestroyView();
         binding = null;
         adapter = null;
+        super.onDestroy();
     }
 
     private void refreshFromDriver() {
         if (binding == null)
             return;
         if (driver == null) {
-            binding.textEmpty.setVisibility(View.VISIBLE);
+            binding.layoutEmpty.setVisibility(View.VISIBLE);
             binding.textEmpty.setText(R.string.task_manager_unavailable);
             binding.listProcesses.setVisibility(View.GONE);
             binding.textProcessCount.setText(getString(R.string.processes) + ": 0");
         } else {
             updateList(driver.getProcesses());
         }
+        handler.removeCallbacks(refreshRunnable);
         handler.postDelayed(refreshRunnable, REFRESH_MS);
     }
 
@@ -135,7 +190,7 @@ public class TaskManagerDialogFragment extends BottomSheetDialogFragment {
         adapter.submitList(snapshot);
         binding.textProcessCount.setText(getString(R.string.processes) + ": " + snapshot.size());
         boolean empty = snapshot.isEmpty();
-        binding.textEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
+        binding.layoutEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
         if (empty)
             binding.textEmpty.setText(R.string.task_manager_empty);
         binding.listProcesses.setVisibility(empty ? View.GONE : View.VISIBLE);
