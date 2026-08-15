@@ -314,6 +314,7 @@ add_library(
         ${WESTON_SRC_DIR}/weston-log-flight-rec.c
         ${WESTON_SRC_DIR}/weston-log.c
         ${WESTON_SRC_DIR}/weston-direct-display.c
+        ${WESTON_SRC_DIR}/winfusion-ahb.c
         # libweston/desktop
         ${WESTON_SRC_DIR}/desktop/libweston-desktop.c
         ${WESTON_SRC_DIR}/desktop/client.c
@@ -361,6 +362,7 @@ target_link_libraries(
         weston-weston-debug
         weston-weston-direct-display
         weston-weston-output-capture
+        weston-winfusion-buffer-v1
         wayland-protocols-tablet-unstable-v2
         # libweston/desktop
         wayland-protocols-xdg-shell-unstable-v6
