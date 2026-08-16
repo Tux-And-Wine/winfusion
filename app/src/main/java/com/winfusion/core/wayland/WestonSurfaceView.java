@@ -9,6 +9,7 @@ import android.util.Log;
 import android.view.SurfaceHolder;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintSet;
 
@@ -22,6 +23,7 @@ public class WestonSurfaceView extends GLSurfaceView {
     private volatile boolean surfaceReady = false;
     private int rendererType;
     private Boolean renderingStarted;
+    private long presentGeneration = -1;
 
     public WestonSurfaceView(Context context) {
         super(context);
@@ -48,6 +50,33 @@ public class WestonSurfaceView extends GLSurfaceView {
         }
     }
 
+    @Nullable
+    public Runnable notifyHardwareBufferUpdateAsync(
+            @NonNull HardwareBuffer buffer, int width, int height,
+            int bufferId, long frameId,
+            @NonNull PixmanBufferRenderer.FrameReleaseCallback releaseCallback) {
+        Runnable completion = pixmanRenderer.updateHardwareBufferAsync(
+                buffer, width, height, bufferId, frameId, releaseCallback);
+
+        try {
+            requestRender();
+        } catch (RuntimeException | Error e) {
+            Runnable canceled = pixmanRenderer.cancelAsyncBufferUpdate(
+                    bufferId, frameId);
+            if (completion == null)
+                completion = canceled;
+            else if (canceled != null) {
+                Runnable superseded = completion;
+                completion = () -> {
+                    superseded.run();
+                    canceled.run();
+                };
+            }
+            Log.e(TAG, "Failed to request an asynchronous buffer render.", e);
+        }
+        return completion;
+    }
+
     public boolean isSurfaceReady() {
         return surfaceReady;
     }
@@ -56,12 +85,19 @@ public class WestonSurfaceView extends GLSurfaceView {
         return pixmanRenderer.cancelPixmanBufferUpdate();
     }
 
-    public void releasePixmanRenderer() {
-        pixmanRenderer.release();
+    @Nullable
+    public Runnable cancelAsyncBufferUpdate() {
+        return pixmanRenderer.cancelAsyncBufferUpdate();
+    }
+
+    @Nullable
+    public Runnable releasePixmanRenderer() {
+        Runnable completion = pixmanRenderer.release();
         try {
             queueEvent(pixmanRenderer::releaseGlResources);
         } catch (RuntimeException ignored) {
         }
+        return completion;
     }
 
     public void configureForRenderer(int rendererType, int width, int height, int refreshRate,
@@ -101,8 +137,18 @@ public class WestonSurfaceView extends GLSurfaceView {
      * Weston renders into this Surface itself and nothing may be composited
      * here; otherwise frames arrive as AHardwareBuffers and need our renderer.
      */
-    public void updatePresentMode(boolean outputEnabled, boolean directPresent) {
+    public void updatePresentMode(long generation, boolean outputEnabled,
+                                  boolean directPresent) {
         post(() -> {
+            boolean generationChanged = presentGeneration != generation;
+            presentGeneration = generation;
+            if (generationChanged) {
+                try {
+                    queueEvent(pixmanRenderer::invalidateHardwareBufferCache);
+                } catch (RuntimeException ignored) {
+                }
+            }
+
             boolean needsRenderer = outputEnabled && !directPresent &&
                     (rendererType == Constants.WESTON_RENDERER_PIXMAN ||
                             rendererType == Constants.WESTON_RENDERER_GL);
@@ -111,10 +157,17 @@ public class WestonSurfaceView extends GLSurfaceView {
                 return;
             renderingStarted = needsRenderer;
 
-            if (needsRenderer)
+            if (needsRenderer) {
                 onResume();
-            else
+            } else {
+                if (!generationChanged) {
+                    try {
+                        queueEvent(pixmanRenderer::invalidateHardwareBufferCache);
+                    } catch (RuntimeException ignored) {
+                    }
+                }
                 onPause();
+            }
         });
     }
 
@@ -145,7 +198,7 @@ public class WestonSurfaceView extends GLSurfaceView {
     }
 
     private void init() {
-        pixmanRenderer = new PixmanBufferRenderer();
+        pixmanRenderer = new PixmanBufferRenderer(this::requestRender);
         setEGLContextClientVersion(2);
         setRenderer(pixmanRenderer);
         setRenderMode(RENDERMODE_WHEN_DIRTY);

@@ -19,9 +19,18 @@ struct winfusion_text_backend;
 #define WaylandRuntimeExceptionClassName "com/winfusion/core/wayland/exception/WaylandRuntimeException"
 #define WestonNotifyPixmanBufferUpdateMethodName "JNINotifyHardwareBufferUpdate"
 #define WestonNotifyPixmanBufferUpdateMethodSign "(Landroid/hardware/HardwareBuffer;II)V"
+#define WestonNotifyHardwareBufferUpdateAsyncMethodName "JNINotifyHardwareBufferUpdateAsync"
+#define WestonNotifyHardwareBufferUpdateAsyncMethodSign "(Landroid/hardware/HardwareBuffer;IIIJ)V"
 #define WestonNotifyOutputStateMethodName "JNINotifyOutputState"
 #define WestonNotifyOutputStateMethodSign "(JZZ)V"
 #define INPUT_EVENT_QUEUE_SIZE 4096
+#define OUTPUT_RELEASE_QUEUE_SIZE 16
+
+typedef struct {
+    uint32_t buffer_id;
+    uint64_t frame_id;
+    int fence_fd;
+} output_release_t;
 
 typedef enum {
     WINFUSION_EVENT_TOUCH,
@@ -109,6 +118,7 @@ typedef struct {
     JNIEnv *weston_thread;
     jobject weston_object;
     jmethodID pixman_updated_method_id;
+    jmethodID buffer_updated_async_method_id;
     jmethodID output_state_method_id;
     sem_t pixman_updated_sem;
     bool pixman_updated_sem_initialized;
@@ -121,6 +131,9 @@ typedef struct {
     bool pending_output_force_disable;
     uint64_t pending_output_generation;
     ANativeWindow *pending_output_window;
+    ring_buffer_t output_release_rb;
+    output_release_t output_release_buffer[OUTPUT_RELEASE_QUEUE_SIZE];
+    uint32_t output_release_overflows;
 
     int input_event_fd;
     struct wl_event_source *input_event_source;

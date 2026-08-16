@@ -28,9 +28,23 @@ typedef struct {
     EGLDisplay display;
     EGLImageKHR image;
     PFNEGLDESTROYIMAGEKHRPROC destroy_image;
+    bool egl_image;
 } hardware_buffer_image_t;
 
+typedef struct {
+    EGLDisplay display;
+    PFNEGLCREATESYNCKHRPROC create_sync;
+    PFNEGLDESTROYSYNCKHRPROC destroy_sync;
+    PFNEGLDUPNATIVEFENCEFDANDROIDPROC dup_native_fence_fd;
+    bool available;
+} consumer_fence_state_t;
+
 static atomic_int hardware_buffer_render_path;
+static atomic_bool consumer_fence_fallback_warned;
+static atomic_bool consumer_fence_available_logged;
+static consumer_fence_state_t consumer_fence_state = {
+        .display = EGL_NO_DISPLAY,
+};
 
 #define ThrowWaylandException(...) \
     throwJavaException(env, WaylandExceptionClassName, __VA_ARGS__)
@@ -49,6 +63,8 @@ static void notify_output_state(weston_handle_t *, uint64_t, bool);
 static bool queue_output_request(weston_handle_t *, output_request_type,
                                  ANativeWindow *, uint64_t);
 static void discard_pending_output_request(weston_handle_t *);
+static bool queue_output_release(weston_handle_t *, uint32_t, uint64_t, int);
+static void discard_pending_output_releases(weston_handle_t *);
 
 static int signal_sigterm_handler(int, void *);
 static int signal_sigusr2_handler(int, void *);
@@ -63,12 +79,15 @@ static void notify_output_create(const void *);
 static void notify_output_destroy(const void *);
 static void notify_output_set_size(const void *, int, int);
 static void notify_output_repaint_buffer(const void *, AHardwareBuffer *);
+static bool notify_output_repaint_buffer_async(const void *, AHardwareBuffer *,
+                                               uint32_t, uint64_t);
 static void notify_backend_destroy(const void *);
 static bool has_extension(const char *, const char *);
 static bool clear_gl_errors(void);
-static jlong bind_hardware_buffer(JNIEnv *, jobject, GLuint);
+static jlong bind_hardware_buffer(JNIEnv *, jobject, GLuint, bool);
 static bool upload_hardware_buffer(AHardwareBuffer *, GLuint);
 static bool release_hardware_buffer_image(hardware_buffer_image_t *, bool);
+static int create_consumer_release_fence(void);
 
 JNIEXPORT jlong JNICALL
 Java_com_winfusion_core_wayland_Weston_create(JNIEnv *env, jobject thiz) {
@@ -96,6 +115,10 @@ Java_com_winfusion_core_wayland_Weston_create(JNIEnv *env, jobject thiz) {
         return 0;
     }
     atomic_init(&weston_handle->display_running, false);
+    rb_Init(&weston_handle->output_release_rb,
+            weston_handle->output_release_buffer,
+            OUTPUT_RELEASE_QUEUE_SIZE,
+            sizeof(weston_handle->output_release_buffer[0]));
     if (pthread_mutex_init(&weston_handle->output_event_mutex, NULL)) {
         close(weston_handle->output_event_fd);
         free(weston_handle);
@@ -210,6 +233,8 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
     backend_api->notify_output_set_size = notify_output_set_size;
     backend_api->notify_output_repaint_buffer = notify_output_repaint_buffer;
     backend_api->notify_output_repaint_pixman = notify_output_repaint_buffer;
+    backend_api->notify_output_repaint_buffer_async =
+            notify_output_repaint_buffer_async;
     backend_api->notify_backend_destroy = notify_backend_destroy;
     backend_api->handle = weston_handle;
 
@@ -311,6 +336,17 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
 
         ThrowWaylandException("Failed to get method: %s", WestonNotifyOutputStateMethodName);
         goto error_free;
+    }
+
+    weston_handle->buffer_updated_async_method_id = (*env)->GetMethodID(
+            env, clazz, WestonNotifyHardwareBufferUpdateAsyncMethodName,
+            WestonNotifyHardwareBufferUpdateAsyncMethodSign);
+    if (!weston_handle->buffer_updated_async_method_id) {
+        if ((*env)->ExceptionCheck(env))
+            (*env)->ExceptionClear(env);
+        backend_api->notify_output_repaint_buffer_async = NULL;
+        LOGD(TAG, "Asynchronous AHardwareBuffer callback unavailable; "
+                  "using legacy synchronous present.");
     }
 
     // init input
@@ -639,6 +675,61 @@ static bool queue_output_request(weston_handle_t *weston_handle,
     return true;
 }
 
+static bool queue_output_release(weston_handle_t *weston_handle,
+                                 uint32_t buffer_id, uint64_t frame_id,
+                                 int fence_fd) {
+    output_release_t release = {
+            .buffer_id = buffer_id,
+            .frame_id = frame_id,
+            .fence_fd = fence_fd,
+    };
+    bool queued;
+
+    pthread_mutex_lock(&weston_handle->output_event_mutex);
+    if (!weston_handle->output_events_accepting ||
+        weston_handle->output_event_fd == -1 ||
+        !weston_handle->backend_api.release_output_buffer) {
+        pthread_mutex_unlock(&weston_handle->output_event_mutex);
+        if (fence_fd >= 0)
+            close(fence_fd);
+        return false;
+    }
+    if (rb_Full(&weston_handle->output_release_rb)) {
+        weston_handle->output_release_overflows++;
+        pthread_mutex_unlock(&weston_handle->output_event_mutex);
+        if (fence_fd >= 0)
+            close(fence_fd);
+        return false;
+    }
+
+    if (!signal_output_event_locked(weston_handle)) {
+        pthread_mutex_unlock(&weston_handle->output_event_mutex);
+        if (fence_fd >= 0)
+            close(fence_fd);
+        return false;
+    }
+    queued = rb_Push(&weston_handle->output_release_rb, &release);
+    pthread_mutex_unlock(&weston_handle->output_event_mutex);
+    if (!queued) {
+        if (fence_fd >= 0)
+            close(fence_fd);
+        LOGE(TAG, "Failed to queue output release for frame %u/%llu.",
+             buffer_id, (unsigned long long) frame_id);
+    }
+    return queued;
+}
+
+static void discard_pending_output_releases(weston_handle_t *weston_handle) {
+    output_release_t release;
+
+    pthread_mutex_lock(&weston_handle->output_event_mutex);
+    while (rb_Pop(&weston_handle->output_release_rb, &release)) {
+        if (release.fence_fd >= 0)
+            close(release.fence_fd);
+    }
+    pthread_mutex_unlock(&weston_handle->output_event_mutex);
+}
+
 static void discard_pending_output_request(weston_handle_t *weston_handle) {
     ANativeWindow *window;
 
@@ -653,10 +744,14 @@ static void discard_pending_output_request(weston_handle_t *weston_handle) {
 
     if (window)
         ANativeWindow_release(window);
+    discard_pending_output_releases(weston_handle);
 }
 
 static int output_event_handler(int fd, uint32_t mask, void *data) {
     weston_handle_t *weston_handle = data;
+    output_release_t releases[OUTPUT_RELEASE_QUEUE_SIZE];
+    uint32_t release_count = 0;
+    uint32_t overflow_count;
     output_request_type request;
     ANativeWindow *window;
     bool force_disable;
@@ -674,6 +769,12 @@ static int output_event_handler(int fd, uint32_t mask, void *data) {
     }
 
     pthread_mutex_lock(&weston_handle->output_event_mutex);
+    while (release_count < OUTPUT_RELEASE_QUEUE_SIZE &&
+           rb_Pop(&weston_handle->output_release_rb,
+                  &releases[release_count]))
+        release_count++;
+    overflow_count = weston_handle->output_release_overflows;
+    weston_handle->output_release_overflows = 0;
     request = weston_handle->pending_output_request;
     window = weston_handle->pending_output_window;
     force_disable = weston_handle->pending_output_force_disable;
@@ -684,6 +785,20 @@ static int output_event_handler(int fd, uint32_t mask, void *data) {
     weston_handle->pending_output_force_disable = false;
     weston_handle->pending_output_generation = 0;
     pthread_mutex_unlock(&weston_handle->output_event_mutex);
+
+    if (overflow_count)
+        LOGE(TAG, "Output release queue overflowed %u time(s).",
+             overflow_count);
+
+    for (uint32_t i = 0; i < release_count; i++) {
+        if (weston_handle->backend_api.release_output_buffer)
+            weston_handle->backend_api.release_output_buffer(
+                    weston_handle->backend_api.backend,
+                    releases[i].buffer_id, releases[i].frame_id,
+                    releases[i].fence_fd);
+        else if (releases[i].fence_fd >= 0)
+            close(releases[i].fence_fd);
+    }
 
     if (force_disable || request == OUTPUT_REQUEST_DISABLE) {
         /* Destroy the renderer output first: with the GL window path its
@@ -833,6 +948,46 @@ clear_exception:
     }
 }
 
+static bool notify_output_repaint_buffer_async(const void *handle,
+                                               AHardwareBuffer *buffer,
+                                               uint32_t buffer_id,
+                                               uint64_t frame_id) {
+    weston_handle_t *weston_handle = (weston_handle_t *) handle;
+    jobject hardware_buffer;
+    JNIEnv *env;
+    bool callback_failed;
+
+    if (!weston_handle || !buffer || !weston_handle->weston_thread ||
+        !weston_handle->weston_object ||
+        !weston_handle->buffer_updated_async_method_id)
+        return false;
+
+    env = weston_handle->weston_thread;
+    hardware_buffer = AHardwareBuffer_toHardwareBuffer(env, buffer);
+    if (!hardware_buffer) {
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionDescribe(env);
+            (*env)->ExceptionClear(env);
+        }
+        return false;
+    }
+
+    (*env)->CallVoidMethod(
+            env, weston_handle->weston_object,
+            weston_handle->buffer_updated_async_method_id,
+            hardware_buffer,
+            weston_handle->weston_config.screen_width,
+            weston_handle->weston_config.screen_height,
+            (jint) buffer_id, (jlong) frame_id);
+    callback_failed = (*env)->ExceptionCheck(env);
+    (*env)->DeleteLocalRef(env, hardware_buffer);
+    if (callback_failed) {
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+    }
+    return !callback_failed;
+}
+
 static bool has_extension(const char *extensions, const char *extension) {
     const char *match;
     size_t length;
@@ -909,7 +1064,7 @@ unlock:
 }
 
 static jlong bind_hardware_buffer(JNIEnv *env, jobject hardware_buffer,
-                                  GLuint texture) {
+                                  GLuint texture, bool allow_upload) {
     hardware_buffer_image_t *state;
     AHardwareBuffer *buffer;
     EGLDisplay display;
@@ -967,6 +1122,7 @@ static jlong bind_hardware_buffer(JNIEnv *env, jobject hardware_buffer,
                             state->display = display;
                             state->image = image;
                             state->destroy_image = destroy_image;
+                            state->egl_image = true;
                             if (atomic_exchange(&hardware_buffer_render_path, 1) != 1)
                                 LOGD(TAG, "Using AHardwareBuffer EGLImage rendering.");
                             return (jlong) (intptr_t) state;
@@ -982,7 +1138,7 @@ static jlong bind_hardware_buffer(JNIEnv *env, jobject hardware_buffer,
         }
     }
 
-    if (upload_hardware_buffer(buffer, texture)) {
+    if (allow_upload && upload_hardware_buffer(buffer, texture)) {
         if (atomic_exchange(&hardware_buffer_render_path, 2) != 2)
             LOGD(TAG, "Using AHardwareBuffer CPU upload fallback.");
         return (jlong) (intptr_t) state;
@@ -1012,16 +1168,73 @@ static bool release_hardware_buffer_image(hardware_buffer_image_t *state,
     return true;
 }
 
+static int create_consumer_release_fence(void) {
+    static const EGLint attributes[] = { EGL_NONE };
+    EGLDisplay display = eglGetCurrentDisplay();
+    const char *extensions;
+    EGLSyncKHR sync;
+    int fence_fd;
+
+    if (display != consumer_fence_state.display) {
+        memset(&consumer_fence_state, 0, sizeof(consumer_fence_state));
+        consumer_fence_state.display = display;
+        extensions = display == EGL_NO_DISPLAY ? NULL :
+                     eglQueryString(display, EGL_EXTENSIONS);
+        if (display != EGL_NO_DISPLAY &&
+            has_extension(extensions, "EGL_KHR_fence_sync") &&
+            has_extension(extensions, "EGL_ANDROID_native_fence_sync")) {
+            consumer_fence_state.create_sync =
+                    (PFNEGLCREATESYNCKHRPROC)
+                    eglGetProcAddress("eglCreateSyncKHR");
+            consumer_fence_state.destroy_sync =
+                    (PFNEGLDESTROYSYNCKHRPROC)
+                    eglGetProcAddress("eglDestroySyncKHR");
+            consumer_fence_state.dup_native_fence_fd =
+                    (PFNEGLDUPNATIVEFENCEFDANDROIDPROC)
+                    eglGetProcAddress("eglDupNativeFenceFDANDROID");
+            consumer_fence_state.available =
+                    consumer_fence_state.create_sync &&
+                    consumer_fence_state.destroy_sync &&
+                    consumer_fence_state.dup_native_fence_fd;
+        }
+    }
+
+    if (!consumer_fence_state.available)
+        goto blocking_fallback;
+
+    sync = consumer_fence_state.create_sync(
+            display, EGL_SYNC_NATIVE_FENCE_ANDROID, attributes);
+    if (sync == EGL_NO_SYNC_KHR)
+        goto blocking_fallback;
+
+    glFlush();
+    fence_fd = consumer_fence_state.dup_native_fence_fd(display, sync);
+    consumer_fence_state.destroy_sync(display, sync);
+    if (fence_fd >= 0) {
+        if (!atomic_exchange(&consumer_fence_available_logged, true))
+            LOGD(TAG, "Using EGL_ANDROID_native_fence_sync for consumer release.");
+        return fence_fd;
+    }
+
+blocking_fallback:
+    if (!atomic_exchange(&consumer_fence_fallback_warned, true))
+        LOGD(TAG, "Consumer native fence unavailable; using glFinish fallback.");
+    glFinish();
+    return -1;
+}
+
 static void notify_backend_destroy(const void *handle) {
     LOGD(TAG, "notify_backend_destroy was called.");
 }
 
 JNIEXPORT jlong JNICALL
 Java_com_winfusion_core_wayland_PixmanBufferRenderer_nativeBindHardwareBuffer(
-        JNIEnv *env, jclass clazz, jobject hardware_buffer, jint texture) {
+        JNIEnv *env, jclass clazz, jobject hardware_buffer, jint texture,
+        jboolean allow_upload) {
     if (!hardware_buffer || texture <= 0)
         return 0;
-    return bind_hardware_buffer(env, hardware_buffer, (GLuint) texture);
+    return bind_hardware_buffer(env, hardware_buffer, (GLuint) texture,
+                                allow_upload);
 }
 
 JNIEXPORT jboolean JNICALL
@@ -1036,6 +1249,17 @@ Java_com_winfusion_core_wayland_PixmanBufferRenderer_nativeReleaseHardwareBuffer
     return release_hardware_buffer_image(state, false);
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_winfusion_core_wayland_PixmanBufferRenderer_nativeHardwareBufferImageIsEglImage(
+        JNIEnv *env, jclass clazz, jlong image_handle) {
+    hardware_buffer_image_t *state;
+
+    if (!image_handle)
+        return false;
+    state = (hardware_buffer_image_t *) (intptr_t) image_handle;
+    return state->egl_image;
+}
+
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_PixmanBufferRenderer_nativeDiscardHardwareBufferImage(
         JNIEnv *env, jclass clazz, jlong image_handle) {
@@ -1046,6 +1270,12 @@ Java_com_winfusion_core_wayland_PixmanBufferRenderer_nativeDiscardHardwareBuffer
 
     state = (hardware_buffer_image_t *) (intptr_t) image_handle;
     release_hardware_buffer_image(state, true);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_winfusion_core_wayland_PixmanBufferRenderer_nativeCreateReleaseFence(
+        JNIEnv *env, jclass clazz) {
+    return create_consumer_release_fence();
 }
 
 JNIEXPORT void JNICALL
@@ -1092,4 +1322,27 @@ Java_com_winfusion_core_wayland_Weston_onPixmanRenderFinished(JNIEnv *env, jobje
     assert(weston_handle);
 
     sem_post(&weston_handle->pixman_updated_sem);
+}
+
+JNIEXPORT void JNICALL
+Java_com_winfusion_core_wayland_Weston_onHardwareBufferRenderFinished(
+        JNIEnv *env, jobject thiz, jlong handle, jint buffer_id,
+        jlong frame_id, jint fence_fd) {
+    weston_handle_t *weston_handle = get_handle(env, handle);
+
+    if (!weston_handle) {
+        if (fence_fd >= 0)
+            close(fence_fd);
+        return;
+    }
+
+    queue_output_release(weston_handle, (uint32_t) buffer_id,
+                         (uint64_t) frame_id, fence_fd);
+}
+
+JNIEXPORT void JNICALL
+Java_com_winfusion_core_wayland_Weston_closeReleaseFence(
+        JNIEnv *env, jclass clazz, jint fence_fd) {
+    if (fence_fd >= 0)
+        close(fence_fd);
 }

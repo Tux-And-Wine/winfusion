@@ -47,6 +47,8 @@ public class Weston {
     private long outputReleasedGeneration;
 
     private final Runnable pixmanRenderDone = this::completePixmanRender;
+    private final PixmanBufferRenderer.FrameReleaseCallback asyncRenderDone =
+            this::completeHardwareBufferRender;
 
     private final class DisplayTask extends FutureTask<Void> {
         private DisplayTask(long handle) {
@@ -211,7 +213,9 @@ public class Weston {
                 return;
 
             if (westonSurfaceView != null) {
-                westonSurfaceView.releasePixmanRenderer();
+                Runnable completion = westonSurfaceView.releasePixmanRenderer();
+                if (completion != null)
+                    completion.run();
                 try {
                     westonSurfaceView.onPause();
                 } catch (RuntimeException ignored) {
@@ -318,25 +322,46 @@ public class Weston {
         }
     }
 
+    private void completeHardwareBufferRender(int bufferId, long frameId, int fenceFd) {
+        synchronized (lifecycleLock) {
+            if (jniHandle != NullPtr) {
+                onHardwareBufferRenderFinished(
+                        jniHandle, bufferId, frameId, fenceFd);
+            } else if (fenceFd >= 0) {
+                closeReleaseFence(fenceFd);
+            }
+        }
+    }
+
     private void setPixmanSurfaceAvailable(boolean available) {
         boolean finish = false;
+        Runnable asyncCompletion = null;
         synchronized (pixmanLock) {
             pixmanSurfaceAvailable = available;
-            if (!available && westonSurfaceView != null)
+            if (!available && westonSurfaceView != null) {
                 finish = westonSurfaceView.cancelPixmanBufferUpdate();
+                asyncCompletion = westonSurfaceView.cancelAsyncBufferUpdate();
+            }
         }
+        if (asyncCompletion != null)
+            asyncCompletion.run();
         if (finish)
             completePixmanRender();
     }
 
     private void stopPixmanUpdates() {
         boolean finish = false;
+        Runnable asyncCompletion = null;
         synchronized (pixmanLock) {
             pixmanUpdatesEnabled = false;
             pixmanSurfaceAvailable = false;
-            if (westonSurfaceView != null)
+            if (westonSurfaceView != null) {
                 finish = westonSurfaceView.cancelPixmanBufferUpdate();
+                asyncCompletion = westonSurfaceView.cancelAsyncBufferUpdate();
+            }
         }
+        if (asyncCompletion != null)
+            asyncCompletion.run();
         if (finish)
             completePixmanRender();
     }
@@ -396,6 +421,29 @@ public class Weston {
     }
 
     @SuppressWarnings("unused")
+    private void JNINotifyHardwareBufferUpdateAsync(
+            @NonNull HardwareBuffer buffer, int width, int height,
+            int bufferId, long frameId) {
+        Runnable completion;
+
+        synchronized (pixmanLock) {
+            if (pixmanUpdatesEnabled && pixmanSurfaceAvailable &&
+                    westonSurfaceView != null) {
+                completion = westonSurfaceView.notifyHardwareBufferUpdateAsync(
+                        buffer, width, height, bufferId, frameId,
+                        asyncRenderDone);
+            } else {
+                buffer.close();
+                completion = () -> completeHardwareBufferRender(
+                        bufferId, frameId, -1);
+            }
+        }
+
+        if (completion != null)
+            completion.run();
+    }
+
+    @SuppressWarnings("unused")
     private void JNINotifyOutputState(long generation, boolean enabled,
                                       boolean directPresent) {
         synchronized (lifecycleLock) {
@@ -412,7 +460,7 @@ public class Weston {
              * no buffers are handed to us and our renderer must stay off. */
             setPixmanSurfaceAvailable(enabled && !directPresent);
             if (westonSurfaceView != null)
-                westonSurfaceView.updatePresentMode(enabled, directPresent);
+                westonSurfaceView.updatePresentMode(generation, enabled, directPresent);
         }
     }
 
@@ -433,4 +481,9 @@ public class Weston {
     private native void enableOutput(long handle, @NonNull Surface surface, long generation);
 
     private native void onPixmanRenderFinished(long handle);
+
+    private native void onHardwareBufferRenderFinished(
+            long handle, int bufferId, long frameId, int fenceFd);
+
+    private static native void closeReleaseFence(int fenceFd);
 }
