@@ -987,12 +987,20 @@ static int output_event_handler(int fd, uint32_t mask, void *data) {
     }
 
     if (force_disable || request == OUTPUT_REQUEST_DISABLE) {
+        /* The native SurfaceControl layer binds to the outgoing window and
+         * must be torn down before the window reference changes. */
         destroy_native_output_surface(weston_handle);
         drain_pending_output_releases(weston_handle);
-        /* With the GL window path, destroy the EGLSurface before releasing
-         * the ANativeWindow reference. */
-        weston_output_disable(weston_handle->output);
-        release_native_window(weston_handle);
+        /* Drop the Android window but keep the Weston output alive. The AHB
+         * present paths never render into the ANativeWindow, and even the
+         * direct-present path only needs its EGLSurface recreated, which
+         * set_window() handles in place. Tearing the whole output down here
+         * was what turned app backgrounding into a crash/black screen. */
+        if (weston_handle->backend_api.set_window)
+            weston_handle->backend_api.set_window(
+                    weston_handle->backend_api.backend, NULL);
+        else
+            release_native_window(weston_handle);
     }
 
     if (request == OUTPUT_REQUEST_ENABLE) {
@@ -1002,11 +1010,18 @@ static int output_event_handler(int fd, uint32_t mask, void *data) {
         if (!window_changed) {
             ANativeWindow_release(window);
             window = NULL;
+        } else if (weston_handle->backend_api.set_window) {
+            if (weston_handle->backend_api.set_window(
+                        weston_handle->backend_api.backend, window)) {
+                /* ownership transferred */
+                window = NULL;
+            } else {
+                LOGE(TAG, "Failed to set Weston output window.");
+                release_native_window(weston_handle);
+                window = NULL;
+            }
         } else {
-            /* The GL window path binds an EGLSurface to this very
-             * ANativeWindow, so a new Surface invalidates the renderer
-             * output. Tear it down before adopting the new window; the
-             * offscreen paths simply rebuild an equivalent output. */
+            /* Fallback for builds without set_window(): full teardown. */
             destroy_native_output_surface(weston_handle);
             drain_pending_output_releases(weston_handle);
             weston_output_disable(weston_handle->output);
