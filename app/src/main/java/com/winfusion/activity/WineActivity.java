@@ -124,6 +124,10 @@ public class WineActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (launcher != null) {
+            launcher.terminator();
+            launcher = null;
+        }
         super.onDestroy();
         binding = null;
     }
@@ -164,10 +168,11 @@ public class WineActivity extends AppCompatActivity {
             } else if (itemId == R.id.nav_control_overlay) {
                 showControlOverlayDialog();
             } else if (itemId == R.id.nav_quit) {
-                if (launcher != null)
+                if (launcher != null) {
                     launcher.terminator();
-                else
-                    finish();
+                    launcher = null;
+                }
+                finish();
             }
             return true;
         });
@@ -279,14 +284,16 @@ public class WineActivity extends AppCompatActivity {
 
             @Override
             public void onLaunchFailed(@Nullable String reason) {
-                launcher.terminator();
+                if (launcher != null)
+                    launcher.terminator();
                 runOnUiThread(() -> showErrorDialog(reason == null ? getString(R.string.unknown_error) : reason));
                 Log.e(TAG, reason == null ? "" : reason);
             }
 
             @Override
             public void onRunningFatal(@NonNull String reason) {
-                launcher.terminator();
+                if (launcher != null)
+                    launcher.terminator();
                 runOnUiThread(() -> showErrorDialog(reason));
                 Log.e(TAG, reason);
             }
@@ -300,7 +307,8 @@ public class WineActivity extends AppCompatActivity {
             @Override
             public void onShellExit(int exitCode) {
                 Log.d(TAG, "Shell exit with: " + exitCode);
-                launcher.terminator();
+                if (launcher != null)
+                    launcher.terminator();
                 runOnUiThread(() -> finish());
             }
         }, binding.surface, binding.overlay);

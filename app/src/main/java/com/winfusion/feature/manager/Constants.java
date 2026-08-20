@@ -30,7 +30,7 @@ public final class Constants {
             // graphics drivers
             "builtin/drivers/mesa-26.2.0.wfp",
             // wine
-            "builtin/wine-10.5_x86_64.wfp",
+            "builtin/wine/wine-10.5_x86_64.wfp",
     };
     public static final String[] contentDirs = {Soundfont, Wfp};
 }
