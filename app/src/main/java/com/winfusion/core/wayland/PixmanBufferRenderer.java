@@ -83,14 +83,23 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
     }
 
     private static final class CachedBuffer {
+        private enum Mode { EGL_IMAGE, CPU_UPLOAD }
+
         private final HardwareBuffer buffer;
         private final int textureId;
         private final long image;
+        private final Mode mode;
+        private final int width;
+        private final int height;
 
-        private CachedBuffer(HardwareBuffer buffer, int textureId, long image) {
+        private CachedBuffer(HardwareBuffer buffer, int textureId, long image,
+                             Mode mode, int width, int height) {
             this.buffer = buffer;
             this.textureId = textureId;
             this.image = image;
+            this.mode = mode;
+            this.width = width;
+            this.height = height;
         }
     }
 
@@ -181,50 +190,53 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
 
     private void drawAsyncFrame(PendingFrame frame) {
         int fenceFd = -1;
-        int transientTextureId = -1;
-        long transientImage = 0;
 
         try {
             synchronized (resourceLock) {
                 CachedBuffer cached = cachedBuffers.get(frame.bufferId);
+                if (cached != null &&
+                        (cached.width != frame.width ||
+                         cached.height != frame.height)) {
+                    nativeDiscardHardwareBufferImage(cached.image);
+                    cached.buffer.close();
+                    deleteTexture(cached.textureId);
+                    cachedBuffers.remove(frame.bufferId);
+                    cached = null;
+                }
                 if (cached == null && frame.buffer != null) {
                     int textureId = createTexture();
                     long image = nativeBindHardwareBuffer(
                             frame.buffer, textureId, true);
 
-                    if (image != 0 &&
-                            nativeHardwareBufferImageIsEglImage(image)) {
-                        cached = new CachedBuffer(frame.buffer, textureId, image);
+                    if (image != 0) {
+                        CachedBuffer.Mode mode =
+                                nativeHardwareBufferImageIsEglImage(image)
+                                        ? CachedBuffer.Mode.EGL_IMAGE
+                                        : CachedBuffer.Mode.CPU_UPLOAD;
+                        cached = new CachedBuffer(frame.buffer, textureId, image,
+                                mode, frame.width, frame.height);
                         cachedBuffers.put(frame.bufferId, cached);
                         frame.buffer = null;
-                    } else if (image != 0) {
-                        transientTextureId = textureId;
-                        transientImage = image;
                     } else {
                         deleteTexture(textureId);
                     }
                 }
 
                 if (cached != null) {
+                    boolean ready = cached.width == frame.width &&
+                            cached.height == frame.height;
+                    if (ready && cached.mode == CachedBuffer.Mode.CPU_UPLOAD &&
+                            frame.buffer != null) {
+                        ready = nativeUpdateHardwareBuffer(
+                                frame.buffer, cached.textureId);
+                    }
                     frame.closeBuffer();
-                    if (drawLetterboxedQuad(frame.width, frame.height,
-                                            cached.textureId))
+                    if (ready && drawLetterboxedQuad(frame.width, frame.height,
+                                                     cached.textureId))
                         fenceFd = nativeCreateReleaseFence();
-                } else if (transientImage != 0 &&
-                        drawLetterboxedQuad(frame.width, frame.height,
-                                            transientTextureId)) {
-                    fenceFd = nativeCreateReleaseFence();
                 }
             }
         } finally {
-            if (transientImage != 0 &&
-                    !nativeReleaseHardwareBufferImage(transientImage))
-                retainStaleImage(transientImage);
-            if (transientTextureId > 0) {
-                synchronized (resourceLock) {
-                    deleteTexture(transientTextureId);
-                }
-            }
             frame.closeBuffer();
             frame.asyncRelease.release(frame.bufferId, frame.frameId, fenceFd);
         }
@@ -526,6 +538,9 @@ public class PixmanBufferRenderer implements GLSurfaceView.Renderer {
     private static native boolean nativeReleaseHardwareBufferImage(long image);
 
     private static native boolean nativeHardwareBufferImageIsEglImage(long image);
+
+    private static native boolean nativeUpdateHardwareBuffer(
+            @NonNull HardwareBuffer buffer, int textureId);
 
     private static native void nativeDiscardHardwareBufferImage(long image);
 

@@ -295,6 +295,7 @@ target_link_libraries(
         ashmem
         aaudio
         android
+        dl
         EGL
         GLESv2
         fluidsynth

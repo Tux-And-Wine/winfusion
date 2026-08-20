@@ -9,6 +9,7 @@
 #include <semaphore.h>
 #include <pthread.h>
 #include <android/native_window.h>
+#include <android/surface_control.h>
 #include <libweston/backend-winfusion.h>
 #include <common/ring_buffer.h>
 
@@ -131,6 +132,15 @@ typedef struct {
     bool pending_output_force_disable;
     uint64_t pending_output_generation;
     ANativeWindow *pending_output_window;
+    ASurfaceControl *ahb_surface_control;
+    pthread_mutex_t surface_control_mutex;
+    pthread_cond_t surface_control_cond;
+    unsigned int surface_control_callbacks;
+    bool surface_control_destroying;
+    bool surface_control_has_buffer;
+    uint32_t surface_control_buffer_id;
+    uint64_t surface_control_frame_id;
+    uint64_t output_generation;
     ring_buffer_t output_release_rb;
     output_release_t output_release_buffer[OUTPUT_RELEASE_QUEUE_SIZE];
     uint32_t output_release_overflows;

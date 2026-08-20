@@ -4,6 +4,8 @@
 #include <wayland/weston-text-input.h>
 #include <android/native_window_jni.h>
 #include <android/hardware_buffer_jni.h>
+#include <android/api-level.h>
+#include <dlfcn.h>
 #include <libweston/windowed-output-api.h>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -39,9 +41,48 @@ typedef struct {
     bool available;
 } consumer_fence_state_t;
 
+typedef struct {
+    weston_handle_t *weston_handle;
+    ASurfaceControl *surface_control;
+    uint32_t buffer_id;
+    uint64_t frame_id;
+} native_output_completion_t;
+
 static atomic_int hardware_buffer_render_path;
 static atomic_bool consumer_fence_fallback_warned;
 static atomic_bool consumer_fence_available_logged;
+static atomic_bool surface_control_path_logged;
+static atomic_bool surface_control_fallback_warned;
+
+typedef ASurfaceControl *(*create_surface_control_fn)(ANativeWindow *,
+                                                       const char *);
+typedef void (*release_surface_control_fn)(ASurfaceControl *);
+typedef ASurfaceTransaction *(*create_surface_transaction_fn)(void);
+typedef void (*delete_surface_transaction_fn)(ASurfaceTransaction *);
+typedef void (*apply_surface_transaction_fn)(ASurfaceTransaction *);
+typedef void (*set_surface_buffer_fn)(ASurfaceTransaction *, ASurfaceControl *,
+                                      AHardwareBuffer *, int);
+typedef void (*set_surface_complete_fn)(ASurfaceTransaction *, void *,
+                                        ASurfaceTransaction_OnComplete);
+typedef void (*reparent_surface_fn)(ASurfaceTransaction *, ASurfaceControl *,
+                                    ASurfaceControl *);
+typedef int (*get_previous_release_fence_fn)(ASurfaceTransactionStats *,
+                                             ASurfaceControl *);
+
+typedef struct {
+    void *library;
+    create_surface_control_fn create_from_window;
+    release_surface_control_fn release;
+    create_surface_transaction_fn transaction_create;
+    delete_surface_transaction_fn transaction_delete;
+    apply_surface_transaction_fn transaction_apply;
+    set_surface_buffer_fn transaction_set_buffer;
+    set_surface_complete_fn transaction_set_on_complete;
+    reparent_surface_fn transaction_reparent;
+    get_previous_release_fence_fn get_previous_release_fence;
+} native_surface_control_api_t;
+
+static native_surface_control_api_t native_surface_control_api;
 static consumer_fence_state_t consumer_fence_state = {
         .display = EGL_NO_DISPLAY,
 };
@@ -65,6 +106,17 @@ static bool queue_output_request(weston_handle_t *, output_request_type,
 static void discard_pending_output_request(weston_handle_t *);
 static bool queue_output_release(weston_handle_t *, uint32_t, uint64_t, int);
 static void discard_pending_output_releases(weston_handle_t *);
+static void drain_pending_output_releases(weston_handle_t *);
+static bool load_native_surface_control_api(void);
+static bool notify_output_repaint_buffer_native(const void *, AHardwareBuffer *,
+                                                uint32_t, uint64_t, int);
+static bool create_native_output_surface(weston_handle_t *);
+static void destroy_native_output_surface(weston_handle_t *);
+static void fallback_native_output_surface(weston_handle_t *);
+static void native_output_transaction_complete(void *,
+                                               ASurfaceTransactionStats *);
+static void native_output_surface_detached(void *,
+                                           ASurfaceTransactionStats *);
 
 static int signal_sigterm_handler(int, void *);
 static int signal_sigusr2_handler(int, void *);
@@ -85,7 +137,7 @@ static void notify_backend_destroy(const void *);
 static bool has_extension(const char *, const char *);
 static bool clear_gl_errors(void);
 static jlong bind_hardware_buffer(JNIEnv *, jobject, GLuint, bool);
-static bool upload_hardware_buffer(AHardwareBuffer *, GLuint);
+static bool upload_hardware_buffer(AHardwareBuffer *, GLuint, bool);
 static bool release_hardware_buffer_image(hardware_buffer_image_t *, bool);
 static int create_consumer_release_fence(void);
 
@@ -125,6 +177,21 @@ Java_com_winfusion_core_wayland_Weston_create(JNIEnv *env, jobject thiz) {
         return 0;
     }
     if (pthread_mutex_init(&weston_handle->input_event_mutex, NULL)) {
+        pthread_mutex_destroy(&weston_handle->output_event_mutex);
+        close(weston_handle->output_event_fd);
+        free(weston_handle);
+        return 0;
+    }
+    if (pthread_mutex_init(&weston_handle->surface_control_mutex, NULL)) {
+        pthread_mutex_destroy(&weston_handle->input_event_mutex);
+        pthread_mutex_destroy(&weston_handle->output_event_mutex);
+        close(weston_handle->output_event_fd);
+        free(weston_handle);
+        return 0;
+    }
+    if (pthread_cond_init(&weston_handle->surface_control_cond, NULL)) {
+        pthread_mutex_destroy(&weston_handle->surface_control_mutex);
+        pthread_mutex_destroy(&weston_handle->input_event_mutex);
         pthread_mutex_destroy(&weston_handle->output_event_mutex);
         close(weston_handle->output_event_fd);
         free(weston_handle);
@@ -235,6 +302,7 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
     backend_api->notify_output_repaint_pixman = notify_output_repaint_buffer;
     backend_api->notify_output_repaint_buffer_async =
             notify_output_repaint_buffer_async;
+    backend_api->notify_output_repaint_buffer_native = NULL;
     backend_api->notify_backend_destroy = notify_backend_destroy;
     backend_api->handle = weston_handle;
 
@@ -526,6 +594,8 @@ Java_com_winfusion_core_wayland_Weston_destroy(JNIEnv *env, jobject thiz, jlong 
     if (weston_handle->pixman_updated_sem_initialized)
         sem_destroy(&weston_handle->pixman_updated_sem);
 
+    pthread_cond_destroy(&weston_handle->surface_control_cond);
+    pthread_mutex_destroy(&weston_handle->surface_control_mutex);
     pthread_mutex_destroy(&weston_handle->output_event_mutex);
     pthread_mutex_destroy(&weston_handle->input_event_mutex);
     free(weston_handle);
@@ -554,13 +624,15 @@ Java_com_winfusion_core_wayland_Weston_startDisplay(JNIEnv *env, jobject thiz, j
     /* Disable GL/Pixman output on the compositor thread before other
      * threads tear down the native window. Avoids EGL_BAD_ACCESS from
      * eglMakeCurrent during late destroy on a non-compositor thread. */
+    destroy_native_output_surface(weston_handle);
+    drain_pending_output_releases(weston_handle);
+    if (weston_handle->output && weston_handle->output->enabled)
+        weston_output_disable(weston_handle->output);
+    release_native_window(weston_handle);
     pthread_mutex_lock(&weston_handle->output_event_mutex);
     weston_handle->output_events_accepting = false;
     pthread_mutex_unlock(&weston_handle->output_event_mutex);
     discard_pending_output_request(weston_handle);
-    if (weston_handle->output && weston_handle->output->enabled)
-        weston_output_disable(weston_handle->output);
-    release_native_window(weston_handle);
 
     atomic_store(&weston_handle->display_running, false);
 }
@@ -600,7 +672,8 @@ static void display_started_handler(void *data) {
 static void notify_output_state(weston_handle_t *weston_handle,
                                 uint64_t generation, bool enabled) {
     JNIEnv *env = weston_handle->weston_thread;
-    bool direct = enabled && weston_handle->backend_api.direct_present;
+    bool direct = enabled && (weston_handle->backend_api.direct_present ||
+                              weston_handle->ahb_surface_control != NULL);
 
     (*env)->CallVoidMethod(env, weston_handle->weston_object,
                            weston_handle->output_state_method_id,
@@ -617,8 +690,98 @@ static void release_native_window(weston_handle_t *weston_handle) {
     if (!window)
         return;
 
+    destroy_native_output_surface(weston_handle);
     weston_handle->backend_api.window = NULL;
     ANativeWindow_release(window);
+}
+
+static bool create_native_output_surface(weston_handle_t *weston_handle) {
+    ASurfaceControl *surface_control;
+
+    if (!weston_handle->backend_api.window ||
+        !load_native_surface_control_api())
+        return false;
+
+    surface_control = native_surface_control_api.create_from_window(
+            weston_handle->backend_api.window, "WinFusion AHB output");
+    if (!surface_control) {
+        if (!atomic_exchange(&surface_control_fallback_warned, true))
+            LOGD(TAG, "Native SurfaceControl unavailable; using Java GL fallback.");
+        return false;
+    }
+
+    pthread_mutex_lock(&weston_handle->surface_control_mutex);
+    weston_handle->ahb_surface_control = surface_control;
+    weston_handle->surface_control_destroying = false;
+    weston_handle->surface_control_has_buffer = false;
+    weston_handle->surface_control_buffer_id = 0;
+    weston_handle->surface_control_frame_id = 0;
+    pthread_mutex_unlock(&weston_handle->surface_control_mutex);
+    return true;
+}
+
+static void destroy_native_output_surface(weston_handle_t *weston_handle) {
+    ASurfaceTransaction *transaction = NULL;
+    ASurfaceControl *surface_control;
+    bool wait_for_completion = false;
+
+    pthread_mutex_lock(&weston_handle->surface_control_mutex);
+    surface_control = weston_handle->ahb_surface_control;
+    if (!surface_control) {
+        pthread_mutex_unlock(&weston_handle->surface_control_mutex);
+        return;
+    }
+
+    weston_handle->surface_control_destroying = true;
+    if (weston_handle->surface_control_has_buffer)
+        transaction = native_surface_control_api.transaction_create();
+    if (transaction) {
+        weston_handle->surface_control_callbacks++;
+        wait_for_completion = true;
+        pthread_mutex_unlock(&weston_handle->surface_control_mutex);
+        native_surface_control_api.transaction_reparent(
+                transaction, surface_control, NULL);
+        native_surface_control_api.transaction_set_on_complete(
+                transaction, weston_handle, native_output_surface_detached);
+        native_surface_control_api.transaction_apply(transaction);
+        native_surface_control_api.transaction_delete(transaction);
+    } else {
+        bool had_buffer = weston_handle->surface_control_has_buffer;
+
+        weston_handle->surface_control_has_buffer = false;
+        weston_handle->surface_control_buffer_id = 0;
+        weston_handle->surface_control_frame_id = 0;
+        weston_handle->ahb_surface_control = NULL;
+        wait_for_completion = weston_handle->surface_control_callbacks != 0;
+        pthread_mutex_unlock(&weston_handle->surface_control_mutex);
+        if (had_buffer)
+            LOGE(TAG, "Failed to create native detach transaction; "
+                      "retaining the current Weston slot until output teardown.");
+    }
+
+    if (wait_for_completion) {
+        pthread_mutex_lock(&weston_handle->surface_control_mutex);
+        while (weston_handle->surface_control_callbacks)
+            pthread_cond_wait(&weston_handle->surface_control_cond,
+                              &weston_handle->surface_control_mutex);
+        weston_handle->surface_control_has_buffer = false;
+        weston_handle->surface_control_buffer_id = 0;
+        weston_handle->surface_control_frame_id = 0;
+        weston_handle->ahb_surface_control = NULL;
+        pthread_mutex_unlock(&weston_handle->surface_control_mutex);
+    }
+
+    native_surface_control_api.release(surface_control);
+    weston_handle->backend_api.notify_output_repaint_buffer_native = NULL;
+}
+
+static void fallback_native_output_surface(weston_handle_t *weston_handle) {
+    if (!atomic_exchange(&surface_control_fallback_warned, true))
+        LOGD(TAG, "Native SurfaceControl submission failed; using Java GL fallback.");
+    destroy_native_output_surface(weston_handle);
+    if (weston_handle->output && weston_handle->output->enabled)
+        notify_output_state(weston_handle, weston_handle->output_generation,
+                            true);
 }
 
 static bool signal_output_event_locked(weston_handle_t *weston_handle) {
@@ -730,6 +893,29 @@ static void discard_pending_output_releases(weston_handle_t *weston_handle) {
     pthread_mutex_unlock(&weston_handle->output_event_mutex);
 }
 
+static void drain_pending_output_releases(weston_handle_t *weston_handle) {
+    output_release_t releases[OUTPUT_RELEASE_QUEUE_SIZE];
+    uint32_t release_count = 0;
+
+    pthread_mutex_lock(&weston_handle->output_event_mutex);
+    while (release_count < OUTPUT_RELEASE_QUEUE_SIZE &&
+           rb_Pop(&weston_handle->output_release_rb,
+                  &releases[release_count]))
+        release_count++;
+    pthread_mutex_unlock(&weston_handle->output_event_mutex);
+
+    for (uint32_t i = 0; i < release_count; i++) {
+        if (weston_handle->backend_api.release_output_buffer) {
+            weston_handle->backend_api.release_output_buffer(
+                    weston_handle->backend_api.backend,
+                    releases[i].buffer_id, releases[i].frame_id,
+                    releases[i].fence_fd);
+        } else if (releases[i].fence_fd >= 0) {
+            close(releases[i].fence_fd);
+        }
+    }
+}
+
 static void discard_pending_output_request(weston_handle_t *weston_handle) {
     ANativeWindow *window;
 
@@ -801,8 +987,10 @@ static int output_event_handler(int fd, uint32_t mask, void *data) {
     }
 
     if (force_disable || request == OUTPUT_REQUEST_DISABLE) {
-        /* Destroy the renderer output first: with the GL window path its
-         * EGLSurface refers to this ANativeWindow and must not outlive it. */
+        destroy_native_output_surface(weston_handle);
+        drain_pending_output_releases(weston_handle);
+        /* With the GL window path, destroy the EGLSurface before releasing
+         * the ANativeWindow reference. */
         weston_output_disable(weston_handle->output);
         release_native_window(weston_handle);
     }
@@ -810,6 +998,7 @@ static int output_event_handler(int fd, uint32_t mask, void *data) {
     if (request == OUTPUT_REQUEST_ENABLE) {
         bool window_changed = weston_handle->backend_api.window != window;
 
+        weston_handle->output_generation = generation;
         if (!window_changed) {
             ANativeWindow_release(window);
             window = NULL;
@@ -818,16 +1007,26 @@ static int output_event_handler(int fd, uint32_t mask, void *data) {
              * ANativeWindow, so a new Surface invalidates the renderer
              * output. Tear it down before adopting the new window; the
              * offscreen paths simply rebuild an equivalent output. */
+            destroy_native_output_surface(weston_handle);
+            drain_pending_output_releases(weston_handle);
             weston_output_disable(weston_handle->output);
             release_native_window(weston_handle);
             weston_handle->backend_api.window = window;
             window = NULL;
         }
 
+        weston_handle->backend_api.notify_output_repaint_buffer_native =
+                load_native_surface_control_api()
+                        ? notify_output_repaint_buffer_native : NULL;
+
         if (!weston_handle->output->enabled &&
             weston_output_enable(weston_handle->output)) {
             LOGE(TAG, "Failed to enable Weston output.");
             release_native_window(weston_handle);
+        } else if (!weston_handle->backend_api.direct_present &&
+                   !weston_handle->ahb_surface_control &&
+                   !create_native_output_surface(weston_handle)) {
+            weston_handle->backend_api.notify_output_repaint_buffer_native = NULL;
         }
         repaint = true;
     }
@@ -988,6 +1187,185 @@ static bool notify_output_repaint_buffer_async(const void *handle,
     return !callback_failed;
 }
 
+static bool load_native_surface_control_api(void) {
+    native_surface_control_api_t *api = &native_surface_control_api;
+    static pthread_mutex_t load_mutex = PTHREAD_MUTEX_INITIALIZER;
+    bool available;
+
+    pthread_mutex_lock(&load_mutex);
+    if (api->library) {
+        available = api->create_from_window != NULL;
+        pthread_mutex_unlock(&load_mutex);
+        return available;
+    }
+    if (android_get_device_api_level() < 29)
+        goto unavailable;
+
+    api->library = dlopen("libandroid.so", RTLD_NOW | RTLD_LOCAL);
+    if (!api->library)
+        goto unavailable;
+
+#define LOAD_SURFACE_CONTROL(name, symbol) \
+    *(void **) (&api->name) = dlsym(api->library, symbol)
+    LOAD_SURFACE_CONTROL(create_from_window,
+                         "ASurfaceControl_createFromWindow");
+    LOAD_SURFACE_CONTROL(release, "ASurfaceControl_release");
+    LOAD_SURFACE_CONTROL(transaction_create,
+                         "ASurfaceTransaction_create");
+    LOAD_SURFACE_CONTROL(transaction_delete,
+                         "ASurfaceTransaction_delete");
+    LOAD_SURFACE_CONTROL(transaction_apply,
+                         "ASurfaceTransaction_apply");
+    LOAD_SURFACE_CONTROL(transaction_set_buffer,
+                         "ASurfaceTransaction_setBuffer");
+    LOAD_SURFACE_CONTROL(transaction_set_on_complete,
+                         "ASurfaceTransaction_setOnComplete");
+    LOAD_SURFACE_CONTROL(transaction_reparent,
+                         "ASurfaceTransaction_reparent");
+    LOAD_SURFACE_CONTROL(get_previous_release_fence,
+                         "ASurfaceTransactionStats_getPreviousReleaseFenceFd");
+#undef LOAD_SURFACE_CONTROL
+
+    if (api->create_from_window && api->release &&
+        api->transaction_create && api->transaction_delete &&
+        api->transaction_apply && api->transaction_set_buffer &&
+        api->transaction_set_on_complete &&
+        api->transaction_reparent &&
+        api->get_previous_release_fence)
+        goto available;
+
+    dlclose(api->library);
+    memset(api, 0, sizeof(*api));
+unavailable:
+    pthread_mutex_unlock(&load_mutex);
+    return false;
+
+available:
+    pthread_mutex_unlock(&load_mutex);
+    return true;
+}
+
+static void native_output_transaction_complete(
+        void *data, ASurfaceTransactionStats *stats) {
+    native_output_completion_t *completion = data;
+    weston_handle_t *weston_handle = completion->weston_handle;
+    int fence_fd = native_surface_control_api.get_previous_release_fence(
+            stats, completion->surface_control);
+    bool release_frame = false;
+
+    pthread_mutex_lock(&weston_handle->surface_control_mutex);
+    if (completion->buffer_id)
+        release_frame = true;
+    pthread_mutex_unlock(&weston_handle->surface_control_mutex);
+
+    if (release_frame) {
+        queue_output_release(weston_handle, completion->buffer_id,
+                             completion->frame_id, fence_fd);
+    } else if (fence_fd >= 0) {
+        close(fence_fd);
+    }
+
+    pthread_mutex_lock(&weston_handle->surface_control_mutex);
+    if (weston_handle->surface_control_callbacks)
+        weston_handle->surface_control_callbacks--;
+    if (!weston_handle->surface_control_callbacks)
+        pthread_cond_broadcast(&weston_handle->surface_control_cond);
+    pthread_mutex_unlock(&weston_handle->surface_control_mutex);
+    free(completion);
+}
+
+static void native_output_surface_detached(
+        void *data, ASurfaceTransactionStats *stats) {
+    weston_handle_t *weston_handle = data;
+    ASurfaceControl *surface_control;
+    uint32_t buffer_id;
+    uint64_t frame_id;
+    int fence_fd;
+
+    pthread_mutex_lock(&weston_handle->surface_control_mutex);
+    surface_control = weston_handle->ahb_surface_control;
+    buffer_id = weston_handle->surface_control_buffer_id;
+    frame_id = weston_handle->surface_control_frame_id;
+    pthread_mutex_unlock(&weston_handle->surface_control_mutex);
+
+    fence_fd = native_surface_control_api.get_previous_release_fence(
+            stats, surface_control);
+    if (buffer_id) {
+        queue_output_release(weston_handle, buffer_id, frame_id, fence_fd);
+    } else if (fence_fd >= 0) {
+        close(fence_fd);
+    }
+
+    pthread_mutex_lock(&weston_handle->surface_control_mutex);
+    if (weston_handle->surface_control_callbacks)
+        weston_handle->surface_control_callbacks--;
+    if (!weston_handle->surface_control_callbacks)
+        pthread_cond_broadcast(&weston_handle->surface_control_cond);
+    pthread_mutex_unlock(&weston_handle->surface_control_mutex);
+}
+
+static bool notify_output_repaint_buffer_native(
+        const void *handle, AHardwareBuffer *buffer,
+        uint32_t buffer_id, uint64_t frame_id, int acquire_fence_fd) {
+    weston_handle_t *weston_handle = (weston_handle_t *) handle;
+    native_output_completion_t *completion;
+    ASurfaceTransaction *transaction;
+    ASurfaceControl *surface_control;
+    uint32_t previous_buffer_id;
+    uint64_t previous_frame_id;
+
+    if (!weston_handle || !buffer || !load_native_surface_control_api())
+        return false;
+
+    pthread_mutex_lock(&weston_handle->surface_control_mutex);
+    if (!weston_handle->ahb_surface_control ||
+        weston_handle->surface_control_destroying) {
+        pthread_mutex_unlock(&weston_handle->surface_control_mutex);
+        return false;
+    }
+
+    previous_buffer_id = weston_handle->surface_control_buffer_id;
+    previous_frame_id = weston_handle->surface_control_frame_id;
+    surface_control = weston_handle->ahb_surface_control;
+    completion = calloc(1, sizeof(*completion));
+    if (!completion) {
+        pthread_mutex_unlock(&weston_handle->surface_control_mutex);
+        fallback_native_output_surface(weston_handle);
+        return false;
+    }
+
+    transaction = native_surface_control_api.transaction_create();
+    if (!transaction) {
+        free(completion);
+        pthread_mutex_unlock(&weston_handle->surface_control_mutex);
+        fallback_native_output_surface(weston_handle);
+        return false;
+    }
+
+    completion->weston_handle = weston_handle;
+    completion->surface_control = surface_control;
+    completion->buffer_id = previous_buffer_id;
+    completion->frame_id = previous_frame_id;
+    weston_handle->surface_control_buffer_id = buffer_id;
+    weston_handle->surface_control_frame_id = frame_id;
+    weston_handle->surface_control_has_buffer = true;
+    weston_handle->surface_control_callbacks++;
+
+    pthread_mutex_unlock(&weston_handle->surface_control_mutex);
+
+    native_surface_control_api.transaction_set_buffer(
+            transaction, surface_control, buffer,
+            acquire_fence_fd);
+    native_surface_control_api.transaction_set_on_complete(
+            transaction, completion, native_output_transaction_complete);
+    native_surface_control_api.transaction_apply(transaction);
+    native_surface_control_api.transaction_delete(transaction);
+
+    if (!atomic_exchange(&surface_control_path_logged, true))
+        LOGD(TAG, "Using native SurfaceControl AHardwareBuffer present.");
+    return true;
+}
+
 static bool has_extension(const char *extensions, const char *extension) {
     const char *match;
     size_t length;
@@ -1019,13 +1397,15 @@ static bool clear_gl_errors(void) {
     return false;
 }
 
-static bool upload_hardware_buffer(AHardwareBuffer *buffer, GLuint texture) {
+static bool upload_hardware_buffer(AHardwareBuffer *buffer, GLuint texture,
+                                   bool allocate_texture) {
     AHardwareBuffer_Desc desc;
     uint8_t *data;
     uint8_t *packed = NULL;
     size_t row_size;
     size_t packed_size;
     int ret;
+    bool success = false;
 
     AHardwareBuffer_describe(buffer, &desc);
     ret = AHardwareBuffer_lock(buffer, AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN,
@@ -1052,15 +1432,22 @@ static bool upload_hardware_buffer(AHardwareBuffer *buffer, GLuint texture) {
     if (!clear_gl_errors())
         goto unlock;
     glBindTexture(GL_TEXTURE_2D, texture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei) desc.width,
-                 (GLsizei) desc.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
-    ret = glGetError() == GL_NO_ERROR;
+    if (allocate_texture) {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei) desc.width,
+                     (GLsizei) desc.height, 0, GL_RGBA,
+                     GL_UNSIGNED_BYTE, data);
+    } else {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei) desc.width,
+                        (GLsizei) desc.height, GL_RGBA,
+                        GL_UNSIGNED_BYTE, data);
+    }
+    success = glGetError() == GL_NO_ERROR;
 
 unlock:
     free(packed);
     if (AHardwareBuffer_unlock(buffer, NULL))
-        ret = false;
-    return ret;
+        success = false;
+    return success;
 }
 
 static jlong bind_hardware_buffer(JNIEnv *env, jobject hardware_buffer,
@@ -1138,7 +1525,7 @@ static jlong bind_hardware_buffer(JNIEnv *env, jobject hardware_buffer,
         }
     }
 
-    if (allow_upload && upload_hardware_buffer(buffer, texture)) {
+    if (allow_upload && upload_hardware_buffer(buffer, texture, true)) {
         if (atomic_exchange(&hardware_buffer_render_path, 2) != 2)
             LOGD(TAG, "Using AHardwareBuffer CPU upload fallback.");
         return (jlong) (intptr_t) state;
@@ -1258,6 +1645,19 @@ Java_com_winfusion_core_wayland_PixmanBufferRenderer_nativeHardwareBufferImageIs
         return false;
     state = (hardware_buffer_image_t *) (intptr_t) image_handle;
     return state->egl_image;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_winfusion_core_wayland_PixmanBufferRenderer_nativeUpdateHardwareBuffer(
+        JNIEnv *env, jclass clazz, jobject hardware_buffer, jint texture) {
+    AHardwareBuffer *buffer;
+
+    if (!hardware_buffer || texture <= 0)
+        return false;
+    buffer = AHardwareBuffer_fromHardwareBuffer(env, hardware_buffer);
+    if (!buffer)
+        return false;
+    return upload_hardware_buffer(buffer, (GLuint) texture, false);
 }
 
 JNIEXPORT void JNICALL
