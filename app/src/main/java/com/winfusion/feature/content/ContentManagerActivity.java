@@ -110,7 +110,7 @@ public class ContentManagerActivity extends AppCompatActivity {
             return;
         }
 
-        updateContentModels();
+        contentModels = new ArrayList<>();
         setupAdapter();
         setupTitle();
         setupSwipeRefresh();
@@ -123,6 +123,8 @@ public class ContentManagerActivity extends AppCompatActivity {
             binding.textLayoutType.setVisibility(GONE);
             updateFilter(modeFilter);
         }
+        showProgressDialog();
+        refreshModelsAsync();
     }
 
     @Override
@@ -603,10 +605,6 @@ public class ContentManagerActivity extends AppCompatActivity {
             binding.layoutAppbar.textTitle.setText(titleId);
     }
 
-    private void updateContentModels() {
-        contentModels = buildContentModels();
-    }
-
     @NonNull
     private List<BaseContentModel> buildContentModels() {
         List<BaseContentModel> models = ContentManager.getInstance().generateModels();
@@ -634,6 +632,7 @@ public class ContentManagerActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 contentModels = models;
                 updateFilter(currentFilter);
+                dismissProgressDialog();
             });
         }).start();
     }
