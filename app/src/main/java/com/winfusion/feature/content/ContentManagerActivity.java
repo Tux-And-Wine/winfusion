@@ -75,6 +75,8 @@ public class ContentManagerActivity extends AppCompatActivity {
     private Filter modeFilter = Filter.All;
     private Filter currentFilter;
     private SettingWrapper settingWrapper;
+    private Container container;
+    private Shortcut shortcut;
     private List<BaseContentModel> contentModels;
     private List<BaseContentModel> remoteModels = new ArrayList<>();
     private ContentAdapter adapter;
@@ -184,12 +186,12 @@ public class ContentManagerActivity extends AppCompatActivity {
         if (args.getUuid() == null)
             return false;
         if (mode == LaunchMode.Container) {
-            Container container = ContainerManager.getInstance().getContainerByUUID(args.getUuid());
+            container = ContainerManager.getInstance().getContainerByUUID(args.getUuid());
             if (container == null)
                 return false;
             settingWrapper = new SettingWrapper(container.getConfig());
         } else if (mode == LaunchMode.Shortcut) {
-            Shortcut shortcut = ShortcutManager.getInstance().getShortcutByUUID(args.getUuid());
+            shortcut = ShortcutManager.getInstance().getShortcutByUUID(args.getUuid());
             if (shortcut == null)
                 return false;
             settingWrapper = new SettingWrapper(shortcut.getConfig());
@@ -252,6 +254,24 @@ public class ContentManagerActivity extends AppCompatActivity {
             case Vulkan_Driver -> settingWrapper.setContainerGraphicsDriverVulkan(value);
             case OpenGL_Driver -> settingWrapper.setContainerGraphicsDriverOpenGL(value);
             case Soundfont -> settingWrapper.setContainerAudioMIDISoundFont(value);
+        }
+        selectedContentId = value;
+        saveConfig();
+    }
+
+    private void saveConfig() {
+        switch (mode) {
+            case Container -> {
+                if (container != null)
+                    container.saveConfig();
+            }
+            case Shortcut -> {
+                if (shortcut != null)
+                    shortcut.saveConfig();
+            }
+            case Standalone -> {
+                // do nothing
+            }
         }
     }
 
