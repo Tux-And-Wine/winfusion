@@ -6,12 +6,14 @@ import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_ICON;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_TITLE;
 
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
+import androidx.fragment.app.FragmentActivity;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
@@ -23,6 +25,10 @@ import com.winfusion.dialog.Box64PresetEditDialogFragment;
 import com.winfusion.dialog.Box64PresetNameDialog;
 import com.winfusion.feature.content.ContentManagerActivity;
 import com.winfusion.feature.content.ContentManagerActivityArgs;
+import com.winfusion.feature.manager.Container;
+import com.winfusion.feature.manager.ContainerManager;
+import com.winfusion.feature.manager.Shortcut;
+import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.DrivesActivity;
 import com.winfusion.feature.setting.EnvVarsActivity;
@@ -39,10 +45,13 @@ import com.winfusion.feature.setting.model.SubModel;
 import com.winfusion.feature.setting.model.action.ActivityAction;
 import com.winfusion.feature.setting.model.common.DetailsFormatter;
 import com.winfusion.feature.setting.model.common.IntegerElementCreator;
+import com.winfusion.utils.FileUtils;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.TextChecker;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -64,6 +73,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
     private final LaunchMode buildType;
     private final String uuid;
     private final Config.SourceType sourceType;
+    private boolean winePrefixInitialized;
+    private Container container;
     private Runnable modelRefreshListener;
     private final List<SingleChoiceModel> dynamicModels = new ArrayList<>();
 
@@ -85,13 +96,17 @@ public class ContainerSettingsProvider implements SettingsProvider {
             case Container -> {
                 uuid = wrapper.getContainerInfoUUID();
                 sourceType = Config.SourceType.Global;
+                container = ContainerManager.getInstance().getContainerByUUID(uuid);
             }
             case Shortcut -> {
                 uuid = wrapper.getShortcutInfoUUID();
                 sourceType = Config.SourceType.Local;
+                Shortcut shortcut = ShortcutManager.getInstance().getShortcutByUUID(uuid);
+                container = shortcut != null ? shortcut.getContainer() : null;
             }
             default -> throw new IllegalArgumentException("Unsupported type: " + buildType);
         };
+        winePrefixInitialized = !wrapper.getContainerInfoWineVersionAtCreation().isEmpty();
         build();
     }
 
@@ -411,28 +426,18 @@ public class ContainerSettingsProvider implements SettingsProvider {
         );
 
         // container -> wine -> choose wine
-        add(
-                new ActionModel.Builder(SettingKeys.LabelWineChoose.key())
-                        .setTitle(R.string.choose_wine)
-                        .setDescription(R.string.wine_version_description)
-                        .setFlags(FLAG_DETAIL)
-                        .setSubModel(
-                                new SubModel.Builder(SettingKeys.ContainerWineVersion.key(), config)
-                                        .setDefaultSource(Config.SourceType.Global)
-                                        .create()
-                        )
-                        .setActions(
-                                new ActivityAction(
-                                        new ContentManagerActivityArgs.Builder(
-                                                getContentMode().name(),
-                                                uuid,
-                                                ContentManagerActivity.Filter.Wine.name()
-                                        ).build().toBundle(),
-                                        ContentManagerActivity.class
-                                )
-                        )
-                        .create()
-        );
+        ActionModel wineChooseModel = new ActionModel.Builder(SettingKeys.LabelWineChoose.key())
+                .setTitle(R.string.choose_wine)
+                .setDescription(R.string.wine_version_description)
+                .setFlags(FLAG_DETAIL)
+                .setSubModel(
+                        new SubModel.Builder(SettingKeys.ContainerWineVersion.key(), config)
+                                .setDefaultSource(Config.SourceType.Global)
+                                .create()
+                )
+                .create();
+        wineChooseModel.setOnClickInterceptor(this::onWineChooseClick);
+        add(wineChooseModel);
 
         // container -> box64
         add(
@@ -537,6 +542,76 @@ public class ContainerSettingsProvider implements SettingsProvider {
     private void notifyModelsChanged() {
         if (modelRefreshListener != null)
             modelRefreshListener.run();
+    }
+
+    /**
+     * Wine 版本项点击处理：未初始化前缀时直接进入版本选择页；
+     * 已初始化前缀时需经两次确认，删除 Wine 前缀后重新配置。
+     */
+    private void onWineChooseClick() {
+        if (winePrefixInitialized)
+            showSwitchWineConfirm();
+        else
+            launchWineChoose();
+    }
+
+    private void showSwitchWineConfirm() {
+        if (!(context instanceof FragmentActivity activity))
+            return;
+        new MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.switch_wine_prefix_title)
+                .setMessage(R.string.switch_wine_prefix_description)
+                .setPositiveButton(R.string.switch_wine_prefix_continue, (dialog, which) ->
+                        showSwitchWineFinalConfirm(activity))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showSwitchWineFinalConfirm(@NonNull FragmentActivity activity) {
+        new MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.switch_wine_prefix_warning_title)
+                .setMessage(R.string.switch_wine_prefix_warning_description)
+                .setPositiveButton(R.string.switch_wine_prefix_delete, (dialog, which) -> {
+                    if (resetWinePrefix()) {
+                        winePrefixInitialized = false;
+                        launchWineChoose();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /**
+     * 删除容器的 Wine 前缀目录并清空首次启动时的 Wine 版本记录。
+     *
+     * @return 是否成功
+     */
+    private boolean resetWinePrefix() {
+        if (container == null)
+            return false;
+        Path prefixDir = container.getWinePrefixDir();
+        try {
+            if (Files.isDirectory(prefixDir))
+                FileUtils.deleteDirectories(prefixDir);
+        } catch (IOException e) {
+            showToast(R.string.switch_wine_prefix_failed);
+            return false;
+        }
+        new SettingWrapper(config).setContainerInfoWineVersionAtCreation("");
+        container.saveConfig();
+        return true;
+    }
+
+    private void launchWineChoose() {
+        if (!(context instanceof FragmentActivity activity))
+            return;
+        Intent intent = new Intent(activity, ContentManagerActivity.class);
+        intent.putExtras(new ContentManagerActivityArgs.Builder(
+                getContentMode().name(),
+                uuid,
+                ContentManagerActivity.Filter.Wine.name()
+        ).build().toBundle());
+        activity.startActivity(intent);
     }
 
     /**

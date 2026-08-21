@@ -107,6 +107,14 @@
     <string name="wine_version_description">此容器运行使用的 Wine 包。</string>
     <string name="box64_version_description">用于翻译 x86_64 程序的 Box64 包。</string>
 
+    <string name="switch_wine_prefix_title">切换 Wine 版本</string>
+    <string name="switch_wine_prefix_description">此容器的 Wine 前缀已初始化。切换 Wine 版本将删除当前的 Wine 前缀，并在下次启动时重新配置。</string>
+    <string name="switch_wine_prefix_continue">继续</string>
+    <string name="switch_wine_prefix_warning_title">删除 Wine 前缀</string>
+    <string name="switch_wine_prefix_warning_description">此操作将永久删除 Wine 前缀，包括其中的 C 盘、已安装应用及所有数据，且不可恢复。</string>
+    <string name="switch_wine_prefix_delete">删除并切换</string>
+    <string name="switch_wine_prefix_failed">删除 Wine 前缀失败。</string>
+
     <string name="env_vars">环境变量</string>
     <string name="container_env_vars_description">注入到启动进程的环境变量。</string>
     <string name="env_var_name">名称</string>

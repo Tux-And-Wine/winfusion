@@ -107,6 +107,14 @@
     <string name="wine_version_description">Wine package used to run this container.</string>
     <string name="box64_version_description">Box64 package used to translate x86_64 binaries.</string>
 
+    <string name="switch_wine_prefix_title">Switch Wine version</string>
+    <string name="switch_wine_prefix_description">The Wine prefix of this container has already been initialized. Switching the Wine version will delete the current Wine prefix and recreate it on the next launch.</string>
+    <string name="switch_wine_prefix_continue">Continue</string>
+    <string name="switch_wine_prefix_warning_title">Delete Wine prefix</string>
+    <string name="switch_wine_prefix_warning_description">This permanently deletes the Wine prefix, including the C drive, installed applications and all data inside it. This cannot be undone.</string>
+    <string name="switch_wine_prefix_delete">Delete and switch</string>
+    <string name="switch_wine_prefix_failed">Failed to delete the Wine prefix.</string>
+
     <string name="env_vars">Environment Variables</string>
     <string name="container_env_vars_description">Environment variables injected into the launched process.</string>
     <string name="env_var_name">Name</string>

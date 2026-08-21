@@ -69,7 +69,14 @@ public class CommonViewHolder<T extends BaseModel>
 
         binding.getRoot().setOnLongClickListener(v ->
                 viewHolderCallback.onItemLongClick(getAdapterPosition()));
-        binding.getRoot().setOnClickListener(v ->
-                viewHolderCallback.onItemClick(getAdapterPosition()));
+        binding.getRoot().setAlpha(1f);
+        binding.getRoot().setClickable(true);
+        if (model.getOnClickInterceptor() != null) {
+            binding.getRoot().setOnClickListener(v ->
+                    model.getOnClickInterceptor().run());
+        } else {
+            binding.getRoot().setOnClickListener(v ->
+                    viewHolderCallback.onItemClick(getAdapterPosition()));
+        }
     }
 }

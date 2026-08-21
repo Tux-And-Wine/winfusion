@@ -4,6 +4,7 @@ import static com.winfusion.feature.setting.model.Constants.INVALID_RES_ID;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 /**
@@ -17,6 +18,7 @@ public abstract class BaseModel {
     private final int descriptionId;
     private int flags;
     private boolean hide = false;
+    private Runnable onClickInterceptor;
 
     protected BaseModel(@NonNull String labelKey, int iconId, int titleId, int descriptionId,
                         int flags) {
@@ -44,6 +46,25 @@ public abstract class BaseModel {
      */
     public void setHide(boolean hide) {
         this.hide = hide;
+    }
+
+    /**
+     * 设置该项的点击拦截器。设置后，点击该项时优先执行拦截器而非默认行为。
+     *
+     * @param onClickInterceptor 点击拦截器，传入 null 表示不拦截
+     */
+    public void setOnClickInterceptor(@Nullable Runnable onClickInterceptor) {
+        this.onClickInterceptor = onClickInterceptor;
+    }
+
+    /**
+     * 获取该项的点击拦截器。
+     *
+     * @return 点击拦截器，如果未设置则返回 null
+     */
+    @Nullable
+    public Runnable getOnClickInterceptor() {
+        return onClickInterceptor;
     }
 
     /**
