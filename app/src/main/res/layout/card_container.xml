@@ -24,10 +24,10 @@
                 android:id="@+id/image_icon"
                 android:layout_width="144dp"
                 android:layout_height="144dp"
+                android:layout_marginTop="8dp"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
                 app:shapeAppearance="?attr/shapeAppearanceCornerExtraSmall"
-                app:tint="?attr/colorOnSurfaceVariant"
                 tools:src="@drawable/ic_container" />
 
             <com.google.android.material.textview.MaterialTextView

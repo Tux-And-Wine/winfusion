@@ -61,7 +61,6 @@
                     android:id="@+id/image_icon"
                     android:layout_width="172dp"
                     android:layout_height="172dp"
-                    app:tint="?attr/colorOnSurfaceVariant"
                     tools:ignore="ContentDescription"
                     tools:src="@drawable/ic_container" />
 
