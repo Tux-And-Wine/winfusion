@@ -34,9 +34,7 @@ public class ShortcutsFragment extends Fragment {
                              ViewGroup container, Bundle savedInstanceState) {
 
         binding = FragmentShortcutsBinding.inflate(inflater, container, false);
-        View root = binding.getRoot();
 
-        MainActivityViewModel.updateRootViewToFitNavigationBar(root);
         MainActivityViewModel.setShowNavigation(requireActivity(), true);
 
         setupShortcutList();
@@ -45,7 +43,7 @@ public class ShortcutsFragment extends Fragment {
             binding.swipeRefresh.setRefreshing(false);
         });
 
-        return root;
+        return binding.getRoot();
     }
 
     @Override

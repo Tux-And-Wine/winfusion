@@ -34,13 +34,11 @@ public class HomeSettingFragment extends Fragment {
                              ViewGroup container, Bundle savedInstanceState) {
 
         binding = FragmentHomeSettingsBinding.inflate(inflater, container, false);
-        View root = binding.getRoot();
 
-        MainActivityViewModel.updateRootViewToFitNavigationBar(root);
         MainActivityViewModel.setShowNavigation(requireActivity(), true);
         setupSettingsList();
 
-        return root;
+        return binding.getRoot();
     }
 
     @Override

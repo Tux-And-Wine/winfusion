@@ -15,6 +15,9 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
@@ -46,11 +49,10 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(binding.getRoot());
         UiUtils.setActivityNotFullscreen(this);
+        setupSystemBarInsets();
         requestStoragePermissionIfNeeded();
         setupNavController();
         setupShowNavigationControl();
-
-        binding.navView.post(() -> showNavigation(true, false));
     }
 
     /**
@@ -142,6 +144,19 @@ public class MainActivity extends AppCompatActivity {
         binding = null;
     }
 
+    /**
+     * 让内容避开系统状态栏和导航栏（含横屏时位于左右两侧的导航栏），
+     * 从全屏容器返回后系统栏重新出现时也会随 inset 变化自动重新避让。
+     */
+    private void setupSystemBarInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (view, windowInsets) -> {
+            Insets insets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+    }
+
     private void setupNavController() {
         NavHostFragment navHostFragment = (NavHostFragment) getSupportFragmentManager()
                 .findFragmentById(R.id.fragment_container);
@@ -155,6 +170,13 @@ public class MainActivity extends AppCompatActivity {
     private void setupShowNavigationControl() {
         MainActivityViewModel mainActivityViewModel = new ViewModelProvider(this)
                 .get(MainActivityViewModel.class);
+
+        // 旋转等场景重建时，直接按 ViewModel 记住的当前状态初始化，
+        // 不做动画也不强制显示，避免和 Fragment 设置的目标状态打架造成闪烁。
+        binding.navView.setVisibility(
+                Boolean.TRUE.equals(mainActivityViewModel.getShowNavigationLiveData().getValue())
+                        ? VISIBLE : GONE);
+
         mainActivityViewModel.getShowNavigationLiveData()
                 .observe(this, aBoolean -> showNavigation(aBoolean, true));
     }

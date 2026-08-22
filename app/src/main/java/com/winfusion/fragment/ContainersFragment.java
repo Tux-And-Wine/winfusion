@@ -40,9 +40,7 @@ public class ContainersFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
 
         binding = FragmentContainersBinding.inflate(inflater, container, false);
-        View root = binding.getRoot();
 
-        MainActivityViewModel.updateRootViewToFitNavigationBar(root);
         MainActivityViewModel.setShowNavigation(requireActivity(), true);
 
         setupContainerList();
@@ -52,7 +50,7 @@ public class ContainersFragment extends Fragment {
         });
         binding.buttonCreate.setOnClickListener(v -> showCreateContainerDialog());
 
-        return root;
+        return binding.getRoot();
     }
 
     @Override
