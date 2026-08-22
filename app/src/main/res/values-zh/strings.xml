@@ -165,6 +165,7 @@
     <string name="install">安装</string>
     <string name="installed">已安装</string>
     <string name="not_installed">未安装</string>
+    <string name="builtin">内置</string>
     <string name="all">全部</string>
 
     <string name="info">信息</string>

@@ -97,8 +97,17 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
             }
             binding.textStatus.setVisibility(VISIBLE);
 
-            boolean installed = !(model instanceof RemoteContentModel);
             Context context = binding.getRoot().getContext();
+
+            if (model.isBuiltin()) {
+                binding.textStatus.setText(R.string.builtin);
+                binding.textStatus.setBackgroundResource(R.drawable.bg_status_installed);
+                binding.textStatus.setTextColor(resolveColor(context,
+                        com.google.android.material.R.attr.colorOnPrimaryContainer));
+                return;
+            }
+
+            boolean installed = !(model instanceof RemoteContentModel);
 
             if (installed) {
                 binding.textStatus.setText(R.string.installed);

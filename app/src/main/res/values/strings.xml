@@ -165,6 +165,7 @@
     <string name="install">Install</string>
     <string name="installed">Installed</string>
     <string name="not_installed">Not installed</string>
+    <string name="builtin">Built-in</string>
     <string name="all">All</string>
 
     <string name="info">Info</string>

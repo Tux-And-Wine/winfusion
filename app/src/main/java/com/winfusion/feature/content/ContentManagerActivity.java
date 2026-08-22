@@ -57,6 +57,7 @@ import com.winfusion.utils.UriUtils;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -266,15 +267,24 @@ public class ContentManagerActivity extends AppCompatActivity {
             case Container -> {
                 if (container != null)
                     container.saveConfig();
+                ensureBuiltinForCurrentConfig();
             }
             case Shortcut -> {
                 if (shortcut != null)
                     shortcut.saveConfig();
+                ensureBuiltinForCurrentConfig();
             }
             case Standalone -> {
                 // do nothing
             }
         }
+    }
+
+    private void ensureBuiltinForCurrentConfig() {
+        if (settingWrapper == null)
+            return;
+        SettingWrapper wrapper = settingWrapper;
+        new Thread(() -> ContentManager.getInstance().ensureBuiltinPackagesForConfig(wrapper)).start();
     }
 
     private void confirmSwitchWfp(@NonNull WfpModel model) {
@@ -294,25 +304,36 @@ public class ContentManagerActivity extends AppCompatActivity {
         showProgressDialog();
         new Thread(() -> {
             String errorMsg = null;
-            if (!model.isInstalled()) {
+            String contentId = model.getWfp().toIdentifier();
+            if (contentId == null) {
+                errorMsg = getErrorMsg(R.string.invalid_file_format_description);
+            } else {
                 try {
-                    ContentManager.getInstance().installBuiltinWfpById(model.getWfp().toIdentifier());
+                    if (model.isBuiltin())
+                        ContentManager.getInstance().installRequiredBuiltinPackages(
+                                Collections.singletonList(contentId));
+                    else if (!model.isInstalled())
+                        ContentManager.getInstance().installBuiltinWfpById(contentId);
                 } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
                     errorMsg = getErrorMsg(e.toString());
                 }
             }
-
-            String contentId = model.getWfp().toIdentifier();
             String finalErrorMsg = errorMsg;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed())
+                    return;
                 dismissProgressDialog();
                 if (finalErrorMsg != null) {
                     showErrorDialog(finalErrorMsg, false);
                     return;
                 }
-                updateSelectToConfig(contentId);
+                if (contentId != null)
+                    updateSelectToConfig(contentId);
                 UiUtils.showShortToast(this, R.string.switch_content_success);
                 refreshModelsAsync();
+                if (contentId != null)
+                    new Thread(() -> ContentManager.getInstance().pruneBuiltinSiblings(
+                            contentId, model.getWfp().getWfpType())).start();
             });
         }).start();
     }
@@ -412,12 +433,13 @@ public class ContentManagerActivity extends AppCompatActivity {
             list.add(new MenuModel(R.drawable.ic_file, R.string.details, true, () ->
                     showContentDetailsDialog(model)));
 
-            if (model instanceof WfpModel wfpModel && !wfpModel.isInstalled()) {
-                list.add(new MenuModel(R.drawable.ic_file_download, R.string.install, true, () ->
-                        installBuiltinWfp(wfpModel)));
-            } else if (!model.isBuiltin()) {
-                list.add(new MenuModel(R.drawable.ic_delete_forever, R.string.uninstall, true, () ->
-                        showDeleteContentDialog(model)));
+            if (model instanceof WfpModel wfpModel && !model.isBuiltin()) {
+                if (!wfpModel.isInstalled())
+                    list.add(new MenuModel(R.drawable.ic_file_download, R.string.install, true, () ->
+                            installBuiltinWfp(wfpModel)));
+                else
+                    list.add(new MenuModel(R.drawable.ic_delete_forever, R.string.uninstall, true, () ->
+                            showDeleteContentDialog(model)));
             }
         }
 
@@ -456,6 +478,8 @@ public class ContentManagerActivity extends AppCompatActivity {
             ContentManager.WfpInstaller finalInstaller = installer;
             String finalErrorMsg = errorMsg;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed())
+                    return;
                 dismissProgressDialog();
                 if (finalInstaller == null) {
                     showErrorDialog(finalErrorMsg, false);
@@ -478,6 +502,8 @@ public class ContentManagerActivity extends AppCompatActivity {
 
             String finalErrorMsg = errorMsg;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed())
+                    return;
                 dismissProgressDialog();
                 if (finalErrorMsg != null)
                     showErrorDialog(finalErrorMsg, false);
@@ -630,6 +656,8 @@ public class ContentManagerActivity extends AppCompatActivity {
         new Thread(() -> {
             List<BaseContentModel> models = buildContentModels();
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed())
+                    return;
                 contentModels = models;
                 updateFilter(currentFilter);
                 dismissProgressDialog();

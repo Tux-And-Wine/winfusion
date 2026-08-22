@@ -146,7 +146,7 @@ public class Launcher {
         overlayView.getController().setInputInterface(getInputInterface());
 
         executor.submit(() -> {
-            ContentManager.getInstance().installRequiredBuiltinPackages(requiredPackageIds());
+            ContentManager.getInstance().ensureBuiltinPackagesForConfig(profile.getSettingWrapper());
             if (!configureComponents() || !launched)
                 return;
 
@@ -182,39 +182,6 @@ public class Launcher {
      * 收集启动所需的全部内置包标识。
      */
     @NonNull
-    private Collection<String> requiredPackageIds() {
-        SettingWrapper wrapper = profile.getSettingWrapper();
-        ArrayList<String> ids = new ArrayList<>();
-
-        String wine = wrapper.getContainerWineVersion();
-        ids.add(wine.isEmpty() ? Constants.BUILTIN_WINE_VERSION : wine);
-
-        String box64 = wrapper.getContainerBox64Version();
-        ids.add(box64.isEmpty() ? Constants.BUILTIN_BOX64_VERSION : box64);
-
-        String dx8_11 = wrapper.getContainerGraphicsDirectXWrapper8_11();
-        if (!dx8_11.isEmpty() && !dx8_11.equals("builtin"))
-            ids.add(dx8_11);
-
-        String dx12 = wrapper.getContainerGraphicsDirectXWrapper12();
-        if (!dx12.isEmpty() && !dx12.equals("builtin"))
-            ids.add(dx12);
-
-        String vulkan = wrapper.getContainerGraphicsDriverVulkan();
-        if (vulkan.isEmpty())
-            ids.add(Constants.BUILTIN_MESA_VERSION);
-        else
-            ids.add(vulkan);
-
-        String opengl = wrapper.getContainerGraphicsDriverOpenGL();
-        if (opengl.isEmpty())
-            ids.add(Constants.BUILTIN_MESA_VERSION);
-        else
-            ids.add(opengl);
-
-        return ids;
-    }
-
     private boolean configureComponents() {        synchronized (INSTALL_LOCK) {
             profile.refreshWfpContents();
             Configure[] configures = new Configure[]{
