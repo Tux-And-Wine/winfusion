@@ -11,31 +11,41 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.core.env.Drives;
 import com.winfusion.databinding.ActivityDrivesBinding;
 import com.winfusion.databinding.ListItemDriveBinding;
+import com.winfusion.dialog.WrappedDialogFragment;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
+import com.winfusion.feature.setting.dialog.DriveEditDialogFragment;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
+import com.winfusion.utils.TextUtils;
 import com.winfusion.utils.UiUtils;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 public class DrivesActivity extends AppCompatActivity {
 
     public static final String EXTRA_MODE = "mode";
     public static final String EXTRA_UUID = "uuid";
 
+    private static final String EDIT_DIALOG_TAG = "drive_edit_dialog";
+
     private ActivityDrivesBinding binding;
     private DrivesAdapter adapter;
     private SettingWrapper settingWrapper;
     private Container container;
     private Shortcut shortcut;
+    private boolean needSave = false;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -78,16 +88,53 @@ public class DrivesActivity extends AppCompatActivity {
     private void setupToolbar() {
         binding.layoutAppbar.textTitle.setText(R.string.drives);
         binding.layoutAppbar.textDescription.setVisibility(View.GONE);
-        binding.layoutAppbar.toolbar.setOnClickListener(v -> finish());
+        binding.layoutAppbar.toolbar.setOnClickListener(v -> handleExit());
         binding.layoutAppbar.toolbar.inflateMenu(R.menu.menu_drives);
         binding.layoutAppbar.toolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_add) {
-                adapter.add("", "");
-                updateEmptyState();
+                addDrive();
                 return true;
             }
             return false;
         });
+    }
+
+    private void addDrive() {
+        if (binding == null || adapter == null || isEditDialogShowing())
+            return;
+        Set<String> usedLetters = adapter.getUsedLetters();
+        DriveEditDialogFragment fragment = DriveEditDialogFragment.newInstance("", "", usedLetters);
+        fragment.setDriveEditListener((letter, path) -> {
+            if (adapter == null)
+                return;
+            if (!DriveEditDialogFragment.isLetterAllowed(letter)) {
+                UiUtils.showShortToast(this, R.string.drive_letter_invalid);
+                return;
+            }
+            if (adapter.getUsedLetters().contains(letter)) {
+                UiUtils.showShortToast(this, R.string.drive_letter_duplicate);
+                return;
+            }
+            adapter.add(letter, path);
+            updateEmptyState();
+        });
+        fragment.show(getSupportFragmentManager(), EDIT_DIALOG_TAG);
+    }
+
+    private void openEditDialog(int position) {
+        if (adapter == null || position < 0 || position >= adapter.getItemCount())
+            return;
+        String letter = adapter.getLetter(position);
+        String path = adapter.getPath(position);
+        DriveEditDialogFragment fragment =
+                DriveEditDialogFragment.newInstance(letter, path, adapter.getUsedLetters());
+        fragment.setDriveEditListener((newLetter, newPath) ->
+                adapter.update(position, newLetter, newPath));
+        fragment.show(getSupportFragmentManager(), EDIT_DIALOG_TAG);
+    }
+
+    private boolean isEditDialogShowing() {
+        return getSupportFragmentManager().findFragmentByTag(EDIT_DIALOG_TAG) != null;
     }
 
     private void setupList() {
@@ -98,30 +145,46 @@ public class DrivesActivity extends AppCompatActivity {
     }
 
     private void updateEmptyState() {
+        if (binding == null || adapter == null)
+            return;
         binding.textEmpty.setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
     }
 
     @Override
     public void onBackPressed() {
-        save();
-        super.onBackPressed();
+        handleExit();
     }
 
-    @Override
-    protected void onStop() {
-        super.onStop();
-        save();
+    private void handleExit() {
+        if (binding == null)
+            return;
+        if (needSave) {
+            showSaveDialog();
+        } else {
+            finish();
+        }
+    }
+
+    private void showSaveDialog() {
+        if (binding == null)
+            return;
+        new WrappedDialogFragment(
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.save)
+                        .setMessage(R.string.drives_need_save_description)
+                        .setPositiveButton(R.string.yes, (dialog, which) -> {
+                            save();
+                            finish();
+                        })
+                        .setNegativeButton(R.string.no, (dialog, which) -> finish())
+                        .setNeutralButton(android.R.string.cancel, null)
+                        .create()
+        ).show(getSupportFragmentManager(), null);
     }
 
     private void save() {
-        if (settingWrapper == null)
+        if (settingWrapper == null || adapter == null)
             return;
-        for (int i = 0; i < binding.listDrives.getChildCount(); i++) {
-            View child = binding.listDrives.getChildAt(i);
-            RecyclerView.ViewHolder viewHolder = binding.listDrives.getChildViewHolder(child);
-            if (viewHolder instanceof DrivesAdapter.Holder holder)
-                holder.commit();
-        }
         settingWrapper.setContainerDrives(adapter.collect().toString());
         if (container != null)
             container.saveConfig();
@@ -137,25 +200,82 @@ public class DrivesActivity extends AppCompatActivity {
         DrivesAdapter(@NonNull Drives drives) {
             for (String letter : drives) {
                 letters.add(letter);
-                paths.add(drives.get(letter));
+                paths.add(TextUtils.collapseLineBreaks(drives.get(letter)));
             }
         }
 
         void add(@NonNull String letter, @NonNull String path) {
-            letters.add(letter);
-            paths.add(path);
+            if (letter.trim().isEmpty() && path.trim().isEmpty())
+                return;
+            letters.add(letter.trim().toUpperCase(Locale.ENGLISH));
+            paths.add(TextUtils.collapseLineBreaks(path).trim());
+            needSave = true;
             notifyItemInserted(letters.size() - 1);
+        }
+
+        void update(int position, @NonNull String letter, @NonNull String path) {
+            if (position < 0 || position >= letters.size())
+                return;
+            String newLetter = letter.trim().toUpperCase(Locale.ENGLISH);
+            String newPath = TextUtils.collapseLineBreaks(path).trim();
+            if (letters.get(position).equals(newLetter) && paths.get(position).equals(newPath))
+                return;
+            if (!DriveEditDialogFragment.isLetterAllowed(newLetter)) {
+                UiUtils.showShortToast(DrivesActivity.this, R.string.drive_letter_invalid);
+                return;
+            }
+            if (!letters.get(position).equals(newLetter) && getUsedLetters().contains(newLetter)) {
+                UiUtils.showShortToast(DrivesActivity.this, R.string.drive_letter_duplicate);
+                return;
+            }
+            letters.set(position, newLetter);
+            paths.set(position, newPath);
+            needSave = true;
+            notifyItemChanged(position);
+        }
+
+        void remove(int position) {
+            if (position < 0 || position >= letters.size())
+                return;
+            letters.remove(position);
+            paths.remove(position);
+            needSave = true;
+            notifyItemRemoved(position);
+            notifyItemRangeChanged(position, getItemCount());
+            updateEmptyState();
+        }
+
+        @NonNull
+        String getLetter(int position) {
+            return position >= 0 && position < letters.size() ? letters.get(position) : "";
+        }
+
+        @NonNull
+        String getPath(int position) {
+            return position >= 0 && position < paths.size() ? paths.get(position) : "";
+        }
+
+        @NonNull
+        Set<String> getUsedLetters() {
+            Set<String> used = new LinkedHashSet<>();
+            for (String letter : letters) {
+                if (!letter.isEmpty())
+                    used.add(letter);
+            }
+            return used;
         }
 
         @NonNull
         Drives collect() {
             Drives drives = new Drives();
             for (int i = 0; i < letters.size(); i++) {
-                String letter = letters.get(i).trim();
-                String path = paths.get(i).trim();
+                String letter = letters.get(i).trim().toUpperCase(Locale.ENGLISH);
+                String path = TextUtils.collapseLineBreaks(paths.get(i)).trim();
                 if (letter.isEmpty() || path.isEmpty())
                     continue;
-                drives.put(letter.toUpperCase(), path);
+                if (!DriveEditDialogFragment.isLetterAllowed(letter))
+                    continue;
+                drives.put(letter, path);
             }
             return drives;
         }
@@ -188,31 +308,13 @@ public class DrivesActivity extends AppCompatActivity {
             }
 
             void bind(int position) {
-                itemBinding.editLetter.setText(letters.get(position));
-                itemBinding.editPath.setText(paths.get(position));
-                itemBinding.editLetter.setOnFocusChangeListener((v, hasFocus) -> {
-                    if (!hasFocus)
-                        letters.set(position, itemBinding.editLetter.getText().toString());
-                });
-                itemBinding.editPath.setOnFocusChangeListener((v, hasFocus) -> {
-                    if (!hasFocus)
-                        paths.set(position, itemBinding.editPath.getText().toString());
-                });
-                itemBinding.buttonRemove.setOnClickListener(v -> {
-                    letters.remove(position);
-                    paths.remove(position);
-                    notifyItemRemoved(position);
-                    notifyItemRangeChanged(position, getItemCount());
-                    updateEmptyState();
-                });
-            }
-
-            void commit() {
-                int position = getBindingAdapterPosition();
-                if (position == RecyclerView.NO_POSITION)
-                    return;
-                letters.set(position, itemBinding.editLetter.getText().toString());
-                paths.set(position, itemBinding.editPath.getText().toString());
+                String letter = letters.get(position);
+                itemBinding.textLetter.setText(letter + ":");
+                itemBinding.textPath.setText(paths.get(position));
+                itemBinding.buttonRemove.setOnClickListener(v ->
+                        remove(getBindingAdapterPosition()));
+                itemBinding.getRoot().setOnClickListener(v ->
+                        openEditDialog(getBindingAdapterPosition()));
             }
         }
     }

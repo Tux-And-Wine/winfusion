@@ -20,6 +20,21 @@ public final class TextUtils {
     }
 
     /**
+     * 将字符串中的换行符号（\r\n、\r、\n）替换为单个空格。
+     * <p>
+     * 用于将多行输入规范为单行文本，避免换行符进入配置存储或列表展示。
+     * 注意：该方法不做首尾裁剪，需要时由调用方自行 {@code trim()}。
+     * </p>
+     *
+     * @param text 待处理文本
+     * @return 处理后的文本
+     */
+    @NonNull
+    public static String collapseLineBreaks(@NonNull String text) {
+        return text.replaceAll("\\r\\n|\\r|\\n", " ");
+    }
+
+    /**
      * 复制文本到系统剪贴板。
      *
      * @param context 上下文对象

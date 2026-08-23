@@ -133,6 +133,14 @@
     <string name="drive_path">Path</string>
     <string name="drive_add">Add drive</string>
     <string name="drives_empty">No drives yet. Tap + to add one.</string>
+    <string name="drive_edit">Edit drive</string>
+    <string name="browse_path">Browse</string>
+    <string name="drive_path_resolve_failed">Failed to resolve the selected path. Please enter it manually.</string>
+    <string name="file_picker_unavailable">System file picker is not available.</string>
+    <string name="drive_letter_invalid">This drive letter is not allowed.</string>
+    <string name="drive_letter_duplicate">This drive letter is already in use.</string>
+    <string name="drives_need_save_description">Drives have been modified. Save changes?</string>
+    <string name="env_vars_need_save_description">Environment variables have been modified. Save changes?</string>
 
     <string name="empty_container_list_description">No containers found. Please create one first.</string>
     <string name="empty_shortcut_list_description">No shortcuts found. Please create one in a container first.</string>

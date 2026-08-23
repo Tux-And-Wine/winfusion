@@ -133,6 +133,14 @@
     <string name="drive_path">路径</string>
     <string name="drive_add">添加磁盘</string>
     <string name="drives_empty">还没有挂载盘，点击右上角 + 添加一个。</string>
+    <string name="drive_edit">编辑磁盘</string>
+    <string name="browse_path">浏览</string>
+    <string name="drive_path_resolve_failed">无法解析所选路径，请手动输入。</string>
+    <string name="file_picker_unavailable">系统文件选择器不可用。</string>
+    <string name="drive_letter_invalid">不允许使用该盘符。</string>
+    <string name="drive_letter_duplicate">该盘符已被占用。</string>
+    <string name="drives_need_save_description">挂载盘已修改，是否保存更改？</string>
+    <string name="env_vars_need_save_description">环境变量已修改，是否保存更改？</string>
 
     <string name="empty_container_list_description">未找到容器，请先创建一个。</string>
     <string name="empty_shortcut_list_description">未找到快捷方式，请先在容器中创建一个。</string>

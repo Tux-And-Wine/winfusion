@@ -1,13 +1,19 @@
 package com.winfusion.utils;
 
+import android.content.ContentResolver;
+import android.content.ContentUris;
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Environment;
+import android.provider.DocumentsContract;
+import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -84,5 +90,121 @@ public final class UriUtils {
         if (path != null)
             return path.substring(path.lastIndexOf("/") + 1);
         return null;
+    }
+
+    /**
+     * 将系统文件选择器返回的 Uri 解析为真实文件系统路径。
+     * <p>
+     * 支持 {@code file://}、外部存储（含 SD 卡）、下载、媒体等常见 Uri。
+     * 对于无法解析为真实路径的 Uri（如云盘内容），返回 null，此时应提示用户手动输入。
+     * </p>
+     *
+     * @param context 上下文对象
+     * @param uri     Uri 对象
+     * @return 真实路径，无法解析时返回 null
+     */
+    @Nullable
+    public static String getRealPathFromUri(@NonNull Context context, @NonNull Uri uri) {
+        String scheme = uri.getScheme();
+        if (ContentResolver.SCHEME_FILE.equals(scheme))
+            return uri.getPath();
+        if (!ContentResolver.SCHEME_CONTENT.equals(scheme))
+            return null;
+
+        if (isExternalStorageDocument(uri)) {
+            String docId = DocumentsContract.getDocumentId(uri);
+            if (docId == null)
+                return null;
+            String[] split = docId.split(":");
+            String type = split.length > 0 ? split[0] : "";
+            if ("primary".equalsIgnoreCase(type)) {
+                String path = Environment.getExternalStorageDirectory().getAbsolutePath();
+                if (split.length > 1 && !split[1].isEmpty())
+                    path += File.separator + split[1];
+                return path;
+            }
+            // 非主存储（SD 卡等）根目录
+            if (split.length < 2 || split[1].isEmpty())
+                return null;
+            return File.separator + type + File.separator + split[1];
+        }
+
+        if (isDownloadsDocument(uri)) {
+            String id = DocumentsContract.getDocumentId(uri);
+            if (id != null) {
+                try {
+                    Uri contentUri = ContentUris.withAppendedId(
+                            Uri.parse("content://downloads/public_downloads"), Long.parseLong(id));
+                    String path = getDataColumn(context, contentUri, null, null);
+                    if (path != null)
+                        return path;
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            return null;
+        }
+
+        if (isMediaDocument(uri)) {
+            String docId = DocumentsContract.getDocumentId(uri);
+            if (docId == null)
+                return null;
+            String[] split = docId.split(":");
+            String type = split.length > 0 ? split[0] : "";
+            Uri contentUri = null;
+            if ("image".equals(type))
+                contentUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+            else if ("video".equals(type))
+                contentUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
+            else if ("audio".equals(type))
+                contentUri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+            if (contentUri != null && split.length > 1) {
+                String selection = MediaStore.MediaColumns._ID + "=?";
+                String[] selectionArgs = {split[1]};
+                return getDataColumn(context, contentUri, selection, selectionArgs);
+            }
+            return null;
+        }
+
+        return getDataColumn(context, uri, null, null);
+    }
+
+    /**
+     * 查询 content Uri 对应的 {@code _data} 路径。
+     *
+     * @param context       上下文对象
+     * @param uri           content Uri
+     * @param selection     查询条件，可为 null
+     * @param selectionArgs 查询参数，可为 null
+     * @return 路径，查询不到时返回 null
+     */
+    @Nullable
+    private static String getDataColumn(@NonNull Context context, @NonNull Uri uri,
+                                        @Nullable String selection, @Nullable String[] selectionArgs) {
+        Cursor cursor = null;
+        try {
+            cursor = context.getContentResolver().query(uri,
+                    new String[]{MediaStore.MediaColumns.DATA}, selection, selectionArgs, null);
+            if (cursor != null && cursor.moveToFirst()) {
+                int columnIndex = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATA);
+                return cursor.getString(columnIndex);
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (cursor != null)
+                cursor.close();
+        }
+        return null;
+    }
+
+    private static boolean isExternalStorageDocument(@NonNull Uri uri) {
+        return "com.android.externalstorage.documents".equals(uri.getAuthority());
+    }
+
+    private static boolean isDownloadsDocument(@NonNull Uri uri) {
+        return "com.android.providers.downloads.documents".equals(uri.getAuthority());
+    }
+
+    private static boolean isMediaDocument(@NonNull Uri uri) {
+        return "com.android.providers.media.documents".equals(uri.getAuthority());
     }
 }

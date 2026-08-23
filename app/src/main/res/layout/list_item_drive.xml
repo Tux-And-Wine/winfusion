@@ -4,55 +4,52 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?android:attr/selectableItemBackground"
+    android:background="?attr/selectableItemBackground"
     android:gravity="center_vertical"
     android:minHeight="72dp"
     android:orientation="horizontal"
-    android:padding="16dp">
+    android:padding="@dimen/spacing_large">
 
     <ImageView
         android:id="@+id/image_drive_icon"
         android:layout_width="24dp"
         android:layout_height="24dp"
-        android:layout_marginStart="8dp"
-        android:layout_marginEnd="24dp"
+        android:layout_marginEnd="16dp"
         android:src="@drawable/ic_storage"
         app:tint="?attr/colorOnSurfaceVariant"
         tools:ignore="ContentDescription" />
 
-    <EditText
-        android:id="@+id/edit_letter"
-        android:layout_width="48dp"
-        android:layout_height="wrap_content"
-        android:background="@null"
-        android:hint="@string/drive_letter"
-        android:importantForAutofill="no"
-        android:inputType="textCapCharacters"
-        android:maxLength="1"
-        android:singleLine="true"
-        android:textAppearance="?attr/textAppearanceTitleMedium"
-        tools:text="D" />
-
-    <EditText
-        android:id="@+id/edit_path"
+    <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_marginEnd="8dp"
         android:layout_weight="1"
-        android:background="@null"
-        android:hint="@string/drive_path"
-        android:importantForAutofill="no"
-        android:inputType="textNoSuggestions"
-        android:singleLine="true"
-        android:textAppearance="?attr/textAppearanceBodyMedium"
-        tools:text="/storage/emulated/0/Download" />
+        android:orientation="vertical">
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/text_letter"
+            style="?attr/textAppearanceTitleMedium"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:breakStrategy="high_quality"
+            tools:text="D:" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/text_path"
+            style="?attr/textAppearanceBodyMedium"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:breakStrategy="high_quality"
+            tools:text="/storage/emulated/0/Download/very/long/path/to/somewhere" />
+
+    </LinearLayout>
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/button_remove"
         style="@style/Widget.Material3.Button.IconButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:contentDescription="@string/remove"
         app:icon="@drawable/ic_remove"
         app:iconSize="24dp"
         app:rippleColor="?attr/colorControlHighlight" />
