@@ -67,6 +67,12 @@ public enum SettingKeys implements Key {
     ContainerBox64Preset(ContainerBox64, "Preset", v("compatibility")),
     ContainerBox64RunControlFile(ContainerBox64, "RunControlFile", v("builtin")),
 
+    // debug (global)
+    Debug("Debug"),
+    DebugWineChannels(Debug, "WineChannels", v("")),
+    DebugBox64Log(Debug, "Box64Log", v("0")),
+    DebugWriteLogFile(Debug, "WriteLogFile", v(false)),
+
     // environment variables
     ContainerEnvVarsList(Container, "EnvVarsList", v(EnvVarPresets.buildDefaultEnvVars())),
 

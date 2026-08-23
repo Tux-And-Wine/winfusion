@@ -448,4 +448,25 @@
     <string name="pid">PID</string>
     <string name="memory">Memory</string>
     <string name="close">Close</string>
+
+    <string name="debug_settings">Debug settings</string>
+    <string name="debug_settings_description">Wine debug channels, Box64 log level and log file options.</string>
+    <string name="wine_debug">Wine debug</string>
+    <string name="wine_debug_description">WINEDEBUG channels injected at container launch. Leave empty to disable with -all.</string>
+    <string name="wine_debug_search_hint">Search channels…</string>
+    <string name="box64_log">Box64 log</string>
+    <string name="box64_log_description">BOX64_LOG level injected at container launch.</string>
+    <string name="box64_log_disabled">Disabled</string>
+    <string name="box64_log_minimal">Minimal</string>
+    <string name="box64_log_debug">Debug</string>
+    <string name="box64_log_verbose">Verbose</string>
+    <string name="write_log_file">Write logs to file</string>
+    <string name="write_log_file_description">Write container output to Download/winfusion/logs.txt in real time.</string>
+    <string name="container_log">Log</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="clear_log">Clear</string>
+    <string name="export_log">Export</string>
+    <string name="log_exported">Log exported to Download/winfusion/output_logs.txt.</string>
+    <string name="log_export_failed">Failed to export log.</string>
 </resources>

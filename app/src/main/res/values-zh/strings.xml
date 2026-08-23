@@ -447,4 +447,25 @@
     <string name="new_task_hint">命令（例如 taskmgr.exe）</string>
     <string name="pid">PID</string>
     <string name="memory">内存</string>
+
+    <string name="debug_settings">调试设置</string>
+    <string name="debug_settings_description">Wine 调试、Box64 日志级别与日志文件选项。</string>
+    <string name="wine_debug">Wine 调试</string>
+    <string name="wine_debug_description">容器启动时注入的 WINEDEBUG 频道。留空时使用 -all 关闭调试。</string>
+    <string name="wine_debug_search_hint">搜索频道…</string>
+    <string name="box64_log">Box64 日志</string>
+    <string name="box64_log_description">容器启动时注入的 BOX64_LOG 级别。</string>
+    <string name="box64_log_disabled">关闭</string>
+    <string name="box64_log_minimal">最小</string>
+    <string name="box64_log_debug">调试</string>
+    <string name="box64_log_verbose">详细</string>
+    <string name="write_log_file">写入日志到文件</string>
+    <string name="write_log_file_description">将容器输出实时写入 Download/winfusion/logs.txt。</string>
+    <string name="container_log">日志</string>
+    <string name="pause">暂停</string>
+    <string name="resume">继续</string>
+    <string name="clear_log">清理</string>
+    <string name="export_log">导出</string>
+    <string name="log_exported">日志已导出到 Download/winfusion/output_logs.txt。</string>
+    <string name="log_export_failed">日志导出失败。</string>
 </resources>

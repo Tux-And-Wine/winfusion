@@ -19,6 +19,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.ActivityWineBinding;
 import com.winfusion.dialog.LaunchProgressDialogFragment;
+import com.winfusion.dialog.LogDialogFragment;
 import com.winfusion.dialog.TaskManagerDialogFragment;
 import com.winfusion.dialog.WrappedDialogFragment;
 import com.winfusion.core.wayland.WestonInputConnection;
@@ -42,6 +43,7 @@ public class WineActivity extends AppCompatActivity {
     private static final String TAG = "WineActivity";
     private static final String LAUNCH_PROGRESS_DIALOG_TAG = "LaunchProgressDialog";
     private static final String TASK_MANAGER_DIALOG_TAG = "TaskManagerDialog";
+    private static final String LOG_DIALOG_TAG = "LogDialog";
 
     private ActivityWineBinding binding;
     private Launcher launcher;
@@ -165,6 +167,8 @@ public class WineActivity extends AppCompatActivity {
                 showTaskManagerDialog();
             } else if (itemId == R.id.nav_keyboard) {
                 binding.textInput.showKeyboard();
+            } else if (itemId == R.id.nav_log) {
+                showLogDialog();
             } else if (itemId == R.id.nav_control_overlay) {
                 showControlOverlayDialog();
             } else if (itemId == R.id.nav_quit) {
@@ -216,6 +220,16 @@ public class WineActivity extends AppCompatActivity {
         TaskManagerDialogFragment dialog = new TaskManagerDialogFragment(
                 launcher != null ? launcher.getTaskManagerDriver() : null);
         dialog.show(getSupportFragmentManager(), TASK_MANAGER_DIALOG_TAG);
+    }
+
+    private void showLogDialog() {
+        LogDialogFragment existing =
+                (LogDialogFragment) getSupportFragmentManager().findFragmentByTag(LOG_DIALOG_TAG);
+        if (existing != null && existing.isAdded())
+            return;
+        LogDialogFragment dialog = new LogDialogFragment(
+                launcher != null ? launcher.getWineLog() : null);
+        dialog.show(getSupportFragmentManager(), LOG_DIALOG_TAG);
     }
 
     private void setupBackPress() {

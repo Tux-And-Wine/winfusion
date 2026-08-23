@@ -16,6 +16,7 @@ import com.winfusion.databinding.ListItemSettingsLabelBinding;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.dialog.AutoTextDialogFragment;
 import com.winfusion.feature.setting.dialog.EditTextDialogFragment;
+import com.winfusion.feature.setting.dialog.MultiSelectDialogFragment;
 import com.winfusion.feature.setting.dialog.RestoreDefaultDialogFragment;
 import com.winfusion.feature.setting.dialog.SingleChoiceDialogFragment;
 import com.winfusion.feature.setting.dialog.SliderDialogFragment;
@@ -24,6 +25,7 @@ import com.winfusion.feature.setting.model.AutoTextModel;
 import com.winfusion.feature.setting.model.BaseModel;
 import com.winfusion.feature.setting.model.GroupModel;
 import com.winfusion.feature.setting.model.LabelModel;
+import com.winfusion.feature.setting.model.MultiSelectModel;
 import com.winfusion.feature.setting.model.SavableModel;
 import com.winfusion.feature.setting.model.common.Resettable;
 import com.winfusion.feature.setting.model.SingleChoiceModel;
@@ -112,7 +114,8 @@ public class SettingAdapter
         if (model instanceof GroupModel) {
             return VIEW_TYPE_COMMON;
         } else if (model instanceof SingleChoiceModel || model instanceof SliderModel ||
-                model instanceof TextModel || model instanceof AutoTextModel) {
+                model instanceof TextModel || model instanceof AutoTextModel ||
+                model instanceof MultiSelectModel) {
             return VIEW_TYPE_COMMON_SAVABLE;
         } else if (model instanceof SwitchModel || model instanceof SwitchLinkModel) {
             return VIEW_TYPE_SWITCH;
@@ -182,6 +185,11 @@ public class SettingAdapter
                 } else if (model instanceof SingleChoiceModel singleChoiceModel) {
                     agent.showDialogFragment(new SingleChoiceDialogFragment(singleChoiceModel,
                             () -> notifyItemChanged(position)));
+                } else if (model instanceof MultiSelectModel multiSelectModel) {
+                    agent.showDialogFragment(new MultiSelectDialogFragment(multiSelectModel,
+                            () -> notifyItemChanged(position)));
+                } else if (model instanceof SwitchModel || model instanceof SwitchLinkModel) {
+                    // 开关的值已由控件自身更新，这里无需处理
                 } else if (model instanceof GroupModel groupModel) {
                     setPageAndPush(groupModel.getLabelKey());
                 } else if (model instanceof ActionModel actionModel) {

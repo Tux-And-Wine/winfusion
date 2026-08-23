@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.navigation.NavDirections;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.GridLayoutManager;
 
@@ -72,6 +73,19 @@ public class HomeSettingFragment extends Fragment {
                                             null,
                                             null
                                     );
+                            NavHostFragment.findNavController(this).navigate(action);
+                        })
+                        .build()
+        );
+
+        models.add(
+                new HomeSettingModel.Builder()
+                        .setTitleId(R.string.debug_settings)
+                        .setDescriptionId(R.string.debug_settings_description)
+                        .setIconId(R.drawable.ic_build)
+                        .setClickTask(() -> {
+                            NavDirections action =
+                                    HomeSettingFragmentDirections.actionToDebugSettings();
                             NavHostFragment.findNavController(this).navigate(action);
                         })
                         .build()

@@ -152,4 +152,19 @@
         <item>performance</item>
     </string-array>
 
+    <!-- Box64 Log Level -->
+    <string-array name="box64LogLevelNames">
+        <item>@string/box64_log_disabled</item>
+        <item>@string/box64_log_minimal</item>
+        <item>@string/box64_log_debug</item>
+        <item>@string/box64_log_verbose</item>
+    </string-array>
+
+    <string-array name="box64LogLevelValues">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+
 </resources>

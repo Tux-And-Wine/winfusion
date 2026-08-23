@@ -63,7 +63,20 @@
             app:popEnterAnim="@anim/anim_fade_in"
             app:popExitAnim="@anim/anim_slide_out" />
 
+        <action
+            android:id="@+id/action_to_debug_settings"
+            app:destination="@id/nav_debug_settings"
+            app:enterAnim="@anim/anim_slide_in"
+            app:exitAnim="@anim/anim_fade_out"
+            app:popEnterAnim="@anim/anim_fade_in"
+            app:popExitAnim="@anim/anim_slide_out" />
+
     </fragment>
+
+    <fragment
+        android:id="@+id/nav_debug_settings"
+        android:name="com.winfusion.fragment.DebugSettingsFragment"
+        tools:layout="@layout/fragment_settings" />
 
     <fragment
         android:id="@+id/nav_container_settings"
