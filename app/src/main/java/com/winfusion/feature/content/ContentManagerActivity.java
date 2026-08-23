@@ -27,12 +27,14 @@ import com.winfusion.adapter.common.ItemCallback;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.compression.exception.TarEntryNotFoundException;
 import com.winfusion.core.wfp.RemoteContent;
+import com.winfusion.core.wfp.Wfp;
 import com.winfusion.core.wfp.WfpParser;
 import com.winfusion.core.wfp.WfpType;
 import com.winfusion.databinding.ActivityContentManagerBinding;
 import com.winfusion.databinding.ListItemMenuBinding;
 import com.winfusion.dialog.ContentDetailsDialogFragment;
 import com.winfusion.dialog.ContentDetailsDialogFragmentArgs;
+import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.dialog.InfiniteProgressDialogFragment;
 import com.winfusion.dialog.InfiniteProgressDialogFragmentArgs;
 import com.winfusion.dialog.MenuDialogFragment;
@@ -57,7 +59,6 @@ import com.winfusion.utils.UriUtils;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -267,24 +268,15 @@ public class ContentManagerActivity extends AppCompatActivity {
             case Container -> {
                 if (container != null)
                     container.saveConfig();
-                ensureBuiltinForCurrentConfig();
             }
             case Shortcut -> {
                 if (shortcut != null)
                     shortcut.saveConfig();
-                ensureBuiltinForCurrentConfig();
             }
             case Standalone -> {
                 // do nothing
             }
         }
-    }
-
-    private void ensureBuiltinForCurrentConfig() {
-        if (settingWrapper == null)
-            return;
-        SettingWrapper wrapper = settingWrapper;
-        new Thread(() -> ContentManager.getInstance().ensureBuiltinPackagesForConfig(wrapper)).start();
     }
 
     private void confirmSwitchWfp(@NonNull WfpModel model) {
@@ -301,22 +293,27 @@ public class ContentManagerActivity extends AppCompatActivity {
     }
 
     private void installAndSelectWfp(@NonNull WfpModel model) {
+        String contentId = model.getWfp().toIdentifier();
+        if (contentId == null)
+            return;
+        WfpType type = model.getWfp().getWfpType();
+        boolean lazyExtract = type == WfpType.DXVK || type == WfpType.VKD3D;
+        if (model.getWfp().getWfpHome() == null || lazyExtract) {
+            updateSelectToConfig(contentId);
+            UiUtils.showShortToast(this, R.string.switch_content_success);
+            refreshModelsAsync();
+            return;
+        }
+
+        String oldId = getSelectedContentIdFromConfig();
         showProgressDialog();
         new Thread(() -> {
             String errorMsg = null;
-            String contentId = model.getWfp().toIdentifier();
-            if (contentId == null) {
-                errorMsg = getErrorMsg(R.string.invalid_file_format_description);
-            } else {
-                try {
-                    if (model.isBuiltin())
-                        ContentManager.getInstance().installRequiredBuiltinPackages(
-                                Collections.singletonList(contentId));
-                    else if (!model.isInstalled())
-                        ContentManager.getInstance().installBuiltinWfpById(contentId);
-                } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
-                    errorMsg = getErrorMsg(e.toString());
-                }
+            try {
+                ContentManager.getInstance().extractWfp(contentId, type);
+                ContentManager.getInstance().pruneWfpProducts(contentId, type, oldId);
+            } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
+                errorMsg = e.toString();
             }
             String finalErrorMsg = errorMsg;
             runOnUiThread(() -> {
@@ -327,13 +324,9 @@ public class ContentManagerActivity extends AppCompatActivity {
                     showErrorDialog(finalErrorMsg, false);
                     return;
                 }
-                if (contentId != null)
-                    updateSelectToConfig(contentId);
+                updateSelectToConfig(contentId);
                 UiUtils.showShortToast(this, R.string.switch_content_success);
                 refreshModelsAsync();
-                if (contentId != null)
-                    new Thread(() -> ContentManager.getInstance().pruneBuiltinSiblings(
-                            contentId, model.getWfp().getWfpType())).start();
             });
         }).start();
     }
@@ -433,14 +426,9 @@ public class ContentManagerActivity extends AppCompatActivity {
             list.add(new MenuModel(R.drawable.ic_file, R.string.details, true, () ->
                     showContentDetailsDialog(model)));
 
-            if (model instanceof WfpModel wfpModel && !model.isBuiltin()) {
-                if (!wfpModel.isInstalled())
-                    list.add(new MenuModel(R.drawable.ic_file_download, R.string.install, true, () ->
-                            installBuiltinWfp(wfpModel)));
-                else
-                    list.add(new MenuModel(R.drawable.ic_delete_forever, R.string.uninstall, true, () ->
-                            showDeleteContentDialog(model)));
-            }
+            if (model instanceof WfpModel wfpModel && wfpModel.getWfp().getWfpHome() != null)
+                list.add(new MenuModel(R.drawable.ic_delete_forever, R.string.uninstall, true, () ->
+                        showDeleteContentDialog(model)));
         }
 
         MenuDialogFragment dialog = new MenuDialogFragment(list);
@@ -490,44 +478,19 @@ public class ContentManagerActivity extends AppCompatActivity {
         }).start();
     }
 
-    private void installBuiltinWfp(@NonNull WfpModel model) {
-        showProgressDialog();
-        new Thread(() -> {
-            String errorMsg = null;
-            try {
-                ContentManager.getInstance().installBuiltinWfpById(model.getWfp().toIdentifier());
-            } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
-                errorMsg = getErrorMsg(e.toString());
-            }
-
-            String finalErrorMsg = errorMsg;
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed())
-                    return;
-                dismissProgressDialog();
-                if (finalErrorMsg != null)
-                    showErrorDialog(finalErrorMsg, false);
-                refreshModelsAsync();
-            });
-        }).start();
-    }
-
     private void showDeleteContentDialog(@NonNull BaseContentModel model) {
         new WrappedDialogFragment(
                 new MaterialAlertDialogBuilder(this)
                         .setTitle(R.string.uninstall)
                         .setMessage(R.string.uninstall_content_description)
                         .setPositiveButton(android.R.string.ok, (dialog, which) -> {
-                            if (model.isBuiltin())
-                                return;
                             if (model instanceof SoundfontModel soundfontModel) {
                                 ContentManager.getInstance().uninstallSoundfont(soundfontModel.getFileName());
                             } else if (model instanceof WfpModel wfpModel) {
                                 if (wfpModel.getWfp().toIdentifier() == null)
                                     return;
                                 try {
-                                    ContentManager.getInstance().uninstallWfp(
-                                            wfpModel.getWfp().toIdentifier());
+                                    ContentManager.getInstance().uninstallWfp(wfpModel.getWfp());
                                 } catch (ContentManager.WfpInUseException e) {
                                     showErrorDialog(getString(R.string.wfp_in_use_description), false);
                                     return;
@@ -646,10 +609,47 @@ public class ContentManagerActivity extends AppCompatActivity {
         if (mode == LaunchMode.Shortcut || mode == LaunchMode.Container) {
             for (BaseContentModel model : models)
                 model.setSelectable(true);
+            addBuiltinCandidates(models);
         }
         models.sort(Comparator.comparing(model -> model.getTitle() == null ? "" : model.getTitle(),
                 String.CASE_INSENSITIVE_ORDER));
         return models;
+    }
+
+    /**
+     * 把随 APK 内置的组件版本作为可选项加入列表。
+     * 内置组件不属于 WFP，仅用于在容器/快捷方式设置中选择版本。
+     */
+    private void addBuiltinCandidates(@NonNull List<BaseContentModel> models) {
+        String category = switch (modeFilter) {
+            case Box64 -> "box64";
+            case Wine -> "wine";
+            case DirectX_8_to_11 -> "dxvk";
+            case DirectX_12 -> "vkd3d";
+            case Vulkan_Driver, OpenGL_Driver -> "mesa";
+            default -> null;
+        };
+        if (category == null)
+            return;
+
+        WfpType type = switch (category) {
+            case "box64" -> WfpType.Box64;
+            case "wine" -> WfpType.Wine;
+            case "dxvk" -> WfpType.DXVK;
+            case "vkd3d" -> WfpType.VKD3D;
+            default -> WfpType.Mesa;
+        };
+
+        for (String version : BuiltinManager.getCandidateVersions(category)) {
+            Wfp wfp = new Wfp();
+            wfp.setName(version);
+            wfp.setWfpType(type);
+
+            WfpModel model = new WfpModel(wfp);
+            model.setTitle(version);
+            model.setSelectable(true);
+            models.add(model);
+        }
     }
 
     private void refreshModelsAsync() {

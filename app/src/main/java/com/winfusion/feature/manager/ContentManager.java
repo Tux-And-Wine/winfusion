@@ -2,9 +2,6 @@ package com.winfusion.feature.manager;
 
 import static com.winfusion.feature.manager.Constants.BuiltinSoundfont;
 import static com.winfusion.feature.manager.Constants.BuiltinSoundfontAsset;
-import static com.winfusion.feature.manager.Constants.BuiltinVersion;
-import static com.winfusion.feature.manager.Constants.BuiltinWfpPackages;
-import static com.winfusion.feature.manager.Constants.BuiltinWfpManifest;
 import static com.winfusion.feature.manager.Constants.Cache;
 import static com.winfusion.feature.manager.Constants.Contents;
 import static com.winfusion.feature.manager.Constants.Soundfont;
@@ -12,20 +9,15 @@ import static com.winfusion.feature.manager.Constants.Wfp;
 import static com.winfusion.feature.manager.Constants.WfpProfile;
 import static com.winfusion.feature.manager.Constants.contentDirs;
 
-import android.content.Context;
 import android.net.Uri;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.winfusion.application.WinfusionApplication;
 import com.winfusion.core.compression.ArchiveType;
 import com.winfusion.core.compression.ArchiveTypeDetector;
-import com.winfusion.core.compression.CompressCallback;
 import com.winfusion.core.compression.TarCompressor;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.soundfont.SoundFontInfo;
@@ -39,31 +31,27 @@ import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.content.model.BaseContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
 import com.winfusion.feature.content.model.WfpModel;
-import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.FileUtils;
+import com.winfusion.utils.StreamUtils;
 import com.winfusion.utils.UriUtils;
 
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
+import java.io.OutputStream;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -72,9 +60,6 @@ public final class ContentManager {
     private static final String TAG = "ContentsManager";
     private static ContentManager instance;
 
-    private static volatile Map<String, String> builtinIdToPath;
-    private static volatile Map<String, String> builtinPathToId;
-    private static volatile Map<String, Wfp> builtinWfpByPath;
     private final AtomicBoolean cacheCleaned = new AtomicBoolean(false);
 
     private final Path contentsPath;
@@ -144,6 +129,11 @@ public final class ContentManager {
         }
     }
 
+    /**
+     * 校验并暂存一个 wfp 压缩包，返回待确认安装的实例。
+     * 压缩包先拷贝到缓存目录，安装确认时再拷贝到目标位置。
+     * 安装时只保存压缩包本身与提取的 info.json，不展开包内容。
+     */
     @NonNull
     public WfpInstaller installWfp(@NonNull Uri source) throws IOException, CompressorException,
             WfpParser.BadWfpFormatException, WfpAlreadyExistsException {
@@ -162,17 +152,26 @@ public final class ContentManager {
         if (!checkWfpUnique(wfp))
             throw new WfpAlreadyExistsException(wfp);
 
+        String fileName = UriUtils.getFileNameFromUri(WinfusionApplication.getInstance(), source);
+        if (fileName == null)
+            throw new IOException("Failed to read file name.");
+
         Path cachePath = contentsPath.resolve(Cache).resolve(UUID.randomUUID().toString());
         Files.createDirectories(cachePath);
-        wfp.setWfpHome(cachePath.toAbsolutePath().toString());
+        Path cachedFile = cachePath.resolve(fileName);
+        try (InputStream inputStream = WinfusionApplication.getInstance().getContentResolver()
+                .openInputStream(source)) {
+            if (inputStream == null)
+                throw new IOException("Failed to open source file.");
+            Files.copy(inputStream, cachedFile);
+        }
 
-        TarCompressor.extract(type, source, cachePath, null, WinfusionApplication.getInstance());
-
-        return new WfpInstaller(wfp, contentsPath);
+        return new WfpInstaller(wfp, contentsPath, fileName, type, cachedFile);
     }
 
     /**
-     * 下载远程内容包并解压到缓存，返回待确认安装的实例。
+     * 下载远程内容包并暂存，返回待确认安装的实例。
+     * 压缩包保留在缓存目录，安装确认时拷贝到目标位置。
      *
      * @param content  远程内容信息
      * @param callback 下载进度回调
@@ -190,18 +189,15 @@ public final class ContentManager {
         if (!downloaded)
             throw new IOException("Failed to download: " + content.getRemoteUrl());
 
-        try {
-            ArchiveType type = ArchiveTypeDetector.detect(downloadPath);
-            if (type == null)
-                throw new CompressorException("Unknown archive type.");
-            return installFromArchive(type, downloadPath);
-        } finally {
-            Files.deleteIfExists(downloadPath);
-        }
+        ArchiveType type = ArchiveTypeDetector.detect(downloadPath);
+        if (type == null)
+            throw new CompressorException("Unknown archive type.");
+        return installFromArchive(type, downloadPath);
     }
 
     /**
-     * 从压缩包文件校验并解压到缓存，返回待确认安装的实例。
+     * 从压缩包文件校验，返回待确认安装的实例。
+     * 压缩包保留在原始位置，安装确认时拷贝到目标位置。
      */
     @NonNull
     private WfpInstaller installFromArchive(@NonNull ArchiveType type, @NonNull Path source)
@@ -217,13 +213,7 @@ public final class ContentManager {
         if (!checkWfpUnique(wfp))
             throw new WfpAlreadyExistsException(wfp);
 
-        Path cachePath = contentsPath.resolve(Cache).resolve(UUID.randomUUID().toString());
-        Files.createDirectories(cachePath);
-        wfp.setWfpHome(cachePath.toAbsolutePath().toString());
-
-        TarCompressor.extract(type, source, cachePath, null);
-
-        return new WfpInstaller(wfp, contentsPath);
+        return new WfpInstaller(wfp, contentsPath, source.getFileName().toString(), type, source);
     }
 
     /**
@@ -237,64 +227,12 @@ public final class ContentManager {
         return RemoteContentParser.parse(json.toString());
     }
 
-    private void installBuiltinWfp(@NonNull String path, @NonNull String version,
-                                   @NonNull Context context, @Nullable CompressCallback callback)
-            throws IOException, CompressorException, WfpParser.BadWfpFormatException {
-
-        ArchiveType type;
-        try (InputStream inputStream = context.getAssets().open(path)) {
-            type = ArchiveTypeDetector.detect(inputStream);
-            if (type == null)
-                throw new CompressorException("Unknown archive type.");
-        }
-
-        Path cachePath = contentsPath.resolve(Cache).resolve(UUID.randomUUID().toString());
-        Files.createDirectories(cachePath);
-        try {
-            try (InputStream inputStream = context.getAssets().open(path)) {
-                TarCompressor.extract(type, inputStream, cachePath,
-                        FileUtils.getAssetFileSize(context, path), callback);
-            }
-
-            com.winfusion.core.wfp.Wfp wfp = WfpParser.parse(cachePath.resolve(WfpProfile));
-            Files.write(cachePath.resolve(BuiltinVersion), version.getBytes(StandardCharsets.UTF_8));
-            Path wfpHome = getWfpHomeById(wfp.toIdentifier());
-            Path backupPath = contentsPath.resolve(Cache).resolve(
-                    wfpHome.getFileName() + ".backup-" + UUID.randomUUID());
-            Files.createDirectories(wfpHome.getParent());
-            boolean backedUp = false;
-            try {
-                if (Files.exists(wfpHome)) {
-                    Files.move(wfpHome, backupPath, StandardCopyOption.ATOMIC_MOVE);
-                    backedUp = true;
-                }
-                Files.move(cachePath, wfpHome, StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException e) {
-                if (backedUp && !Files.exists(wfpHome))
-                    Files.move(backupPath, wfpHome, StandardCopyOption.ATOMIC_MOVE);
-                throw e;
-            }
-            pruneBuiltinSiblings(wfp.toIdentifier(), wfp.getWfpType());
-            if (backedUp) {
-                try {
-                    FileUtils.deleteDirectories(backupPath);
-                } catch (IOException e) {
-                    Log.w(TAG, "Failed to remove WFP backup: " + backupPath, e);
-                }
-            }
-        } finally {
-            if (Files.exists(cachePath))
-                FileUtils.deleteDirectories(cachePath);
-        }
-    }
-
-    public void uninstallWfp(@NonNull String wfpIdentifier) throws IOException, WfpInUseException {
-        if (isBuiltinPackage(wfpIdentifier))
-            return;
+    public void uninstallWfp(@NonNull Wfp wfp) throws IOException, WfpInUseException {
+        String wfpIdentifier = wfp.toIdentifier();
         if (isWfpReferenced(wfpIdentifier))
             throw new WfpInUseException(wfpIdentifier);
 
-        Path wfpHome = getWfpHomeById(wfpIdentifier);
+        Path wfpHome = getWfpHomeByType(wfp.getWfpType(), wfpIdentifier);
         if (Files.isDirectory(wfpHome))
             FileUtils.deleteDirectories(wfpHome);
     }
@@ -328,20 +266,6 @@ public final class ContentManager {
             return true;
         if (wrapper.getContainerGraphicsDriverOpenGL().equals(wfpIdentifier))
             return true;
-
-        // 未显式配置的项按默认值引用
-        if (wrapper.getContainerWineVersion().isEmpty() &&
-                com.winfusion.feature.launcher.Constants.BUILTIN_WINE_VERSION.equals(wfpIdentifier))
-            return true;
-        if (wrapper.getContainerBox64Version().isEmpty() &&
-                com.winfusion.feature.launcher.Constants.BUILTIN_BOX64_VERSION.equals(wfpIdentifier))
-            return true;
-        if (wrapper.getContainerGraphicsDriverVulkan().isEmpty() &&
-                com.winfusion.feature.launcher.Constants.BUILTIN_MESA_VERSION.equals(wfpIdentifier))
-            return true;
-        if (wrapper.getContainerGraphicsDriverOpenGL().isEmpty() &&
-                com.winfusion.feature.launcher.Constants.BUILTIN_MESA_VERSION.equals(wfpIdentifier))
-            return true;
         return false;
     }
 
@@ -353,264 +277,11 @@ public final class ContentManager {
     }
 
     /**
-     * 安装默认内置包（wine / box64 / mesa 默认版本），缺失才安装。
-     */
-    public void installDefaultBuiltinPackages(@Nullable CompressCallback callback) {
-        installRequiredBuiltinPackages(Arrays.asList(Constants.DEFAULT_BUILTIN_PACKAGES), callback);
-    }
-
-    /**
-     * 按需安装内置包：仅补装指定的包中尚未安装的部分。
-     *
-     * @param ids 需要的包标识（即 info.json 的 name）
-     */
-    public void installRequiredBuiltinPackages(@NonNull Collection<String> ids) {
-        installRequiredBuiltinPackages(ids, null);
-    }
-
-    private void installRequiredBuiltinPackages(@NonNull Collection<String> ids,
-                                                @Nullable CompressCallback callback) {
-        synchronized (this) {
-            long completed = 0;
-        for (String id : ids) {
-            if (id == null)
-                continue;
-            String path = builtinAssetPathById(id);
-            if (path == null || isBuiltinPackageInstalled(path, builtinVersion(path)))
-                continue;
-                long size = 0;
-                try {
-                    size = FileUtils.getAssetFileSize(WinfusionApplication.getInstance(), path);
-                } catch (IOException e) {
-                    Log.e(TAG, "Failed to read builtin package size: " + path, e);
-                }
-                long base = completed;
-                final long packageSize = size;
-                final long packageBase = base;
-                try {
-                    installBuiltinWfp(path, builtinVersion(path),
-                            WinfusionApplication.getInstance(),
-                            callback == null ? null : (source, dest, totalSize, currentRead) ->
-                                    callback.onProgress(source, dest, packageBase + packageSize,
-                                            packageBase + Math.min(currentRead, packageSize)));
-                } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
-                    Log.e(TAG, "Failed to install builtin package: " + id, e);
-                }
-                completed += size;
-            }
-        }
-    }
-
-    /**
-     * 安装指定的内置包，无论其是否已安装。
-     *
-     * @param id 包标识（info.json 的 name）
-     */
-    public void installBuiltinWfpById(@NonNull String id) throws IOException,
-            CompressorException, WfpParser.BadWfpFormatException {
-        String path = builtinAssetPathById(id);
-        if (path == null)
-            throw new IOException("No builtin package: " + id);
-        installBuiltinWfp(path, builtinVersion(path), WinfusionApplication.getInstance(), null);
-    }
-
-    /**
-     * 按容器/快捷方式配置确保其所引用的内置包均已解压（按需、幂等）。
-     * 仅解压缺失的包，已解压的跳过；id 取自 info.json 的 name，与资产文件名无关。
-     */
-    public void ensureBuiltinPackagesForConfig(@NonNull SettingWrapper wrapper) {
-        ArrayList<String> ids = new ArrayList<>();
-        String wine = wrapper.getContainerWineVersion();
-        ids.add(wine.isEmpty() ? com.winfusion.feature.launcher.Constants.BUILTIN_WINE_VERSION : wine);
-        String box64 = wrapper.getContainerBox64Version();
-        ids.add(box64.isEmpty() ? com.winfusion.feature.launcher.Constants.BUILTIN_BOX64_VERSION : box64);
-        String dx8_11 = wrapper.getContainerGraphicsDirectXWrapper8_11();
-        if (!dx8_11.isEmpty() && !dx8_11.equals("builtin"))
-            ids.add(dx8_11);
-        String dx12 = wrapper.getContainerGraphicsDirectXWrapper12();
-        if (!dx12.isEmpty() && !dx12.equals("builtin"))
-            ids.add(dx12);
-        String vulkan = wrapper.getContainerGraphicsDriverVulkan();
-        ids.add(vulkan.isEmpty() ? com.winfusion.feature.launcher.Constants.BUILTIN_MESA_VERSION : vulkan);
-        String opengl = wrapper.getContainerGraphicsDriverOpenGL();
-        ids.add(opengl.isEmpty() ? com.winfusion.feature.launcher.Constants.BUILTIN_MESA_VERSION : opengl);
-        installRequiredBuiltinPackages(ids);
-    }
-
-    /**
-     * 默认内置包中尚未安装部分的总体积。
-     */
-    public long getPendingDefaultBuiltinWfpSize(@NonNull Context context) {
-        long total = 0;
-        synchronized (this) {
-            for (String id : Constants.DEFAULT_BUILTIN_PACKAGES) {
-                String path = builtinAssetPathById(id);
-                if (path == null || isBuiltinPackageInstalled(path, builtinVersion(path)))
-                    continue;
-                try {
-                    total += FileUtils.getAssetFileSize(context, path);
-                } catch (IOException e) {
-                    Log.e(TAG, "Failed to read builtin package size: " + path, e);
-                }
-            }
-        }
-        return total;
-    }
-
-    private boolean isBuiltinPackageInstalled(@NonNull String packageName,
-                                              @NonNull String version) {
-        ensureBuiltinIndex();
-        String id = builtinPathToId != null ? builtinPathToId.get(packageName) : null;
-        if (id == null)
-            id = identifierOf(packageName);
-        Path wfpHome = getWfpHomeById(id);
-        if (!Files.isRegularFile(wfpHome.resolve(WfpProfile)))
-            return false;
-        if (version.equals("1"))
-            return true;
-        try {
-            return version.equals(new String(Files.readAllBytes(wfpHome.resolve(BuiltinVersion)),
-                    StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            return false;
-        }
-    }
-
-    @NonNull
-    private static String builtinVersion(@NonNull String packageName) {
-        return "1";
-    }
-
-    private static String identifierOf(@NonNull String packageName) {
-        String fileName = packageName.substring(packageName.lastIndexOf('/') + 1);
-        return fileName.substring(0, fileName.length() - ".wfp".length());
-    }
-
-    /**
-     * 惰性构建内置包「info.json name ↔ assets 路径」双向索引。
-     * 优先从内置清单 {@link Constants#BuiltinWfpManifest} 加载（清单内保存了每个包
-     * info.json 的真实内容，无需解压）；仅当某包不在清单中时才回退读取包内 info.json。
-     */
-    private static void ensureBuiltinIndex() {
-        if (builtinIdToPath != null)
-            return;
-        synchronized (ContentManager.class) {
-            if (builtinIdToPath != null)
-                return;
-            Map<String, String> idToPath = new HashMap<>();
-            Map<String, String> pathToId = new HashMap<>();
-            Map<String, Wfp> profileByPath = new HashMap<>();
-            Map<String, JsonObject> manifest = loadBuiltinManifest();
-            for (String packageName : BuiltinWfpPackages) {
-                Wfp wfp = null;
-                JsonObject info = manifest == null ? null : manifest.get(packageName);
-                if (info != null)
-                    wfp = WfpParser.parse(info);
-                if (wfp == null)
-                    wfp = readBuiltinProfile(packageName);
-                if (wfp == null || wfp.getName() == null)
-                    continue;
-                idToPath.put(wfp.getName(), packageName);
-                pathToId.put(packageName, wfp.getName());
-                profileByPath.put(packageName, wfp);
-            }
-            builtinIdToPath = idToPath;
-            builtinPathToId = pathToId;
-            builtinWfpByPath = profileByPath;
-        }
-    }
-
-    /**
-     * 读取内置 WFP 包清单：assets 路径 → 该包 info.json 内容。
-     * 清单与包一并打包发布，新增/更换包时需同步更新。
-     */
-    @Nullable
-    private static Map<String, JsonObject> loadBuiltinManifest() {
-        try (InputStream stream = WinfusionApplication.getInstance().getAssets()
-                .open(BuiltinWfpManifest);
-             InputStreamReader reader = new InputStreamReader(stream)) {
-            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
-            Map<String, JsonObject> map = new HashMap<>();
-            for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
-                if (entry.getValue().isJsonObject())
-                    map.put(entry.getKey(), entry.getValue().getAsJsonObject());
-            }
-            return map;
-        } catch (IOException | RuntimeException e) {
-            Log.w(TAG, "Failed to load builtin WFP manifest.", e);
-            return null;
-        }
-    }
-
-    /**
-     * 查找内置包标识对应的 assets 路径。
-     *
-     * @param id 包标识（info.json 的 name）
-     * @return assets 路径；未找到返回 null
-     */
-    @Nullable
-    private static String builtinAssetPathById(@NonNull String id) {
-        ensureBuiltinIndex();
-        if (id == null)
-            return null;
-        return builtinIdToPath == null ? null : builtinIdToPath.get(id);
-    }
-
-    /**
-     * 是否为内置包：以安装来源标记 .builtin-version 判定，与 info.json 的 name 无关，
-     * 因此即使用户自定义/伪造的 name（如 dxvk-gplasync-114514）也能正确识别且不可卸载。
-     */
-    public boolean isBuiltinPackage(@Nullable String id) {
-        if (id == null)
-            return false;
-        return Files.isRegularFile(getWfpHomeById(id).resolve(BuiltinVersion));
-    }
-
-    /**
-     * 切换内置版本后清理同类型的旧版本：删除 contents/wfp 下、同 WfpType、且未被任何
-     * 容器/快捷方式引用的其他内置包文件夹，仅保留 selectedId。box64/wine 等同适用，
-     * 但绝不删除仍被其他配置引用的版本（避免破坏别的容器）。
-     */
-    public void pruneBuiltinSiblings(@Nullable String selectedId, @NonNull WfpType type) {
-        if (selectedId == null)
-            return;
-        Path wfpDir = getWfpDir();
-        if (!Files.isDirectory(wfpDir))
-            return;
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(wfpDir)) {
-            for (Path child : stream) {
-                if (!Files.isDirectory(child))
-                    continue;
-                String id = child.getFileName().toString();
-                if (id.equals(selectedId))
-                    continue;
-                if (!isBuiltinPackage(id))
-                    continue;
-                if (isWfpReferenced(id))
-                    continue;
-                try {
-                    Wfp wfp = WfpParser.parse(child.resolve(WfpProfile));
-                    if (wfp.getWfpType() != type)
-                        continue;
-                } catch (IOException | WfpParser.BadWfpFormatException e) {
-                    continue;
-                }
-                try {
-                    FileUtils.deleteDirectories(child);
-                } catch (IOException e) {
-                    Log.w(TAG, "Failed to prune builtin sibling: " + child, e);
-                }
-            }
-        } catch (IOException e) {
-            Log.d(TAG, "Failed to list wfp dir for pruning.", e);
-        }
-    }
-
-    /**
      * 检查包是否可以安装：同名包已安装则拒绝。
      */
     public boolean checkWfpUnique(@NonNull Wfp wfp) {
-        return !Files.isRegularFile(getWfpHomeById(wfp.toIdentifier()).resolve(WfpProfile));
+        return !Files.isRegularFile(
+                getWfpHomeByType(wfp.getWfpType(), wfp.toIdentifier()).resolve(WfpProfile));
     }
 
     public void clearInstallCache() {
@@ -629,8 +300,8 @@ public final class ContentManager {
     }
 
     @NonNull
-    private Path getWfpHomeById(@NonNull String id) {
-        return getWfpDir().resolve(id);
+    private Path getWfpHomeByType(@NonNull WfpType type, @NonNull String id) {
+        return getWfpDir().resolve(type.getId()).resolve(id);
     }
 
     private void createContentDirs() {
@@ -735,95 +406,164 @@ public final class ContentManager {
 
     private void generateWfpModels(@NonNull List<BaseContentModel> list) {
         generateInstalledWfpModels(list);
-        addBuiltinWfpCandidates(list);
+    }
+
+    /**
+     * 解压指定 wfp 的产物到其包目录（与 .wfp 压缩包、info.json 平级）。
+     * 解压前先清理该目录下已存在的旧产物。
+     *
+     * @param id   wfp 包标识（info.json 的 name）
+     * @param type wfp 包类型
+     */
+    public void extractWfp(@NonNull String id, @NonNull WfpType type)
+            throws IOException, CompressorException, WfpParser.BadWfpFormatException {
+        Path home = getWfpHomeByType(type, id);
+        Path wfpFile = findWfpFile(home);
+        if (wfpFile == null)
+            throw new IOException("Wfp archive is not found: " + id);
+
+        clearWfpProducts(home);
+        try (InputStream inputStream = Files.newInputStream(wfpFile)) {
+            ArchiveType archiveType = ArchiveTypeDetector.detect(inputStream);
+            if (archiveType == null)
+                throw new CompressorException("Unknown archive type.");
+            TarCompressor.extract(archiveType, inputStream, home, null);
+        }
+    }
+
+    /**
+     * 解压指定 wfp 的产物到目标目录（如 wine prefix 的 windows 目录）。
+     * 解压后删除混入目标目录的 info.json。
+     *
+     * @param id       wfp 包标识（info.json 的 name）
+     * @param type     wfp 包类型
+     * @param targetDir 解压目标目录
+     */
+    public void extractWfpTo(@NonNull String id, @NonNull WfpType type,
+                             @NonNull Path targetDir)
+            throws IOException, CompressorException, WfpParser.BadWfpFormatException {
+        Path home = getWfpHomeByType(type, id);
+        Path wfpFile = findWfpFile(home);
+        if (wfpFile == null)
+            throw new IOException("Wfp archive is not found: " + id);
+
+        try (InputStream inputStream = Files.newInputStream(wfpFile)) {
+            ArchiveType archiveType = ArchiveTypeDetector.detect(inputStream);
+            if (archiveType == null)
+                throw new CompressorException("Unknown archive type.");
+            TarCompressor.extract(archiveType, inputStream, targetDir, null);
+        }
+        Files.deleteIfExists(targetDir.resolve(WfpProfile));
+    }
+
+    /**
+     * 获取已解压产物的 wfp 包目录；产物未解压或包不存在时返回 null。
+     *
+     * @param id   wfp 包标识（info.json 的 name）
+     * @param type wfp 包类型
+     */
+    @Nullable
+    public Path getWfpDirIfExtracted(@NonNull String id, @NonNull WfpType type) {
+        Path home = getWfpHomeByType(type, id);
+        if (!Files.isDirectory(home) || !Files.isRegularFile(home.resolve(WfpProfile)))
+            return null;
+        try (DirectoryStream<Path> paths = Files.newDirectoryStream(home)) {
+            for (Path path : paths) {
+                String name = path.getFileName().toString();
+                if (!name.equals(WfpProfile) && !name.endsWith(".wfp"))
+                    return home;
+            }
+        } catch (IOException e) {
+            return null;
+        }
+        return null;
+    }
+
+    /**
+     * 清理同 type 的闲置 wfp 产物。
+     * 保留：当前选中的包、仍被其他容器/快捷方式引用的包。
+     * 被清理的包仅删除解压产物，.wfp 压缩包与 info.json 保留。
+     *
+     * @param selectedId 当前选中的 wfp 标识
+     * @param type       wfp 包类型
+     * @param replacedId 本次切换前选中的 wfp 标识（已切走，视为不再引用）
+     */
+    public void pruneWfpProducts(@NonNull String selectedId, @NonNull WfpType type,
+                                 @Nullable String replacedId) {
+        Path typeDir = getWfpDir().resolve(type.getId());
+        if (!Files.isDirectory(typeDir))
+            return;
+        try (DirectoryStream<Path> paths = Files.newDirectoryStream(typeDir)) {
+            for (Path path : paths) {
+                if (!Files.isDirectory(path))
+                    continue;
+                String id = path.getFileName().toString();
+                if (id.equals(selectedId))
+                    continue;
+                if (Objects.equals(id, replacedId))
+                    continue;
+                if (isWfpReferenced(id))
+                    continue;
+                clearWfpProducts(path);
+            }
+        } catch (IOException e) {
+            Log.d(TAG, "Failed to prune wfp products.", e);
+        }
+    }
+
+    /**
+     * 删除包目录下的解压产物，保留 .wfp 压缩包与 info.json。
+     */
+    private static void clearWfpProducts(@NonNull Path home) throws IOException {
+        try (DirectoryStream<Path> paths = Files.newDirectoryStream(home)) {
+            for (Path path : paths) {
+                String name = path.getFileName().toString();
+                if (name.equals(WfpProfile) || name.endsWith(".wfp"))
+                    continue;
+                if (Files.isDirectory(path))
+                    FileUtils.deleteDirectories(path);
+                else
+                    Files.deleteIfExists(path);
+            }
+        }
+    }
+
+    @Nullable
+    private static Path findWfpFile(@NonNull Path home) throws IOException {
+        try (DirectoryStream<Path> paths = Files.newDirectoryStream(home)) {
+            for (Path path : paths) {
+                if (Files.isRegularFile(path) && path.getFileName().toString().endsWith(".wfp"))
+                    return path;
+            }
+        }
+        return null;
     }
 
     private void generateInstalledWfpModels(@NonNull List<BaseContentModel> list) {
         Path wfpDir = getWfpDir();
 
-        try (DirectoryStream<Path> paths = Files.newDirectoryStream(wfpDir)) {
-            for (Path path : paths) {
-                if (!Files.isDirectory(path))
+        try (DirectoryStream<Path> types = Files.newDirectoryStream(wfpDir)) {
+            for (Path typeDir : types) {
+                if (!Files.isDirectory(typeDir))
                     continue;
+                try (DirectoryStream<Path> paths = Files.newDirectoryStream(typeDir)) {
+                    for (Path path : paths) {
+                        if (!Files.isDirectory(path))
+                            continue;
+                        Path profile = path.resolve(WfpProfile);
+                        if (!Files.isRegularFile(profile))
+                            continue;
 
-                Path profile = path.resolve(WfpProfile);
-                if (!Files.isRegularFile(profile))
-                    continue;
+                        BaseContentModel model = generateWfpModelFromFile(profile);
+                        if (model == null)
+                            continue;
 
-                BaseContentModel model = generateWfpModelFromFile(profile);
-                if (model == null)
-                    continue;
-
-                list.add(model);
-            }
-        } catch (IOException e) {
-            Log.d(TAG, "Failed to read wfp dir.");
-        }
-    }
-
-    /**
-     * 把未安装的内置包作为可安装候选加入列表。
-     */
-    private void addBuiltinWfpCandidates(@NonNull List<BaseContentModel> list) {
-        ensureBuiltinIndex();
-        for (String packageName : BuiltinWfpPackages) {
-            String id = builtinPathToId != null ? builtinPathToId.get(packageName) : null;
-            if (id == null)
-                id = identifierOf(packageName);
-            boolean installed = false;
-            for (BaseContentModel model : list) {
-                if (model instanceof WfpModel wfpModel) {
-                    String existingId = wfpModel.getWfp().toIdentifier();
-                    if (existingId != null && existingId.equals(id)) {
-                        installed = true;
-                        break;
+                        list.add(model);
                     }
                 }
             }
-            if (installed)
-                continue;
-
-            Wfp wfp = readBuiltinProfile(packageName);
-            if (wfp == null)
-                continue;
-
-            WfpModel model = new WfpModel(wfp);
-            model.setTitle(wfp.getName());
-            model.setBuiltin(true);
-            model.setInstalled(true);
-            list.add(model);
-        }
-    }
-
-    /**
-     * 读取内置压缩包内的 info.json，不展开包内容。
-     * 索引构建后直接命中缓存，避免重复解压。
-     */
-    @Nullable
-    private static Wfp readBuiltinProfile(@NonNull String packageName) {
-        Map<String, Wfp> cache = builtinWfpByPath;
-        if (cache != null) {
-            Wfp cached = cache.get(packageName);
-            if (cached != null)
-                return cached;
-        }
-
-        Context context = WinfusionApplication.getInstance();
-        ArchiveType type;
-        try (InputStream inputStream = context.getAssets().open(packageName)) {
-            type = ArchiveTypeDetector.detect(inputStream);
-            if (type == null)
-                return null;
         } catch (IOException e) {
-            return null;
-        }
-
-        try (InputStream inputStream = context.getAssets().open(packageName);
-             InputStream profileStream = TarCompressor.extractFile(type, inputStream,
-                     Paths.get(WfpProfile))) {
-            return WfpParser.parse(profileStream);
-        } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
-            return null;
+            Log.d(TAG, "Failed to read wfp dir.");
         }
     }
 
@@ -840,9 +580,6 @@ public final class ContentManager {
 
         WfpModel model = new WfpModel(wfp);
         model.setTitle(wfp.getName());
-        String id = wfp.toIdentifier();
-        if (id != null && isBuiltinPackage(id))
-            model.setBuiltin(true);
 
         return model;
     }
@@ -878,18 +615,34 @@ public final class ContentManager {
 
         private final com.winfusion.core.wfp.Wfp wfp;
         private final Path contentsPath;
+        private final String fileName;
+        private final ArchiveType type;
+        private final Path source;
 
-        public WfpInstaller(@NonNull Wfp wfp, @NonNull Path contentsPath) {
+        public WfpInstaller(@NonNull Wfp wfp, @NonNull Path contentsPath,
+                            @NonNull String fileName, @NonNull ArchiveType type,
+                            @NonNull Path source) {
             this.wfp = wfp;
             this.contentsPath = contentsPath;
+            this.fileName = fileName;
+            this.type = type;
+            this.source = source;
         }
 
         @Override
         public void install() throws InstallFailedException {
             try {
-                Path target = contentsPath.resolve(Wfp).resolve(wfp.toIdentifier());
-                Files.move(Paths.get(wfp.getWfpHome()), target);
-            } catch (IOException e) {
+                Path target = contentsPath.resolve(Wfp)
+                        .resolve(wfp.getWfpType().getId()).resolve(wfp.toIdentifier());
+                Files.createDirectories(target);
+                Files.copy(source, target.resolve(fileName), StandardCopyOption.REPLACE_EXISTING);
+                try (InputStream inputStream = TarCompressor.extractFile(type, source,
+                        Paths.get(WfpProfile));
+                     OutputStream outputStream = Files.newOutputStream(
+                             target.resolve(WfpProfile))) {
+                    StreamUtils.copyStream(inputStream, outputStream);
+                }
+            } catch (IOException | CompressorException e) {
                 throw new InstallFailedException(e);
             }
         }

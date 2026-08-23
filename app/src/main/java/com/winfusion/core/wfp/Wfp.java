@@ -3,8 +3,6 @@ package com.winfusion.core.wfp;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.util.List;
-
 public class Wfp {
 
     private String wfpHome;
@@ -13,7 +11,6 @@ public class Wfp {
     private String by;
     private String url;
     private String details;
-    private List<WfpFile> files;
 
     @Nullable
     public String getWfpHome() {
@@ -45,18 +42,6 @@ public class Wfp {
         return details;
     }
 
-    @Nullable
-    public List<WfpFile> getFiles() {
-        return files;
-    }
-
-    /**
-     * 是否为散布型包（定义了文件映射）。
-     */
-    public boolean hasFileMapping() {
-        return files != null && !files.isEmpty();
-    }
-
     public void setWfpHome(@Nullable String wfpHome) {
         this.wfpHome = wfpHome;
     }
@@ -81,49 +66,8 @@ public class Wfp {
         this.details = details;
     }
 
-    public void setFiles(@Nullable List<WfpFile> files) {
-        this.files = files;
-    }
-
     @NonNull
     public String toIdentifier() {
         return name;
-    }
-
-    /**
-     * 文件映射项。
-     * 描述包内文件散布到目标位置的规则。
-     */
-    public static class WfpFile {
-
-        public enum Mode {
-            Copy,
-            Symlink
-        }
-
-        private String source;
-        private String target;
-        private Mode mode = Mode.Copy;
-
-        public WfpFile(@NonNull String source, @NonNull String target, @NonNull Mode mode) {
-            this.source = source;
-            this.target = target;
-            this.mode = mode;
-        }
-
-        @NonNull
-        public String getSource() {
-            return source;
-        }
-
-        @NonNull
-        public String getTarget() {
-            return target;
-        }
-
-        @NonNull
-        public Mode getMode() {
-            return mode;
-        }
     }
 }
