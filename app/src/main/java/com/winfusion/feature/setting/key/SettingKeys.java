@@ -3,6 +3,7 @@ package com.winfusion.feature.setting.key;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.winfusion.core.env.EnvVarPresets;
 import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.setting.Key;
 import com.winfusion.feature.setting.value.ConfigElement;
@@ -67,7 +68,7 @@ public enum SettingKeys implements Key {
     ContainerBox64RunControlFile(ContainerBox64, "RunControlFile", v("builtin")),
 
     // environment variables
-    ContainerEnvVarsList(Container, "EnvVarsList", v(Constants.DEFAULT_ENV_VARS)),
+    ContainerEnvVarsList(Container, "EnvVarsList", v(EnvVarPresets.buildDefaultEnvVars())),
 
     // drives
     ContainerDrives(Container, "Drives", v(Constants.DEFAULT_DRIVES)),

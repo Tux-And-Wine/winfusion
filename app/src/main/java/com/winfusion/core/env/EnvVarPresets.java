@@ -1,0 +1,168 @@
+package com.winfusion.core.env;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * 环境变量预设定义表。
+ *
+ * <p>这里集中管理“已知环境变量”的默认值与全部可选预设值，同时是新建容器默认环境变量的
+ * 唯一来源（由 {@link #buildDefaultEnvVars()} 生成），替代原先写在 Constants 中的
+ * DEFAULT_ENV_VARS 字符串，避免同一份默认值出现两处不一致的定义。</p>
+ *
+ * <p>新增一个变量的格式（每个参数按顺序对应）：</p>
+ * <pre>
+ * new Preset(
+ *     "变量名",                          // name             ：变量名，匹配时不区分大小写
+ *     "默认值",                          // defaultValue     ：新建容器写入该变量时的值；
+ *                                          //                   没有默认值则填 ""，此时即使
+ *                                          //                   includeInDefault=true 也不会加入默认环境变量
+ *     Arrays.asList("预设A", "预设B"),     // values           ：全部可选预设值；
+ *                                          //                   没有预设则传 Collections.&lt;String&gt;emptyList()，
+ *                                          //                   此时该变量只作为默认值来源，点击直接进入编辑
+ *     false,                            // multi            ：是否多选；true 时按 separator 拼接后生效
+ *     ",",                              // separator        ：多选时的分隔符（单选填 ""）
+ *     true                              // includeInDefault ：是否随新建容器自动加入默认环境变量
+ * )
+ * </pre>
+ */
+public final class EnvVarPresets {
+
+    private EnvVarPresets() {
+    }
+
+    /** 单个变量的预设配置。 */
+    public static final class Preset {
+
+        @NonNull
+        public final String name;
+        @NonNull
+        public final String defaultValue;
+        @NonNull
+        public final List<String> values;
+        /** 是否支持多选。 */
+        public final boolean multi;
+        /** 多选时的分隔符（单选时为空）。 */
+        @NonNull
+        public final String separator;
+        /** 是否随新建容器自动加入默认环境变量。 */
+        public final boolean includeInDefault;
+
+        Preset(@NonNull String name, @NonNull String defaultValue,
+               @NonNull List<String> values, boolean multi, @NonNull String separator,
+               boolean includeInDefault) {
+            this.name = name;
+            this.defaultValue = defaultValue;
+            this.values = values;
+            this.multi = multi;
+            this.separator = separator;
+            this.includeInDefault = includeInDefault;
+        }
+    }
+
+    /** 预设配置表：每个变量的默认值与全部预设值。 */
+    private static final List<Preset> PRESETS = Collections.unmodifiableList(Arrays.asList(
+            // 随新建容器加入默认环境变量的变量（顺序即默认字符串顺序）
+
+            // 布尔型变量：预设即自身的两种取值
+            new Preset("mesa_glthread", "true",
+                    Arrays.asList("true", "false"), false, "", true),
+            new Preset("MESA_SHADER_CACHE_DISABLE", "false",
+                    Arrays.asList("false", "true"), false, "", true),
+
+            // 只有默认值、暂无预设的变量（values 留空）
+            new Preset("MESA_SHADER_CACHE_MAX_SIZE", "512MB",
+                    Collections.<String>emptyList(), false, "", true),
+
+            new Preset("ZINK_DESCRIPTORS", "lazy",
+                    Arrays.asList("auto", "lazy", "cached", "notemplates"), false, "", true),
+            new Preset("ZINK_DEBUG", "compact",
+                    Arrays.asList("nir", "spirv", "tgsi", "validation", "sync", "compact", "noreorder"),
+                    true, ",", true),
+            new Preset("TU_DEBUG", "sysmem,noconform",
+                    Arrays.asList("sysmem", "gmem", "nobin", "forcebin", "noubwc", "nolrz",
+                            "flushall", "syncdraw", "rast_order", "noconform", "startup", "nir",
+                            "nofsdt", "layout", "nomultipos", "nolrzfc", "perf", "perfcc",
+                            "push_consts_per_stage", "unaligned_store", "log_skip_gmem_ops",
+                            "dynamic", "bos", "3d_load", "fdm", "rd"),
+                    true, ",", true),
+            new Preset("MESA_VK_WSI_PRESENT_MODE", "mailbox",
+                    Arrays.asList("fifo", "relaxed", "mailbox", "immediate"), false, "", true),
+            new Preset("vblank_mode", "0",
+                    Arrays.asList("0", "1", "2", "3"), false, "", true),
+            new Preset("MESA_DEBUG", "silent",
+                    Arrays.asList("silent", "flush", "incomplete_tex", "incomplete_fbo", "context"),
+                    true, ",", true),
+            new Preset("MESA_NO_ERROR", "1",
+                    Arrays.asList("1", "0"), false, "", true),
+            new Preset("WINEESYNC", "1",
+                    Arrays.asList("1", "0"), false, "", true),
+            new Preset("MANGOHUD", "1",
+                    Arrays.asList("1", "0"), false, "", true),
+            new Preset("DXVK_ASYNC", "1",
+                    Arrays.asList("0", "1"), false, "", true),
+            new Preset("GST_DEBUG", "0",
+                    Arrays.asList("0", "1", "2", "3", "4", "5"), false, "", true),
+            new Preset("MANGOHUD_CONFIG",
+                    "fps,frame_timing=0,ram,gpu_name,vulkan_driver,cpu_mhz,arch,exec_name,swap,font_size=24,engine_version,position=top-left,background_alpha=0.0,hud_no_margin",
+                    Collections.<String>emptyList(), false, "", true),
+
+            // 有预设值、但不随新建容器加入默认环境变量的变量
+            new Preset("DXVK_HUD", "",
+                    Arrays.asList("devinfo", "fps", "frametimes", "submissions", "drawcalls",
+                            "pipelines", "descriptors", "memory", "gpuload", "version", "api",
+                            "cs", "compiler", "samplers"),
+                    true, ",", false),
+            new Preset("DXVK_LOG_LEVEL", "",
+                    Arrays.asList("none", "error", "warn", "info", "debug"), false, "", false),
+            new Preset("MESA_VK_WSI_DEBUG", "",
+                    Arrays.asList("-sw", "sw"), false, "", false),
+            new Preset("ZINK_CONTEXT_THREADED", "",
+                    Arrays.asList("0", "1"), false, "", false),
+            new Preset("MESA_GL_VERSION_OVERRIDE", "",
+                    Arrays.asList("4.6COMPAT", "3.3COMPAT", "4.5", "4.6", "3.3", "3.2", "2.1"),
+                    false, "", false),
+
+            // 示例：有预设值但无默认值，且不随新建容器加入默认环境变量的变量
+            new Preset("WINEFSYNC", "",
+                    Arrays.asList("0", "1"), false, "", false)
+    ));
+
+    /**
+     * 按变量名查找预设配置（不区分大小写）。
+     *
+     * @param name 变量名
+     * @return 预设配置，未登记时返回 null
+     */
+    @Nullable
+    public static Preset find(@NonNull String name) {
+        for (Preset preset : PRESETS) {
+            if (preset.name.equalsIgnoreCase(name.trim()))
+                return preset;
+        }
+        return null;
+    }
+
+    /**
+     * 生成新建容器默认环境变量字符串。
+     * <p>
+     * 只收集 {@link Preset#includeInDefault} 为 true 且带默认值的变量，
+     * 以 {@code "NAME=value "} 形式依次拼接。
+     * </p>
+     *
+     * @return 默认环境变量字符串
+     */
+    @NonNull
+    public static String buildDefaultEnvVars() {
+        StringBuilder builder = new StringBuilder();
+        for (Preset preset : PRESETS) {
+            if (preset.includeInDefault && !preset.defaultValue.isEmpty())
+                builder.append(preset.name).append('=').append(preset.defaultValue).append(' ');
+        }
+        return builder.toString();
+    }
+}

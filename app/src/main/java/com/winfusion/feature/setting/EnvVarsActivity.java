@@ -24,6 +24,7 @@ import com.google.android.material.divider.MaterialDivider;
 import com.google.android.material.textview.MaterialTextView;
 import com.winfusion.R;
 import com.winfusion.core.env.EnvVars;
+import com.winfusion.core.env.EnvVarPresets;
 import com.winfusion.databinding.ActivityEnvVarsBinding;
 import com.winfusion.databinding.ListItemEnvVarBinding;
 import com.winfusion.dialog.WrappedDialogFragment;
@@ -38,7 +39,6 @@ import com.winfusion.utils.TextUtils;
 import com.winfusion.utils.UiUtils;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 public class EnvVarsActivity extends AppCompatActivity {
@@ -52,59 +52,6 @@ public class EnvVarsActivity extends AppCompatActivity {
     private static final float PANEL_MAX_WIDTH_RATIO = 2f / 3f;
     /** 面板高度上限：屏幕高度的 45%，超出后内部滚动。 */
     private static final float PANEL_MAX_HEIGHT_RATIO = 0.45f;
-
-    /**
-     * 单个变量的预设配置。
-     * <p>
-     * 直接列出该变量的默认值与全部可选预设值，一目了然、便于维护；
-     * 不要依赖布尔切换之类的隐式规则，新增/修改预设只需改动 {@link #PRESET_VALUES} 表。
-     * </p>
-     * <ul>
-     *     <li>{@code multi=false}：单选，点击某个预设直接生效。</li>
-     *     <li>{@code multi=true}：多选，可勾选多个预设，按 {@code separator} 拼接后确定生效。</li>
-     * </ul>
-     */
-    private static final class EnvVarPreset {
-
-        @NonNull
-        private final String name;
-        @NonNull
-        private final String defaultValue;
-        @NonNull
-        private final List<String> values;
-        /** 是否支持多选。 */
-        private final boolean multi;
-        /** 多选时的分隔符（单选时为空）。 */
-        @NonNull
-        private final String separator;
-
-        EnvVarPreset(@NonNull String name, @NonNull String defaultValue,
-                     @NonNull List<String> values, boolean multi, @NonNull String separator) {
-            this.name = name;
-            this.defaultValue = defaultValue;
-            this.values = values;
-            this.multi = multi;
-            this.separator = separator;
-        }
-    }
-
-    /** 代码中写死的预设配置表：每个变量的默认值与全部预设值。 */
-    private static final List<EnvVarPreset> PRESET_VALUES = Arrays.asList(
-            new EnvVarPreset("vblank_mode", "0", Arrays.asList("0", "1", "2", "3"), false, ""),
-            new EnvVarPreset("WINEESYNC", "1", Arrays.asList("0", "1"), false, ""),
-            new EnvVarPreset("WINEFSYNC", "0", Arrays.asList("0", "1"), false, ""),
-            new EnvVarPreset("mesa_glthread", "true", Arrays.asList("true", "false"), false, ""),
-            new EnvVarPreset("MESA_SHADER_CACHE_DISABLE", "false", Arrays.asList("false", "true"), false, ""),
-            new EnvVarPreset("MESA_NO_ERROR", "1", Arrays.asList("1", "0"), false, ""),
-            new EnvVarPreset("MANGOHUD", "1", Arrays.asList("1", "0"), false, ""),
-            new EnvVarPreset("TU_DEBUG", "sysmem,noconform",
-                    Arrays.asList("sysmem", "gmem", "nobin", "forcebin", "noubwc", "nolrz",
-                            "flushall", "syncdraw", "rast_order", "noconform", "startup", "nir",
-                            "nofsdt", "layout", "nomultipos", "nolrzfc", "perf", "perfcc",
-                            "push_consts_per_stage", "unaligned_store", "log_skip_gmem_ops",
-                            "dynamic", "bos", "3d_load", "fdm", "rd"),
-                    true, ",")
-    );
 
     private ActivityEnvVarsBinding binding;
     private EnvVarsAdapter adapter;
@@ -209,21 +156,6 @@ public class EnvVarsActivity extends AppCompatActivity {
         fragment.show(getSupportFragmentManager(), EDIT_DIALOG_TAG);
     }
 
-    /**
-     * 在 {@link #PRESET_VALUES} 表中查找变量的预设配置（不区分大小写）。
-     * <p>
-     * 变量未在表中登记时返回 null，此时点击该变量直接进入常规编辑对话框。
-     * </p>
-     */
-    @Nullable
-    private static EnvVarPreset findPreset(@NonNull String name) {
-        for (EnvVarPreset preset : PRESET_VALUES) {
-            if (preset.name.equalsIgnoreCase(name.trim()))
-                return preset;
-        }
-        return null;
-    }
-
     private void showPresetPanel(int position, @NonNull View anchor) {
         if (binding == null || adapter == null || isEditDialogShowing() || isPresetPopupShowing())
             return;
@@ -231,8 +163,8 @@ public class EnvVarsActivity extends AppCompatActivity {
             return;
         String name = adapter.getName(position);
         String value = adapter.getValue(position);
-        EnvVarPreset preset = findPreset(name);
-        if (preset == null) {
+        EnvVarPresets.Preset preset = EnvVarPresets.find(name);
+        if (preset == null || preset.values.isEmpty()) {
             openEditDialog(position);
             return;
         }
@@ -276,7 +208,7 @@ public class EnvVarsActivity extends AppCompatActivity {
 
     private void addMultiOptions(@NonNull LinearLayout container, @NonNull MaterialButton confirm,
                                  int position, @NonNull String name, @NonNull String value,
-                                 @NonNull EnvVarPreset preset) {
+                                 @NonNull EnvVarPresets.Preset preset) {
         List<String> selected = splitPresetValue(value, preset.separator);
         List<MaterialCheckBox> boxes = new ArrayList<>();
         for (String optionValue : preset.values) {
