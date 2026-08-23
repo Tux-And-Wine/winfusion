@@ -41,6 +41,14 @@ public final class WfpParser {
         return parse(null, inputStream);
     }
 
+    /**
+     * 从已解析的 JSON 对象直接构建 Wfp，避免重新解压包内 info.json。
+     */
+    @NonNull
+    public static Wfp parse(@NonNull JsonObject json) {
+        return buildWfp(null, json);
+    }
+
     @NonNull
     private static Wfp parse(@Nullable Path profilePath, @NonNull InputStream inputStream)
             throws IOException, BadWfpFormatException {

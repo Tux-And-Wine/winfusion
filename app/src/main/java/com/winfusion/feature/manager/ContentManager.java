@@ -4,6 +4,7 @@ import static com.winfusion.feature.manager.Constants.BuiltinSoundfont;
 import static com.winfusion.feature.manager.Constants.BuiltinSoundfontAsset;
 import static com.winfusion.feature.manager.Constants.BuiltinVersion;
 import static com.winfusion.feature.manager.Constants.BuiltinWfpPackages;
+import static com.winfusion.feature.manager.Constants.BuiltinWfpManifest;
 import static com.winfusion.feature.manager.Constants.Cache;
 import static com.winfusion.feature.manager.Constants.Contents;
 import static com.winfusion.feature.manager.Constants.Soundfont;
@@ -18,6 +19,9 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.winfusion.application.WinfusionApplication;
 import com.winfusion.core.compression.ArchiveType;
 import com.winfusion.core.compression.ArchiveTypeDetector;
@@ -47,6 +51,7 @@ import com.winfusion.utils.UriUtils;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -69,6 +74,7 @@ public final class ContentManager {
 
     private static volatile Map<String, String> builtinIdToPath;
     private static volatile Map<String, String> builtinPathToId;
+    private static volatile Map<String, Wfp> builtinWfpByPath;
     private final AtomicBoolean cacheCleaned = new AtomicBoolean(false);
 
     private final Path contentsPath;
@@ -482,7 +488,8 @@ public final class ContentManager {
 
     /**
      * 惰性构建内置包「info.json name ↔ assets 路径」双向索引。
-     * 仅读取 assets 内的 info.json 名称，不依赖文件名/文件夹名，故对奇葩 name 也稳健。
+     * 优先从内置清单 {@link Constants#BuiltinWfpManifest} 加载（清单内保存了每个包
+     * info.json 的真实内容，无需解压）；仅当某包不在清单中时才回退读取包内 info.json。
      */
     private static void ensureBuiltinIndex() {
         if (builtinIdToPath != null)
@@ -492,15 +499,46 @@ public final class ContentManager {
                 return;
             Map<String, String> idToPath = new HashMap<>();
             Map<String, String> pathToId = new HashMap<>();
+            Map<String, Wfp> profileByPath = new HashMap<>();
+            Map<String, JsonObject> manifest = loadBuiltinManifest();
             for (String packageName : BuiltinWfpPackages) {
-                Wfp wfp = readBuiltinProfile(packageName);
+                Wfp wfp = null;
+                JsonObject info = manifest == null ? null : manifest.get(packageName);
+                if (info != null)
+                    wfp = WfpParser.parse(info);
+                if (wfp == null)
+                    wfp = readBuiltinProfile(packageName);
                 if (wfp == null || wfp.getName() == null)
                     continue;
                 idToPath.put(wfp.getName(), packageName);
                 pathToId.put(packageName, wfp.getName());
+                profileByPath.put(packageName, wfp);
             }
             builtinIdToPath = idToPath;
             builtinPathToId = pathToId;
+            builtinWfpByPath = profileByPath;
+        }
+    }
+
+    /**
+     * 读取内置 WFP 包清单：assets 路径 → 该包 info.json 内容。
+     * 清单与包一并打包发布，新增/更换包时需同步更新。
+     */
+    @Nullable
+    private static Map<String, JsonObject> loadBuiltinManifest() {
+        try (InputStream stream = WinfusionApplication.getInstance().getAssets()
+                .open(BuiltinWfpManifest);
+             InputStreamReader reader = new InputStreamReader(stream)) {
+            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+            Map<String, JsonObject> map = new HashMap<>();
+            for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
+                if (entry.getValue().isJsonObject())
+                    map.put(entry.getKey(), entry.getValue().getAsJsonObject());
+            }
+            return map;
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "Failed to load builtin WFP manifest.", e);
+            return null;
         }
     }
 
@@ -759,9 +797,17 @@ public final class ContentManager {
 
     /**
      * 读取内置压缩包内的 info.json，不展开包内容。
+     * 索引构建后直接命中缓存，避免重复解压。
      */
     @Nullable
     private static Wfp readBuiltinProfile(@NonNull String packageName) {
+        Map<String, Wfp> cache = builtinWfpByPath;
+        if (cache != null) {
+            Wfp cached = cache.get(packageName);
+            if (cached != null)
+                return cached;
+        }
+
         Context context = WinfusionApplication.getInstance();
         ArchiveType type;
         try (InputStream inputStream = context.getAssets().open(packageName)) {

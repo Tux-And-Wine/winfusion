@@ -1,0 +1,297 @@
+{
+  "builtin/box64/box64-0.3.5.wfp": {
+    "type": "box64",
+    "name": "box64-0.3.5",
+    "by": "WinFusion Project",
+    "url": "https://github.com/ptitSeb/box64",
+    "details": "Runs x86_64 Linux programs on ARM devices."
+  },
+  "builtin/box64/box64-0.4.0.wfp": {
+    "type": "box64",
+    "name": "box64-0.4.0",
+    "by": "WinFusion Project",
+    "url": "https://github.com/ptitSeb/box64",
+    "details": "Runs x86_64 Linux programs on ARM devices."
+  },
+  "builtin/box64/box64-0.4.2.wfp": {
+    "type": "box64",
+    "name": "box64-0.4.2",
+    "by": "WinFusion Project",
+    "url": "https://github.com/ptitSeb/box64",
+    "details": "Runs x86_64 Linux programs on ARM devices."
+  },
+  "builtin/box64/box64-0.4.3.wfp": {
+    "type": "box64",
+    "name": "box64-0.4.3",
+    "by": "WinFusion Project",
+    "url": "https://github.com/ptitSeb/box64",
+    "details": "Runs x86_64 Linux programs on ARM devices."
+  },
+  "builtin/graphic/dxvk-1.10.3.wfp": {
+    "type": "dxvk",
+    "name": "dxvk-1.10.3",
+    "by": "WinFusion Project",
+    "url": "https://github.com/doitsujin/dxvk",
+    "details": "Vulkan translation layer for Direct3D 9/10/11.",
+    "files": [
+      {
+        "source": "x64/d3d10.dll",
+        "target": "${wine_system32}/d3d10.dll"
+      },
+      {
+        "source": "x64/d3d10_1.dll",
+        "target": "${wine_system32}/d3d10_1.dll"
+      },
+      {
+        "source": "x64/d3d10core.dll",
+        "target": "${wine_system32}/d3d10core.dll"
+      },
+      {
+        "source": "x64/d3d11.dll",
+        "target": "${wine_system32}/d3d11.dll"
+      },
+      {
+        "source": "x64/d3d9.dll",
+        "target": "${wine_system32}/d3d9.dll"
+      },
+      {
+        "source": "x64/dxgi.dll",
+        "target": "${wine_system32}/dxgi.dll"
+      },
+      {
+        "source": "x32/d3d10.dll",
+        "target": "${wine_syswow64}/d3d10.dll"
+      },
+      {
+        "source": "x32/d3d10_1.dll",
+        "target": "${wine_syswow64}/d3d10_1.dll"
+      },
+      {
+        "source": "x32/d3d10core.dll",
+        "target": "${wine_syswow64}/d3d10core.dll"
+      },
+      {
+        "source": "x32/d3d11.dll",
+        "target": "${wine_syswow64}/d3d11.dll"
+      },
+      {
+        "source": "x32/d3d9.dll",
+        "target": "${wine_syswow64}/d3d9.dll"
+      },
+      {
+        "source": "x32/dxgi.dll",
+        "target": "${wine_syswow64}/dxgi.dll"
+      }
+    ]
+  },
+  "builtin/graphic/dxvk-2.3.1.wfp": {
+    "type": "dxvk",
+    "name": "dxvk-2.3.1",
+    "by": "WinFusion Project",
+    "url": "https://github.com/doitsujin/dxvk",
+    "details": "Vulkan translation layer for Direct3D 9/10/11.",
+    "files": [
+      {
+        "source": "x64/d3d10core.dll",
+        "target": "${wine_system32}/d3d10core.dll"
+      },
+      {
+        "source": "x64/d3d11.dll",
+        "target": "${wine_system32}/d3d11.dll"
+      },
+      {
+        "source": "x64/d3d9.dll",
+        "target": "${wine_system32}/d3d9.dll"
+      },
+      {
+        "source": "x64/dxgi.dll",
+        "target": "${wine_system32}/dxgi.dll"
+      },
+      {
+        "source": "x32/d3d10core.dll",
+        "target": "${wine_syswow64}/d3d10core.dll"
+      },
+      {
+        "source": "x32/d3d11.dll",
+        "target": "${wine_syswow64}/d3d11.dll"
+      },
+      {
+        "source": "x32/d3d9.dll",
+        "target": "${wine_syswow64}/d3d9.dll"
+      },
+      {
+        "source": "x32/dxgi.dll",
+        "target": "${wine_syswow64}/dxgi.dll"
+      }
+    ]
+  },
+  "builtin/graphic/dxvk-2.4.1.wfp": {
+    "type": "dxvk",
+    "name": "dxvk-2.4.1",
+    "by": "WinFusion Project",
+    "url": "https://github.com/doitsujin/dxvk",
+    "details": "Vulkan translation layer for Direct3D 9/10/11.",
+    "files": [
+      {
+        "source": "x64/d3d10core.dll",
+        "target": "${wine_system32}/d3d10core.dll"
+      },
+      {
+        "source": "x64/d3d11.dll",
+        "target": "${wine_system32}/d3d11.dll"
+      },
+      {
+        "source": "x64/d3d8.dll",
+        "target": "${wine_system32}/d3d8.dll"
+      },
+      {
+        "source": "x64/d3d9.dll",
+        "target": "${wine_system32}/d3d9.dll"
+      },
+      {
+        "source": "x64/dxgi.dll",
+        "target": "${wine_system32}/dxgi.dll"
+      },
+      {
+        "source": "x32/d3d10core.dll",
+        "target": "${wine_syswow64}/d3d10core.dll"
+      },
+      {
+        "source": "x32/d3d11.dll",
+        "target": "${wine_syswow64}/d3d11.dll"
+      },
+      {
+        "source": "x32/d3d8.dll",
+        "target": "${wine_syswow64}/d3d8.dll"
+      },
+      {
+        "source": "x32/d3d9.dll",
+        "target": "${wine_syswow64}/d3d9.dll"
+      },
+      {
+        "source": "x32/dxgi.dll",
+        "target": "${wine_syswow64}/dxgi.dll"
+      }
+    ]
+  },
+  "builtin/graphic/vkd3d-2.14.1.wfp": {
+    "type": "vkd3d",
+    "name": "vkd3d-2.14.1",
+    "by": "WinFusion Project",
+    "url": "https://github.com/HansKristian-Work/vkd3d-proton",
+    "details": "Vulkan translation layer for Direct3D 12.",
+    "files": [
+      {
+        "source": "x64/d3d12.dll",
+        "target": "${wine_system32}/d3d12.dll"
+      },
+      {
+        "source": "x64/d3d12core.dll",
+        "target": "${wine_system32}/d3d12core.dll"
+      },
+      {
+        "source": "x86/d3d12.dll",
+        "target": "${wine_syswow64}/d3d12.dll"
+      },
+      {
+        "source": "x86/d3d12core.dll",
+        "target": "${wine_syswow64}/d3d12core.dll"
+      }
+    ]
+  },
+  "builtin/graphic/vkd3d-3.0.wfp": {
+    "type": "vkd3d",
+    "name": "vkd3d-3.0",
+    "by": "WinFusion Project",
+    "url": "https://github.com/HansKristian-Work/vkd3d-proton",
+    "details": "Vulkan translation layer for Direct3D 12.",
+    "files": [
+      {
+        "source": "x64/d3d12.dll",
+        "target": "${wine_system32}/d3d12.dll"
+      },
+      {
+        "source": "x64/d3d12core.dll",
+        "target": "${wine_system32}/d3d12core.dll"
+      },
+      {
+        "source": "x86/d3d12.dll",
+        "target": "${wine_syswow64}/d3d12.dll"
+      },
+      {
+        "source": "x86/d3d12core.dll",
+        "target": "${wine_syswow64}/d3d12core.dll"
+      }
+    ]
+  },
+  "builtin/graphic/vkd3d-3.0.1.wfp": {
+    "type": "vkd3d",
+    "name": "vkd3d-3.0.1",
+    "by": "WinFusion Project",
+    "url": "https://github.com/HansKristian-Work/vkd3d-proton",
+    "details": "Vulkan translation layer for Direct3D 12.",
+    "files": [
+      {
+        "source": "x64/d3d12.dll",
+        "target": "${wine_system32}/d3d12.dll"
+      },
+      {
+        "source": "x64/d3d12core.dll",
+        "target": "${wine_system32}/d3d12core.dll"
+      },
+      {
+        "source": "x86/d3d12.dll",
+        "target": "${wine_syswow64}/d3d12.dll"
+      },
+      {
+        "source": "x86/d3d12core.dll",
+        "target": "${wine_syswow64}/d3d12core.dll"
+      }
+    ]
+  },
+  "builtin/graphic/vkd3d-3.1.0.wfp": {
+    "type": "vkd3d",
+    "name": "vkd3d-3.1.0",
+    "by": "WinFusion Project",
+    "url": "https://github.com/HansKristian-Work/vkd3d-proton",
+    "details": "Vulkan translation layer for Direct3D 12.",
+    "files": [
+      {
+        "source": "x64/d3d12.dll",
+        "target": "${wine_system32}/d3d12.dll"
+      },
+      {
+        "source": "x64/d3d12core.dll",
+        "target": "${wine_system32}/d3d12core.dll"
+      },
+      {
+        "source": "x86/d3d12.dll",
+        "target": "${wine_syswow64}/d3d12.dll"
+      },
+      {
+        "source": "x86/d3d12core.dll",
+        "target": "${wine_syswow64}/d3d12core.dll"
+      }
+    ]
+  },
+  "builtin/drivers/mesa-26.2.0.wfp": {
+    "type": "mesa",
+    "name": "mesa-26.2.0",
+    "by": "WinFusion Project",
+    "url": "https://www.mesa3d.org",
+    "details": "Mesa graphics stack with Turnip and Zink."
+  },
+  "builtin/wine/wine-10.5_x86_64.wfp": {
+    "type": "wine",
+    "name": "wine-10.5_x86_64",
+    "schemaVersion": 1,
+    "author": "WinFusion Project",
+    "comment": "WinFusion builtin package.",
+    "packageCopyright": "Packaging (c) 2026 WinFusion Project",
+    "packageLicense": "LGPL-2.1-or-later (inherited from upstream)",
+    "libraryCopyright": "Copyright (c) 1993-2026 The Wine project authors",
+    "libraryLicense": "LGPL-2.1-or-later",
+    "details": "Wine is a program which allows running Microsoft Windows programs on Unix.",
+    "property": {}
+  }
+}

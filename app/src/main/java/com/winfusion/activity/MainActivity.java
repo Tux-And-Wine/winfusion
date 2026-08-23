@@ -91,23 +91,26 @@ public class MainActivity extends AppCompatActivity {
         if (!needRootfs)
             return;
 
-        long rootfsSize;
-        try {
-            rootfsSize = RootfsInstaller.getArchiveSize(this);
-        } catch (IOException e) {
-            showEnvironmentInstallError();
-            return;
-        }
-        long wfpSize = ContentManager.getInstance().getPendingDefaultBuiltinWfpSize(this);
-        final long totalSize = rootfsSize + wfpSize;
-        final long rootfsPlanned = rootfsSize;
-
         EnvironmentProgressDialogFragment progressDialog = new EnvironmentProgressDialogFragment();
         progressDialog.setTitle(getString(R.string.environment_configuring));
         progressDialog.setIndeterminate();
         progressDialog.show(getSupportFragmentManager(), ENVIRONMENT_INSTALL_DIALOG_TAG);
 
         WinfusionApplication.getInstance().getExecutor().execute(() -> {
+            long rootfsSize;
+            try {
+                rootfsSize = RootfsInstaller.getArchiveSize(this);
+            } catch (IOException e) {
+                runOnUiThread(() -> {
+                    progressDialog.dismiss();
+                    showEnvironmentInstallError();
+                });
+                return;
+            }
+            long wfpSize = ContentManager.getInstance().getPendingDefaultBuiltinWfpSize(this);
+            final long totalSize = rootfsSize + wfpSize;
+            final long rootfsPlanned = rootfsSize;
+
             boolean success = false;
             try {
                 RootfsInstaller.install(this, (source, dest, size, currentRead) ->
