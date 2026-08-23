@@ -464,7 +464,7 @@
     <string name="box64_log_debug">Debug</string>
     <string name="box64_log_verbose">Verbose</string>
     <string name="write_log_file">Write logs to file</string>
-    <string name="write_log_file_description">Write container output to /sdcard/Download/WinFusion/logs.txt in real time.</string>
+    <string name="write_log_file_description">Write container output to /sdcard/Download/WinFusion/wine_logs.txt in real time.</string>
     <string name="container_log">Log</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>

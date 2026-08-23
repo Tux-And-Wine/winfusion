@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p>
  * 始终在内存中保留一份有界的最新日志，供日志弹窗实时展示；
  * 当开启"写入日志文件"时，还会通过独立的写入线程实时追加到
- * {@code /sdcard/Download/WinFusion/logs.txt}，避免阻塞进程输出读取线程。
+ * {@code /sdcard/Download/WinFusion/wine_logs.txt}，避免阻塞进程输出读取线程。
  * </p>
  */
 public class WineLog {
@@ -169,9 +169,10 @@ public class WineLog {
                 fileWriter = writer;
                 fileExecutor = Executors.newSingleThreadExecutor(newThreadFactory());
                 fileExecutor.execute(() -> fileWriterLoop(queue, writer));
+                Log.i(TAG, "Log file opened: " + WineLogFile.LOG_FILE_NAME);
             }
         } catch (IOException | RuntimeException e) {
-            Log.e(TAG, "Failed to open log file.", e);
+            Log.e(TAG, "Failed to open log file: " + WineLogFile.LOG_FILE_NAME, e);
         }
     }
 

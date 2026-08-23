@@ -1,5 +1,6 @@
 package com.winfusion.feature.launcher.log;
 
+import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
@@ -23,16 +24,19 @@ import java.nio.file.StandardOpenOption;
  * <p>
  * 日志写入 {@code /sdcard/Download/WinFusion/} 目录：
  * <ul>
- *     <li>{@code logs.txt} - 容器运行时的实时日志</li>
+ *     <li>{@code wine_logs.txt} - 容器运行时的实时日志</li>
  *     <li>{@code output_logs.txt} - 从日志弹窗导出的完整日志</li>
  * </ul>
- * Android 10+ 通过 MediaStore 写入，Android 9 及以下直接写文件。
+ * Android 10+ 通过 MediaStore 写入（含 IS_PENDING 可见性处理），失败时回退直写；
+ * Android 9 及以下直接写文件。
  * </p>
  */
 public final class WineLogFile {
 
+    private static final String TAG = "WineLogFile";
+
     public static final String DIRECTORY_NAME = "WinFusion";
-    public static final String LOG_FILE_NAME = "logs.txt";
+    public static final String LOG_FILE_NAME = "wine_logs.txt";
     public static final String OUTPUT_FILE_NAME = "output_logs.txt";
 
     private WineLogFile() {
@@ -50,12 +54,30 @@ public final class WineLogFile {
     @NonNull
     public static OutputStream openTruncated(@NonNull Context context, @NonNull String fileName)
             throws IOException {
+        // 优先使用适合当前系统的写路径，失败时回退到另一种，尽量保证文件能被创建
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                return openMediaStore(context, fileName);
+            } catch (IOException | RuntimeException first) {
+                try {
+                    return openDirect(fileName);
+                } catch (IOException | RuntimeException second) {
+                    first.addSuppressed(second);
+                    throw new IOException("Failed to open log file via MediaStore and direct: "
+                            + fileName, first);
+                }
+            }
+        }
         try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q)
-                return openDirect(fileName);
-            return openMediaStore(context, fileName);
-        } catch (SecurityException e) {
-            throw new IOException("Permission denied to open log file: " + fileName, e);
+            return openDirect(fileName);
+        } catch (IOException | RuntimeException first) {
+            try {
+                return openMediaStore(context, fileName);
+            } catch (IOException | RuntimeException second) {
+                first.addSuppressed(second);
+                throw new IOException("Failed to open log file via direct and MediaStore: "
+                        + fileName, first);
+            }
         }
     }
 
@@ -73,18 +95,21 @@ public final class WineLogFile {
     @NonNull
     private static OutputStream openMediaStore(@NonNull Context context, @NonNull String fileName)
             throws IOException {
+        // 不设置 IS_PENDING：否则运行期间文件会显示为 .pending-xxx 临时名，
+        // 直接以正式文件名写入（每次启动覆盖），保证实时可见可读。
+        ContentResolver resolver = context.getContentResolver();
         Uri collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
-        Uri uri = findOrCreate(context, collection, fileName);
-        OutputStream output = context.getContentResolver().openOutputStream(uri, "wt");
+        Uri uri = findOrCreate(resolver, collection, fileName);
+        OutputStream output = resolver.openOutputStream(uri, "wt");
         if (output == null)
             throw new IOException("Failed to open log file: " + fileName);
         return output;
     }
 
     @NonNull
-    private static Uri findOrCreate(@NonNull Context context, @NonNull Uri collection,
+    private static Uri findOrCreate(@NonNull ContentResolver resolver, @NonNull Uri collection,
                                     @NonNull String fileName) throws IOException {
-        try (Cursor cursor = context.getContentResolver().query(collection,
+        try (Cursor cursor = resolver.query(collection,
                 new String[]{MediaStore.MediaColumns._ID},
                 MediaStore.MediaColumns.DISPLAY_NAME + "=?",
                 new String[]{fileName}, null)) {
@@ -97,7 +122,7 @@ public final class WineLogFile {
         values.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
         values.put(MediaStore.MediaColumns.RELATIVE_PATH,
                 Environment.DIRECTORY_DOWNLOADS + "/" + DIRECTORY_NAME);
-        Uri uri = context.getContentResolver().insert(collection, values);
+        Uri uri = resolver.insert(collection, values);
         if (uri == null)
             throw new IOException("Failed to create log file: " + fileName);
         return uri;
