@@ -9,7 +9,6 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -47,7 +46,6 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         binding = DialogMultiSelectBinding.inflate(getLayoutInflater());
         adapter = new ChoiceAdapter();
-        binding.listChoices.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.listChoices.setAdapter(adapter);
         initFromModel();
         setupSpecialCheckboxes();
@@ -60,8 +58,9 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
             }
         });
 
+        // 用布局内的小标题代替 Material 大标题栏，减少垂直占用
+        binding.textTitle.setText(model.getTitleId());
         return new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(model.getTitleId())
                 .setView(binding.getRoot())
                 .setPositiveButton(android.R.string.ok, (dialog, which) -> {
                     List<String> selected = buildSelectedValues();
@@ -145,13 +144,14 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
     }
 
     /**
-     * 屏幕较矮（如横屏）时压缩列表高度，避免对话框连同按钮溢出屏幕。
+     * 列表高度按屏幕实际可用高度计算（无标题栏后固定部分更少），
+     * 尽量填满屏幕减少留白，横屏/小屏不溢出。
      */
     private void adjustListHeight() {
         float density = requireContext().getResources().getDisplayMetrics().density;
         int screenHeightDp = Math.round(
                 requireContext().getResources().getDisplayMetrics().heightPixels / density);
-        int heightDp = Math.max(160, Math.min(320, screenHeightDp - 240));
+        int heightDp = Math.max(100, Math.min(360, screenHeightDp - 200));
         ViewGroup.LayoutParams params = binding.listChoices.getLayoutParams();
         params.height = Math.round(heightDp * density);
         binding.listChoices.setLayoutParams(params);

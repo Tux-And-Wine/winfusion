@@ -4,7 +4,7 @@
     android:id="@+id/checkbox_item"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="48dp"
-    android:paddingHorizontal="12dp"
+    android:minHeight="40dp"
+    android:paddingHorizontal="8dp"
     android:textAppearance="?attr/textAppearanceBodyLarge"
     tools:text="fixme" />

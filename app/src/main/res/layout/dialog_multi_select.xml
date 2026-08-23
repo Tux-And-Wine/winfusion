@@ -5,13 +5,21 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="24dp">
+    android:padding="16dp">
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/text_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/wine_debug"
+        android:textAppearance="?attr/textAppearanceTitleSmall" />
 
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/text_layout_search"
         style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
         android:hint="@string/wine_debug_search_hint">
 
         <com.google.android.material.textfield.TextInputEditText
@@ -34,14 +42,15 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:paddingStart="8dp"
             android:text="+all" />
 
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/checkbox_none"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
             android:layout_weight="1"
+            android:paddingStart="8dp"
             android:text="-all" />
 
     </LinearLayout>
@@ -54,6 +63,7 @@
         android:fadeScrollbars="false"
         android:paddingBottom="8dp"
         android:scrollbars="vertical"
+        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
         tools:listitem="@layout/list_item_multi_select" />
 
 </LinearLayout>
