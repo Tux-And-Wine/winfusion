@@ -24,10 +24,11 @@
                 style="@style/Widget.Material3.TextInputEditText.OutlinedBox.Dense"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="textNoSuggestions"
-                android:maxLines="1"
-                android:singleLine="true"
-                tools:text="MY_VARIABLE" />
+                android:gravity="start|top"
+                android:inputType="textMultiLine|textNoSuggestions"
+                android:maxLines="4"
+                android:minHeight="56dp"
+                tools:text="MY_VERY_LONG_ENVIRONMENT_VARIABLE_NAME" />
 
         </com.google.android.material.textfield.TextInputLayout>
 
