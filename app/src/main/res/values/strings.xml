@@ -464,12 +464,12 @@
     <string name="box64_log_debug">Debug</string>
     <string name="box64_log_verbose">Verbose</string>
     <string name="write_log_file">Write logs to file</string>
-    <string name="write_log_file_description">Write container output to Download/winfusion/logs.txt in real time.</string>
+    <string name="write_log_file_description">Write container output to /sdcard/Download/WinFusion/logs.txt in real time.</string>
     <string name="container_log">Log</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
     <string name="clear_log">Clear</string>
     <string name="export_log">Export</string>
-    <string name="log_exported">Log exported to Download/winfusion/output_logs.txt.</string>
+    <string name="log_exported">Log exported to /sdcard/Download/WinFusion/output_logs.txt.</string>
     <string name="log_export_failed">Failed to export log.</string>
 </resources>

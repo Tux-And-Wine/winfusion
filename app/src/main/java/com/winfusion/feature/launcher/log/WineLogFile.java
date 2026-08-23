@@ -21,7 +21,7 @@ import java.nio.file.StandardOpenOption;
 /**
  * 容器日志文件工具类。
  * <p>
- * 日志写入 {@code Download/winfusion/} 目录：
+ * 日志写入 {@code /sdcard/Download/WinFusion/} 目录：
  * <ul>
  *     <li>{@code logs.txt} - 容器运行时的实时日志</li>
  *     <li>{@code output_logs.txt} - 从日志弹窗导出的完整日志</li>
@@ -31,7 +31,7 @@ import java.nio.file.StandardOpenOption;
  */
 public final class WineLogFile {
 
-    public static final String DIRECTORY_NAME = "winfusion";
+    public static final String DIRECTORY_NAME = "WinFusion";
     public static final String LOG_FILE_NAME = "logs.txt";
     public static final String OUTPUT_FILE_NAME = "output_logs.txt";
 

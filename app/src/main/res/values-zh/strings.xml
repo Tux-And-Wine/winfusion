@@ -463,12 +463,12 @@
     <string name="box64_log_debug">调试</string>
     <string name="box64_log_verbose">详细</string>
     <string name="write_log_file">写入日志到文件</string>
-    <string name="write_log_file_description">将容器输出实时写入 Download/winfusion/logs.txt。</string>
+    <string name="write_log_file_description">将容器输出实时写入 /sdcard/Download/WinFusion/logs.txt。</string>
     <string name="container_log">日志</string>
     <string name="pause">暂停</string>
     <string name="resume">继续</string>
     <string name="clear_log">清理</string>
     <string name="export_log">导出</string>
-    <string name="log_exported">日志已导出到 Download/winfusion/output_logs.txt。</string>
+    <string name="log_exported">日志已导出到 /sdcard/Download/WinFusion/output_logs.txt。</string>
     <string name="log_export_failed">日志导出失败。</string>
 </resources>

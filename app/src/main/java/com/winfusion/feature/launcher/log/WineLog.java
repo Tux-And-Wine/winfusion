@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p>
  * 始终在内存中保留一份有界的最新日志，供日志弹窗实时展示；
  * 当开启"写入日志文件"时，还会通过独立的写入线程实时追加到
- * {@code Download/winfusion/logs.txt}，避免阻塞进程输出读取线程。
+ * {@code /sdcard/Download/WinFusion/logs.txt}，避免阻塞进程输出读取线程。
  * </p>
  */
 public class WineLog {

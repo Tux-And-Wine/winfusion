@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * 容器日志弹窗。
  * <p>
  * 实时展示容器日志，支持暂停滚动、清理、导出到
- * {@code Download/winfusion/output_logs.txt} 与取消。
+ * {@code /sdcard/Download/WinFusion/output_logs.txt} 与取消。
  * </p>
  */
 public class LogDialogFragment extends DialogFragment {
