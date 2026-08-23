@@ -13,6 +13,7 @@ import androidx.fragment.app.DialogFragment;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.DialogEnvVarEditBinding;
+import com.winfusion.utils.TextUtils;
 import com.winfusion.utils.UiUtils;
 
 /**
@@ -73,8 +74,8 @@ public class EnvVarEditDialogFragment extends DialogFragment {
                     Editable name = binding.editName.getText();
                     Editable value = binding.editValue.getText();
                     listener.onEnvVarEdited(
-                            name == null ? "" : name.toString(),
-                            value == null ? "" : value.toString());
+                            TextUtils.collapseLineBreaks(name == null ? "" : name.toString()),
+                            TextUtils.collapseLineBreaks(value == null ? "" : value.toString()));
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .setView(binding.getRoot())

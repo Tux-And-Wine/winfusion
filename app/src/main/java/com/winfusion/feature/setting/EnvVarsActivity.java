@@ -11,10 +11,12 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.core.env.EnvVars;
 import com.winfusion.databinding.ActivityEnvVarsBinding;
 import com.winfusion.databinding.ListItemEnvVarBinding;
+import com.winfusion.dialog.WrappedDialogFragment;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.feature.manager.Shortcut;
@@ -22,6 +24,7 @@ import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.setting.dialog.EnvVarEditDialogFragment;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
+import com.winfusion.utils.TextUtils;
 import com.winfusion.utils.UiUtils;
 
 import java.util.ArrayList;
@@ -39,6 +42,7 @@ public class EnvVarsActivity extends AppCompatActivity {
     private SettingWrapper settingWrapper;
     private Container container;
     private Shortcut shortcut;
+    private boolean needSave = false;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -81,7 +85,7 @@ public class EnvVarsActivity extends AppCompatActivity {
     private void setupToolbar() {
         binding.layoutAppbar.textTitle.setText(R.string.env_vars);
         binding.layoutAppbar.textDescription.setVisibility(View.GONE);
-        binding.layoutAppbar.toolbar.setOnClickListener(v -> finish());
+        binding.layoutAppbar.toolbar.setOnClickListener(v -> handleExit());
         binding.layoutAppbar.toolbar.inflateMenu(R.menu.menu_env_vars);
         binding.layoutAppbar.toolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_add) {
@@ -136,14 +140,34 @@ public class EnvVarsActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        save();
-        super.onBackPressed();
+        handleExit();
     }
 
-    @Override
-    protected void onStop() {
-        super.onStop();
-        save();
+    private void handleExit() {
+        if (binding == null)
+            return;
+        if (needSave) {
+            showSaveDialog();
+        } else {
+            finish();
+        }
+    }
+
+    private void showSaveDialog() {
+        if (binding == null)
+            return;
+        new WrappedDialogFragment(
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.save)
+                        .setMessage(R.string.env_vars_need_save_description)
+                        .setPositiveButton(R.string.yes, (dialog, which) -> {
+                            save();
+                            finish();
+                        })
+                        .setNegativeButton(R.string.no, (dialog, which) -> finish())
+                        .setNeutralButton(android.R.string.cancel, null)
+                        .create()
+        ).show(getSupportFragmentManager(), null);
     }
 
     private void save() {
@@ -163,24 +187,30 @@ public class EnvVarsActivity extends AppCompatActivity {
 
         EnvVarsAdapter(@NonNull EnvVars envVars) {
             for (String name : envVars) {
-                names.add(name);
-                values.add(envVars.get(name));
+                names.add(TextUtils.collapseLineBreaks(name));
+                values.add(TextUtils.collapseLineBreaks(envVars.get(name)));
             }
         }
 
         void add(@NonNull String name, @NonNull String value) {
             if (name.trim().isEmpty() && value.trim().isEmpty())
                 return;
-            names.add(name);
-            values.add(value);
+            names.add(TextUtils.collapseLineBreaks(name).trim());
+            values.add(TextUtils.collapseLineBreaks(value).trim());
+            needSave = true;
             notifyItemInserted(names.size() - 1);
         }
 
         void update(int position, @NonNull String name, @NonNull String value) {
             if (position < 0 || position >= names.size())
                 return;
-            names.set(position, name);
-            values.set(position, value);
+            String newName = TextUtils.collapseLineBreaks(name).trim();
+            String newValue = TextUtils.collapseLineBreaks(value).trim();
+            if (names.get(position).equals(newName) && values.get(position).equals(newValue))
+                return;
+            names.set(position, newName);
+            values.set(position, newValue);
+            needSave = true;
             notifyItemChanged(position);
         }
 
@@ -189,6 +219,7 @@ public class EnvVarsActivity extends AppCompatActivity {
                 return;
             names.remove(position);
             values.remove(position);
+            needSave = true;
             notifyItemRemoved(position);
             notifyItemRangeChanged(position, getItemCount());
             updateEmptyState();
@@ -208,8 +239,8 @@ public class EnvVarsActivity extends AppCompatActivity {
         EnvVars collect() {
             EnvVars envVars = new EnvVars();
             for (int i = 0; i < names.size(); i++) {
-                String name = names.get(i).trim();
-                String value = values.get(i).trim();
+                String name = TextUtils.collapseLineBreaks(names.get(i)).trim();
+                String value = TextUtils.collapseLineBreaks(values.get(i)).trim();
                 if (name.isEmpty() || value.isEmpty())
                     continue;
                 envVars.put(name, value);
