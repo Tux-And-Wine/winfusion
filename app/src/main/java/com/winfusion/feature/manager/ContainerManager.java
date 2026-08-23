@@ -18,7 +18,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.UUID;
 
@@ -92,11 +94,13 @@ public final class ContainerManager {
      * 获取全部的容器对象的集合。
      * 使用该方法前请至少执行一次 {@link #refreshContainers()} 来创建对象缓存。
      *
-     * @return 容器集合
+     * @return 容器集合，按创建顺序（目录名）排列
      */
     @NonNull
     public Collection<Container> getContainers() {
-        return containerMap.values();
+        ArrayList<Container> list = new ArrayList<>(containerMap.values());
+        list.sort(Comparator.comparing(container -> container.getHomeDir().getFileName().toString()));
+        return list;
     }
 
     /**
