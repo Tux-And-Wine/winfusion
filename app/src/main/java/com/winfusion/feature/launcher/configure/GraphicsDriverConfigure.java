@@ -5,13 +5,11 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 
 import com.winfusion.R;
-import com.winfusion.feature.launcher.Constants;
-import com.winfusion.core.wfp.Wfp;
 import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.manager.Rootfs;
-import com.winfusion.feature.setting.key.SettingWrapper;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,8 +20,8 @@ import java.util.Map;
 /**
  * 图形驱动配置器。
  * <p>
- * 驱动以自包含 Mesa 包（内含 zink + turnip）由 WFP 统一管理，装在
- * {@code contents/wfp/mesa-{版本}/}。本配置器只做一件事：把环境变量
+ * 驱动以自包含 Mesa 包（内含 zink + turnip）由内置组件管理，装在
+ * {@code contents/builtin/drivers/}。本配置器只做一件事：把环境变量
  * 指向所选 Mesa 包的目录，切换驱动即切换包、改环境变量，零文件覆盖。
  * </p>
  */
@@ -33,36 +31,20 @@ public class GraphicsDriverConfigure extends Configure {
     public void configure(@NonNull Profile profile, @NonNull Context context)
             throws LauncherException {
 
-        SettingWrapper wrapper = profile.getSettingWrapper();
-        String vulkan = wrapper.getContainerGraphicsDriverVulkan();
-        String opengl = wrapper.getContainerGraphicsDriverOpenGL();
-
-        String mesa = pick(profile, opengl, vulkan);
-        applyMesa(profile, mesa);
+        applyMesa(profile);
     }
 
-    @NonNull
-    private static String pick(@NonNull Profile profile, @NonNull String opengl,
-                               @NonNull String vulkan) {
-        Wfp openglWfp = profile.getWfpContent(opengl);
-        if (openglWfp != null && openglWfp.getWfpType() == WfpType.Mesa)
-            return opengl;
-        Wfp vulkanWfp = profile.getWfpContent(vulkan);
-        if (vulkanWfp != null && vulkanWfp.getWfpType() == WfpType.Mesa)
-            return vulkan;
-        return Constants.BUILTIN_MESA_VERSION;
-    }
-
-    private void applyMesa(@NonNull Profile profile, @NonNull String driver)
+    private void applyMesa(@NonNull Profile profile)
             throws LauncherException {
 
-        Wfp wfp = profile.getWfpContent(driver);
-        if (wfp == null || wfp.getWfpHome() == null)
-            throw new LauncherException("Graphics driver is not found: " + driver);
-
-        Path mesaSource = Paths.get(wfp.getWfpHome()).resolve("mesa");
+        Path mesaSource = BuiltinManager.getMesaDir().resolve("mesa");
+        Path wfpDir = ContentManager.getInstance().getWfpDirIfExtracted(
+                profile.getSettingWrapper().getContainerGraphicsDriverVulkan(),
+                WfpType.Mesa);
+        if (wfpDir != null)
+            mesaSource = wfpDir.resolve("mesa");
         if (!Files.isDirectory(mesaSource))
-            throw new LauncherException("Graphics driver has no mesa tree: " + driver);
+            throw new LauncherException("Graphics driver has no mesa tree");
 
         linkOptMesa(profile, mesaSource);
 

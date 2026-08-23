@@ -1,0 +1,267 @@
+package com.winfusion.feature.launcher.configure;
+
+import static android.content.Context.MODE_PRIVATE;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.winfusion.core.compression.ArchiveType;
+import com.winfusion.core.compression.exception.CompressorException;
+import com.winfusion.core.compression.CompressCallback;
+import com.winfusion.core.compression.TarCompressor;
+import com.winfusion.feature.launcher.Constants;
+import com.winfusion.feature.manager.Rootfs;
+import com.winfusion.utils.FileUtils;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * 内置组件管理器。
+ * <p>
+ * 管理随 APK 内置的默认组件（wine / box64 / mesa / dxvk / vkd3d）的
+ * 解压与版本切换。这些组件属于配置环境的一部分，与用户侧的 WFP 完全分离。
+ * </p>
+ * <ul>
+ *     <li>wine：保底组件，仅在配置环境阶段解压，不参与版本切换。</li>
+ *     <li>box64 / mesa：全局唯一，启动时若容器选择与当前记录版本不一致，
+ *     先清理旧产物再解压新版本，并更新全局记录。</li>
+ *     <li>dxvk / vkd3d：按容器直接解压到对应 wine prefix，全局记录当前生效版本。</li>
+ * </ul>
+ */
+public final class BuiltinManager {
+
+    private static final String KEY_BUILTIN_WINE = "builtin_wine_version";
+    private static final String KEY_BUILTIN_BOX64 = "builtin_box64_version";
+    private static final String KEY_BUILTIN_MESA = "builtin_mesa_version";
+    private static final String KEY_BUILTIN_DXVK = "builtin_dxvk_version";
+    private static final String KEY_BUILTIN_VKD3D = "builtin_vkd3d_version";
+
+    private static final String ASSET_PREFIX = "builtin/";
+    private static final String DIR_WINE = "wine";
+    private static final String DIR_BOX64 = "box64";
+    private static final String DIR_MESA = "drivers";
+    private static final String DIR_GRAPHIC = "graphic";
+
+    private static final String TZST_SUFFIX = ".tzst";
+
+    private BuiltinManager() {
+    }
+
+    /**
+     * 是否还有内置组件未安装（wine / box64 / mesa 默认版本）。
+     */
+    public static boolean needsInstall(@NonNull Context context) {
+        return !isInstalled(context, KEY_BUILTIN_WINE)
+                || !isInstalled(context, KEY_BUILTIN_BOX64)
+                || !isInstalled(context, KEY_BUILTIN_MESA);
+    }
+
+    /**
+     * 配置环境阶段解压保底内置组件（wine / box64 / mesa 默认版本）。
+     * 已解压的组件会跳过。进度回调为三个组件累加的全局进度。
+     *
+     * @param callback 解压进度回调，可为空
+     */
+    public static void installDefaults(@NonNull Context context,
+                                       @Nullable CompressCallback callback) throws IOException, CompressorException {
+        long[] completed = {0};
+        CompressCallback merged = (source, dest, size, currentRead) -> {
+            if (callback != null)
+                callback.onProgress(source, dest, 0, completed[0] + currentRead);
+        };
+        completed[0] += install(context, KEY_BUILTIN_WINE, DIR_WINE,
+                Constants.BUILTIN_WINE_VERSION, getWineDir(), merged);
+        completed[0] += install(context, KEY_BUILTIN_BOX64, DIR_BOX64,
+                Constants.BUILTIN_BOX64_VERSION, getBox64Dir(), merged);
+        install(context, KEY_BUILTIN_MESA, DIR_MESA,
+                Constants.BUILTIN_MESA_VERSION, getMesaDir(), merged);
+    }
+
+    /**
+     * @return 本次实际解压的包大小；已装跳过时返回 0
+     */
+    private static long install(@NonNull Context context, @NonNull String key,
+                                @NonNull String dir, @NonNull String version,
+                                @NonNull Path targetDir, @Nullable CompressCallback callback)
+            throws IOException, CompressorException {
+        if (isInstalled(context, key))
+            return 0;
+        if (Files.isDirectory(targetDir))
+            FileUtils.deleteDirectories(targetDir);
+        long size = assetSize(context, assetPath(dir, version));
+        extractAsset(context, assetPath(dir, version), targetDir, callback);
+        recordVersion(context, key, version);
+        return size;
+    }
+
+    /**
+     * 配置环境阶段预计解压的内置组件总大小，用于进度条展示。
+     */
+    public static long getPendingDefaultSize(@NonNull Context context) {
+        long total = 0;
+        try {
+            if (!isInstalled(context, KEY_BUILTIN_WINE))
+                total += assetSize(context, assetPath(DIR_WINE, Constants.BUILTIN_WINE_VERSION));
+            if (!isInstalled(context, KEY_BUILTIN_BOX64))
+                total += assetSize(context, assetPath(DIR_BOX64, Constants.BUILTIN_BOX64_VERSION));
+            if (!isInstalled(context, KEY_BUILTIN_MESA))
+                total += assetSize(context, assetPath(DIR_MESA, Constants.BUILTIN_MESA_VERSION));
+        } catch (IOException ignored) {
+        }
+        return total;
+    }
+
+    /**
+     * 确保 box64 的当前生效版本与容器选择一致。
+     * 不一致时清理旧产物并解压新版本。
+     */
+    public static void ensureBox64(@NonNull Context context, @NonNull String selectedVersion)
+            throws IOException, CompressorException {
+        if (selectedVersion.isEmpty())
+            selectedVersion = Constants.BUILTIN_BOX64_VERSION;
+        if (Objects.equals(recordedVersion(context, KEY_BUILTIN_BOX64), selectedVersion))
+            return;
+
+        Path box64Dir = getBox64Dir();
+        if (Files.isDirectory(box64Dir))
+            FileUtils.deleteDirectories(box64Dir);
+        extractAsset(context, assetPath(DIR_BOX64, selectedVersion), box64Dir, null);
+        recordVersion(context, KEY_BUILTIN_BOX64, selectedVersion);
+    }
+
+    /**
+     * 确保 mesa 的当前生效版本与容器选择一致。
+     * 不一致时清理旧产物与 rootfs 软链，解压新版本后重建软链。
+     */
+    public static void ensureMesa(@NonNull Context context, @NonNull String selectedVersion)
+            throws IOException, CompressorException {
+        if (selectedVersion.isEmpty())
+            selectedVersion = Constants.BUILTIN_MESA_VERSION;
+        if (Objects.equals(recordedVersion(context, KEY_BUILTIN_MESA), selectedVersion))
+            return;
+
+        Path mesaDir = getMesaDir();
+        Path rootfsOptMesa = getRootfsOptMesa();
+        if (Files.isDirectory(mesaDir))
+            FileUtils.deleteDirectories(mesaDir);
+        Files.deleteIfExists(rootfsOptMesa);
+        extractAsset(context, assetPath(DIR_MESA, selectedVersion), mesaDir, null);
+        Path mesaSource = mesaDir.resolve("mesa");
+        if (Files.isDirectory(mesaSource)) {
+            Files.createDirectories(rootfsOptMesa.getParent());
+            Files.createSymbolicLink(rootfsOptMesa, mesaSource.toAbsolutePath());
+        }
+        recordVersion(context, KEY_BUILTIN_MESA, selectedVersion);
+    }
+
+    /**
+     * 解压内置 dxvk / vkd3d 到指定 wine prefix 的 windows 目录。
+     * 包内为 system32 / syswow64 结构，解压后自动覆盖对应 dll。
+     * 与全局记录版本一致时跳过。
+     */
+    public static void ensureDxvk(@NonNull Context context, @NonNull String selectedVersion,
+                                  @NonNull Path winePrefixDir) throws IOException, CompressorException {
+        if (selectedVersion.isEmpty())
+            return;
+        boolean vkd3d = selectedVersion.startsWith("vkd3d");
+        String key = vkd3d ? KEY_BUILTIN_VKD3D : KEY_BUILTIN_DXVK;
+        if (Objects.equals(recordedVersion(context, key), selectedVersion))
+            return;
+
+        Path windowsDir = winePrefixDir.resolve("drive_c/windows");
+        if (!Files.isDirectory(windowsDir.resolve("system32"))
+                || !Files.isDirectory(windowsDir.resolve("syswow64")))
+            return;
+
+        extractAsset(context, assetPath(DIR_GRAPHIC, selectedVersion), windowsDir, null);
+        recordVersion(context, key, selectedVersion);
+    }
+
+    @NonNull
+    public static Path getWineDir() {
+        return getBuiltinDir().resolve(DIR_WINE);
+    }
+
+    @NonNull
+    public static Path getBox64Dir() {
+        return getBuiltinDir().resolve(DIR_BOX64);
+    }
+
+    @NonNull
+    public static Path getMesaDir() {
+        return getBuiltinDir().resolve(DIR_MESA);
+    }
+
+    @NonNull
+    private static Path getBuiltinDir() {
+        return Rootfs.INSTANCE.getFilesDir().resolve("contents/builtin");
+    }
+
+    /**
+     * 内置组件的版本候选列表，按组件类别过滤。
+     * 内置包随 APK 打包，版本列表固定写死，新增/删除需同步修改此处与 assets。
+     *
+     * @param category 组件类别（box64 / wine / dxvk / vkd3d / mesa）
+     * @return 版本标识列表，如 {@code [box64-0.3.5, box64-0.4.0]}
+     */
+    @NonNull
+    public static List<String> getCandidateVersions(@NonNull String category) {
+        return switch (category) {
+            case "box64" -> List.of(
+                    "box64-0.3.5", "box64-0.4.0", "box64-0.4.2", "box64-0.4.3");
+            case "wine" -> List.of("wine-10.5_x86_64");
+            case "mesa" -> List.of("mesa-26.2.0");
+            case "dxvk" -> List.of("dxvk-1.10.3", "dxvk-2.3.1", "dxvk-2.4.1");
+            case "vkd3d" -> List.of(
+                    "vkd3d-2.14.1", "vkd3d-3.0", "vkd3d-3.0.1", "vkd3d-3.1.0");
+            default -> List.of();
+        };
+    }
+
+    @NonNull
+    private static Path getRootfsOptMesa() {
+        return Rootfs.INSTANCE.getRootfsDir().resolve("opt/mesa");
+    }
+
+    private static void extractAsset(@NonNull Context context, @NonNull String assetPath,
+                                     @NonNull Path targetDir, @Nullable CompressCallback callback)
+            throws IOException, CompressorException {
+        try (InputStream in = context.getAssets().open(assetPath)) {
+            TarCompressor.extract(ArchiveType.TAR_ZST, in, targetDir,
+                    assetSize(context, assetPath), callback);
+        }
+    }
+
+    private static long assetSize(@NonNull Context context, @NonNull String assetPath)
+            throws IOException {
+        return FileUtils.getAssetFileSize(context, assetPath);
+    }
+
+    private static String assetPath(@NonNull String dir, @NonNull String version) {
+        return ASSET_PREFIX + dir + "/" + version + TZST_SUFFIX;
+    }
+
+    private static boolean isInstalled(@NonNull Context context, @NonNull String key) {
+        return recordedVersion(context, key) != null;
+    }
+
+    private static void recordVersion(@NonNull Context context, @NonNull String key,
+                                      @NonNull String version) {
+        SharedPreferences sp = context.getSharedPreferences(Constants.CONFIG_NAME, MODE_PRIVATE);
+        sp.edit().putString(key, version).apply();
+    }
+
+    @Nullable
+    private static String recordedVersion(@NonNull Context context, @NonNull String key) {
+        SharedPreferences sp = context.getSharedPreferences(Constants.CONFIG_NAME, MODE_PRIVATE);
+        return sp.getString(key, null);
+    }
+}

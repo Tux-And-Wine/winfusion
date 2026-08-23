@@ -10,13 +10,13 @@ import com.winfusion.R;
 import com.winfusion.core.box64.Box64Preset;
 import com.winfusion.core.box64.Box64PresetManager;
 import com.winfusion.core.box64.EnvItem;
-import com.winfusion.core.wfp.Wfp;
+import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.manager.ContentManager;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Map;
 
 public class Box64Configure extends Configure {
@@ -37,11 +37,11 @@ public class Box64Configure extends Configure {
         if (box64Version.isEmpty())
             box64Version = BUILTIN_BOX64_VERSION;
 
-        Wfp wfp = profile.getWfpContent(box64Version);
-        if (wfp == null || wfp.getWfpHome() == null)
-            throw new LauncherException("Box64 is not found: " + box64Version);
-
-        Path box64BinaryPath = Paths.get(wfp.getWfpHome(), "box64");
+        Path box64BinaryPath = BuiltinManager.getBox64Dir().resolve("box64");
+        Path wfpDir = ContentManager.getInstance().getWfpDirIfExtracted(
+                box64Version, WfpType.Box64);
+        if (wfpDir != null)
+            box64BinaryPath = wfpDir.resolve("box64");
         if (!Files.isRegularFile(box64BinaryPath))
             throw new LauncherException("Box64 binary is not found: " + box64Version);
 

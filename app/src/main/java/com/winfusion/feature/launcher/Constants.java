@@ -17,15 +17,6 @@ public final class Constants {
     public static final String BUILTIN_DXVK_VERSION = "dxvk-2.3.1";
     public static final String BUILTIN_VKD3D_VERSION = "vkd3d-3.1.0";
 
-    /**
-     * 随 rootfs 一起安装的默认组件。
-     */
-    public static final String[] DEFAULT_BUILTIN_PACKAGES = {
-            BUILTIN_WINE_VERSION,
-            BUILTIN_BOX64_VERSION,
-            BUILTIN_MESA_VERSION
-    };
-
     public static final String KEY_BUILTIN_ROOTFS_VERSION = "builtin_rootfs_version";
 
     public static final String ROOTFS_PACKAGE_NAME = "builtin/rootfs.tzst";

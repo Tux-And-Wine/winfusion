@@ -5,25 +5,25 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 
 import com.winfusion.R;
+import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.registry.WineDllOverrides;
 import com.winfusion.core.registry.WineDllOverridesParser;
 import com.winfusion.core.registry.WineRegistryConfigurator;
 import com.winfusion.core.registry.exception.RegistryException;
 import com.winfusion.core.registry.exporter.WineRegExporter;
 import com.winfusion.core.shell.ShellExecutor;
-import com.winfusion.core.wfp.Wfp;
-import com.winfusion.core.wfp.install.WfpInstallContext;
-import com.winfusion.core.wfp.install.WfpInstallers;
+import com.winfusion.core.wfp.WfpParser;
+import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
 import com.winfusion.feature.manager.Container;
+import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.setting.key.SettingWrapper;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -42,12 +42,13 @@ public class DirectXWrapperConfigure extends Configure {
         String dx8_11 = wrapper.getContainerGraphicsDirectXWrapper8_11();
         String dx12 = wrapper.getContainerGraphicsDirectXWrapper12();
 
-        WfpInstallContext installContext = buildInstallContext(profile);
-
-        applyWrapper(profile, installContext,
-                dx8_11, wrapper.getContainerInstalledDirectXWrapper8_11());
-        applyWrapper(profile, installContext,
-                dx12, wrapper.getContainerInstallDirectXWrapper12());
+        Container container = profile.getContainer();
+        try {
+            applyWrapper(context, container, dx8_11, WfpType.DXVK);
+            applyWrapper(context, container, dx12, WfpType.VKD3D);
+        } catch (Exception e) {
+            throw new LauncherException("Failed to extract dx wrapper: " + e.getMessage());
+        }
 
         stopWineServer(profile);
 
@@ -70,9 +71,30 @@ public class DirectXWrapperConfigure extends Configure {
             throw new LauncherException(e);
         }
 
-        wrapper.setContainerInstalledDirectXWrapper8_11(dx8_11);
-        wrapper.setContainerInstallDirectXWrapper12(dx12);
         profile.saveConfig();
+    }
+
+    /**
+     * 使选中的 dxvk / vkd3d 生效。
+     * 自定义 WFP 从压缩包解压到 prefix；内置组件走 BuiltinManager。
+     */
+    private void applyWrapper(@NonNull Context context, @NonNull Container container,
+                              @NonNull String selected, @NonNull WfpType type)
+            throws IOException, CompressorException, WfpParser.BadWfpFormatException {
+        if (selected.isEmpty() || selected.equals(BUILTIN))
+            return;
+
+        Path wfpDir = ContentManager.getInstance().getWfpDirIfExtracted(selected, type);
+        if (wfpDir != null) {
+            Path windowsDir = container.getWinePrefixDir().resolve("drive_c/windows");
+            if (!Files.isDirectory(windowsDir.resolve("system32"))
+                    || !Files.isDirectory(windowsDir.resolve("syswow64")))
+                return;
+            ContentManager.getInstance().extractWfpTo(selected, type, windowsDir);
+            return;
+        }
+
+        BuiltinManager.ensureDxvk(context, selected, container.getWinePrefixDir());
     }
 
     /**
@@ -112,51 +134,6 @@ public class DirectXWrapperConfigure extends Configure {
             command.stopAndWait(true, 1, TimeUnit.SECONDS);
             throw new LauncherException("Timed out waiting for wineserver " + option + ".");
         }
-    }
-
-    /**
-     * 使安装的包装器与所选一致。
-     * 仅当选择发生变化时：先撤销旧包装器散布的文件，再应用新包装器。
-     */
-    private void applyWrapper(@NonNull Profile profile, @NonNull WfpInstallContext context,
-                              @NonNull String selected, @NonNull String installed)
-            throws LauncherException {
-
-        if (Objects.equals(selected, installed))
-            return;
-
-        Wfp installedWfp = profile.getWfpContent(installed);
-        if (installedWfp != null && installedWfp.hasFileMapping())
-            apply(installedWfp, context, false);
-
-        Wfp selectedWfp = profile.getWfpContent(selected);
-        if (selectedWfp != null && selectedWfp.hasFileMapping())
-            apply(selectedWfp, context, true);
-    }
-
-    private void apply(@NonNull Wfp wfp, @NonNull WfpInstallContext context, boolean install)
-            throws LauncherException {
-        try {
-            if (install)
-                WfpInstallers.forWfp(wfp).apply(wfp, context);
-            else
-                WfpInstallers.forWfp(wfp).unapply(wfp, context);
-        } catch (Exception e) {
-            throw new LauncherException(e);
-        }
-    }
-
-    @NonNull
-    private WfpInstallContext buildInstallContext(@NonNull Profile profile) {
-        Container container = profile.getContainer();
-        Path rootfsDir = profile.getRootfs().getRootfsDir();
-
-        Wfp wineWfp = profile.getWfpContent(
-                profile.getSettingWrapper().getContainerWineVersion());
-        Path wineInstallDir = wineWfp != null && wineWfp.getWfpHome() != null
-                ? Paths.get(wineWfp.getWfpHome()) : null;
-
-        return new WfpInstallContext(container.getWinePrefixDir(), rootfsDir, wineInstallDir);
     }
 
     private static boolean isNative(@NonNull String wrapper) {

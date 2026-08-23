@@ -3,10 +3,8 @@ package com.winfusion.feature.launcher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.winfusion.core.wfp.Wfp;
 import com.winfusion.feature.content.model.BaseContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
-import com.winfusion.feature.content.model.WfpModel;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.feature.manager.ContentManager;
@@ -29,7 +27,6 @@ public class Profile {
 
     private final LaunchMode mode;
     private final HashMap<String, String> env = new HashMap<>();
-    private final HashMap<String, Wfp> wfpMap = new HashMap<>();
     private final HashSet<String> sfSet = new HashSet<>();
     private final SettingWrapper settingWrapper;
     private final Rootfs rootfs = Rootfs.INSTANCE;
@@ -60,7 +57,6 @@ public class Profile {
                 throw new IllegalArgumentException("Unsupported launch mode: " + mode.name());
             }
         }
-        refreshWfpContents();
     }
 
     /**
@@ -126,17 +122,6 @@ public class Profile {
     @NonNull
     public Path getFilesDir() {
         return Rootfs.INSTANCE.getFilesDir();
-    }
-
-    /**
-     * 获取一个 wfp 对象。
-     *
-     * @param id wfp 对象的 id
-     * @return 如果 id 对应的 wfp 对象存在则返回对象，否则返回 null
-     */
-    @Nullable
-    public Wfp getWfpContent(@NonNull String id) {
-        return wfpMap.get(id);
     }
 
     /**
@@ -207,18 +192,14 @@ public class Profile {
     }
 
     /**
-     * 刷新全部的 Wfp 缓存。
+     * 刷新音乐字体列表。
      */
-    public void refreshWfpContents() {
-        wfpMap.clear();
+    public void refreshSoundfonts() {
+        sfSet.clear();
         List<BaseContentModel> models = ContentManager.getInstance().generateInstalledModels();
         for (BaseContentModel model : models) {
-            if (model instanceof WfpModel wfpModel) {
-                Wfp wfp = wfpModel.getWfp();
-                wfpMap.put(wfp.toIdentifier(), wfp);
-            } else if (model instanceof SoundfontModel soundfontModel) {
+            if (model instanceof SoundfontModel soundfontModel)
                 sfSet.add(soundfontModel.getFileName());
-            }
         }
     }
 

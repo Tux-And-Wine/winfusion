@@ -11,10 +11,11 @@ import com.winfusion.core.compression.ArchiveType;
 import com.winfusion.core.compression.TarCompressor;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.shell.ShellExecutor;
-import com.winfusion.core.wfp.Wfp;
+import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.FileUtils;
 
@@ -22,7 +23,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Objects;
 
 public class WineConfigure extends Configure {
@@ -44,11 +44,11 @@ public class WineConfigure extends Configure {
         if (wineVersion.isEmpty())
             wineVersion = BUILTIN_WINE_VERSION;
 
-        Wfp wfp = profile.getWfpContent(wineVersion);
-        if (wfp == null || wfp.getWfpHome() == null)
-            throw new LauncherException("Wine is not found: " + wineVersion);
-
-        Path wfpHome = Paths.get(wfp.getWfpHome());
+        Path wfpHome = BuiltinManager.getWineDir();
+        Path wfpDir = ContentManager.getInstance().getWfpDirIfExtracted(
+                wineVersion, WfpType.Wine);
+        if (wfpDir != null)
+            wfpHome = wfpDir;
         Path wineAlsaPath = wfpHome.resolve("lib/wine/x86_64-unix/winealsa.so");
         if (!Files.isRegularFile(wineAlsaPath))
             throw new LauncherException("Wine package does not include winealsa.so: " + wineVersion);

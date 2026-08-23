@@ -28,8 +28,8 @@ import com.winfusion.R;
 import com.winfusion.application.WinfusionApplication;
 import com.winfusion.databinding.ActivityMainBinding;
 import com.winfusion.dialog.EnvironmentProgressDialogFragment;
+import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.feature.launcher.configure.RootfsInstaller;
-import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.model.MainActivityViewModel;
 import com.winfusion.utils.UiUtils;
 
@@ -88,7 +88,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void installEnvironmentIfNeeded() {
         boolean needRootfs = RootfsInstaller.needsInstall(this);
-        if (!needRootfs)
+        boolean needBuiltin = BuiltinManager.needsInstall(this);
+        if (!needRootfs && !needBuiltin)
             return;
 
         EnvironmentProgressDialogFragment progressDialog = new EnvironmentProgressDialogFragment();
@@ -97,33 +98,34 @@ public class MainActivity extends AppCompatActivity {
         progressDialog.show(getSupportFragmentManager(), ENVIRONMENT_INSTALL_DIALOG_TAG);
 
         WinfusionApplication.getInstance().getExecutor().execute(() -> {
-            long rootfsSize;
-            try {
-                rootfsSize = RootfsInstaller.getArchiveSize(this);
-            } catch (IOException e) {
-                runOnUiThread(() -> {
-                    progressDialog.dismiss();
-                    showEnvironmentInstallError();
-                });
-                return;
+            long builtinSize = BuiltinManager.getPendingDefaultSize(this);
+            long rootfsSize = 0;
+            if (needRootfs) {
+                try {
+                    rootfsSize = RootfsInstaller.getArchiveSize(this);
+                } catch (IOException e) {
+                    runOnUiThread(() -> {
+                        progressDialog.dismiss();
+                        showEnvironmentInstallError();
+                    });
+                    return;
+                }
             }
-            long wfpSize = ContentManager.getInstance().getPendingDefaultBuiltinWfpSize(this);
-            final long totalSize = rootfsSize + wfpSize;
+            final long totalSize = rootfsSize + builtinSize;
             final long rootfsPlanned = rootfsSize;
 
             boolean success = false;
             try {
-                RootfsInstaller.install(this, (source, dest, size, currentRead) ->
+                if (needRootfs)
+                    RootfsInstaller.install(this, (source, dest, size, currentRead) ->
+                            progressDialog.setProgress((int) Math.min(100,
+                                    Math.round(currentRead * 100.0 / totalSize))));
+                BuiltinManager.installDefaults(this, (source, dest, size, currentRead) ->
                         progressDialog.setProgress((int) Math.min(100,
-                                Math.round(currentRead * 100.0 / totalSize))));
-                ContentManager.getInstance().installDefaultBuiltinPackages(
-                        (source, dest, size, currentRead) ->
-                                progressDialog.setProgress((int) Math.min(100,
-                                        Math.round((rootfsPlanned + currentRead) * 100.0 / totalSize))));
+                                Math.round((rootfsPlanned + currentRead) * 100.0 / totalSize))));
                 success = true;
             } catch (Exception ignored) {
             }
-
             boolean installed = success;
             runOnUiThread(() -> {
                 progressDialog.dismiss();

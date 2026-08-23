@@ -11,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
+import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.env.EnvVars;
 import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.core.shm.SHMDriverType;
@@ -43,8 +44,8 @@ import com.winfusion.feature.input.overlay.OverlayView;
 import com.winfusion.feature.input.overlay.widget.WidgetProvider;
 import com.winfusion.feature.launcher.audio.PulseAudioServer;
 import com.winfusion.feature.launcher.configure.AudioConfigure;
-import com.winfusion.feature.launcher.log.WineLog;
 import com.winfusion.feature.launcher.configure.Box64Configure;
+import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.feature.launcher.configure.Configure;
 import com.winfusion.feature.launcher.configure.Direct3DComponentConfigure;
 import com.winfusion.feature.launcher.configure.DirectXWrapperConfigure;
@@ -54,7 +55,7 @@ import com.winfusion.feature.launcher.configure.RootfsConfigure;
 import com.winfusion.feature.launcher.configure.SoundfontConfigure;
 import com.winfusion.feature.launcher.configure.WineConfigure;
 import com.winfusion.feature.launcher.configure.XkbConfigure;
-import com.winfusion.feature.manager.ContentManager;
+import com.winfusion.feature.launcher.log.WineLog;
 import com.winfusion.feature.manager.Overlay;
 import com.winfusion.feature.manager.OverlayManager;
 import com.winfusion.feature.manager.Rootfs;
@@ -70,7 +71,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -136,7 +136,16 @@ public class Launcher {
         overlayView.getController().setInputInterface(getInputInterface());
 
         executor.submit(() -> {
-            ContentManager.getInstance().ensureBuiltinPackagesForConfig(profile.getSettingWrapper());
+            try {
+                SettingWrapper settingWrapper = profile.getSettingWrapper();
+                profile.refreshSoundfonts();
+                BuiltinManager.ensureBox64(context, settingWrapper.getContainerBox64Version());
+                BuiltinManager.ensureMesa(context,
+                        pickMesaVersion(settingWrapper));
+            } catch (IOException | CompressorException e) {
+                callback.onLaunchFailed("Failed to ensure builtin components: " + e.getMessage());
+                return;
+            }
             if (!configureComponents() || !launched)
                 return;
 
@@ -169,11 +178,21 @@ public class Launcher {
     }
 
     /**
-     * 收集启动所需的全部内置包标识。
+     * 取 opengl / vulkan 配置中实际使用的 mesa 版本。
      */
     @NonNull
+    private static String pickMesaVersion(@NonNull SettingWrapper wrapper) {
+        String opengl = wrapper.getContainerGraphicsDriverOpenGL();
+        String vulkan = wrapper.getContainerGraphicsDriverVulkan();
+        if (!opengl.isEmpty() && !opengl.equals(Constants.BUILTIN_MESA_VERSION))
+            return opengl;
+        if (!vulkan.isEmpty() && !vulkan.equals(Constants.BUILTIN_MESA_VERSION))
+            return vulkan;
+        return Constants.BUILTIN_MESA_VERSION;
+    }
+
+    @NonNull
     private boolean configureComponents() {        synchronized (INSTALL_LOCK) {
-            profile.refreshWfpContents();
             Configure[] configures = new Configure[]{
                     new RootfsConfigure(),
                     new XkbConfigure(),
