@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     style="?attr/materialCardViewOutlinedStyle"
     android:layout_width="match_parent"
-    android:layout_height="92dp"
+    android:layout_height="68dp"
     android:layout_margin="12dp"
     app:cardCornerRadius="@dimen/radius_card"
     app:cardElevation="0dp">
@@ -67,14 +67,6 @@
                         tools:text="Installed" />
 
                 </LinearLayout>
-
-                <com.google.android.material.textview.MaterialTextView
-                    android:id="@+id/text_description"
-                    style="?attr/textAppearanceBodyMedium"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    tools:text="Description" />
 
             </LinearLayout>
 

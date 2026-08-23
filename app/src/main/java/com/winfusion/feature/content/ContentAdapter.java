@@ -86,7 +86,6 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
             binding.textTitle.setText(model.getTitle());
             updateSelectStatus(model);
             updateStatus(model);
-            updateComment(model);
             updateIcon(model);
         }
 
@@ -134,18 +133,6 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
             fromUser = false;
             binding.radioSelect.setChecked(getSelectedPosition() == getAdapterPosition());
             fromUser = true;
-        }
-
-        private void updateComment(@NonNull BaseContentModel model) {
-            String description = null;
-
-            if (model instanceof WfpModel wfpModel)
-                description = wfpModel.getWfp().getDetails();
-            else if (model instanceof SoundfontModel soundfontModel)
-                description = soundfontModel.getInfo().getName();
-
-            if (description != null)
-                binding.textDescription.setText(description);
         }
 
         private void updateIcon(@NonNull BaseContentModel model) {
