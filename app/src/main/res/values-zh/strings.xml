@@ -127,6 +127,7 @@
     <string name="remove">删除</string>
     <string name="env_var_add">添加变量</string>
     <string name="env_vars_empty">还没有环境变量，点击右上角 + 添加一个。</string>
+    <string name="preset_custom">自定义…</string>
     <string name="drives">挂载盘</string>
     <string name="container_drives_description">挂载到 Wine 前缀的磁盘。</string>
     <string name="drive_letter">盘符</string>
