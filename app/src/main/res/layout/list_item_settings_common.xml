@@ -50,12 +50,9 @@
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/text_setting_details"
                 style="?attr/textAppearanceLabelLarge"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:ellipsize="marquee"
-                android:marqueeRepeatLimit="marquee_forever"
-                android:maxLines="1"
                 tools:text="Details" />
 
         </LinearLayout>

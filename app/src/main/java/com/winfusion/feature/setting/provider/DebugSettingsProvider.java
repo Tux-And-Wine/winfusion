@@ -108,7 +108,7 @@ public class DebugSettingsProvider implements SettingsProvider {
      * 可选的 Wine 调试频道（WINEDEBUG 通道名）。
      */
     private static final String[] WINE_DEBUG_CHANNELS = {
-            "+all", "err", "warn", "fixme", "trace", "winediag",
+            "err", "warn", "fixme", "trace", "winediag",
             "heap", "module", "win", "loaddll", "process", "thread", "sync", "timer",
             "resource", "reg", "registry", "environment", "config", "server", "service",
             "winspool", "seh", "rpc", "rpcrt4", "ole", "ole32", "oleaut32",
