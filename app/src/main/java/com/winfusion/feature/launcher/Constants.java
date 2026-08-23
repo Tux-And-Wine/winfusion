@@ -43,6 +43,7 @@ public final class Constants {
             "vblank_mode=0 " +
             "MESA_DEBUG=silent " +
             "MESA_NO_ERROR=1 " +
+            "WINEESYNC=1 " +
             "MANGOHUD=1 " +
             "MANGOHUD_CONFIG=fps,frame_timing=0,ram,gpu_name,vulkan_driver,cpu_mhz,arch,exec_name,swap,font_size=24,engine_version,position=top-left,background_alpha=0.0,hud_no_margin";
 
