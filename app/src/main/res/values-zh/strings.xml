@@ -123,6 +123,8 @@
     <string name="intermediate">快速</string>
     <string name="performance">性能</string>
     <string name="env_var_value">值</string>
+    <string name="env_var_edit">编辑变量</string>
+    <string name="remove">删除</string>
     <string name="env_var_add">添加变量</string>
     <string name="env_vars_empty">还没有环境变量，点击右上角 + 添加一个。</string>
     <string name="drives">挂载盘</string>

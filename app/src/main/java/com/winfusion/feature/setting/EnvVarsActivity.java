@@ -19,6 +19,7 @@ import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
+import com.winfusion.feature.setting.dialog.EnvVarEditDialogFragment;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.UiUtils;
@@ -30,6 +31,8 @@ public class EnvVarsActivity extends AppCompatActivity {
 
     public static final String EXTRA_MODE = "mode";
     public static final String EXTRA_UUID = "uuid";
+
+    private static final String EDIT_DIALOG_TAG = "env_var_edit_dialog";
 
     private ActivityEnvVarsBinding binding;
     private EnvVarsAdapter adapter;
@@ -82,12 +85,28 @@ public class EnvVarsActivity extends AppCompatActivity {
         binding.layoutAppbar.toolbar.inflateMenu(R.menu.menu_env_vars);
         binding.layoutAppbar.toolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_add) {
-                adapter.add("", "");
-                updateEmptyState();
+                addEnvVar();
                 return true;
             }
             return false;
         });
+    }
+
+    private void addEnvVar() {
+        if (binding == null || adapter == null || isEditDialogShowing())
+            return;
+        EnvVarEditDialogFragment fragment = EnvVarEditDialogFragment.newInstance("", "");
+        fragment.setEnvVarEditListener((name, value) -> {
+            if (adapter == null)
+                return;
+            adapter.add(name, value);
+            updateEmptyState();
+        });
+        fragment.show(getSupportFragmentManager(), EDIT_DIALOG_TAG);
+    }
+
+    private boolean isEditDialogShowing() {
+        return getSupportFragmentManager().findFragmentByTag(EDIT_DIALOG_TAG) != null;
     }
 
     private void setupList() {
@@ -97,7 +116,21 @@ public class EnvVarsActivity extends AppCompatActivity {
         updateEmptyState();
     }
 
+    private void openEditDialog(int position) {
+        if (adapter == null || position < 0 || position >= adapter.getItemCount())
+            return;
+        String name = adapter.getName(position);
+        String value = adapter.getValue(position);
+        EnvVarEditDialogFragment fragment =
+                EnvVarEditDialogFragment.newInstance(name, value);
+        fragment.setEnvVarEditListener((newName, newValue) ->
+                adapter.update(position, newName.trim(), newValue.trim()));
+        fragment.show(getSupportFragmentManager(), EDIT_DIALOG_TAG);
+    }
+
     private void updateEmptyState() {
+        if (binding == null || adapter == null)
+            return;
         binding.textEmpty.setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
     }
 
@@ -114,14 +147,8 @@ public class EnvVarsActivity extends AppCompatActivity {
     }
 
     private void save() {
-        if (settingWrapper == null)
+        if (settingWrapper == null || adapter == null)
             return;
-        for (int i = 0; i < binding.listEnvVars.getChildCount(); i++) {
-            View child = binding.listEnvVars.getChildAt(i);
-            RecyclerView.ViewHolder viewHolder = binding.listEnvVars.getChildViewHolder(child);
-            if (viewHolder instanceof EnvVarsAdapter.Holder holder)
-                holder.commit();
-        }
         settingWrapper.setContainerEnvVars(adapter.collect().toString());
         if (container != null)
             container.saveConfig();
@@ -142,9 +169,39 @@ public class EnvVarsActivity extends AppCompatActivity {
         }
 
         void add(@NonNull String name, @NonNull String value) {
+            if (name.trim().isEmpty() && value.trim().isEmpty())
+                return;
             names.add(name);
             values.add(value);
             notifyItemInserted(names.size() - 1);
+        }
+
+        void update(int position, @NonNull String name, @NonNull String value) {
+            if (position < 0 || position >= names.size())
+                return;
+            names.set(position, name);
+            values.set(position, value);
+            notifyItemChanged(position);
+        }
+
+        void remove(int position) {
+            if (position < 0 || position >= names.size())
+                return;
+            names.remove(position);
+            values.remove(position);
+            notifyItemRemoved(position);
+            notifyItemRangeChanged(position, getItemCount());
+            updateEmptyState();
+        }
+
+        @NonNull
+        String getName(int position) {
+            return position >= 0 && position < names.size() ? names.get(position) : "";
+        }
+
+        @NonNull
+        String getValue(int position) {
+            return position >= 0 && position < values.size() ? values.get(position) : "";
         }
 
         @NonNull
@@ -188,31 +245,12 @@ public class EnvVarsActivity extends AppCompatActivity {
             }
 
             void bind(int position) {
-                itemBinding.editName.setText(names.get(position));
-                itemBinding.editValue.setText(values.get(position));
-                itemBinding.editName.setOnFocusChangeListener((v, hasFocus) -> {
-                    if (!hasFocus)
-                        names.set(position, itemBinding.editName.getText().toString());
-                });
-                itemBinding.editValue.setOnFocusChangeListener((v, hasFocus) -> {
-                    if (!hasFocus)
-                        values.set(position, itemBinding.editValue.getText().toString());
-                });
-                itemBinding.buttonRemove.setOnClickListener(v -> {
-                    names.remove(position);
-                    values.remove(position);
-                    notifyItemRemoved(position);
-                    notifyItemRangeChanged(position, getItemCount());
-                    updateEmptyState();
-                });
-            }
-
-            void commit() {
-                int position = getBindingAdapterPosition();
-                if (position == RecyclerView.NO_POSITION)
-                    return;
-                names.set(position, itemBinding.editName.getText().toString());
-                values.set(position, itemBinding.editValue.getText().toString());
+                itemBinding.textName.setText(names.get(position));
+                itemBinding.textValue.setText(values.get(position));
+                itemBinding.buttonRemove.setOnClickListener(v ->
+                        remove(getBindingAdapterPosition()));
+                itemBinding.getRoot().setOnClickListener(v ->
+                        openEditDialog(getBindingAdapterPosition()));
             }
         }
     }
