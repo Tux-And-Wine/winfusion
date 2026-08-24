@@ -395,6 +395,7 @@
 
     <string name="untitled_container">未命名容器</string>
     <string name="container_default_name">容器%1$d</string>
+    <string name="container_launch_hint">快速点击两次启动容器，长按进入容器设置</string>
     <string name="untitled_overlay">未命名覆盖层</string>
     <string name="overlay_name">覆盖层名称</string>
     <string name="delete_overlay_description">是否删除此自定义覆盖层？</string>
