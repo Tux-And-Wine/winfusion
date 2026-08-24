@@ -8,6 +8,7 @@ import static com.winfusion.model.RegistryItemModel.Action.OpenItem;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -132,6 +133,15 @@ public class RegistryEditorActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         binding = null;
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        for (androidx.fragment.app.Fragment fragment : getSupportFragmentManager().getFragments()) {
+            if (fragment instanceof DialogFragment dialogFragment)
+                dialogFragment.dismissAllowingStateLoss();
+        }
     }
 
     private boolean checkRegistryFiles() {

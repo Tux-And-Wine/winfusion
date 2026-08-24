@@ -1,5 +1,6 @@
 package com.winfusion.feature.setting;
 
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
@@ -14,6 +15,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.fragment.app.DialogFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -303,6 +305,16 @@ public class EnvVarsActivity extends AppCompatActivity {
     protected void onDestroy() {
         dismissPresetPopup();
         super.onDestroy();
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        dismissPresetPopup();
+        for (androidx.fragment.app.Fragment fragment : getSupportFragmentManager().getFragments()) {
+            if (fragment instanceof DialogFragment dialogFragment)
+                dialogFragment.dismissAllowingStateLoss();
+        }
     }
 
     private void updateEmptyState() {

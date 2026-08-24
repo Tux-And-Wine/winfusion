@@ -161,6 +161,10 @@ public class ContentManagerActivity extends AppCompatActivity {
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         layoutManager.setSpanCount(getResources().getInteger(R.integer.content_list_grid_columns));
+        for (androidx.fragment.app.Fragment fragment : getSupportFragmentManager().getFragments()) {
+            if (fragment instanceof DialogFragment dialogFragment)
+                dialogFragment.dismissAllowingStateLoss();
+        }
     }
 
     @Override
