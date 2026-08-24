@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 前进进入：从右侧滑入并淡入 -->
 <set xmlns:android="http://schemas.android.com/apk/res/android">
     <alpha
-        android:duration="@android:integer/config_shortAnimTime"
+        android:duration="300"
         android:fromAlpha="0"
         android:interpolator="@android:anim/decelerate_interpolator"
         android:toAlpha="1" />
 
     <translate
-        android:duration="@android:integer/config_shortAnimTime"
-        android:fromXDelta="100"
+        android:duration="300"
+        android:fromXDelta="100%"
         android:interpolator="@android:anim/decelerate_interpolator"
         android:toXDelta="0" />
 </set>

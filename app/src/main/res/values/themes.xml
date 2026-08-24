@@ -52,5 +52,6 @@
         <item name="colorOverlayEditorOnSecondary">@color/winfusion_overlay_editor_onSecondary</item>
         <item name="colorOverlayEditorOutlined">@color/winfusion_overlay_editor_outlined</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowAnimationStyle">@style/WinfusionWindowAnimation</item>
     </style>
 </resources>

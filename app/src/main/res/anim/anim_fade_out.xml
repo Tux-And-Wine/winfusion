@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 前进退出：原地淡出（配合新页面滑入，形成 Shared Axis 效果） -->
 <set xmlns:android="http://schemas.android.com/apk/res/android">
     <alpha
-        android:duration="@android:integer/config_shortAnimTime"
+        android:duration="300"
         android:fromAlpha="1"
-        android:interpolator="@android:anim/decelerate_interpolator"
+        android:interpolator="@android:anim/accelerate_interpolator"
         android:toAlpha="0" />
 </set>
