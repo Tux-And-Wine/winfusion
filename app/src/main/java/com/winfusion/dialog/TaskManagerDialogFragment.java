@@ -26,6 +26,7 @@ import com.winfusion.R;
 import com.winfusion.core.shm.driver.TaskManagerDriver;
 import com.winfusion.databinding.DialogTaskManagerBinding;
 import com.winfusion.databinding.ListItemProcessBinding;
+import com.winfusion.utils.LifecycleUi;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,9 +46,7 @@ public class TaskManagerDialogFragment extends DialogFragment {
     private final TaskManagerDriver.Listener listener = new TaskManagerDriver.Listener() {
         @Override
         public void onProcessList(@NonNull List<TaskManagerDriver.ProcessInfo> processes) {
-            if (!isAdded())
-                return;
-            requireActivity().runOnUiThread(() -> updateList(processes));
+            LifecycleUi.post(TaskManagerDialogFragment.this, () -> updateList(processes));
         }
     };
 

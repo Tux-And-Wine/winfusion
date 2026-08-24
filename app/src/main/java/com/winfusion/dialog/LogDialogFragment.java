@@ -1,7 +1,7 @@
 package com.winfusion.dialog;
 
-import android.app.Activity;
 import android.app.Dialog;
+import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.util.Log;
@@ -19,6 +19,7 @@ import com.winfusion.R;
 import com.winfusion.databinding.DialogLogBinding;
 import com.winfusion.feature.launcher.log.WineLog;
 import com.winfusion.feature.launcher.log.WineLogFile;
+import com.winfusion.utils.LifecycleUi;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -55,16 +56,12 @@ public class LogDialogFragment extends DialogFragment {
     private final WineLog.WineLogListener listener = new WineLog.WineLogListener() {
         @Override
         public void onLogLine(@NonNull String line) {
-            if (!isAdded())
-                return;
-            requireActivity().runOnUiThread(() -> appendLine(line));
+            LifecycleUi.post(LogDialogFragment.this, () -> appendLine(line));
         }
 
         @Override
         public void onLogCleared() {
-            if (!isAdded())
-                return;
-            requireActivity().runOnUiThread(() -> {
+            LifecycleUi.post(LogDialogFragment.this, () -> {
                 if (binding == null)
                     return;
                 binding.textLog.setText("");
@@ -251,22 +248,21 @@ public class LogDialogFragment extends DialogFragment {
     private void exportLog() {
         if (wineLog == null)
             return;
-        Activity activity = getActivity();
-        if (activity == null)
-            return;
+        // 只持有 application context 写文件，避免导出线程拖住 Activity
+        Context appContext = requireContext().getApplicationContext();
         List<String> snapshot = new ArrayList<>(wineLog.snapshot());
         if (exportExecutor == null)
             exportExecutor = Executors.newSingleThreadExecutor(newThreadFactory());
         exportExecutor.execute(() -> {
-            boolean success = writeExportFile(activity, snapshot);
-            activity.runOnUiThread(() ->
-                    Toast.makeText(activity,
+            boolean success = writeExportFile(appContext, snapshot);
+            LifecycleUi.post(LogDialogFragment.this, () ->
+                    Toast.makeText(requireContext().getApplicationContext(),
                             success ? R.string.log_exported : R.string.log_export_failed,
                             Toast.LENGTH_SHORT).show());
         });
     }
 
-    private static boolean writeExportFile(@NonNull Activity context,
+    private static boolean writeExportFile(@NonNull Context context,
                                            @NonNull List<String> lines) {
         try (OutputStream outputStream = WineLogFile.openTruncated(context,
                 WineLogFile.OUTPUT_FILE_NAME);

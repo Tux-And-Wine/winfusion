@@ -55,6 +55,7 @@ import com.winfusion.model.MenuModel;
 import com.winfusion.model.RegistryItemModel;
 import com.winfusion.model.RegistryValueModel;
 import com.winfusion.utils.FileUtils;
+import com.winfusion.utils.LifecycleUi;
 import com.winfusion.utils.TextChecker;
 import com.winfusion.utils.TextUtils;
 import com.winfusion.utils.UiUtils;
@@ -163,12 +164,12 @@ public class RegistryEditorActivity extends AppCompatActivity {
                 try {
                     registry.merge(parser.parse(reg, StandardCharsets.UTF_8));
                 } catch (Exception e) {
-                    runOnUiThread(() -> showErrorDialog(e.toString()));
+                    LifecycleUi.post(this, () -> showErrorDialog(e.toString()));
                 }
             }
             this.registry = registry;
 
-            runOnUiThread(() -> {
+            LifecycleUi.post(this, () -> {
                 currentKey = RegistryKeys.root();
                 navigateTo(currentKey, false, null);
                 dismissProgressDialog();

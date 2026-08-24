@@ -34,6 +34,7 @@ import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
+import com.winfusion.utils.LifecycleUi;
 import com.winfusion.utils.UiUtils;
 
 import java.util.ArrayList;
@@ -276,15 +277,18 @@ public class WineActivity extends AppCompatActivity {
             @Override
             public void onStageChanged(boolean finished, int resId) {
                 if (finished) {
-                    runOnUiThread(() -> getLaunchProgressDialog().dismiss());
+                    LifecycleUi.post(WineActivity.this,
+                            () -> dismissLaunchProgressDialog());
                     return;
                 }
 
                 String stage = String.format("%s %s…", getString(R.string.configuring),
                         getString(resId));
                 launchProgress = -1;
-                runOnUiThread(() -> {
-                    LaunchProgressDialogFragment dialog = getLaunchProgressDialog();
+                LifecycleUi.post(WineActivity.this, () -> {
+                    LaunchProgressDialogFragment dialog = findLaunchProgressDialog();
+                    if (dialog == null)
+                        return;
                     dialog.setStage(stage);
                     // 阶段开始先显示循环动画，等有真实进度数据时再切回百分比
                     dialog.setIndeterminate();
@@ -298,8 +302,10 @@ public class WineActivity extends AppCompatActivity {
                 if (progress == launchProgress)
                     return;
                 launchProgress = progress;
-                runOnUiThread(() -> {
-                    LaunchProgressDialogFragment dialog = getLaunchProgressDialog();
+                LifecycleUi.post(WineActivity.this, () -> {
+                    LaunchProgressDialogFragment dialog = findLaunchProgressDialog();
+                    if (dialog == null)
+                        return;
                     if (progress < 0)
                         dialog.setIndeterminate();
                     else
@@ -311,7 +317,8 @@ public class WineActivity extends AppCompatActivity {
             public void onLaunchFailed(@Nullable String reason) {
                 if (launcher != null)
                     launcher.terminator();
-                runOnUiThread(() -> showErrorDialog(reason == null ? getString(R.string.unknown_error) : reason));
+                LifecycleUi.post(WineActivity.this, () ->
+                        showErrorDialog(reason == null ? getString(R.string.unknown_error) : reason));
                 Log.e(TAG, reason == null ? "" : reason);
             }
 
@@ -319,7 +326,7 @@ public class WineActivity extends AppCompatActivity {
             public void onRunningFatal(@NonNull String reason) {
                 if (launcher != null)
                     launcher.terminator();
-                runOnUiThread(() -> showErrorDialog(reason));
+                LifecycleUi.post(WineActivity.this, () -> showErrorDialog(reason));
                 Log.e(TAG, reason);
             }
 
@@ -334,7 +341,7 @@ public class WineActivity extends AppCompatActivity {
                 Log.d(TAG, "Shell exit with: " + exitCode);
                 if (launcher != null)
                     launcher.terminator();
-                runOnUiThread(() -> finish());
+                LifecycleUi.post(WineActivity.this, () -> finish());
             }
         }, binding.surface, binding.overlay);
     }
@@ -359,5 +366,17 @@ public class WineActivity extends AppCompatActivity {
     private LaunchProgressDialogFragment getLaunchProgressDialog() {
         return (LaunchProgressDialogFragment) Objects.requireNonNull(getSupportFragmentManager().
                 findFragmentByTag(LAUNCH_PROGRESS_DIALOG_TAG));
+    }
+
+    @Nullable
+    private LaunchProgressDialogFragment findLaunchProgressDialog() {
+        return (LaunchProgressDialogFragment) getSupportFragmentManager()
+                .findFragmentByTag(LAUNCH_PROGRESS_DIALOG_TAG);
+    }
+
+    private void dismissLaunchProgressDialog() {
+        LaunchProgressDialogFragment dialog = findLaunchProgressDialog();
+        if (dialog != null)
+            dialog.dismissAllowingStateLoss();
     }
 }

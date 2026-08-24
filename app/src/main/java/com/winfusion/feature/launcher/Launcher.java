@@ -75,6 +75,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 public class Launcher {
 
@@ -112,7 +113,9 @@ public class Launcher {
     private TaskManagerDriver taskManagerDriver;
 
     public Launcher(@NonNull Context context, @NonNull LaunchMode mode, @NonNull String uuid) {
-        this.context = context;
+        // 只用于文件/资源访问，统一持有 application context，
+        // 避免后台任务通过 Launcher 长期持有 Activity。
+        this.context = context.getApplicationContext();
         controllerRouter = new AndroidGameControllerRouter(context);
         profile = new Profile(mode, uuid, Paths.get(context.getFilesDir().getAbsolutePath()));
         waylandKeymap = new WaylandKeymap();
@@ -143,13 +146,14 @@ public class Launcher {
                 BuiltinManager.ensureMesa(context,
                         pickMesaVersion(settingWrapper));
             } catch (IOException | CompressorException e) {
-                callback.onLaunchFailed("Failed to ensure builtin components: " + e.getMessage());
+                emit(cb -> cb.onLaunchFailed(
+                        "Failed to ensure builtin components: " + e.getMessage()));
                 return;
             }
             if (!configureComponents() || !launched)
                 return;
 
-            callback.onStageChanged(true, 0);
+            emit(cb -> cb.onStageChanged(true, 0));
             checkDirs();
 
             try {
@@ -171,7 +175,7 @@ public class Launcher {
                     return;
                 startShell();
             } catch (Exception e) {
-                callback.onLaunchFailed(e.getMessage());
+                emit(cb -> cb.onLaunchFailed(e.getMessage()));
                 clean();
             }
         });
@@ -214,12 +218,12 @@ public class Launcher {
                     totalSize += configureSizes[i];
                 }
             } catch (LauncherException e) {
-                callback.onLaunchFailed(e.getMessage());
+                emit(cb -> cb.onLaunchFailed(e.getMessage()));
                 return false;
             }
 
             final long totalArchiveSize = totalSize;
-            callback.onProgressChanged(0, totalArchiveSize);
+            emit(cb -> cb.onProgressChanged(0, totalArchiveSize));
             long completedSize = 0;
             for (int i = 0; i < configures.length; i++) {
                 if (!launched)
@@ -228,15 +232,16 @@ public class Launcher {
                 long baseSize = completedSize;
                 long plannedSize = configureSizes[i];
                 configure.setProgressCallback((source, dest, archiveSize, currentRead) ->
-                        callback.onProgressChanged(baseSize + Math.min(currentRead, plannedSize),
-                                totalArchiveSize));
-                callback.onStageChanged(false, configure.stageResId());
+                        emit(cb -> cb.onProgressChanged(
+                                baseSize + Math.min(currentRead, plannedSize), totalArchiveSize)));
+                emit(cb -> cb.onStageChanged(false, configure.stageResId()));
                 try {
                     configure.configure(profile, context);
                     completedSize += plannedSize;
-                    callback.onProgressChanged(completedSize, totalArchiveSize);
+                    final long finishedSize = completedSize;
+                    emit(cb -> cb.onProgressChanged(finishedSize, totalArchiveSize));
                 } catch (LauncherException e) {
-                    callback.onLaunchFailed(e.getMessage());
+                    emit(cb -> cb.onLaunchFailed(e.getMessage()));
                     return false;
                 }
             }
@@ -323,7 +328,7 @@ public class Launcher {
         shmServer = new SHMServer(socketPath, new SHMServerCallback() {
             @Override
             public void onRuntimeFatal(SHMServerException e) {
-                callback.onRunningFatal(e.toString());
+                emit(cb -> cb.onRunningFatal(e.toString()));
             }
 
             @Nullable
@@ -337,15 +342,17 @@ public class Launcher {
                     int gain = profile.getSettingWrapper()
                             .getContainerAudioVolumeGain();
                     return new ALSADriver(gain, executor, (driver, exception) ->
-                            callback.onRunningFatal(exception.toString()));
+                            emit(cb -> cb.onRunningFatal(exception.toString())));
                 }
                 if (driverType == SHMDriverType.GameController)
                     return new GameControllerDriver(executor,
-                            (driver, exception) -> callback.onRunningFatal(exception.toString()),
+                            (driver, exception) ->
+                                    emit(cb -> cb.onRunningFatal(exception.toString())),
                             controllerRouter::onRumble);
                 if (driverType == SHMDriverType.TaskManager)
                     return new TaskManagerDriver(executor,
-                            (driver, exception) -> callback.onRunningFatal(exception.toString()));
+                            (driver, exception) ->
+                                    emit(cb -> cb.onRunningFatal(exception.toString())));
                 if (driverType != SHMDriverType.MIDISynth)
                     return null;
                 Path soundfontPath = profile.getSoundfontPath();
@@ -357,7 +364,7 @@ public class Launcher {
                         .getContainerAudioMIDIVolumeGain();
                 return new MIDIDriver(soundfontPath.toString(), gain, executor,
                         (driver, exception) ->
-                                callback.onRunningFatal(exception.toString()));
+                                emit(cb -> cb.onRunningFatal(exception.toString())));
             }
 
             @Override
@@ -480,7 +487,7 @@ public class Launcher {
                 .setWorkingDir(profile.getContainer().getUserHomeDir())
                 .onStdOut(this::writeLog)
                 .onStdErr(this::writeLog)
-                .onExit(i -> callback.onShellExit(i))
+                .onExit(i -> emit(cb -> cb.onShellExit(i)))
                 .exec();
         startTaskManagerAgent();
     }
@@ -509,7 +516,17 @@ public class Launcher {
     private void writeLog(@NonNull String line) {
         if (wineLog != null)
             wineLog.write(line);
-        callback.onShellOutput(line);
+        emit(cb -> cb.onShellOutput(line));
+    }
+
+    /**
+     * 安全地通知页面。clean() 后 callback 被置空，
+     * 避免后台/native 线程的回调引用链继续持有已销毁的 Activity。
+     */
+    private void emit(@NonNull Consumer<Callback> action) {
+        Callback cb = callback;
+        if (cb != null)
+            action.accept(cb);
     }
 
     @NonNull
@@ -692,6 +709,12 @@ public class Launcher {
         taskManagerExecutor = null;
         wineLog = null;
         executor = null;
+
+        // 释放对页面视图与回调的引用，切断 Launcher → Activity 的持有链
+        callback = null;
+        westonSurfaceView = null;
+        overlayView = null;
+        overlayController = null;
     }
 
     public interface Callback {

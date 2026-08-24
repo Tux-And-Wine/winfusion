@@ -6,8 +6,6 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -41,6 +39,7 @@ import com.winfusion.model.MainActivityViewModel;
 import com.winfusion.model.MenuModel;
 import com.winfusion.model.OverlayProfileModel;
 import com.winfusion.utils.LaunchMode;
+import com.winfusion.utils.LifecycleUi;
 import com.winfusion.utils.UiUtils;
 
 import java.nio.file.Path;
@@ -173,7 +172,7 @@ public class OverlayProfilesFragment extends Fragment {
             return;
 
         String fileName = settingWrapper.getContainerControlOverlayProfile();
-        new Handler(Looper.getMainLooper()).post(() -> {
+        LifecycleUi.post(this, () -> {
             int defaultIndex = -1;
             List<OverlayProfileModel> models = profileAdapter.getCurrentList();
             for (int i = 0; i < models.size(); i++) {

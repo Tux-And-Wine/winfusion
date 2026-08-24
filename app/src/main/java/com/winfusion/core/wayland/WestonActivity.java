@@ -24,6 +24,7 @@ import com.winfusion.application.WinfusionApplication;
 import com.winfusion.core.wayland.exception.WaylandException;
 import com.winfusion.core.wayland.exception.WaylandRuntimeException;
 import com.winfusion.databinding.ActivityWestonBinding;
+import com.winfusion.utils.LifecycleUi;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -174,7 +175,7 @@ public class WestonActivity extends AppCompatActivity {
                 client.onStdErr(s -> Log.d(clientName, s));
                 client.onExit(i -> {
                     Log.d(clientName, "exit with: " + i);
-                    runOnUiThread(() -> {
+                    LifecycleUi.post(WestonActivity.this, () -> {
                         button.setEnabled(true);
                         button.setText("Run " + clientName);
                     });
