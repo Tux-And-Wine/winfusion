@@ -16,25 +16,19 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.DialogFragment;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.GridLayoutManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.adapter.common.ItemCallback;
-import com.winfusion.core.compression.exception.CompressorException;
-import com.winfusion.core.compression.exception.TarEntryNotFoundException;
-import com.winfusion.core.wfp.RemoteContent;
-import com.winfusion.core.wfp.Wfp;
-import com.winfusion.core.wfp.WfpParser;
 import com.winfusion.core.wfp.WfpType;
 import com.winfusion.databinding.ActivityContentManagerBinding;
 import com.winfusion.databinding.ListItemMenuBinding;
 import com.winfusion.dialog.ContentDetailsDialogFragment;
 import com.winfusion.dialog.ContentDetailsDialogFragmentArgs;
-import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.dialog.InfiniteProgressDialogFragment;
 import com.winfusion.dialog.InfiniteProgressDialogFragmentArgs;
 import com.winfusion.dialog.MenuDialogFragment;
@@ -55,106 +49,154 @@ import com.winfusion.model.MenuModel;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.NoFilterArrayAdapter;
 import com.winfusion.utils.UiUtils;
-import com.winfusion.utils.UriUtils;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
+
+import com.winfusion.feature.content.ContentManagerViewModel.Filter;
 
 public class ContentManagerActivity extends AppCompatActivity {
 
     private static final String ProgressDialogTag = "ProgressDialog";
-    // 占位：远程组件仓库发布后替换为实际地址（winfusion-packages 仓库的 contents.json）
-    private static final String RemoteContentsUrl =
-            "https://raw.githubusercontent.com/Tux-And-Wine/winfusion-packages/main/contents.json";
 
     private ActivityContentManagerBinding binding;
-    private ContentManagerActivityArgs args;
+    private ContentManagerViewModel viewModel;
     private LaunchMode mode;
     private Filter modeFilter = Filter.All;
-    private Filter currentFilter;
-    private SettingWrapper settingWrapper;
-    private Container container;
-    private Shortcut shortcut;
-    private List<BaseContentModel> contentModels;
-    private List<BaseContentModel> remoteModels = new ArrayList<>();
     private ContentAdapter adapter;
     private GridLayoutManager layoutManager;
-    private String selectedContentId;
-
-    public enum Filter {
-        All,
-        Box64,              // for config
-        Wine,               // for config
-        DirectX_Wrapper,
-        DirectX_8_to_11,    // for config
-        DirectX_12,         // for config
-        Graphics_Driver,
-        Vulkan_Driver,      // for config
-        OpenGL_Driver,      // for config
-        Soundfont           // for config
-    }
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         binding = ActivityContentManagerBinding.inflate(getLayoutInflater());
-        args = ContentManagerActivityArgs.fromBundle(getIntent().getExtras());
 
         setContentView(binding.getRoot());
         UiUtils.setActivityNotFullscreen(this);
 
-        if (!setupConfig()) {
+        // 后台任务与页面状态全部在 ViewModel 中，旋转重建后自动恢复
+        viewModel = new ViewModelProvider(this).get(ContentManagerViewModel.class);
+
+        // 启动参数决定纯 UI 行为（标题、入口显隐），每次创建都要解析
+        ContentManagerActivityArgs args =
+                ContentManagerActivityArgs.fromBundle(getIntent().getExtras());
+        mode = LaunchMode.valueOf(args.getMode());
+        if (args.getFilter() != null)
+            modeFilter = Filter.valueOf(args.getFilter());
+
+        // 配置校验与容器绑定只在首次创建时执行
+        if (!viewModel.isInitialized() && !initViewModelConfig()) {
             showErrorDialog(getString(R.string.invalid_parameter), true);
             return;
         }
 
-        contentModels = new ArrayList<>();
         setupAdapter();
         setupTitle();
         setupSwipeRefresh();
         setupButtons();
+        setupObservers();
 
         if (mode == LaunchMode.Standalone) {
             setupContentDropdownMenu();
-            updateFilter(Filter.All);
+            viewModel.applyFilter(Filter.All);
         } else {
             binding.textLayoutType.setVisibility(GONE);
-            updateFilter(modeFilter);
+            viewModel.applyFilter(modeFilter);
         }
-        showProgressDialog();
-        refreshModelsAsync();
+        viewModel.refresh(true);
+    }
+
+    /**
+     * 校验参数并把容器/快捷方式配置绑定到 ViewModel（仅在首次创建时执行一次）。
+     */
+    private boolean initViewModelConfig() {
+        ContentManagerActivityArgs args =
+                ContentManagerActivityArgs.fromBundle(getIntent().getExtras());
+
+        if (mode != LaunchMode.Standalone &&
+                modeFilter != Filter.Box64 &&
+                modeFilter != Filter.Wine &&
+                modeFilter != Filter.DirectX_8_to_11 &&
+                modeFilter != Filter.DirectX_12 &&
+                modeFilter != Filter.Vulkan_Driver &&
+                modeFilter != Filter.OpenGL_Driver &&
+                modeFilter != Filter.Soundfont) {
+            return false;
+        }
+
+        if (mode == LaunchMode.Standalone) {
+            viewModel.init(mode, modeFilter, null, null, null);
+            return true;
+        }
+        if (args.getUuid() == null)
+            return false;
+        if (mode == LaunchMode.Container) {
+            Container container = ContainerManager.getInstance()
+                    .getContainerByUUID(args.getUuid());
+            if (container == null)
+                return false;
+            viewModel.init(mode, modeFilter, new SettingWrapper(container.getConfig()),
+                    container, null);
+        } else if (mode == LaunchMode.Shortcut) {
+            Shortcut shortcut = ShortcutManager.getInstance().getShortcutByUUID(args.getUuid());
+            if (shortcut == null)
+                return false;
+            viewModel.init(mode, modeFilter, new SettingWrapper(shortcut.getConfig()),
+                    null, shortcut);
+        }
+        return true;
+    }
+
+    private void setupObservers() {
+        viewModel.getDisplayModels().observe(this, models -> {
+            if (binding.swipeRefresh.isRefreshing())
+                binding.swipeRefresh.setRefreshing(false);
+            adapter.submitList(new ArrayList<>(models), () -> {
+                if (binding == null || adapter == null)
+                    return;
+                if (mode == LaunchMode.Standalone)
+                    binding.listContents.scrollToPosition(0);
+                else
+                    updateSelection(adapter.getCurrentList());
+            });
+        });
+
+        viewModel.getLoading().observe(this, loading -> {
+            if (Boolean.TRUE.equals(loading))
+                showProgressDialog();
+            else
+                dismissProgressDialog();
+        });
+
+        viewModel.getError().observe(this, message -> {
+            if (message == null)
+                return;
+            viewModel.consumeError();
+            showErrorDialog(message, false);
+        });
+
+        viewModel.getPendingInstallConfirm().observe(this, installable -> {
+            if (installable == null)
+                return;
+            viewModel.consumePendingInstall();
+            showInstallConfirmDialog(installable);
+        });
+
+        viewModel.getToastMessage().observe(this, resId -> {
+            if (resId == null)
+                return;
+            viewModel.consumeToast();
+            UiUtils.showShortToast(this, resId);
+        });
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         if (mode == LaunchMode.Standalone)
-            fetchRemoteContents();
-    }
-
-    private void fetchRemoteContents() {
-        new Thread(() -> {
-            List<RemoteContent> contents =
-                    ContentManager.getInstance().fetchRemoteContents(RemoteContentsUrl);
-            if (contents.isEmpty())
-                return;
-
-            ArrayList<BaseContentModel> models = new ArrayList<>();
-            for (RemoteContent content : contents) {
-                RemoteContentModel model = new RemoteContentModel(content);
-                model.setTitle(content.getName());
-                models.add(model);
-            }
-
-            runOnUiThread(() -> {
-                remoteModels = models;
-                refreshModelsAsync();
-            });
-        }).start();
+            viewModel.fetchRemoteContents();
     }
 
     @Override
@@ -171,41 +213,8 @@ public class ContentManagerActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         binding = null;
-    }
-
-    private boolean setupConfig() {
-        mode = LaunchMode.valueOf(args.getMode());
-        if (args.getFilter() != null)
-            modeFilter = Filter.valueOf(args.getFilter());
-
-        if (mode != LaunchMode.Standalone &&
-                modeFilter != Filter.Box64 &&
-                modeFilter != Filter.Wine &&
-                modeFilter != Filter.DirectX_8_to_11 &&
-                modeFilter != Filter.DirectX_12 &&
-                modeFilter != Filter.Vulkan_Driver &&
-                modeFilter != Filter.OpenGL_Driver &&
-                modeFilter != Filter.Soundfont) {
-            return false;
-        }
-
-        if (mode == LaunchMode.Standalone)
-            return true;
-        if (args.getUuid() == null)
-            return false;
-        if (mode == LaunchMode.Container) {
-            container = ContainerManager.getInstance().getContainerByUUID(args.getUuid());
-            if (container == null)
-                return false;
-            settingWrapper = new SettingWrapper(container.getConfig());
-        } else if (mode == LaunchMode.Shortcut) {
-            shortcut = ShortcutManager.getInstance().getShortcutByUUID(args.getUuid());
-            if (shortcut == null)
-                return false;
-            settingWrapper = new SettingWrapper(shortcut.getConfig());
-        }
-        selectedContentId = getSelectedContentIdFromConfig();
-        return true;
+        adapter = null;
+        layoutManager = null;
     }
 
     private void setupAdapter() {
@@ -235,14 +244,14 @@ public class ContentManagerActivity extends AppCompatActivity {
                 if (model == null)
                     return;
 
-                String contentId = getContentId(model);
+                String contentId = ContentManagerViewModel.getContentId(model);
                 if (contentId == null)
                     return;
 
                 if (model instanceof WfpModel wfpModel)
                     confirmSwitchWfp(wfpModel);
                 else
-                    updateSelectToConfig(contentId);
+                    selectContent(contentId);
             }
         });
 
@@ -253,34 +262,8 @@ public class ContentManagerActivity extends AppCompatActivity {
         UiUtils.hideExtendedFloatingActionButtonOnScroll(binding.listContents, binding.buttonAdd);
     }
 
-    private void updateSelectToConfig(@NonNull String value) {
-        switch (modeFilter) {
-            case Box64 -> settingWrapper.setContainerBox64Version(value);
-            case Wine -> settingWrapper.setContainerWineVersion(value);
-            case DirectX_8_to_11 -> settingWrapper.setContainerGraphicsDirectXWrapper8_11(value);
-            case DirectX_12 -> settingWrapper.setContainerGraphicsDirectXWrapper12(value);
-            case Vulkan_Driver -> settingWrapper.setContainerGraphicsDriverVulkan(value);
-            case OpenGL_Driver -> settingWrapper.setContainerGraphicsDriverOpenGL(value);
-            case Soundfont -> settingWrapper.setContainerAudioMIDISoundFont(value);
-        }
-        selectedContentId = value;
-        saveConfig();
-    }
-
-    private void saveConfig() {
-        switch (mode) {
-            case Container -> {
-                if (container != null)
-                    container.saveConfig();
-            }
-            case Shortcut -> {
-                if (shortcut != null)
-                    shortcut.saveConfig();
-            }
-            case Standalone -> {
-                // do nothing
-            }
-        }
+    private void selectContent(@NonNull String value) {
+        viewModel.selectContent(value);
     }
 
     private void confirmSwitchWfp(@NonNull WfpModel model) {
@@ -291,7 +274,7 @@ public class ContentManagerActivity extends AppCompatActivity {
                         .setPositiveButton(android.R.string.ok, (dialog, which) ->
                                 installAndSelectWfp(model))
                         .setNegativeButton(android.R.string.cancel, (dialog, which) ->
-                                updateFilter(currentFilter))
+                                viewModel.applyFilter(viewModel.getCurrentFilter()))
                         .create()
         ).show(getSupportFragmentManager(), null);
     }
@@ -303,36 +286,14 @@ public class ContentManagerActivity extends AppCompatActivity {
         WfpType type = model.getWfp().getWfpType();
         boolean lazyExtract = type == WfpType.DXVK || type == WfpType.VKD3D;
         if (model.getWfp().getWfpHome() == null || lazyExtract) {
-            updateSelectToConfig(contentId);
+            selectContent(contentId);
             UiUtils.showShortToast(this, R.string.switch_content_success);
-            refreshModelsAsync();
+            viewModel.refresh(false);
             return;
         }
 
-        String oldId = getSelectedContentIdFromConfig();
-        showProgressDialog();
-        new Thread(() -> {
-            String errorMsg = null;
-            try {
-                ContentManager.getInstance().extractWfp(contentId, type);
-                ContentManager.getInstance().pruneWfpProducts(contentId, type, oldId);
-            } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
-                errorMsg = e.toString();
-            }
-            String finalErrorMsg = errorMsg;
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed())
-                    return;
-                dismissProgressDialog();
-                if (finalErrorMsg != null) {
-                    showErrorDialog(finalErrorMsg, false);
-                    return;
-                }
-                updateSelectToConfig(contentId);
-                UiUtils.showShortToast(this, R.string.switch_content_success);
-                refreshModelsAsync();
-            });
-        }).start();
+        String oldId = viewModel.getSelectedContentId();
+        viewModel.switchWfp(contentId, type, oldId);
     }
 
     private void setupTitle() {
@@ -346,16 +307,7 @@ public class ContentManagerActivity extends AppCompatActivity {
     }
 
     private void setupSwipeRefresh() {
-        binding.swipeRefresh.setOnRefreshListener(() -> {
-            new Thread(() -> {
-                List<BaseContentModel> models = buildContentModels();
-                runOnUiThread(() -> {
-                    contentModels = models;
-                    updateFilter(currentFilter);
-                    binding.swipeRefresh.setRefreshing(false);
-                });
-            }).start();
-        });
+        binding.swipeRefresh.setOnRefreshListener(() -> viewModel.refresh(false));
     }
 
     private void setupButtons() {
@@ -402,7 +354,7 @@ public class ContentManagerActivity extends AppCompatActivity {
                     (ContentDropdownArrayAdapter.Item) parent.getItemAtPosition(position);
             if (item == null)
                 return;
-            updateFilter(item.filter);
+            viewModel.applyFilter(item.filter);
         });
     }
 
@@ -447,39 +399,10 @@ public class ContentManagerActivity extends AppCompatActivity {
                         .setMessage(getString(R.string.download_content_description,
                                 model.getContent().getName()))
                         .setPositiveButton(android.R.string.ok, (dialog, which) ->
-                                startRemoteContentDownload(model))
+                                viewModel.downloadRemote(model.getContent()))
                         .setNegativeButton(android.R.string.cancel, null)
                         .create()
         ).show(getSupportFragmentManager(), null);
-    }
-
-    private void startRemoteContentDownload(@NonNull RemoteContentModel model) {
-        showProgressDialog();
-        new Thread(() -> {
-            ContentManager.WfpInstaller installer = null;
-            String errorMsg = null;
-            try {
-                installer = ContentManager.getInstance().installRemoteContent(
-                        model.getContent(), null);
-            } catch (ContentManager.WfpAlreadyExistsException e) {
-                errorMsg = getErrorMsg(R.string.wfp_already_exists_description);
-            } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
-                errorMsg = getErrorMsg(e.toString());
-            }
-
-            ContentManager.WfpInstaller finalInstaller = installer;
-            String finalErrorMsg = errorMsg;
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed())
-                    return;
-                dismissProgressDialog();
-                if (finalInstaller == null) {
-                    showErrorDialog(finalErrorMsg, false);
-                    return;
-                }
-                showInstallConfirmDialog(finalInstaller);
-            });
-        }).start();
     }
 
     private void showDeleteContentDialog(@NonNull BaseContentModel model) {
@@ -503,7 +426,7 @@ public class ContentManagerActivity extends AppCompatActivity {
                                 }
                             }
 
-                            refreshModelsAsync();
+                            viewModel.refresh(false);
                         })
                         .setNegativeButton(android.R.string.cancel, null)
                         .create()
@@ -518,10 +441,10 @@ public class ContentManagerActivity extends AppCompatActivity {
                 installable.install();
                 UiUtils.showShortToast(this, R.string.install_success_description);
             } catch (Installable.InstallFailedException e) {
-                showErrorDialog(getErrorMsg(e.toString()), false);
+                showErrorDialog(getString(R.string.install_failed) + ": " + e, false);
             }
 
-            refreshModelsAsync();
+            viewModel.refresh(false);
             ContentManager.getInstance().clearInstallCache();
         };
 
@@ -556,6 +479,8 @@ public class ContentManagerActivity extends AppCompatActivity {
     }
 
     private void showProgressDialog() {
+        if (getSupportFragmentManager().findFragmentByTag(ProgressDialogTag) != null)
+            return;
         InfiniteProgressDialogFragment dialog = new InfiniteProgressDialogFragment();
         dialog.setArguments(new InfiniteProgressDialogFragmentArgs.Builder(R.string.loading)
                 .build().toBundle());
@@ -566,10 +491,13 @@ public class ContentManagerActivity extends AppCompatActivity {
         DialogFragment dialog = (DialogFragment) getSupportFragmentManager().findFragmentByTag(ProgressDialogTag);
         if (dialog == null)
             return;
-        dialog.dismiss();
+        dialog.dismissAllowingStateLoss();
     }
 
     private void updateTitleByMode() {
+        SettingWrapper settingWrapper = viewModel.getSettingWrapper();
+        if (settingWrapper == null)
+            return;
         if (mode == LaunchMode.Container)
             binding.layoutAppbar.textDescription.setText(settingWrapper.getContainerInfoName());
         else if (mode == LaunchMode.Shortcut)
@@ -598,142 +526,19 @@ public class ContentManagerActivity extends AppCompatActivity {
             binding.layoutAppbar.textTitle.setText(titleId);
     }
 
-    @NonNull
-    private List<BaseContentModel> buildContentModels() {
-        List<BaseContentModel> models = ContentManager.getInstance().generateModels();
-        if (mode == LaunchMode.Standalone) {
-            List<BaseContentModel> wfpModels = new ArrayList<>();
-            for (BaseContentModel model : models) {
-                if (model instanceof WfpModel)
-                    wfpModels.add(model);
-            }
-            models = wfpModels;
-            models.addAll(remoteModels);
-        }
-        if (mode == LaunchMode.Shortcut || mode == LaunchMode.Container) {
-            for (BaseContentModel model : models)
-                model.setSelectable(true);
-            addBuiltinCandidates(models);
-        }
-        models.sort(Comparator.comparing(model -> model.getTitle() == null ? "" : model.getTitle(),
-                String.CASE_INSENSITIVE_ORDER));
-        return models;
-    }
-
-    /**
-     * 把随 APK 内置的组件版本作为可选项加入列表。
-     * 内置组件不属于 WFP，仅用于在容器/快捷方式设置中选择版本。
-     */
-    private void addBuiltinCandidates(@NonNull List<BaseContentModel> models) {
-        String category = switch (modeFilter) {
-            case Box64 -> "box64";
-            case Wine -> "wine";
-            case DirectX_8_to_11 -> "dxvk";
-            case DirectX_12 -> "vkd3d";
-            case Vulkan_Driver, OpenGL_Driver -> "mesa";
-            default -> null;
-        };
-        if (category == null)
-            return;
-
-        WfpType type = switch (category) {
-            case "box64" -> WfpType.Box64;
-            case "wine" -> WfpType.Wine;
-            case "dxvk" -> WfpType.DXVK;
-            case "vkd3d" -> WfpType.VKD3D;
-            default -> WfpType.Mesa;
-        };
-
-        for (String version : BuiltinManager.getCandidateVersions(category)) {
-            Wfp wfp = new Wfp();
-            wfp.setName(version);
-            wfp.setWfpType(type);
-
-            WfpModel model = new WfpModel(wfp);
-            model.setTitle(version);
-            model.setSelectable(true);
-            models.add(model);
-        }
-    }
-
-    private void refreshModelsAsync() {
-        new Thread(() -> {
-            List<BaseContentModel> models = buildContentModels();
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed())
-                    return;
-                contentModels = models;
-                updateFilter(currentFilter);
-                dismissProgressDialog();
-            });
-        }).start();
-    }
-
-    private void updateFilter(@NonNull Filter filter) {
-        ArrayList<BaseContentModel> list = new ArrayList<>();
-
-        if (filter == Filter.All) {
-            list.addAll(contentModels);
-        } else if (filter == Filter.Box64) {
-            applyFilterWfp(list, Set.of(WfpType.Box64));
-        } else if (filter == Filter.Wine) {
-            applyFilterWfp(list, Set.of(WfpType.Wine));
-        } else if (filter == Filter.DirectX_Wrapper) {
-            applyFilterWfp(list, Set.of(WfpType.DXVK, WfpType.VKD3D, WfpType.WineD3D));
-        } else if (filter == Filter.DirectX_8_to_11) {
-            applyFilterWfp(list, Set.of(WfpType.DXVK, WfpType.WineD3D));
-        } else if (filter == Filter.DirectX_12) {
-            applyFilterWfp(list, Set.of(WfpType.VKD3D));
-        } else if (filter == Filter.Graphics_Driver) {
-            applyFilterWfp(list, Set.of(WfpType.Mesa, WfpType.MesaTurnip, WfpType.MesaVenus, WfpType.MesaWrapper,
-                    WfpType.MesaZink, WfpType.MesaVirGL));
-        } else if (filter == Filter.Vulkan_Driver) {
-            applyFilterWfp(list, Set.of(WfpType.Mesa, WfpType.MesaTurnip, WfpType.MesaVenus, WfpType.MesaWrapper));
-        } else if (filter == Filter.OpenGL_Driver) {
-            applyFilterWfp(list, Set.of(WfpType.Mesa, WfpType.MesaZink, WfpType.MesaVirGL));
-        } else if (filter == Filter.Soundfont) {
-            applyFilterSoundfont(list);
-        }
-
-        currentFilter = filter;
-        adapter.submitList(list, () -> {
-            if (mode == LaunchMode.Standalone)
-                binding.listContents.scrollToPosition(0);
-            else if (mode == LaunchMode.Container || mode == LaunchMode.Shortcut)
-                updateSelection();
-        });
-    }
-
-    private void updateSelection() {
+    private void updateSelection(@NonNull List<BaseContentModel> models) {
+        String selectedContentId = viewModel.getSelectedContentId();
         if (selectedContentId == null)
             return;
-        List<BaseContentModel> models = adapter.getCurrentList();
         int i = 0;
         for (; i < models.size(); i++) {
-            if (Objects.equals(getContentId(models.get(i)), selectedContentId))
+            if (Objects.equals(ContentManagerViewModel.getContentId(models.get(i)), selectedContentId))
                 break;
         }
         if (i < models.size())
             adapter.setSelectedPosition(i);
         else
             adapter.setSelectedPosition(-1);
-    }
-
-    private void applyFilterWfp(@NonNull List<BaseContentModel> list, @NonNull Set<WfpType> types) {
-        for (BaseContentModel model : contentModels) {
-            if (model instanceof WfpModel wfpModel && types.contains(wfpModel.getWfp().getWfpType()))
-                list.add(model);
-            else if (model instanceof RemoteContentModel remoteContentModel &&
-                    types.contains(remoteContentModel.getContent().getType()))
-                list.add(model);
-        }
-    }
-
-    private void applyFilterSoundfont(@NonNull List<BaseContentModel> list) {
-        for (BaseContentModel model : contentModels) {
-            if (model instanceof SoundfontModel)
-                list.add(model);
-        }
     }
 
     private void openSystemFilePicker() {
@@ -750,86 +555,10 @@ public class ContentManagerActivity extends AppCompatActivity {
                     Uri uri = result.getData().getData();
                     if (uri == null)
                         return;
-                    openContentFromUri(uri);
+                    viewModel.installFromUri(uri);
                 }
             }
     );
-
-    private void openContentFromUri(@NonNull Uri uri) {
-        showProgressDialog();
-        new Thread(() -> {
-            String fileName = UriUtils.getFileNameFromUri(this, uri);
-            Installable installable = null;
-            String errorMsg = null;
-
-            if (fileName == null)
-                return;
-
-            if (fileName.endsWith(".sf2") || fileName.endsWith(".sf3")) {
-                installable = ContentManager.getInstance().installSoundfont(uri);
-                if (installable == null)
-                    errorMsg = getErrorMsg(R.string.invalid_file_format_description);
-            } else if (fileName.endsWith(".wfp") || fileName.endsWith(".tar.xz") || fileName.endsWith(".tar.zst")
-                    || fileName.endsWith("tar.gz") || fileName.endsWith(".zip")) {
-                try {
-                    installable = ContentManager.getInstance().installWfp(uri);
-                } catch (TarEntryNotFoundException | WfpParser.BadWfpFormatException e) {
-                    errorMsg = getErrorMsg(R.string.wfp_broken_description);
-                } catch (IOException | CompressorException e) {
-                    errorMsg = getErrorMsg(e.toString());
-                } catch (ContentManager.WfpAlreadyExistsException e) {
-                    errorMsg = getErrorMsg(R.string.wfp_already_exists_description);
-                }
-            } else {
-                errorMsg = getErrorMsg(R.string.invalid_file_format_description);
-            }
-
-            Installable finalInstallable = installable;
-            String finalErrorMsg = errorMsg;
-            runOnUiThread(() -> {
-                dismissProgressDialog();
-                if (finalInstallable == null) {
-                    showErrorDialog(finalErrorMsg, false);
-                } else {
-                    showInstallConfirmDialog(finalInstallable);
-                }
-            });
-        }).start();
-    }
-
-    @NonNull
-    private String getErrorMsg(@NonNull String errorReason) {
-        return getString(R.string.install_failed) + ": " + errorReason;
-    }
-
-    @NonNull
-    private String getErrorMsg(@StringRes int errorReasonId) {
-        return getErrorMsg(getString(errorReasonId));
-    }
-
-    @Nullable
-    private String getSelectedContentIdFromConfig() {
-        return switch (modeFilter) {
-            case All, DirectX_Wrapper, Graphics_Driver -> null;
-            case Box64 -> settingWrapper.getContainerBox64Version();
-            case Wine -> settingWrapper.getContainerWineVersion();
-            case DirectX_8_to_11 -> settingWrapper.getContainerGraphicsDirectXWrapper8_11();
-            case DirectX_12 -> settingWrapper.getContainerGraphicsDirectXWrapper12();
-            case Vulkan_Driver -> settingWrapper.getContainerGraphicsDriverVulkan();
-            case OpenGL_Driver -> settingWrapper.getContainerGraphicsDriverOpenGL();
-            case Soundfont -> settingWrapper.getContainerAudioMIDISoundFont();
-        };
-    }
-
-    @Nullable
-    private String getContentId(@NonNull BaseContentModel model) {
-        if (model instanceof SoundfontModel soundfontModel)
-            return soundfontModel.getFileName();
-        else if (model instanceof WfpModel wfpModel)
-            return wfpModel.getWfp().toIdentifier();
-        else
-            return null;
-    }
 
     protected static class ContentDropdownArrayAdapter
             extends NoFilterArrayAdapter<ContentDropdownArrayAdapter.Item> {

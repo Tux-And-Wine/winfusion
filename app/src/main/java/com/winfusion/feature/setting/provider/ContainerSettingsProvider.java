@@ -24,6 +24,7 @@ import com.winfusion.core.box64.exception.Box64ProfileBadFormatException;
 import com.winfusion.dialog.Box64PresetEditDialogFragment;
 import com.winfusion.dialog.Box64PresetNameDialog;
 import com.winfusion.feature.content.ContentManagerActivity;
+import com.winfusion.feature.content.ContentManagerViewModel;
 import com.winfusion.feature.content.ContentManagerActivityArgs;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
@@ -291,7 +292,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                         new ContentManagerActivityArgs.Builder(
                                                 getContentMode().name(),
                                                 uuid,
-                                                ContentManagerActivity.Filter.Soundfont.name()
+                                                ContentManagerViewModel.Filter.Soundfont.name()
                                         ).build().toBundle(),
                                         ContentManagerActivity.class
                                 )
@@ -350,7 +351,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                         new ContentManagerActivityArgs.Builder(
                                                 getContentMode().name(),
                                                 uuid,
-                                                ContentManagerActivity.Filter.OpenGL_Driver.name()
+                                                ContentManagerViewModel.Filter.OpenGL_Driver.name()
                                         ).build().toBundle(),
                                         ContentManagerActivity.class
                                 )
@@ -380,7 +381,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                         new ContentManagerActivityArgs.Builder(
                                                 getContentMode().name(),
                                                 uuid,
-                                                ContentManagerActivity.Filter.DirectX_8_to_11.name()
+                                                ContentManagerViewModel.Filter.DirectX_8_to_11.name()
                                         ).build().toBundle(),
                                         ContentManagerActivity.class
                                 )
@@ -404,7 +405,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                         new ContentManagerActivityArgs.Builder(
                                                 getContentMode().name(),
                                                 uuid,
-                                                ContentManagerActivity.Filter.DirectX_12.name()
+                                                ContentManagerViewModel.Filter.DirectX_12.name()
                                         ).build().toBundle(),
                                         ContentManagerActivity.class
                                 )
@@ -488,7 +489,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                         new ContentManagerActivityArgs.Builder(
                                                 getContentMode().name(),
                                                 uuid,
-                                                ContentManagerActivity.Filter.Box64.name()
+                                                ContentManagerViewModel.Filter.Box64.name()
                                         ).build().toBundle(),
                                         ContentManagerActivity.class
                                 )
@@ -609,7 +610,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
         intent.putExtras(new ContentManagerActivityArgs.Builder(
                 getContentMode().name(),
                 uuid,
-                ContentManagerActivity.Filter.Wine.name()
+                ContentManagerViewModel.Filter.Wine.name()
         ).build().toBundle());
         activity.startActivity(intent);
     }
