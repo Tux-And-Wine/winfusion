@@ -215,11 +215,11 @@ public class MainActivity extends AppCompatActivity {
                             : R.anim.anim_slide_in_left)
                     .setExitAnim(forward ? R.anim.anim_slide_out_left
                             : R.anim.anim_slide_out)
-                    // pop 与压栈使用同一组方向，保证任意路径下方向一致
-                    .setPopEnterAnim(forward ? R.anim.anim_slide_in
-                            : R.anim.anim_slide_in_left)
-                    .setPopExitAnim(forward ? R.anim.anim_slide_out_left
-                            : R.anim.anim_slide_out)
+                    // 返回栈中 tab 索引恒递增，pop 只会往低序 tab 返回，
+                    // 因此 pop 动画固定为"向右"反向样式；这组值会在压栈时被记录，
+                    // 供之后 popBackStack 反放时使用
+                    .setPopEnterAnim(R.anim.anim_slide_in_left)
+                    .setPopExitAnim(R.anim.anim_slide_out)
                     .build());
             return true;
         });
