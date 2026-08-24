@@ -21,6 +21,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
+import androidx.navigation.NavDestination;
 import androidx.navigation.NavOptions;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
@@ -200,12 +201,21 @@ public class MainActivity extends AppCompatActivity {
         NavigationBarView navigationBarView = (NavigationBarView) binding.navView;
         navigationBarView.setOnItemSelectedListener(item -> {
             int destId = item.getItemId();
-            if (navController.getCurrentDestination() == null ||
-                    navController.getCurrentDestination().getId() == destId)
+            NavDestination current = navController.getCurrentDestination();
+            if (current == null || current.getId() == destId)
                 return true;
 
-            boolean forward = destinationIndex(destId) > destinationIndex(
-                    navController.getCurrentDestination().getId());
+            int curIndex = destinationIndex(current.getId());
+            int tgtIndex = destinationIndex(destId);
+
+            // 返回已访问过的低序 tab：直接弹出返回栈到目标页。
+            // 纯回退会反放当初压栈时登记的"向右退出"动画，方向确定；
+            // 若目标不在栈中（从未访问过）则返回 false，走下方压栈流程
+            if (tgtIndex >= 0 && curIndex >= 0 && tgtIndex < curIndex &&
+                    navController.popBackStack(destId, false))
+                return true;
+
+            boolean forward = tgtIndex > curIndex;
             navController.navigate(destId, null, new NavOptions.Builder()
                     .setLaunchSingleTop(true)
                     .setRestoreState(true)
@@ -216,8 +226,7 @@ public class MainActivity extends AppCompatActivity {
                     .setExitAnim(forward ? R.anim.anim_slide_out_left
                             : R.anim.anim_slide_out)
                     // 返回栈中 tab 索引恒递增，pop 只会往低序 tab 返回，
-                    // 因此 pop 动画固定为"向右"反向样式；这组值会在压栈时被记录，
-                    // 供之后 popBackStack 反放时使用
+                    // 因此 pop 动画固定为"向右"反向样式
                     .setPopEnterAnim(R.anim.anim_slide_in_left)
                     .setPopExitAnim(R.anim.anim_slide_out)
                     .build());
