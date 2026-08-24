@@ -3,16 +3,14 @@ package com.winfusion.dialog;
 import android.app.Dialog;
 import android.graphics.Bitmap;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
-import android.view.Window;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.DialogFragment;
 import androidx.lifecycle.MutableLiveData;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.DialogLaunchProgressBinding;
 
@@ -39,23 +37,11 @@ public class LaunchProgressDialogFragment extends DialogFragment {
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         binding = DialogLaunchProgressBinding.inflate(getLayoutInflater());
 
-        Dialog dialog = new Dialog(requireContext());
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        // 标准 MD3 对话框容器：圆角、配色、横竖屏尺寸均由 Material 主题接管
+        Dialog dialog = new MaterialAlertDialogBuilder(requireContext())
+                .setView(binding.getRoot())
+                .create();
         dialog.setCancelable(false);
-        dialog.setContentView(binding.getRoot());
-
-        if (dialog.getWindow() != null) {
-            Window window = dialog.getWindow();
-            window.setBackgroundDrawableResource(R.drawable.bg_dialog_progress);
-            window.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-            // 整体偏上（顶部对齐 + 下移一段距离），水平居中
-            window.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-            float density = getResources().getDisplayMetrics().density;
-            window.getAttributes().y = Math.round(126 * density);
-            window.getAttributes().x = Math.round(-14 * density);
-            window.setAttributes(window.getAttributes());
-        }
 
         setupObservers();
         return dialog;

@@ -2,22 +2,24 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="wrap_content"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center_horizontal"
-    android:minWidth="320dp"
     android:orientation="vertical"
-    android:padding="20dp">
+    android:paddingTop="20dp"
+    android:paddingBottom="12dp"
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp">
 
-    <FrameLayout
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/image_icon"
             android:layout_width="28dp"
             android:layout_height="28dp"
-            android:layout_gravity="start|center_vertical"
             app:shapeAppearance="?attr/shapeAppearanceCornerSmall"
             tools:src="@drawable/ic_settings_filled" />
 
@@ -26,33 +28,32 @@
             style="?attr/textAppearanceTitleMedium"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:textSize="20sp"
-            android:textStyle="bold"
+            android:layout_marginStart="12dp"
             tools:text="Container-1" />
-    </FrameLayout>
+    </LinearLayout>
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/text_stage"
         style="?attr/textAppearanceBodyMedium"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="4dp"
         tools:text="Configuring…" />
 
-    <com.winfusion.core.widget.BlockProgressIndicator
+    <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/progress_launch"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp" />
+        android:layout_marginTop="16dp"
+        app:trackCornerRadius="4dp"
+        app:trackThickness="6dp" />
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/text_progress"
         style="?attr/textAppearanceBodySmall"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:textSize="13sp"
+        android:layout_marginTop="8dp"
         android:visibility="gone"
         tools:text="42%"
         tools:visibility="visible" />

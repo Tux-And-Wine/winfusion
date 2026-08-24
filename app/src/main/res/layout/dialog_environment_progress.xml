@@ -1,27 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="wrap_content"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center_horizontal"
-    android:minWidth="260dp"
     android:orientation="vertical"
-    android:padding="20dp">
+    android:paddingTop="20dp"
+    android:paddingBottom="12dp"
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp">
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/text_title"
         style="?attr/textAppearanceTitleMedium"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textSize="20sp"
-        android:textStyle="bold"
         tools:text="Configuring environment" />
 
-    <com.winfusion.core.widget.BlockProgressIndicator
+    <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/progress_launch"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp" />
+        android:layout_marginTop="20dp"
+        app:trackCornerRadius="4dp"
+        app:trackThickness="6dp" />
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/text_progress"
@@ -29,7 +31,6 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:textSize="13sp"
         android:visibility="gone"
         tools:text="42%"
         tools:visibility="visible" />

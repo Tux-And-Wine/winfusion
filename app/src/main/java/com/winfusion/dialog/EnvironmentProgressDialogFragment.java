@@ -3,32 +3,43 @@ package com.winfusion.dialog;
 import android.app.Dialog;
 import android.os.Bundle;
 import android.view.View;
-import android.view.ViewGroup;
-import android.view.Window;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.DialogFragment;
 import androidx.lifecycle.MutableLiveData;
 
-import com.winfusion.R;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.databinding.DialogEnvironmentProgressBinding;
 
 /**
  * 环境配置进度对话框。
  * <p>
- * 用于应用首次启动时配置 Rootfs 与内置 WFP 包，竖屏紧凑布局，
+ * 用于应用首次启动时配置 Rootfs 与内置 WFP 包，
  * 与启动容器时的 {@link LaunchProgressDialogFragment} 相互独立。
+ * 标题保存在 FragmentArguments 中，页面旋转重建后自动恢复；
+ * 进度由 ViewModel 经 LiveData 驱动。
  * </p>
  */
 public class EnvironmentProgressDialogFragment extends DialogFragment {
 
+    private static final String KEY_TITLE = "title";
+
     private DialogEnvironmentProgressBinding binding;
-    private final MutableLiveData<String> titleData = new MutableLiveData<>();
+    // 进度跨旋转保持：null 表示不确定模式
     private final MutableLiveData<Integer> progressData = new MutableLiveData<>();
 
     public EnvironmentProgressDialogFragment() {
         super();
+    }
+
+    /**
+     * 设置标题；必须在 show 之前调用，标题随 Arguments 在重建后恢复。
+     */
+    public void setTitle(@NonNull String title) {
+        if (getArguments() == null)
+            setArguments(new Bundle());
+        getArguments().putString(KEY_TITLE, title);
     }
 
     @Override
@@ -42,16 +53,18 @@ public class EnvironmentProgressDialogFragment extends DialogFragment {
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         binding = DialogEnvironmentProgressBinding.inflate(getLayoutInflater());
 
-        Dialog dialog = new Dialog(requireContext());
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setCancelable(false);
-        dialog.setContentView(binding.getRoot());
+        Bundle args = getArguments();
+        if (args != null && args.containsKey(KEY_TITLE))
+            binding.textTitle.setText(args.getString(KEY_TITLE));
 
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(R.drawable.bg_dialog_progress);
-            dialog.getWindow().setLayout(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+        // 重建后到收到下一次进度回调前，先按不确定模式展示，避免闪现 0%
+        binding.progressLaunch.setIndeterminate(true);
+
+        // 标准 MD3 对话框容器：圆角、配色、横竖屏尺寸均由 Material 主题接管
+        Dialog dialog = new MaterialAlertDialogBuilder(requireContext())
+                .setView(binding.getRoot())
+                .create();
+        dialog.setCancelable(false);
 
         setupObservers();
         return dialog;
@@ -63,10 +76,6 @@ public class EnvironmentProgressDialogFragment extends DialogFragment {
         binding = null;
     }
 
-    public void setTitle(@NonNull String title) {
-        titleData.postValue(title);
-    }
-
     public void setProgress(int progress) {
         progressData.postValue(Math.max(0, Math.min(progress, 100)));
     }
@@ -76,11 +85,6 @@ public class EnvironmentProgressDialogFragment extends DialogFragment {
     }
 
     private void setupObservers() {
-        titleData.observe(this, s -> {
-            if (s != null && binding != null)
-                binding.textTitle.setText(s);
-        });
-
         progressData.observe(this, progress -> {
             if (binding == null)
                 return;
