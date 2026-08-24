@@ -13,17 +13,12 @@
             android:id="@+id/action_to_container_properties"
             app:destination="@id/nav_container_properties"
             app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
             app:popExitAnim="@anim/anim_slide_out" />
 
         <action
             android:id="@+id/action_to_wine"
             app:destination="@id/activity_wine"
-            app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
-            app:popExitAnim="@anim/anim_slide_out" />
+        />
 
     </fragment>
 
@@ -36,17 +31,12 @@
             android:id="@+id/action_to_shortcut_properties"
             app:destination="@id/nav_shortcut_properties"
             app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
             app:popExitAnim="@anim/anim_slide_out" />
 
         <action
             android:id="@+id/action_to_wine"
             app:destination="@id/activity_wine"
-            app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
-            app:popExitAnim="@anim/anim_slide_out" />
+        />
 
     </fragment>
 
@@ -58,17 +48,12 @@
         <action
             android:id="@+id/action_to_contents"
             app:destination="@id/activity_content_manager"
-            app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
-            app:popExitAnim="@anim/anim_slide_out" />
+        />
 
         <action
             android:id="@+id/action_to_debug_settings"
             app:destination="@id/nav_debug_settings"
             app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
             app:popExitAnim="@anim/anim_slide_out" />
 
     </fragment>
@@ -86,10 +71,7 @@
         <action
             android:id="@+id/action_to_contents"
             app:destination="@id/activity_content_manager"
-            app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
-            app:popExitAnim="@anim/anim_slide_out" />
+        />
 
         <argument
             android:name="mode"
@@ -133,41 +115,29 @@
             android:id="@+id/action_to_container_info"
             app:destination="@id/nav_container_info"
             app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
             app:popExitAnim="@anim/anim_slide_out" />
 
         <action
             android:id="@+id/action_to_container_settings"
             app:destination="@id/nav_container_settings"
             app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
             app:popExitAnim="@anim/anim_slide_out" />
 
         <action
             android:id="@+id/action_to_registry_editor"
             app:destination="@id/activity_registry_editor"
-            app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
-            app:popExitAnim="@anim/anim_slide_out" />
+        />
 
         <action
             android:id="@+id/action_to_overlay_profiles"
             app:destination="@id/nav_overlay_profiles"
             app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
             app:popExitAnim="@anim/anim_slide_out" />
 
         <action
             android:id="@+id/action_to_wine"
             app:destination="@id/activity_wine"
-            app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
-            app:popExitAnim="@anim/anim_slide_out" />
+        />
 
     </fragment>
 
@@ -199,24 +169,18 @@
             android:id="@+id/action_to_shortcut_info"
             app:destination="@id/nav_shortcut_info"
             app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
             app:popExitAnim="@anim/anim_slide_out" />
 
         <action
             android:id="@+id/action_to_shortcut_settings"
             app:destination="@id/nav_container_settings"
             app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
             app:popExitAnim="@anim/anim_slide_out" />
 
         <action
             android:id="@+id/action_to_overlay_profiles"
             app:destination="@id/nav_overlay_profiles"
             app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
             app:popExitAnim="@anim/anim_slide_out" />
 
     </fragment>
@@ -239,10 +203,7 @@
         <action
             android:id="@+id/action_to_controls_overlay_editor"
             app:destination="@id/activity_controls_overlay_editor"
-            app:enterAnim="@anim/anim_slide_in"
-            app:exitAnim="@anim/anim_fade_out"
-            app:popEnterAnim="@anim/anim_fade_in"
-            app:popExitAnim="@anim/anim_slide_out" />
+        />
 
     </fragment>
 

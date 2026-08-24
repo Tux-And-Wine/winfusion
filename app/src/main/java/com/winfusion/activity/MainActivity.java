@@ -20,6 +20,8 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.NavController;
+import androidx.navigation.NavOptions;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
 
@@ -185,10 +187,55 @@ public class MainActivity extends AppCompatActivity {
         NavHostFragment navHostFragment = (NavHostFragment) getSupportFragmentManager()
                 .findFragmentById(R.id.fragment_container);
 
-        if (navHostFragment != null) {
-            NavigationUI.setupWithNavController((NavigationBarView) binding.navView,
-                    navHostFragment.getNavController());
-        }
+        if (navHostFragment == null)
+            return;
+
+        NavController navController = navHostFragment.getNavController();
+        NavigationUI.setupWithNavController((NavigationBarView) binding.navView,
+                navController);
+
+        // 底部导航默认切换无动画，这里接管点击事件：
+        // 按 tab 的排列顺序决定平移方向（1→2→3 向左换页，反向向右），
+        // 选中状态仍由 setupWithNavController 内部监听同步
+        NavigationBarView navigationBarView = (NavigationBarView) binding.navView;
+        navigationBarView.setOnItemSelectedListener(item -> {
+            int destId = item.getItemId();
+            if (navController.getCurrentDestination() == null ||
+                    navController.getCurrentDestination().getId() == destId)
+                return true;
+
+            boolean forward = destinationIndex(destId) > destinationIndex(
+                    navController.getCurrentDestination().getId());
+            navController.navigate(destId, null, new NavOptions.Builder()
+                    .setLaunchSingleTop(true)
+                    .setRestoreState(true)
+                    .setPopUpTo(navController.getGraph().getStartDestinationId(),
+                            false, true)
+                    .setEnterAnim(forward ? R.anim.anim_slide_in
+                            : R.anim.anim_slide_in_left)
+                    .setExitAnim(forward ? R.anim.anim_slide_out_left
+                            : R.anim.anim_slide_out)
+                    // pop 与压栈使用同一组方向，保证任意路径下方向一致
+                    .setPopEnterAnim(forward ? R.anim.anim_slide_in
+                            : R.anim.anim_slide_in_left)
+                    .setPopExitAnim(forward ? R.anim.anim_slide_out_left
+                            : R.anim.anim_slide_out)
+                    .build());
+            return true;
+        });
+    }
+
+    /**
+     * 顶层页面在导航栏中的顺序，用于判断切换方向。
+     */
+    private int destinationIndex(int destinationId) {
+        if (destinationId == R.id.nav_containers)
+            return 0;
+        if (destinationId == R.id.nav_shortcuts)
+            return 1;
+        if (destinationId == R.id.nav_home_settings)
+            return 2;
+        return -1;
     }
 
     private void setupShowNavigationControl() {

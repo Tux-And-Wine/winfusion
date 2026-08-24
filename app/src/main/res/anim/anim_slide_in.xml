@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 前进进入：从右侧滑入并淡入 -->
+<!-- 前进进入：从右侧滑入（纯位移，无透明度变化） -->
 <set xmlns:android="http://schemas.android.com/apk/res/android">
-    <alpha
-        android:duration="300"
-        android:fromAlpha="0"
-        android:interpolator="@android:anim/decelerate_interpolator"
-        android:toAlpha="1" />
-
     <translate
         android:duration="300"
         android:fromXDelta="100%"

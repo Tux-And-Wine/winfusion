@@ -5,12 +5,12 @@
          覆盖所有通过 startActivity / finish 的页面切换 -->
     <style name="WinfusionWindowAnimation" parent="android:Animation.Activity">
         <item name="android:activityOpenEnterAnimation">@anim/anim_slide_in</item>
-        <item name="android:activityOpenExitAnimation">@anim/anim_fade_out</item>
-        <item name="android:activityCloseEnterAnimation">@anim/anim_fade_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/anim_stay</item>
+        <item name="android:activityCloseEnterAnimation">@anim/anim_stay</item>
         <item name="android:activityCloseExitAnimation">@anim/anim_slide_out</item>
         <item name="android:taskOpenEnterAnimation">@anim/anim_slide_in</item>
-        <item name="android:taskOpenExitAnimation">@anim/anim_fade_out</item>
-        <item name="android:taskCloseEnterAnimation">@anim/anim_fade_in</item>
+        <item name="android:taskOpenExitAnimation">@anim/anim_stay</item>
+        <item name="android:taskCloseEnterAnimation">@anim/anim_stay</item>
         <item name="android:taskCloseExitAnimation">@anim/anim_slide_out</item>
     </style>
 

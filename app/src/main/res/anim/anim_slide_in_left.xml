@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 返回进入：原地淡入 -->
+<!-- 从左侧滑入（纯位移，无透明度变化） -->
 <set xmlns:android="http://schemas.android.com/apk/res/android">
-    <alpha
+    <translate
         android:duration="300"
-        android:fromAlpha="0"
+        android:fromXDelta="-100%"
         android:interpolator="@android:anim/decelerate_interpolator"
-        android:toAlpha="1" />
+        android:toXDelta="0" />
 </set>
