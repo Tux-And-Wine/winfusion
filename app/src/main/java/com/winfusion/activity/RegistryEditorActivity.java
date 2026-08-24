@@ -124,9 +124,11 @@ public class RegistryEditorActivity extends AppCompatActivity {
         setupValueAdapter();
         setupButtons();
         setupBackPress();
-        showProgressDialog();
+        // 注册表文件检查是同步轻量操作，放在进度对话框之前，
+        // 避免异步 show 的进度框在失败路径上来不及关闭
         if (!checkRegistryFiles())
             return;
+        showProgressDialog();
         loadRegistry();
     }
 
@@ -148,7 +150,6 @@ public class RegistryEditorActivity extends AppCompatActivity {
     private boolean checkRegistryFiles() {
         for (Path reg : regs) {
             if (!Files.isRegularFile(reg)) {
-                dismissProgressDialog();
                 showErrorDialog(getString(R.string.registry_not_found_description));
                 return false;
             }
@@ -444,14 +445,14 @@ public class RegistryEditorActivity extends AppCompatActivity {
     }
 
     private void showErrorDialog(@NonNull String errorMsg) {
-        new WrappedDialogFragment(
-                new MaterialAlertDialogBuilder(this)
-                        .setTitle(R.string.error)
-                        .setMessage(errorMsg)
-                        .setPositiveButton(android.R.string.ok, (dialog, which) -> finish())
-                        .setCancelable(false)
-                        .create()
-        ).show(getSupportFragmentManager(), null);
+        // 直接用 Builder 弹出：setCancelable(false) 才不会被
+        // DialogFragment 的默认可取消属性覆盖，点空白不会误关
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.error)
+                .setMessage(errorMsg)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> finish())
+                .setCancelable(false)
+                .show();
     }
 
     private void showSaveDialog() {
