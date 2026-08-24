@@ -12,6 +12,7 @@ import android.view.ViewPropertyAnimator;
 import android.view.animation.PathInterpolator;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -25,15 +26,13 @@ import androidx.navigation.ui.NavigationUI;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.navigation.NavigationBarView;
 import com.winfusion.R;
-import com.winfusion.application.WinfusionApplication;
 import com.winfusion.databinding.ActivityMainBinding;
 import com.winfusion.dialog.EnvironmentProgressDialogFragment;
 import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.feature.launcher.configure.RootfsInstaller;
+import com.winfusion.model.EnvironmentInstallViewModel;
 import com.winfusion.model.MainActivityViewModel;
 import com.winfusion.utils.UiUtils;
-
-import java.io.IOException;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -41,6 +40,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String ENVIRONMENT_INSTALL_DIALOG_TAG = "EnvironmentInstallDialog";
 
     private ActivityMainBinding binding;
+    private EnvironmentInstallViewModel environmentViewModel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,9 +50,12 @@ public class MainActivity extends AppCompatActivity {
         setContentView(binding.getRoot());
         UiUtils.setActivityNotFullscreen(this);
         setupSystemBarInsets();
-        requestStoragePermissionIfNeeded();
+        // 先初始化 ViewModel 与观察者，再触发权限/安装流程，
+        // 否则重建时 installEnvironmentIfNeeded 会拿到空的 ViewModel
         setupNavController();
         setupShowNavigationControl();
+        setupEnvironmentInstall();
+        requestStoragePermissionIfNeeded();
     }
 
     /**
@@ -92,47 +95,63 @@ public class MainActivity extends AppCompatActivity {
         if (!needRootfs && !needBuiltin)
             return;
 
+        environmentViewModel.startIfNeeded(needRootfs, needBuiltin);
+        showEnvironmentProgressDialog();
+    }
+
+    /**
+     * 环境安装进度对话框与 ViewModel 绑定：
+     * 页面旋转重建后按 ViewModel 状态恢复显示，工作线程不再持有 Activity。
+     */
+    private void setupEnvironmentInstall() {
+        environmentViewModel = new ViewModelProvider(this)
+                .get(EnvironmentInstallViewModel.class);
+
+        environmentViewModel.getProgressData().observe(this, progress -> {
+            EnvironmentProgressDialogFragment dialog = findEnvironmentProgressDialog();
+            if (dialog == null)
+                return;
+            if (progress == null)
+                dialog.setIndeterminate();
+            else
+                dialog.setProgress(progress);
+        });
+
+        environmentViewModel.getFinished().observe(this, finished -> {
+            if (!Boolean.TRUE.equals(finished))
+                return;
+            environmentViewModel.consumeFinished();
+            dismissEnvironmentProgressDialog();
+        });
+
+        environmentViewModel.getErrorData().observe(this, failed -> {
+            if (!Boolean.TRUE.equals(failed))
+                return;
+            environmentViewModel.consumeError();
+            showEnvironmentInstallError();
+        });
+    }
+
+    private void showEnvironmentProgressDialog() {
+        if (findEnvironmentProgressDialog() != null)
+            return;
+
         EnvironmentProgressDialogFragment progressDialog = new EnvironmentProgressDialogFragment();
         progressDialog.setTitle(getString(R.string.environment_configuring));
         progressDialog.setIndeterminate();
         progressDialog.show(getSupportFragmentManager(), ENVIRONMENT_INSTALL_DIALOG_TAG);
+    }
 
-        WinfusionApplication.getInstance().getExecutor().execute(() -> {
-            long builtinSize = BuiltinManager.getPendingDefaultSize(this);
-            long rootfsSize = 0;
-            if (needRootfs) {
-                try {
-                    rootfsSize = RootfsInstaller.getArchiveSize(this);
-                } catch (IOException e) {
-                    runOnUiThread(() -> {
-                        progressDialog.dismiss();
-                        showEnvironmentInstallError();
-                    });
-                    return;
-                }
-            }
-            final long totalSize = rootfsSize + builtinSize;
-            final long rootfsPlanned = rootfsSize;
+    @Nullable
+    private EnvironmentProgressDialogFragment findEnvironmentProgressDialog() {
+        return (EnvironmentProgressDialogFragment) getSupportFragmentManager()
+                .findFragmentByTag(ENVIRONMENT_INSTALL_DIALOG_TAG);
+    }
 
-            boolean success = false;
-            try {
-                if (needRootfs)
-                    RootfsInstaller.install(this, (source, dest, size, currentRead) ->
-                            progressDialog.setProgress((int) Math.min(100,
-                                    Math.round(currentRead * 100.0 / totalSize))));
-                BuiltinManager.installDefaults(this, (source, dest, size, currentRead) ->
-                        progressDialog.setProgress((int) Math.min(100,
-                                Math.round((rootfsPlanned + currentRead) * 100.0 / totalSize))));
-                success = true;
-            } catch (Exception ignored) {
-            }
-            boolean installed = success;
-            runOnUiThread(() -> {
-                progressDialog.dismiss();
-                if (!installed)
-                    showEnvironmentInstallError();
-            });
-        });
+    private void dismissEnvironmentProgressDialog() {
+        EnvironmentProgressDialogFragment dialog = findEnvironmentProgressDialog();
+        if (dialog != null)
+            dialog.dismissAllowingStateLoss();
     }
 
     private void showEnvironmentInstallError() {
