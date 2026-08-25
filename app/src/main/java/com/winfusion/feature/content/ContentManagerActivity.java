@@ -343,7 +343,7 @@ public class ContentManagerActivity extends AppCompatActivity {
                 getString(R.string.wine)));
         items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_developer_board,
                 R.string.directx_wrapper, Filter.DirectX_Wrapper, getString(R.string.directx_wrapper)));
-        items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_developer_board,
+        items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_mesa,
                 R.string.graphics_driver, Filter.Graphics_Driver, getString(R.string.graphics_driver)));
 
         ContentDropdownArrayAdapter adapter = new ContentDropdownArrayAdapter(this, items);
