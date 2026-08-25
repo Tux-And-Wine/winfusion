@@ -35,7 +35,6 @@ import com.winfusion.feature.manager.OverlayManager;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.setting.key.SettingWrapper;
-import com.winfusion.model.MainActivityViewModel;
 import com.winfusion.model.MenuModel;
 import com.winfusion.model.OverlayProfileModel;
 import com.winfusion.utils.LaunchMode;
@@ -78,7 +77,6 @@ public class OverlayProfilesFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
 
         binding = FragmentOverlayProfilesBinding.inflate(inflater);
-        MainActivityViewModel.setShowNavigation(requireActivity(), false);
         setupTitle();
         updateSelectedProfile();
         setupProfileList();

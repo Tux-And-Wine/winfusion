@@ -23,7 +23,6 @@ import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.model.ContainerModel;
-import com.winfusion.model.MainActivityViewModel;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.UiUtils;
 
@@ -40,8 +39,6 @@ public class ContainersFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
 
         binding = FragmentContainersBinding.inflate(inflater, container, false);
-
-        MainActivityViewModel.setShowNavigation(requireActivity(), true);
 
         setupContainerList();
         binding.swipeRefresh.setOnRefreshListener(() -> {

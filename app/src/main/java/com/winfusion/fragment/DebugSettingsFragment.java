@@ -22,7 +22,6 @@ import com.winfusion.feature.setting.adapter.SettingAdapter;
 import com.winfusion.feature.setting.adapter.SettingAdapterAgent;
 import com.winfusion.feature.setting.provider.DebugSettingsProvider;
 import com.winfusion.feature.setting.provider.SettingsProvider;
-import com.winfusion.model.MainActivityViewModel;
 
 import java.util.Deque;
 import java.util.LinkedList;
@@ -43,7 +42,6 @@ public class DebugSettingsFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
 
         binding = FragmentSettingsBinding.inflate(inflater, container, false);
-        MainActivityViewModel.setShowNavigation(requireActivity(), false);
         setupSettingList();
         setupBackPress();
         setupAppbar();

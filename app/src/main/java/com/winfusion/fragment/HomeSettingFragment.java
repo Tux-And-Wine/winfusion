@@ -15,7 +15,6 @@ import com.winfusion.R;
 import com.winfusion.adapter.HomeSettingAdapter;
 import com.winfusion.databinding.FragmentHomeSettingsBinding;
 import com.winfusion.model.HomeSettingModel;
-import com.winfusion.model.MainActivityViewModel;
 import com.winfusion.utils.LaunchMode;
 
 import java.util.ArrayList;
@@ -35,7 +34,6 @@ public class HomeSettingFragment extends Fragment {
 
         binding = FragmentHomeSettingsBinding.inflate(inflater, container, false);
 
-        MainActivityViewModel.setShowNavigation(requireActivity(), true);
         setupSettingsList();
 
         return binding.getRoot();

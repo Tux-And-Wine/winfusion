@@ -8,8 +8,6 @@ import android.Manifest;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.View;
-import android.view.ViewPropertyAnimator;
-import android.view.animation.PathInterpolator;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
@@ -34,7 +32,6 @@ import com.winfusion.dialog.EnvironmentProgressDialogFragment;
 import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.feature.launcher.configure.RootfsInstaller;
 import com.winfusion.model.EnvironmentInstallViewModel;
-import com.winfusion.model.MainActivityViewModel;
 import com.winfusion.utils.UiUtils;
 
 public class MainActivity extends AppCompatActivity {
@@ -58,7 +55,6 @@ public class MainActivity extends AppCompatActivity {
         UiUtils.setActivityNotFullscreen(this);
         setupSystemBarInsets();
         setupNavController();
-        setupShowNavigationControl();
         setupEnvironmentInstall();
         requestStoragePermissionIfNeeded();
     }
@@ -206,24 +202,24 @@ public class MainActivity extends AppCompatActivity {
         binding.viewPager.setOffscreenPageLimit(2);
         binding.viewPager.setUserInputEnabled(false);
 
-        // 监听导航目的地变化，自动切换 ViewPager2（tab 页）与 NavHostFragment（子页面）的可见性
+        // 监听导航目的地变化，自动切换 ViewPager2（tab 页）与 NavHostFragment（子页面）的可见性，
+        // 同时统一管理导航栏显隐：主界面显示，子页面隐藏
         navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
             if (binding == null)
                 return;
 
+            binding.navView.animate().cancel();
+            binding.navView.setTranslationX(0f);
+            binding.navView.setTranslationY(0f);
+            setNavViewEnabled(true);
+
             if (destination.getId() == R.id.nav_placeholder) {
                 showTabs();
-                // 子页面可能调用了 setShowNavigation(false) 触发隐藏动画，
-                // 动画 endAction 会在之后把导航栏设回 GONE，必须先取消动画再恢复
-                binding.navView.animate().cancel();
-                binding.navView.setTranslationX(0f);
-                binding.navView.setTranslationY(0f);
                 binding.navView.setVisibility(VISIBLE);
-                setNavViewEnabled(true);
             } else {
-                // 导航到子页面时隐藏 ViewPager2，避免底层内容透出
                 binding.viewPager.setVisibility(GONE);
                 binding.fragmentContainer.setVisibility(VISIBLE);
+                binding.navView.setVisibility(GONE);
             }
         });
 
@@ -302,71 +298,6 @@ public class MainActivity extends AppCompatActivity {
             case TAB_SETTINGS: return R.id.nav_home_settings;
             default: return -1;
         }
-    }
-
-    private void setupShowNavigationControl() {
-        MainActivityViewModel mainActivityViewModel = new ViewModelProvider(this)
-                .get(MainActivityViewModel.class);
-
-        binding.navView.setVisibility(
-                Boolean.TRUE.equals(mainActivityViewModel.getShowNavigationLiveData().getValue())
-                        ? VISIBLE : GONE);
-
-        mainActivityViewModel.getShowNavigationLiveData()
-                .observe(this, aBoolean -> showNavigation(aBoolean, true));
-    }
-
-    private void showNavigation(boolean visible, boolean animated) {
-        int visibility = visible ? VISIBLE : GONE;
-
-        if (visibility == binding.navView.getVisibility())
-            return;
-
-        if (!animated) {
-            binding.navView.setVisibility(visibility);
-            return;
-        }
-
-        boolean defaultLayout = getResources().getBoolean(R.bool.default_layout);
-        boolean w600dpLayout = getResources().getBoolean(R.bool.w600dp_layout);
-        ViewPropertyAnimator animator = binding.navView.animate();
-        int duration = getResources().getInteger(android.R.integer.config_shortAnimTime);
-
-        if (visible) {
-            binding.navView.setVisibility(visibility);
-            animator.setDuration(duration).setInterpolator(new PathInterpolator(0.05f, 0.7f, 0.1f, 1f));
-
-            if (defaultLayout) {
-                binding.navView.setTranslationY(binding.navView.getHeight() * 2f);
-                animator.translationY(0f);
-            } else if (w600dpLayout) {
-                if (binding.getRoot().getLayoutDirection() == View.LAYOUT_DIRECTION_LTR)
-                    binding.navView.setTranslationX(binding.navView.getWidth() * -2f);
-                else
-                    binding.navView.setTranslationX(binding.navView.getWidth() * 2f);
-                animator.translationX(0f);
-            }
-        } else {
-            animator.setDuration(duration).setInterpolator(new PathInterpolator(0.3f, 0f, 0.8f, 0.15f));
-
-            if (defaultLayout) {
-                animator.translationY(binding.navView.getHeight() * 2f);
-            } else if (w600dpLayout) {
-                if (binding.getRoot().getLayoutDirection() == View.LAYOUT_DIRECTION_LTR)
-                    animator.translationX(binding.navView.getWidth() * -2f);
-                else
-                    animator.translationX(binding.navView.getWidth() * 2f);
-            }
-        }
-
-        animator
-                .withStartAction(() -> setNavViewEnabled(false))
-                .withEndAction(() -> {
-                    if (!visible)
-                        binding.navView.setVisibility(visibility);
-                    setNavViewEnabled(true);
-                })
-                .start();
     }
 
     private void setNavViewEnabled(boolean enabled) {

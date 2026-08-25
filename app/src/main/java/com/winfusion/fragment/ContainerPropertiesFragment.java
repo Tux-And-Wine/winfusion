@@ -21,7 +21,6 @@ import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.model.CommonPropertyModel;
-import com.winfusion.model.MainActivityViewModel;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.UiUtils;
 
@@ -51,7 +50,6 @@ public class ContainerPropertiesFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
 
         binding = FragmentContainerPropertiesBinding.inflate(inflater, container, false);
-        MainActivityViewModel.setShowNavigation(requireActivity(), false);
 
         setupButtons();
         setupPropertyList();

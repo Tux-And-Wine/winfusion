@@ -27,7 +27,6 @@ import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.model.CommonPropertyModel;
-import com.winfusion.model.MainActivityViewModel;
 import com.winfusion.model.MenuModel;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.ThemeUtils;
@@ -61,7 +60,6 @@ public class ShortcutPropertiesFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
 
         binding = FragmentShortcutPropertiesBinding.inflate(inflater, container, false);
-        MainActivityViewModel.setShowNavigation(requireActivity(), false);
         setupButtons();
         setupPropertyList();
         setupLiveData();

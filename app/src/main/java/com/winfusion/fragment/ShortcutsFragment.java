@@ -19,7 +19,6 @@ import com.winfusion.adapter.ShortcutAdapter;
 import com.winfusion.databinding.FragmentShortcutsBinding;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
-import com.winfusion.model.MainActivityViewModel;
 import com.winfusion.model.ShortcutModel;
 import com.winfusion.utils.LaunchMode;
 
@@ -34,8 +33,6 @@ public class ShortcutsFragment extends Fragment {
                              ViewGroup container, Bundle savedInstanceState) {
 
         binding = FragmentShortcutsBinding.inflate(inflater, container, false);
-
-        MainActivityViewModel.setShowNavigation(requireActivity(), true);
 
         setupShortcutList();
         binding.swipeRefresh.setOnRefreshListener(() -> {
