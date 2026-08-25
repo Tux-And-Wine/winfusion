@@ -31,7 +31,7 @@ import java.util.function.Consumer;
 /**
  * Box64 预设编辑对话框。
  * <p>
- * 参数列表来自 assets/box64_env_vars.json，未在预设中设置的参数使用默认值；
+ * 参数列表来自 assets/builtin/box64_env_vars.json，未在预设中设置的参数使用默认值；
  * 保存时全部参数写回预设。
  * </p>
  */
@@ -101,7 +101,7 @@ public class Box64PresetEditDialogFragment extends DialogFragment {
             presetValues.put(item.getKey(), item.getValue());
 
         try {
-            String json = FileUtils.readTextFromAssets(requireContext(), "box64_env_vars.json");
+            String json = FileUtils.readTextFromAssets(requireContext(), "builtin/box64_env_vars.json");
             JSONArray array = new JSONArray(json);
             for (int i = 0; i < array.length(); i++) {
                 JSONObject obj = array.getJSONObject(i);
