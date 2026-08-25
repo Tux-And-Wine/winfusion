@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewPropertyAnimator;
 import android.view.animation.PathInterpolator;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -21,14 +22,13 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
-import androidx.navigation.NavDestination;
-import androidx.navigation.NavOptions;
 import androidx.navigation.fragment.NavHostFragment;
-import androidx.navigation.ui.NavigationUI;
+import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.navigation.NavigationBarView;
 import com.winfusion.R;
+import com.winfusion.adapter.MainPagerAdapter;
 import com.winfusion.databinding.ActivityMainBinding;
 import com.winfusion.dialog.EnvironmentProgressDialogFragment;
 import com.winfusion.feature.launcher.configure.BuiltinManager;
@@ -41,9 +41,13 @@ public class MainActivity extends AppCompatActivity {
 
     private static final int REQUEST_STORAGE_PERMISSION = 1;
     private static final String ENVIRONMENT_INSTALL_DIALOG_TAG = "EnvironmentInstallDialog";
+    private static final int TAB_CONTAINERS = 0;
+    private static final int TAB_SHORTCUTS = 1;
+    private static final int TAB_SETTINGS = 2;
 
     private ActivityMainBinding binding;
     private EnvironmentInstallViewModel environmentViewModel;
+    private NavController navController;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,8 +57,6 @@ public class MainActivity extends AppCompatActivity {
         setContentView(binding.getRoot());
         UiUtils.setActivityNotFullscreen(this);
         setupSystemBarInsets();
-        // 先初始化 ViewModel 与观察者，再触发权限/安装流程，
-        // 否则重建时 installEnvironmentIfNeeded 会拿到空的 ViewModel
         setupNavController();
         setupShowNavigationControl();
         setupEnvironmentInstall();
@@ -184,75 +186,128 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * 使用 ViewPager2 管理三个顶层 tab，利用其原生滑动动画替代手动计算方向。
+     * ViewPager2 的水平翻页天然支持从左往右/从右往左的动画方向，无需额外判断。
+     * 底栏点击与 ViewPager2 双向同步，子页面导航通过隐藏的 NavHostFragment 处理。
+     */
     private void setupNavController() {
         NavHostFragment navHostFragment = (NavHostFragment) getSupportFragmentManager()
                 .findFragmentById(R.id.fragment_container);
-
         if (navHostFragment == null)
             return;
 
-        NavController navController = navHostFragment.getNavController();
-        NavigationUI.setupWithNavController((NavigationBarView) binding.navView,
-                navController);
-
-        // 底部导航默认切换无动画，这里接管点击事件：
-        // 按 tab 的排列顺序决定平移方向（1→2→3 向左换页，反向向右），
-        // 选中状态仍由 setupWithNavController 内部监听同步
+        navController = navHostFragment.getNavController();
         NavigationBarView navigationBarView = (NavigationBarView) binding.navView;
+
+        // ViewPager2 适配器
+        MainPagerAdapter pagerAdapter = new MainPagerAdapter(this);
+        binding.viewPager.setAdapter(pagerAdapter);
+        binding.viewPager.setOffscreenPageLimit(2);
+        binding.viewPager.setUserInputEnabled(false);
+
+        // 监听导航目的地变化，自动切换 ViewPager2（tab 页）与 NavHostFragment（子页面）的可见性
+        navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
+            if (binding == null)
+                return;
+
+            if (destination.getId() == R.id.nav_placeholder) {
+                showTabs();
+                // 子页面可能调用了 setShowNavigation(false) 触发隐藏动画，
+                // 动画 endAction 会在之后把导航栏设回 GONE，必须先取消动画再恢复
+                binding.navView.animate().cancel();
+                binding.navView.setTranslationX(0f);
+                binding.navView.setTranslationY(0f);
+                binding.navView.setVisibility(VISIBLE);
+                setNavViewEnabled(true);
+            } else {
+                // 导航到子页面时隐藏 ViewPager2，避免底层内容透出
+                binding.viewPager.setVisibility(GONE);
+                binding.fragmentContainer.setVisibility(VISIBLE);
+            }
+        });
+
+        // 底栏 → ViewPager2（用户点击底栏时切换页面）
         navigationBarView.setOnItemSelectedListener(item -> {
-            int destId = item.getItemId();
-            NavDestination current = navController.getCurrentDestination();
-            if (current == null || current.getId() == destId)
+            int itemId = item.getItemId();
+            int position = tabPositionFromId(itemId);
+            if (position >= 0 && binding.viewPager.getCurrentItem() != position) {
+                binding.viewPager.setCurrentItem(position, true);
                 return true;
+            }
+            return false;
+        });
 
-            int curIndex = destinationIndex(current.getId());
-            int tgtIndex = destinationIndex(destId);
+        // ViewPager2 → 底栏（用户滑动或程序切换时同步底栏选中态）
+        binding.viewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+            @Override
+            public void onPageSelected(int position) {
+                if (binding == null)
+                    return;
+                int tabId = tabIdFromPosition(position);
+                if (tabId >= 0 && navigationBarView.getSelectedItemId() != tabId)
+                    navigationBarView.setSelectedItemId(tabId);
+            }
+        });
 
-            // 返回已访问过的低序 tab：直接弹出返回栈到目标页。
-            // 纯回退会反放当初压栈时登记的"向右退出"动画，方向确定；
-            // 若目标不在栈中（从未访问过）则返回 false，走下方压栈流程
-            if (tgtIndex >= 0 && curIndex >= 0 && tgtIndex < curIndex &&
-                    navController.popBackStack(destId, false))
-                return true;
+        // 初始化时同步底栏选中态
+        int initialTabId = tabIdFromPosition(binding.viewPager.getCurrentItem());
+        if (initialTabId >= 0)
+            navigationBarView.setSelectedItemId(initialTabId);
 
-            boolean forward = tgtIndex > curIndex;
-            navController.navigate(destId, null, new NavOptions.Builder()
-                    .setLaunchSingleTop(true)
-                    .setRestoreState(true)
-                    .setPopUpTo(navController.getGraph().getStartDestinationId(),
-                            false, true)
-                    .setEnterAnim(forward ? R.anim.anim_slide_in
-                            : R.anim.anim_slide_in_left)
-                    .setExitAnim(forward ? R.anim.anim_slide_out_left
-                            : R.anim.anim_slide_out)
-                    // 返回栈中 tab 索引恒递增，pop 只会往低序 tab 返回，
-                    // 因此 pop 动画固定为"向右"反向样式
-                    .setPopEnterAnim(R.anim.anim_slide_in_left)
-                    .setPopExitAnim(R.anim.anim_slide_out)
-                    .build());
-            return true;
+        // 返回键处理
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (binding == null)
+                    return;
+
+                if (binding.fragmentContainer.getVisibility() == VISIBLE && navController.popBackStack()) {
+                    // 子页面内弹栈成功，listener 会在回到 placeholder 时调用 showTabs()
+                    return;
+                }
+
+                // 已在 placeholder 或栈空：如果不在第一页则回第一页，否则正常退出
+                if (binding.viewPager.getCurrentItem() != TAB_CONTAINERS) {
+                    binding.viewPager.setCurrentItem(TAB_CONTAINERS, true);
+                    NavigationBarView nbv = (NavigationBarView) binding.navView;
+                    nbv.setSelectedItemId(tabIdFromPosition(TAB_CONTAINERS));
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            }
         });
     }
 
-    /**
-     * 顶层页面在导航栏中的顺序，用于判断切换方向。
-     */
-    private int destinationIndex(int destinationId) {
-        if (destinationId == R.id.nav_containers)
-            return 0;
-        if (destinationId == R.id.nav_shortcuts)
-            return 1;
-        if (destinationId == R.id.nav_home_settings)
-            return 2;
+    /** 切换到 tab 页面（ViewPager2），隐藏子页面（NavHostFragment） */
+    private void showTabs() {
+        if (binding == null)
+            return;
+        binding.viewPager.setVisibility(VISIBLE);
+        binding.fragmentContainer.setVisibility(GONE);
+    }
+
+    private int tabPositionFromId(int itemId) {
+        if (itemId == R.id.nav_containers) return TAB_CONTAINERS;
+        if (itemId == R.id.nav_shortcuts) return TAB_SHORTCUTS;
+        if (itemId == R.id.nav_home_settings) return TAB_SETTINGS;
         return -1;
+    }
+
+    private int tabIdFromPosition(int position) {
+        switch (position) {
+            case TAB_CONTAINERS: return R.id.nav_containers;
+            case TAB_SHORTCUTS: return R.id.nav_shortcuts;
+            case TAB_SETTINGS: return R.id.nav_home_settings;
+            default: return -1;
+        }
     }
 
     private void setupShowNavigationControl() {
         MainActivityViewModel mainActivityViewModel = new ViewModelProvider(this)
                 .get(MainActivityViewModel.class);
 
-        // 旋转等场景重建时，直接按 ViewModel 记住的当前状态初始化，
-        // 不做动画也不强制显示，避免和 Fragment 设置的目标状态打架造成闪烁。
         binding.navView.setVisibility(
                 Boolean.TRUE.equals(mainActivityViewModel.getShowNavigationLiveData().getValue())
                         ? VISIBLE : GONE);

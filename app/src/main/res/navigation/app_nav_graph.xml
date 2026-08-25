@@ -2,61 +2,12 @@
 <navigation xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    app:startDestination="@+id/nav_containers">
+    app:startDestination="@+id/nav_placeholder">
 
     <fragment
-        android:id="@+id/nav_containers"
-        android:name="com.winfusion.fragment.ContainersFragment"
-        tools:layout="@layout/fragment_containers">
-
-        <action
-            android:id="@+id/action_to_container_properties"
-            app:destination="@id/nav_container_properties"
-            app:enterAnim="@anim/anim_slide_in"
-            app:popExitAnim="@anim/anim_slide_out" />
-
-        <action
-            android:id="@+id/action_to_wine"
-            app:destination="@id/activity_wine"
-        />
-
-    </fragment>
-
-    <fragment
-        android:id="@+id/nav_shortcuts"
-        android:name="com.winfusion.fragment.ShortcutsFragment"
-        tools:layout="@layout/fragment_shortcuts">
-
-        <action
-            android:id="@+id/action_to_shortcut_properties"
-            app:destination="@id/nav_shortcut_properties"
-            app:enterAnim="@anim/anim_slide_in"
-            app:popExitAnim="@anim/anim_slide_out" />
-
-        <action
-            android:id="@+id/action_to_wine"
-            app:destination="@id/activity_wine"
-        />
-
-    </fragment>
-
-    <fragment
-        android:id="@+id/nav_home_settings"
-        android:name="com.winfusion.fragment.HomeSettingFragment"
-        tools:layout="@layout/fragment_home_settings">
-
-        <action
-            android:id="@+id/action_to_contents"
-            app:destination="@id/activity_content_manager"
-        />
-
-        <action
-            android:id="@+id/action_to_debug_settings"
-            app:destination="@id/nav_debug_settings"
-            app:enterAnim="@anim/anim_slide_in"
-            app:popExitAnim="@anim/anim_slide_out" />
-
-    </fragment>
+        android:id="@+id/nav_placeholder"
+        android:name="com.winfusion.fragment.PlaceholderFragment"
+        tools:layout="@android:layout/simple_list_item_1" />
 
     <fragment
         android:id="@+id/nav_debug_settings"

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="nav_containers" type="id" />
+    <item name="nav_shortcuts" type="id" />
+    <item name="nav_home_settings" type="id" />
+</resources>
