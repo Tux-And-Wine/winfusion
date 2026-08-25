@@ -4,6 +4,7 @@ import android.app.Dialog;
 import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.view.View;
+import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -11,7 +12,6 @@ import androidx.fragment.app.DialogFragment;
 import androidx.lifecycle.MutableLiveData;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.winfusion.R;
 import com.winfusion.databinding.DialogLaunchProgressBinding;
 
 public class LaunchProgressDialogFragment extends DialogFragment {
@@ -42,6 +42,10 @@ public class LaunchProgressDialogFragment extends DialogFragment {
                 .setView(binding.getRoot())
                 .create();
         dialog.setCancelable(false);
+        // 限制对话框宽度（屏幕的 45%），避免内容过长时撑满屏幕
+        dialog.getWindow().setLayout(
+                (int) (requireContext().getResources().getDisplayMetrics().widthPixels * 0.45f),
+                WindowManager.LayoutParams.WRAP_CONTENT);
 
         setupObservers();
         return dialog;

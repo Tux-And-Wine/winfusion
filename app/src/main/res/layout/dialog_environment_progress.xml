@@ -5,10 +5,11 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
+    android:gravity="center_horizontal"
     android:paddingTop="20dp"
     android:paddingBottom="12dp"
-    android:paddingStart="24dp"
-    android:paddingEnd="24dp">
+    android:paddingStart="40dp"
+    android:paddingEnd="40dp">
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/text_title"

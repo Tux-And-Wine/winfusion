@@ -3,6 +3,7 @@ package com.winfusion.dialog;
 import android.app.Dialog;
 import android.os.Bundle;
 import android.view.View;
+import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -65,6 +66,10 @@ public class EnvironmentProgressDialogFragment extends DialogFragment {
                 .setView(binding.getRoot())
                 .create();
         dialog.setCancelable(false);
+        // 限制对话框宽度（屏幕的 85%），避免内容过长时撑满屏幕
+        dialog.getWindow().setLayout(
+                (int) (requireContext().getResources().getDisplayMetrics().widthPixels * 0.85f),
+                WindowManager.LayoutParams.WRAP_CONTENT);
 
         setupObservers();
         return dialog;
