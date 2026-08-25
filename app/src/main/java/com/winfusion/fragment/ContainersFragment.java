@@ -11,7 +11,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.navigation.fragment.NavHostFragment;
+import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.GridLayoutManager;
 
 import com.winfusion.R;
@@ -73,20 +73,19 @@ public class ContainersFragment extends Fragment {
         containerAdapter = new ContainerAdapter(new ArrayList<>(), new ContainerAdapter.ContainerCallback() {
             @Override
             public void startContainer(@NonNull ContainerModel model) {
-                ContainersFragmentDirections.ActionToWine action =
-                        ContainersFragmentDirections.actionToWine(
-                                LaunchMode.Container.name(),
-                                model.getContainer().getUUID());
-                NavHostFragment.findNavController(ContainersFragment.this).navigate(action);
+                Bundle args = new Bundle();
+                args.putString("mode", LaunchMode.Container.name());
+                args.putString("uuid", model.getContainer().getUUID());
+                Navigation.findNavController(requireActivity(), R.id.fragment_container)
+                        .navigate(R.id.activity_wine, args);
             }
 
             @Override
             public void editContainer(@NonNull ContainerModel model) {
-                ContainersFragmentDirections.ActionToContainerProperties action =
-                        ContainersFragmentDirections.actionToContainerProperties(
-                                model.getContainer().getUUID());
-
-                NavHostFragment.findNavController(ContainersFragment.this).navigate(action);
+                Bundle args = new Bundle();
+                args.putString("container_uuid", model.getContainer().getUUID());
+                Navigation.findNavController(requireActivity(), R.id.fragment_container)
+                        .navigate(R.id.nav_container_properties, args);
             }
         });
         binding.listContainers.setAdapter(containerAdapter);

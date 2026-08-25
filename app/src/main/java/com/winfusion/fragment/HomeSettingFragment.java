@@ -8,8 +8,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.navigation.NavDirections;
-import androidx.navigation.fragment.NavHostFragment;
+import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.GridLayoutManager;
 
 import com.winfusion.R;
@@ -67,13 +66,12 @@ public class HomeSettingFragment extends Fragment {
                         .setDescriptionId(R.string.contents_manager_description)
                         .setIconId(R.drawable.ic_widgets)
                         .setClickTask(() -> {
-                            HomeSettingFragmentDirections.ActionToContents action =
-                                    HomeSettingFragmentDirections.actionToContents(
-                                            LaunchMode.Standalone.name(),
-                                            null,
-                                            null
-                                    );
-                            NavHostFragment.findNavController(this).navigate(action);
+                            Bundle args = new Bundle();
+                            args.putString("mode", LaunchMode.Standalone.name());
+                            args.putString("uuid", null);
+                            args.putString("filter", null);
+                            Navigation.findNavController(requireActivity(), R.id.fragment_container)
+                                    .navigate(R.id.activity_content_manager, args);
                         })
                         .build()
         );
@@ -84,9 +82,8 @@ public class HomeSettingFragment extends Fragment {
                         .setDescriptionId(R.string.debug_settings_description)
                         .setIconId(R.drawable.ic_build)
                         .setClickTask(() -> {
-                            NavDirections action =
-                                    HomeSettingFragmentDirections.actionToDebugSettings();
-                            NavHostFragment.findNavController(this).navigate(action);
+                            Navigation.findNavController(requireActivity(), R.id.fragment_container)
+                                    .navigate(R.id.nav_debug_settings);
                         })
                         .build()
         );

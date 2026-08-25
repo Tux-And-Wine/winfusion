@@ -11,7 +11,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.navigation.fragment.NavHostFragment;
+import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.GridLayoutManager;
 
 import com.winfusion.R;
@@ -67,19 +67,19 @@ public class ShortcutsFragment extends Fragment {
 
             @Override
             public void startShortcut(@NonNull ShortcutModel model) {
-                ShortcutsFragmentDirections.ActionToWine action =
-                        ShortcutsFragmentDirections.actionToWine(
-                                LaunchMode.Shortcut.name(),
-                                model.getShortcut().getUUID());
-                NavHostFragment.findNavController(ShortcutsFragment.this).navigate(action);
+                Bundle args = new Bundle();
+                args.putString("mode", LaunchMode.Shortcut.name());
+                args.putString("uuid", model.getShortcut().getUUID());
+                Navigation.findNavController(requireActivity(), R.id.fragment_container)
+                        .navigate(R.id.activity_wine, args);
             }
 
             @Override
             public void editShortcut(@NonNull ShortcutModel model) {
-                ShortcutsFragmentDirections.ActionToShortcutProperties action =
-                        ShortcutsFragmentDirections.actionToShortcutProperties(
-                                model.getShortcut().getUUID());
-                NavHostFragment.findNavController(ShortcutsFragment.this).navigate(action);
+                Bundle args = new Bundle();
+                args.putString("shortcut_uuid", model.getShortcut().getUUID());
+                Navigation.findNavController(requireActivity(), R.id.fragment_container)
+                        .navigate(R.id.nav_shortcut_properties, args);
             }
         });
 
