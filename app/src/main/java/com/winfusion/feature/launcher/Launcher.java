@@ -56,8 +56,6 @@ import com.winfusion.feature.launcher.configure.SoundfontConfigure;
 import com.winfusion.feature.launcher.configure.WineConfigure;
 import com.winfusion.feature.launcher.configure.XkbConfigure;
 import com.winfusion.feature.launcher.log.WineLog;
-import com.winfusion.feature.manager.Overlay;
-import com.winfusion.feature.manager.OverlayManager;
 import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.DebugSettingsConfig;
 import com.winfusion.feature.setting.key.SettingOptions;
@@ -262,16 +260,6 @@ public class Launcher {
         return inputInterface;
     }
 
-    /**
-     * 持久化当前容器的控件方案。
-     *
-     * @param fileName 控件方案文件名
-     */
-    public void setControlOverlayProfile(@NonNull String fileName) {
-        profile.getSettingWrapper().setContainerControlOverlayProfile(fileName);
-        profile.saveConfig();
-    }
-
     public void startControllerRouter() {
         controllerRouter.start();
     }
@@ -452,10 +440,6 @@ public class Launcher {
             overlayController = overlayView.getController();
             overlayController.updateScreenSize(overlayView.getWidth(), overlayView.getHeight());
             overlayController.updateStatus(WidgetProvider.Status.Control);
-            Overlay overlay = OverlayManager.getInstance().getOverlayByFileName(
-                    profile.getSettingWrapper().getContainerControlOverlayProfile());
-            if (overlay != null)
-                overlayController.setProfile(overlay.getProfile());
             overlayView.addOnLayoutChangeListener((v, left, top, right,
                                                    bottom, oldLeft, oldTop, oldRight,
                                                    oldBottom) ->

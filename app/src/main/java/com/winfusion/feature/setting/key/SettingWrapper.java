@@ -577,28 +577,6 @@ public class SettingWrapper {
     }
 
     /**
-     * 获取容器的控制覆盖层。
-     * 关联 {@link SettingKeys#ContainerControlOverlayProfile}
-     *
-     * @return 容器的控制覆盖层
-     */
-    @NonNull
-    public String getContainerControlOverlayProfile() {
-        return getFromLocalPriority(SettingKeys.ContainerControlOverlayProfile).getAsString();
-    }
-
-    /**
-     * 设定容器的控制覆盖层。
-     * 关联 {@link SettingKeys#ContainerControlOverlayProfile}
-     *
-     * @param overlay 容器的控制覆盖层
-     */
-    public void setContainerControlOverlayProfile(@NonNull String overlay) {
-        setForLocalPriority(SettingKeys.ContainerControlOverlayProfile,
-                new ConfigPrimitive(overlay));
-    }
-
-    /**
      * 获取容器当前安装的 Wine 版本。
      * 关联 {@link SettingKeys#ContainerInstalledWine}
      *

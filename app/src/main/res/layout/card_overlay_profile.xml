@@ -36,12 +36,6 @@
             android:textAlignment="viewStart"
             tools:text="Profile-1" />
 
-        <com.google.android.material.radiobutton.MaterialRadioButton
-            android:id="@+id/radio_select"
-            style="?attr/radioButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
-
     </LinearLayout>
 
 </com.google.android.material.card.MaterialCardView>

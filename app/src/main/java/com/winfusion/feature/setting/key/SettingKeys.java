@@ -79,10 +79,6 @@ public enum SettingKeys implements Key {
     // drives
     ContainerDrives(Container, "Drives", v(Constants.DEFAULT_DRIVES)),
 
-    // control overlay
-    ContainerControlOverlay(Container, "ControlOverlay"),
-    ContainerControlOverlayProfile(ContainerControlOverlay, "Profile", v("default-1.json")),
-
     // installed
     ContainerInstalled(Container, "Installed"),
     ContainerInstalledWine(ContainerInstalled, "Wine"),

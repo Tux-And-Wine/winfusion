@@ -1,23 +1,19 @@
 package com.winfusion.adapter;
 
-import static android.view.View.GONE;
-import static android.view.View.VISIBLE;
-
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DiffUtil;
 
+import com.winfusion.adapter.common.ClickableListAdapter;
 import com.winfusion.adapter.common.ItemCallback;
-import com.winfusion.adapter.common.SelectableListAdapter;
 import com.winfusion.databinding.CardOverlayProfileBinding;
 import com.winfusion.model.OverlayProfileModel;
 
 import java.util.Objects;
 
-public class OverlayProfileAdapter extends SelectableListAdapter<OverlayProfileModel,
+public class OverlayProfileAdapter extends ClickableListAdapter<OverlayProfileModel,
         OverlayProfileAdapter.OverlayProfileViewHolder> {
 
     public OverlayProfileAdapter(@NonNull ItemCallback itemCallback) {
@@ -60,10 +56,8 @@ public class OverlayProfileAdapter extends SelectableListAdapter<OverlayProfileM
         }
     }
 
-    public class OverlayProfileViewHolder extends SelectableListAdapter.ViewHolder<OverlayProfileModel,
+    public class OverlayProfileViewHolder extends ClickableListAdapter.ViewHolder<OverlayProfileModel,
             CardOverlayProfileBinding> {
-
-        private boolean fromUser = true;
 
         public OverlayProfileViewHolder(@NonNull CardOverlayProfileBinding binding) {
             super(binding, OverlayProfileAdapter.this.itemCallback);
@@ -71,21 +65,12 @@ public class OverlayProfileAdapter extends SelectableListAdapter<OverlayProfileM
 
         @Override
         protected void setup(@NonNull OverlayProfileModel model) {
-            binding.getRoot().setOnClickListener(v -> binding.radioSelect.performClick());
-            binding.getRoot().setOnLongClickListener(v -> itemCallback.onLongClick(getAdapterPosition()));
-            binding.radioSelect.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                if (fromUser && isChecked)
-                    internalSetSelectedPosition(getAdapterPosition());
-            });
+            binding.getRoot().setOnClickListener(v -> itemCallback.onClick(getAdapterPosition()));
         }
 
         @Override
         public void update(@NonNull OverlayProfileModel model) {
             binding.textTitle.setText(model.getOverlay().getProfile().getName());
-            binding.radioSelect.setVisibility(model.isSelectable() ? VISIBLE : GONE);
-            fromUser = false;
-            binding.radioSelect.setChecked(getSelectedPosition() == getAdapterPosition());
-            fromUser = true;
         }
     }
 }

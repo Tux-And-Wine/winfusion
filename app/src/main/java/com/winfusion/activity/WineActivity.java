@@ -214,8 +214,6 @@ public class WineActivity extends AppCompatActivity {
                             Overlay overlay = overlays.get(which - 1);
                             binding.overlay.getController().setProfile(overlay.getProfile());
                             binding.overlay.setVisibility(VISIBLE);
-                            if (launcher != null)
-                                launcher.setControlOverlayProfile(overlay.getFileName());
                         })
                         .create()
         ).show(getSupportFragmentManager(), null);

@@ -386,23 +386,23 @@
     <string name="mapping">映射</string>
 
     <string name="hide">隐藏</string>
-    <string name="custom_overlay_manager">自定义覆盖层管理器</string>
+    <string name="custom_overlay_manager">虚拟控件管理</string>
 
-    <string name="controls_overlay">控制覆盖层</string>
-    <string name="cusom_overlay_description">选择自定义控制覆盖层。</string>
+    <string name="controls_overlay">编辑虚拟控件</string>
+    <string name="cusom_overlay_description">创建、编辑和管理虚拟控件</string>
 
     <string name="restore_to_default">恢复默认</string>
 
     <string name="untitled_container">未命名容器</string>
     <string name="container_default_name">容器%1$d</string>
     <string name="container_launch_hint">快速点击两次启动容器，长按进入容器设置</string>
-    <string name="untitled_overlay">未命名覆盖层</string>
-    <string name="overlay_name">覆盖层名称</string>
-    <string name="delete_overlay_description">是否删除此自定义覆盖层？</string>
+    <string name="untitled_overlay">未命名虚拟控件</string>
+    <string name="overlay_name">虚拟控件名称</string>
+    <string name="delete_overlay_description">是否删除此虚拟控件？</string>
     <string name="edit_layout">编辑布局</string>
-    <string name="duplicate_overlay_description">是否复制此自定义覆盖层？</string>
+    <string name="duplicate_overlay_description">是否复制此虚拟控件？</string>
     <string name="save">保存</string>
-    <string name="save_overlay_warning_description">覆盖层已修改，是否保存更改？</string>
+    <string name="save_overlay_warning_description">虚拟控件已修改，是否保存更改？</string>
     <string name="quit">退出</string>
 
     <string name="choose_icon_from_gallery">从图库选择图标</string>

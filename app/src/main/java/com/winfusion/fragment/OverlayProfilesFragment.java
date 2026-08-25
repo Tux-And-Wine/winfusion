@@ -21,7 +21,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.adapter.OverlayProfileAdapter;
-import com.winfusion.adapter.common.ItemCallback;
+import com.winfusion.adapter.common.ItemClickCallback;
 import com.winfusion.databinding.FragmentOverlayProfilesBinding;
 import com.winfusion.dialog.EditTextDialogFragment;
 import com.winfusion.dialog.EditTextDialogFragmentArgs;
@@ -38,7 +38,6 @@ import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.model.MenuModel;
 import com.winfusion.model.OverlayProfileModel;
 import com.winfusion.utils.LaunchMode;
-import com.winfusion.utils.LifecycleUi;
 import com.winfusion.utils.UiUtils;
 
 import java.nio.file.Path;
@@ -47,8 +46,6 @@ import java.util.List;
 import java.util.Objects;
 
 public class OverlayProfilesFragment extends Fragment {
-
-    private static final String DEFAULT_OVERLAY_FILENAME = "default-1.json";
 
     private FragmentOverlayProfilesBinding binding;
     private OverlayProfileAdapter profileAdapter;
@@ -78,7 +75,6 @@ public class OverlayProfilesFragment extends Fragment {
 
         binding = FragmentOverlayProfilesBinding.inflate(inflater);
         setupTitle();
-        updateSelectedProfile();
         setupProfileList();
         binding.swipeRefresh.setOnRefreshListener(() -> {
             refreshProfiles();
@@ -126,28 +122,13 @@ public class OverlayProfilesFragment extends Fragment {
         GridLayoutManager layoutManager = new GridLayoutManager(requireContext(),
                 getResources().getInteger(R.integer.overlay_profile_list_grid_columns));
         binding.listProfiles.setLayoutManager(layoutManager);
-        profileAdapter = new OverlayProfileAdapter(new ItemCallback() {
+        profileAdapter = new OverlayProfileAdapter(new ItemClickCallback() {
             @Override
             public void onClick(int position) {
-                if (mode == LaunchMode.Standalone)
-                    openEditorActivity(profileAdapter.getCurrentList().get(position));
-            }
-
-            @Override
-            public boolean onLongClick(int position) {
+                List<OverlayProfileModel> models = profileAdapter.getCurrentList();
+                if (position < 0 || position >= models.size())
+                    return;
                 showEditOverlayMenu(position);
-                return true;
-            }
-
-            @Override
-            public void onSelected(int position) {
-                if (mode == LaunchMode.Shortcut || mode == LaunchMode.Container) {
-                    List<OverlayProfileModel> models = profileAdapter.getCurrentList();
-                    if (position < 0 || position >= models.size())
-                        return;
-                    settingWrapper.setContainerControlOverlayProfile(
-                            models.get(position).getOverlay().getFileName());
-                }
             }
         });
         binding.listProfiles.setAdapter(profileAdapter);
@@ -155,36 +136,10 @@ public class OverlayProfilesFragment extends Fragment {
     }
 
     private void refreshProfiles() {
-        boolean selectable = mode == LaunchMode.Shortcut || mode == LaunchMode.Container;
         ArrayList<OverlayProfileModel> models = new ArrayList<>();
-        for (Overlay overlay : OverlayManager.getInstance().getOverlays()) {
-            OverlayProfileModel model = new OverlayProfileModel(overlay);
-            model.setSelectable(selectable);
-            models.add(model);
-        }
-        profileAdapter.submitList(models, this::updateSelectedProfile);
-    }
-
-    private void updateSelectedProfile() {
-        if (mode == LaunchMode.Standalone)
-            return;
-
-        String fileName = settingWrapper.getContainerControlOverlayProfile();
-        LifecycleUi.post(this, () -> {
-            int defaultIndex = -1;
-            List<OverlayProfileModel> models = profileAdapter.getCurrentList();
-            for (int i = 0; i < models.size(); i++) {
-                String fn = models.get(i).getOverlay().getFileName();
-                if (Objects.equals(fn, fileName)) {
-                    profileAdapter.setSelectedPosition(i);
-                    return;
-                } else if (Objects.equals(fn, DEFAULT_OVERLAY_FILENAME)) {
-                    defaultIndex = i;
-                }
-            }
-            settingWrapper.setContainerControlOverlayProfile(DEFAULT_OVERLAY_FILENAME);
-            profileAdapter.setSelectedPosition(defaultIndex);
-        });
+        for (Overlay overlay : OverlayManager.getInstance().getOverlays())
+            models.add(new OverlayProfileModel(overlay));
+        profileAdapter.submitList(models);
     }
 
     private void showAddOverlayMenu() {
