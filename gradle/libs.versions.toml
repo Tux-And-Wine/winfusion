@@ -17,6 +17,7 @@ leakcanaryAndroidProcess = "3.0-alpha-8"
 leakcanaryAndroid = "3.0-alpha-8"
 gson = "2.13.1"
 swiperefreshlayout = "1.2.0"
+viewpager2 = "1.1.0"
 
 [libraries]
 junit = { group = "junit", name = "junit", version.ref = "junit" }
@@ -36,6 +37,7 @@ leakcanary-android-process = { group = "com.squareup.leakcanary", name = "leakca
 leakcanary-android = { group = "com.squareup.leakcanary", name = "leakcanary-android", version.ref = "leakcanaryAndroid" }
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 swiperefreshlayout = { group = "androidx.swiperefreshlayout", name = "swiperefreshlayout", version.ref = "swiperefreshlayout" }
+viewpager2 = { group = "androidx.viewpager2", name = "viewpager2", version.ref = "viewpager2" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
