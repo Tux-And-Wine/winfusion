@@ -10,6 +10,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.DialogGridSettingsBinding;
 import com.winfusion.databinding.LayoutInputOverlayToolbarBinding;
+import com.winfusion.feature.input.overlay.OverlayController;
 import com.winfusion.feature.input.overlay.widget.WidgetProvider;
 import com.winfusion.utils.NoFilterArrayAdapter;
 
@@ -24,7 +25,7 @@ public class OverlayToolbarPopupWindow extends FloatHeaderPopupWindow {
     private boolean gridEnabled = true;
     private boolean snapEnabled = true;
     private int gridDensityIndex = 2;
-    private int maskAlpha = 96;
+    private int maskAlpha = OverlayController.DEFAULT_MASK_ALPHA;
 
     public OverlayToolbarPopupWindow(@NonNull Context context) {
         super(context);
