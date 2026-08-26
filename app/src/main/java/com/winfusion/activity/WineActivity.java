@@ -200,7 +200,7 @@ public class WineActivity extends AppCompatActivity {
 
         ArrayList<Overlay> overlays = new ArrayList<>(OverlayManager.getInstance().getOverlays());
         for (Overlay overlay : overlays)
-            items.add(overlay.getFileName());
+            items.add(overlay.getProfile().getName());
 
         String[] itemArray = items.toArray(new String[0]);
         new WrappedDialogFragment(

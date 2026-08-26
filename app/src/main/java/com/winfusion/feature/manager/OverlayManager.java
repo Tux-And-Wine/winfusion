@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 
 /**
  * 叠加层管理器类，用于提供叠加层管理功能，是静态单例的。
@@ -316,6 +317,7 @@ public final class OverlayManager {
                 String fileName = path.getFileName().toString();
                 list.add(new Overlay(profile, fileName, fileName.startsWith("default")));
             });
+            list.sort(Comparator.comparing(Overlay::getFileName));
         } catch (IOException e) {
             Log.e(TAG, "Failed to get overlays.", e);
         }
