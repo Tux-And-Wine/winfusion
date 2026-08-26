@@ -32,27 +32,31 @@ public class OverlayEditorActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (!profileLoaded || !overlayController.isWidgetChanged()) {
-                    finish();
-                    return;
-                }
-
-                new MaterialAlertDialogBuilder(OverlayEditorActivity.this)
-                        .setTitle(R.string.save)
-                        .setMessage(R.string.save_overlay_warning_description)
-                        .setPositiveButton(R.string.save, (dialog, which) -> {
-                            if (overlay != null) {
-                                OverlayManager.getInstance().saveOverlay(overlayController.toProfile(),
-                                        overlay.getFileName());
-                            }
-                            finish();
-                        })
-                        .setNegativeButton(R.string.quit, (dialog, which) -> finish())
-                        .setNeutralButton(android.R.string.cancel, null)
-                        .create()
-                        .show();
+                finishEditing();
             }
         });
+    }
+
+    private void finishEditing() {
+        if (!profileLoaded || !overlayController.isWidgetChanged()) {
+            finish();
+            return;
+        }
+
+        new MaterialAlertDialogBuilder(OverlayEditorActivity.this)
+                .setTitle(R.string.save)
+                .setMessage(R.string.save_overlay_warning_description)
+                .setPositiveButton(R.string.save, (dialog, which) -> {
+                    if (overlay != null) {
+                        OverlayManager.getInstance().saveOverlay(overlayController.toProfile(),
+                                overlay.getFileName());
+                    }
+                    finish();
+                })
+                .setNegativeButton(R.string.quit, (dialog, which) -> finish())
+                .setNeutralButton(android.R.string.cancel, null)
+                .create()
+                .show();
     }
 
     @Override
@@ -80,6 +84,7 @@ public class OverlayEditorActivity extends AppCompatActivity {
         binding.overlay.post(() -> {
             overlayController.updateScreenSize(binding.overlay.getWidth(), binding.overlay.getHeight());
             overlayController.updateStatus(WidgetProvider.Status.Edit);
+            overlayController.setFinishEditListener(this::finishEditing);
             overlay = OverlayManager.getInstance().getOverlayByFileName(args.getFileName());
             if (overlay != null)
                 overlayController.setProfile(overlay.getProfile());

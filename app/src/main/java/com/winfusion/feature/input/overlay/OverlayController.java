@@ -39,6 +39,7 @@ public class OverlayController implements WidgetProvider {
 
     private static final InputInterface DEFAULT_INPUT_INTERFACE = new EmptyInputInterface();
     private static final float DEFAULT_GRID_SIZE_DP = 48f;
+    public static final int DEFAULT_MASK_ALPHA = 96;
 
     private final View overlayView;
     private int gridSizePx;
@@ -57,6 +58,8 @@ public class OverlayController implements WidgetProvider {
     private boolean widgetChanged = false;
     private boolean gridEnabled = true;
     private boolean snapEnabled = true;
+    private int editMaskAlpha = DEFAULT_MASK_ALPHA;
+    private FinishEditListener finishEditListener;
 
     public OverlayController(@NonNull View overlayView) {
         this.overlayView = overlayView;
@@ -99,6 +102,19 @@ public class OverlayController implements WidgetProvider {
     public void setGridSizeDp(float dp) {
         gridSizePx = UiUtils.dpToPx(overlayView.getContext(), dp);
         overlayView.invalidate();
+    }
+
+    public int getEditMaskAlpha() {
+        return editMaskAlpha;
+    }
+
+    public void setEditMaskAlpha(int alpha) {
+        editMaskAlpha = Math.clamp(alpha, 0, 255);
+        overlayView.invalidate();
+    }
+
+    public void setFinishEditListener(@Nullable FinishEditListener listener) {
+        finishEditListener = listener;
     }
 
     @NonNull
@@ -257,11 +273,16 @@ public class OverlayController implements WidgetProvider {
         return widgetChanged;
     }
 
+    public void resetWidgetChanged() {
+        widgetChanged = false;
+    }
+
     /**
      * 销毁控制器。
      */
     public void destroy() {
         resetInputState();
+        finishEditListener = null;
         toolbar.destroy();
         editor.destroy();
     }
@@ -328,6 +349,17 @@ public class OverlayController implements WidgetProvider {
             public void onGridDensityChanged(float dp) {
                 setGridSizeDp(dp);
             }
+
+            @Override
+            public void onFinishEditing() {
+                if (finishEditListener != null)
+                    finishEditListener.onFinishEditing();
+            }
+
+            @Override
+            public void onMaskAlphaChanged(int alpha) {
+                setEditMaskAlpha(alpha);
+            }
         });
     }
 
@@ -378,8 +410,12 @@ public class OverlayController implements WidgetProvider {
         editor.setWidget(widget);
     }
 
-    private static class EmptyInputInterface implements InputInterface {
+    public interface FinishEditListener {
 
+        void onFinishEditing();
+    }
+
+    private static class EmptyInputInterface implements InputInterface {
         @Override
         public void onControllerAxisEvent(@NonNull ControllerAxisEvent event) {
             // do nothing

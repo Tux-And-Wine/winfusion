@@ -24,6 +24,7 @@ public class OverlayToolbarPopupWindow extends FloatHeaderPopupWindow {
     private boolean gridEnabled = true;
     private boolean snapEnabled = true;
     private int gridDensityIndex = 2;
+    private int maskAlpha = 96;
 
     public OverlayToolbarPopupWindow(@NonNull Context context) {
         super(context);
@@ -75,6 +76,10 @@ public class OverlayToolbarPopupWindow extends FloatHeaderPopupWindow {
                 callback.onStatusUpdate(status);
         });
         binding.buttonGridSettings.setOnClickListener(v -> showGridSettingsDialog());
+        binding.buttonFinish.setOnClickListener(v -> {
+            if (callback != null)
+                callback.onFinishEditing();
+        });
         return binding.getRoot();
     }
 
@@ -104,17 +109,27 @@ public class OverlayToolbarPopupWindow extends FloatHeaderPopupWindow {
         dialogBinding.autoTextGridDensity.setOnItemClickListener((parent, view, position, id) ->
                 selectedIndex[0] = position);
 
+        int[] maskPercent = {maskAlpha * 100 / 255};
+        dialogBinding.sliderMask.setValue(maskPercent[0]);
+        dialogBinding.textMask.setText(maskPercent[0] + "%");
+        dialogBinding.sliderMask.addOnChangeListener((slider, value, fromUser) -> {
+            maskPercent[0] = (int) value;
+            dialogBinding.textMask.setText((int) value + "%");
+        });
+
         new MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.grid_settings)
+                .setTitle(R.string.edit_settings)
                 .setView(dialogBinding.getRoot())
                 .setPositiveButton(android.R.string.ok, (dialog, which) -> {
                     gridEnabled = dialogBinding.switchGrid.isChecked();
                     snapEnabled = dialogBinding.switchSnap.isChecked();
                     gridDensityIndex = selectedIndex[0];
+                    maskAlpha = maskPercent[0] * 255 / 100;
                     if (callback != null) {
                         callback.onGridEnabledChanged(gridEnabled);
                         callback.onSnapEnabledChanged(snapEnabled);
                         callback.onGridDensityChanged(Float.parseFloat(values[gridDensityIndex]));
+                        callback.onMaskAlphaChanged(maskAlpha);
                     }
                 })
                 .setNegativeButton(android.R.string.cancel, null)
@@ -140,5 +155,9 @@ public class OverlayToolbarPopupWindow extends FloatHeaderPopupWindow {
         void onSnapEnabledChanged(boolean enabled);
 
         void onGridDensityChanged(float dp);
+
+        void onMaskAlphaChanged(int alpha);
+
+        void onFinishEditing();
     }
 }

@@ -30,6 +30,7 @@ public class OverlayView extends View {
 
     private final OverlayController controller;
     private final Paint gridPaint;
+    private final Paint maskPaint;
     private final HashMap<Integer, WeakReference<BaseWidget<?>>> fingerHandleMap = new HashMap<>(); // <pointerId, widget>
 
     public OverlayView(Context context, @Nullable AttributeSet attrs) {
@@ -40,16 +41,29 @@ public class OverlayView extends View {
         gridPaint.setStyle(Paint.Style.STROKE);
         gridPaint.setStrokeWidth(UiUtils.dpToPx(context, 1));
         gridPaint.setAlpha(96);
+        maskPaint = new Paint();
+        maskPaint.setColor(Color.BLACK);
     }
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
-        if (controller.getStatus() == WidgetProvider.Status.Edit && controller.isGridEnabled())
-            drawGrid(canvas);
+        if (controller.getStatus() == WidgetProvider.Status.Edit) {
+            drawMask(canvas);
+            if (controller.isGridEnabled())
+                drawGrid(canvas);
+        }
         Collection<BaseWidget<?>> widgets = controller.getWidgets();
         for (BaseWidget<?> widget : widgets)
             widget.onDrawView(canvas);
+    }
+
+    private void drawMask(@NonNull Canvas canvas) {
+        int alpha = controller.getEditMaskAlpha();
+        if (alpha <= 0)
+            return;
+        maskPaint.setAlpha(alpha);
+        canvas.drawRect(0, 0, getWidth(), getHeight(), maskPaint);
     }
 
     private void drawGrid(@NonNull Canvas canvas) {

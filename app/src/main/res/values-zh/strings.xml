@@ -378,7 +378,10 @@
     <string name="grid_lines">网格线</string>
     <string name="snap_to_grid">网格吸附</string>
     <string name="grid_density">网格密度</string>
-    <string name="grid_settings">网格线设置</string>
+    <string name="edit_settings">编辑设置</string>
+    <string name="mask_opacity">背景不透明度</string>
+    <string name="finish">完成</string>
+    <string name="load_and_run">加载并运行</string>
 
     <string name="binding_mode">绑定模式</string>
 

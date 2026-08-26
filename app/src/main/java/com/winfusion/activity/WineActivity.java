@@ -32,6 +32,8 @@ import com.winfusion.feature.manager.Overlay;
 import com.winfusion.feature.manager.OverlayManager;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
+import com.winfusion.feature.input.overlay.OverlayController;
+import com.winfusion.feature.input.overlay.widget.WidgetProvider;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.LifecycleUi;
@@ -56,6 +58,7 @@ public class WineActivity extends AppCompatActivity {
     private Container container;
     private Shortcut shortcut;
     private int launchProgress = -1;
+    private Overlay editingOverlay;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -133,6 +136,8 @@ public class WineActivity extends AppCompatActivity {
             launcher.terminator();
             launcher = null;
         }
+        if (binding != null)
+            binding.overlay.getController().setFinishEditListener(null);
         super.onDestroy();
         binding = null;
     }
@@ -211,12 +216,76 @@ public class WineActivity extends AppCompatActivity {
                                 binding.overlay.setVisibility(GONE);
                                 return;
                             }
-                            Overlay overlay = overlays.get(which - 1);
-                            binding.overlay.getController().setProfile(overlay.getProfile());
-                            binding.overlay.setVisibility(VISIBLE);
+                            showOverlayActionDialog(overlays.get(which - 1));
                         })
                         .create()
         ).show(getSupportFragmentManager(), null);
+    }
+
+    private void showOverlayActionDialog(@NonNull Overlay overlay) {
+        String[] actions = {getString(R.string.load_and_run), getString(R.string.edit)};
+        new WrappedDialogFragment(
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(overlay.getProfile().getName())
+                        .setItems(actions, (dialog, which) -> {
+                            if (which == 0)
+                                loadOverlay(overlay);
+                            else
+                                enterEditMode(overlay);
+                        })
+                        .create()
+        ).show(getSupportFragmentManager(), null);
+    }
+
+    private void loadOverlay(@NonNull Overlay overlay) {
+        binding.overlay.getController().setProfile(overlay.getProfile());
+        binding.overlay.getController().updateStatus(WidgetProvider.Status.Control);
+        binding.overlay.setVisibility(VISIBLE);
+    }
+
+    private void enterEditMode(@NonNull Overlay overlay) {
+        OverlayController controller = binding.overlay.getController();
+        editingOverlay = overlay;
+        controller.setProfile(overlay.getProfile());
+        controller.resetWidgetChanged();
+        controller.setFinishEditListener(this::finishEditing);
+        controller.updateStatus(WidgetProvider.Status.Edit);
+        binding.overlay.setVisibility(VISIBLE);
+    }
+
+    private void finishEditing() {
+        OverlayController controller = binding.overlay.getController();
+        if (controller.isWidgetChanged()) {
+            new WrappedDialogFragment(
+                    new MaterialAlertDialogBuilder(this)
+                            .setTitle(R.string.save)
+                            .setMessage(R.string.save_overlay_warning_description)
+                            .setPositiveButton(R.string.save, (dialog, which) -> {
+                                if (editingOverlay != null)
+                                    OverlayManager.getInstance().saveOverlay(
+                                            controller.toProfile(), editingOverlay.getFileName());
+                                exitEditMode();
+                            })
+                            .setNegativeButton(R.string.quit, (dialog, which) -> exitEditMode())
+                            .setNeutralButton(android.R.string.cancel, null)
+                            .create()
+            ).show(getSupportFragmentManager(), null);
+        } else {
+            exitEditMode();
+        }
+    }
+
+    private void exitEditMode() {
+        OverlayController controller = binding.overlay.getController();
+        controller.setFinishEditListener(null);
+        if (editingOverlay != null) {
+            Overlay latest = OverlayManager.getInstance()
+                    .getOverlayByFileName(editingOverlay.getFileName());
+            if (latest != null)
+                controller.setProfile(latest.getProfile());
+        }
+        controller.updateStatus(WidgetProvider.Status.Control);
+        editingOverlay = null;
     }
 
     private void showTaskManagerDialog() {
@@ -246,6 +315,10 @@ public class WineActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (editingOverlay != null) {
+                    finishEditing();
+                    return;
+                }
                 DrawerLayout drawerLayout = binding.getRoot();
                 if (drawerLayout.isDrawerOpen(GravityCompat.START))
                     drawerLayout.closeDrawer(GravityCompat.START);
