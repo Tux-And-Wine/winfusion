@@ -110,11 +110,13 @@ public class OverlayToolbarPopupWindow extends FloatHeaderPopupWindow {
                 selectedIndex[0] = position);
 
         int[] maskPercent = {maskAlpha * 100 / 255};
+        dialogBinding.sliderMask.setValueFrom(0);
+        dialogBinding.sliderMask.setValueTo(100);
+        dialogBinding.sliderMask.setStepSize(1);
         dialogBinding.sliderMask.setValue(maskPercent[0]);
-        dialogBinding.textMask.setText(maskPercent[0] + "%");
+        dialogBinding.sliderMask.setLabelFormatter(value -> (int) value + "%");
         dialogBinding.sliderMask.addOnChangeListener((slider, value, fromUser) -> {
             maskPercent[0] = (int) value;
-            dialogBinding.textMask.setText((int) value + "%");
         });
 
         new MaterialAlertDialogBuilder(context)
