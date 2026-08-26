@@ -38,8 +38,10 @@ import java.util.Collections;
 public class OverlayController implements WidgetProvider {
 
     private static final InputInterface DEFAULT_INPUT_INTERFACE = new EmptyInputInterface();
+    private static final float DEFAULT_GRID_SIZE_DP = 48f;
 
     private final View overlayView;
+    private int gridSizePx;
     private InputInterface inputInterface;
     private Paint boundsPaint;
     private int baseWidth = 0;
@@ -53,9 +55,12 @@ public class OverlayController implements WidgetProvider {
     private OverlayToolbarPopupWindow toolbar;
     private WidgetEditorPopupWindow editor;
     private boolean widgetChanged = false;
+    private boolean gridEnabled = true;
+    private boolean snapEnabled = true;
 
     public OverlayController(@NonNull View overlayView) {
         this.overlayView = overlayView;
+        gridSizePx = UiUtils.dpToPx(overlayView.getContext(), DEFAULT_GRID_SIZE_DP);
         touchpadWidget = new TouchpadWidget(this, new TouchpadWidget.TouchpadConfig());
         setupBoundsPaint();
         setupToolbar();
@@ -75,6 +80,25 @@ public class OverlayController implements WidgetProvider {
     @Override
     public int getBaseSize() {
         return baseSize;
+    }
+
+    @Override
+    public int getGridSizePx() {
+        return gridSizePx;
+    }
+
+    @Override
+    public boolean isSnapEnabled() {
+        return snapEnabled;
+    }
+
+    public boolean isGridEnabled() {
+        return gridEnabled;
+    }
+
+    public void setGridSizeDp(float dp) {
+        gridSizePx = UiUtils.dpToPx(overlayView.getContext(), dp);
+        overlayView.invalidate();
     }
 
     @NonNull
@@ -287,6 +311,22 @@ public class OverlayController implements WidgetProvider {
             public void onStatusUpdate(@NonNull Status status) {
                 updateStatus(status);
                 overlayView.invalidate();
+            }
+
+            @Override
+            public void onGridEnabledChanged(boolean enabled) {
+                gridEnabled = enabled;
+                overlayView.invalidate();
+            }
+
+            @Override
+            public void onSnapEnabledChanged(boolean enabled) {
+                snapEnabled = enabled;
+            }
+
+            @Override
+            public void onGridDensityChanged(float dp) {
+                setGridSizeDp(dp);
             }
         });
     }

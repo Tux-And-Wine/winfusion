@@ -13,6 +13,9 @@ import com.winfusion.feature.input.overlay.gesture.Finger;
 public abstract class BaseWidget<T extends BaseWidget.Config> {
 
     public static final float DefaultOpacity = 0.6f;
+    private static final float SNAP_THRESHOLD_RATIO = 0.2f;
+    private static final float BREAK_THRESHOLD_RATIO = 0.4f;
+
     protected final WidgetProvider widgetProvider;
     protected final T config;
     protected final Rect bounding;
@@ -20,6 +23,9 @@ public abstract class BaseWidget<T extends BaseWidget.Config> {
     private boolean configUpdated;
     private boolean selected = false;
     private PointF lastDragPoint;
+    private boolean snapped = false;
+    private float dragOffsetX;
+    private float dragOffsetY;
     private boolean firstUpdate = true;
 
     public BaseWidget(@NonNull WidgetProvider widgetProvider,
@@ -95,6 +101,7 @@ public abstract class BaseWidget<T extends BaseWidget.Config> {
 
     public void resetInputState() {
         lastDragPoint = null;
+        snapped = false;
     }
 
     public void setSelected(boolean selected) {
@@ -139,17 +146,56 @@ public abstract class BaseWidget<T extends BaseWidget.Config> {
     private void dragByFinger(@NonNull Finger finger) {
         if (finger.getAction() == Finger.Action.Down) {
             lastDragPoint = finger.getPoint();
+            snapped = false;
+            dragOffsetX = config.normalizedX * widgetProvider.getBaseWidth() - finger.getPoint().x;
+            dragOffsetY = config.normalizedY * widgetProvider.getBaseHeight() - finger.getPoint().y;
         } else if (finger.getAction() == Finger.Action.Move) {
             PointF point = finger.getPoint();
 
             config.normalizedX += (point.x - lastDragPoint.x) / widgetProvider.getBaseWidth();
             config.normalizedY += (point.y - lastDragPoint.y) / widgetProvider.getBaseHeight();
+            magneticSnap(point);
 
             onBoundingUpdated();
             widgetProvider.setWidgetChanged();
             lastDragPoint = point;
         } else if (finger.getAction() == Finger.Action.Up) {
+            snapped = false;
             lastDragPoint = null;
+        }
+    }
+
+    private void magneticSnap(@NonNull PointF point) {
+        if (!widgetProvider.isSnapEnabled())
+            return;
+        int grid = widgetProvider.getGridSizePx();
+        if (grid <= 0)
+            return;
+
+        float baseWidth = widgetProvider.getBaseWidth();
+        float baseHeight = widgetProvider.getBaseHeight();
+        float xPx = config.normalizedX * baseWidth;
+        float yPx = config.normalizedY * baseHeight;
+        float snapX = Math.round(xPx / grid) * grid;
+        float snapY = Math.round(yPx / grid) * grid;
+
+        if (snapped) {
+            float idealX = point.x + dragOffsetX;
+            float idealY = point.y + dragOffsetY;
+            if (Math.abs(idealX - snapX) > grid * BREAK_THRESHOLD_RATIO
+                    || Math.abs(idealY - snapY) > grid * BREAK_THRESHOLD_RATIO) {
+                snapped = false;
+                config.normalizedX = idealX / baseWidth;
+                config.normalizedY = idealY / baseHeight;
+            } else {
+                config.normalizedX = snapX / baseWidth;
+                config.normalizedY = snapY / baseHeight;
+            }
+        } else if (Math.abs(xPx - snapX) <= grid * SNAP_THRESHOLD_RATIO
+                && Math.abs(yPx - snapY) <= grid * SNAP_THRESHOLD_RATIO) {
+            snapped = true;
+            config.normalizedX = snapX / baseWidth;
+            config.normalizedY = snapY / baseHeight;
         }
     }
 

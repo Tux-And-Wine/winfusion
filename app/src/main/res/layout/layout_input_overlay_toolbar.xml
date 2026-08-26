@@ -90,4 +90,19 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/layout_action" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_grid_settings"
+        style="@style/WinfusionTheme.OverlayEditor.Button.IconButton.Outlined"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/grid_settings"
+        android:textColor="?attr/colorOverlayEditorOnSecondary"
+        app:cornerRadius="4dp"
+        app:icon="@drawable/ic_tune"
+        app:iconTint="?attr/colorOverlayEditorOnSecondary"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/button_toggle_status" />
+
 </androidx.constraintlayout.widget.ConstraintLayout>

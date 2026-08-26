@@ -89,4 +89,18 @@
         <item>Mapping</item>
     </string-array>
 
+    <!-- Overlay editor grid density -->
+
+    <string-array name="grid_density_entries">
+        <item>12 dp</item>
+        <item>24 dp</item>
+        <item>48 dp</item>
+    </string-array>
+
+    <string-array name="grid_density_values">
+        <item>12</item>
+        <item>24</item>
+        <item>48</item>
+    </string-array>
+
 </resources>

@@ -2,6 +2,8 @@ package com.winfusion.feature.input.overlay;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.PointF;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
@@ -12,6 +14,8 @@ import androidx.annotation.Nullable;
 
 import com.winfusion.feature.input.overlay.gesture.Finger;
 import com.winfusion.feature.input.overlay.widget.BaseWidget;
+import com.winfusion.feature.input.overlay.widget.WidgetProvider;
+import com.winfusion.utils.UiUtils;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -25,19 +29,37 @@ import java.util.List;
 public class OverlayView extends View {
 
     private final OverlayController controller;
+    private final Paint gridPaint;
     private final HashMap<Integer, WeakReference<BaseWidget<?>>> fingerHandleMap = new HashMap<>(); // <pointerId, widget>
 
     public OverlayView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         controller = new OverlayController(this);
+        gridPaint = new Paint();
+        gridPaint.setColor(Color.RED);
+        gridPaint.setStyle(Paint.Style.STROKE);
+        gridPaint.setStrokeWidth(UiUtils.dpToPx(context, 1));
+        gridPaint.setAlpha(96);
     }
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
+        if (controller.getStatus() == WidgetProvider.Status.Edit && controller.isGridEnabled())
+            drawGrid(canvas);
         Collection<BaseWidget<?>> widgets = controller.getWidgets();
         for (BaseWidget<?> widget : widgets)
             widget.onDrawView(canvas);
+    }
+
+    private void drawGrid(@NonNull Canvas canvas) {
+        int grid = controller.getGridSizePx();
+        int width = getWidth();
+        int height = getHeight();
+        for (int x = 0; x <= width; x += grid)
+            canvas.drawLine(x, 0, x, height, gridPaint);
+        for (int y = 0; y <= height; y += grid)
+            canvas.drawLine(0, y, width, y, gridPaint);
     }
 
     @Override

@@ -375,6 +375,10 @@
     <string name="invert_y_axis">Invert Y axis</string>
     <string name="switch_to_preview">Switch to preview</string>
     <string name="switch_to_edit">Switch to edit</string>
+    <string name="grid_lines">Grid lines</string>
+    <string name="snap_to_grid">Snap to grid</string>
+    <string name="grid_density">Density</string>
+    <string name="grid_settings">Grid settings</string>
 
     <string name="binding_mode">Binding mode</string>
 

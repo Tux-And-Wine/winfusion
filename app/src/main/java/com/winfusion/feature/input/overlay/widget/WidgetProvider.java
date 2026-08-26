@@ -43,6 +43,20 @@ public interface WidgetProvider extends WidgetStateProvider {
     int getBaseSize();
 
     /**
+     * 获取编辑网格的像素间距。
+     *
+     * @return 网格间距（像素）
+     */
+    int getGridSizePx();
+
+    /**
+     * 判断吸附是否启用。
+     *
+     * @return 启用则返回 true
+     */
+    boolean isSnapEnabled();
+
+    /**
      * 获取当前状态。
      *
      * @return 状态

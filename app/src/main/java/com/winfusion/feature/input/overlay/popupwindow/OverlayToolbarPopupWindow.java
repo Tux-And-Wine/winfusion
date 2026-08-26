@@ -6,9 +6,12 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
+import com.winfusion.databinding.DialogGridSettingsBinding;
 import com.winfusion.databinding.LayoutInputOverlayToolbarBinding;
 import com.winfusion.feature.input.overlay.widget.WidgetProvider;
+import com.winfusion.utils.NoFilterArrayAdapter;
 
 public class OverlayToolbarPopupWindow extends FloatHeaderPopupWindow {
 
@@ -18,6 +21,9 @@ public class OverlayToolbarPopupWindow extends FloatHeaderPopupWindow {
     private String profileName;
     private Callback callback;
     private boolean editMode = true;
+    private boolean gridEnabled = true;
+    private boolean snapEnabled = true;
+    private int gridDensityIndex = 2;
 
     public OverlayToolbarPopupWindow(@NonNull Context context) {
         super(context);
@@ -68,7 +74,52 @@ public class OverlayToolbarPopupWindow extends FloatHeaderPopupWindow {
             if (callback != null)
                 callback.onStatusUpdate(status);
         });
+        binding.buttonGridSettings.setOnClickListener(v -> showGridSettingsDialog());
         return binding.getRoot();
+    }
+
+    private void showGridSettingsDialog() {
+        Context context = getContext();
+        DialogGridSettingsBinding dialogBinding = DialogGridSettingsBinding.inflate(
+                LayoutInflater.from(context));
+        dialogBinding.switchGrid.setChecked(gridEnabled);
+        dialogBinding.switchSnap.setChecked(snapEnabled);
+        dialogBinding.switchSnap.setEnabled(gridEnabled);
+
+        String[] entries = context.getResources().getStringArray(R.array.grid_density_entries);
+        String[] values = context.getResources().getStringArray(R.array.grid_density_values);
+        dialogBinding.autoTextGridDensity.setAdapter(new NoFilterArrayAdapter<>(
+                context, android.R.layout.simple_dropdown_item_1line, entries));
+        dialogBinding.autoTextGridDensity.setText(entries[gridDensityIndex], false);
+
+        dialogBinding.switchGrid.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (!isChecked) {
+                dialogBinding.switchSnap.setChecked(false);
+                dialogBinding.switchSnap.setEnabled(false);
+            } else {
+                dialogBinding.switchSnap.setEnabled(true);
+            }
+        });
+        int[] selectedIndex = {gridDensityIndex};
+        dialogBinding.autoTextGridDensity.setOnItemClickListener((parent, view, position, id) ->
+                selectedIndex[0] = position);
+
+        new MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.grid_settings)
+                .setView(dialogBinding.getRoot())
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    gridEnabled = dialogBinding.switchGrid.isChecked();
+                    snapEnabled = dialogBinding.switchSnap.isChecked();
+                    gridDensityIndex = selectedIndex[0];
+                    if (callback != null) {
+                        callback.onGridEnabledChanged(gridEnabled);
+                        callback.onSnapEnabledChanged(snapEnabled);
+                        callback.onGridDensityChanged(Float.parseFloat(values[gridDensityIndex]));
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .create()
+                .show();
     }
 
     @Override
@@ -83,5 +134,11 @@ public class OverlayToolbarPopupWindow extends FloatHeaderPopupWindow {
         void onDeletingSelectedWidget();
 
         void onStatusUpdate(@NonNull WidgetProvider.Status status);
+
+        void onGridEnabledChanged(boolean enabled);
+
+        void onSnapEnabledChanged(boolean enabled);
+
+        void onGridDensityChanged(float dp);
     }
 }
