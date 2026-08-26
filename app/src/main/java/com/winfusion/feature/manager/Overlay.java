@@ -21,7 +21,7 @@ public final class Overlay {
 
     /**
      * 构造函数。
-     * 如果 builtin 为 false，则 fileName 应该是 overlay-x.json，否则应该是 default-x.json。
+     * 如果 builtin 为 false，则 fileName 应该是 overlay-x.iec，否则应该是 default-x.iec。
      *
      * @param profile  配置文件
      * @param fileName 文件名称
@@ -69,8 +69,9 @@ public final class Overlay {
      */
     @Nullable
     public Path export() {
-        Path target = FileUtils.getStoragePath("overlay", "json");
         try {
+            Path downloadDir = FileUtils.getOrCreateWinFusionDir();
+            Path target = downloadDir.resolve(profile.getName() + ".iec");
             OverlayExporter.save(profile, target);
             return target;
         } catch (IOException e) {

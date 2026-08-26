@@ -208,7 +208,7 @@ public class OverlayProfilesFragment extends Fragment {
 
     private void chooseProfile() {
         Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-        intent.setType("application/json");
+        intent.setType("*/*");
         systemFilePickerLauncher.launch(intent);
     }
 
@@ -238,10 +238,15 @@ public class OverlayProfilesFragment extends Fragment {
     private void showRenameProfileDialog(@NonNull OverlayProfileModel model) {
         EditTextDialogFragment dialogFragment = new EditTextDialogFragment(
                 result -> {
-                    if (Objects.equals(model.getOverlay().getFileName(), result))
+                    if (Objects.equals(model.getOverlay().getProfile().getName(), result))
                         return;
+                    boolean renamed = OverlayManager.getInstance().renameOverlay(
+                            model.getOverlay(), result);
+                    if (!renamed) {
+                        UiUtils.showShortToast(requireContext(), R.string.name_duplicate_description);
+                        return;
+                    }
                     binding.swipeRefresh.setRefreshing(true);
-                    OverlayManager.getInstance().renameOverlay(model.getOverlay(), result);
                     refreshProfiles();
                     binding.swipeRefresh.setRefreshing(false);
                 }, null);

@@ -27,7 +27,6 @@ public final class OverlayManager {
 
     public static final String OVERLAYS_DIR = "overlays";
     public static final String ASSETS_OVERLAY_DIR = "overlay";
-    public static final String OVERLAY_BASENAME = "overlay";
     private static final String TAG = "OverlayManager";
     private static OverlayManager INSTANCE;
 
@@ -52,7 +51,7 @@ public final class OverlayManager {
      * 安装全部的内置覆盖层。
      */
     public void installBuiltinOverlay() {
-        Pattern pattern = Pattern.compile("^default-[0-9]+.json$");
+        Pattern pattern = Pattern.compile("^default-[0-9]+.iec$");
         Context context = WinfusionApplication.getInstance();
         try {
             String[] files = context.getAssets().list(ASSETS_OVERLAY_DIR);
@@ -96,16 +95,15 @@ public final class OverlayManager {
      */
     @NonNull
     public Overlay createOverlay(@NonNull String name) {
-        Path path = FileUtils.getNextAvailableChildPathWithIndex(overlayDir, OVERLAY_BASENAME,
-                "json");
+        String fileName = getAvailableOverlayName(name);
         OverlayProfile profile = new OverlayProfile();
-        profile.setName(name);
+        profile.setName(fileName);
         try {
-            OverlayExporter.save(profile, path);
+            OverlayExporter.save(profile, overlayDir.resolve(fileName + ".iec"));
         } catch (IOException e) {
             Log.e(TAG, "Failed to create new overlay file.", e);
         }
-        return new Overlay(profile, path.getFileName().toString(), false);
+        return new Overlay(profile, fileName + ".iec", false);
     }
 
     /**
@@ -150,12 +148,33 @@ public final class OverlayManager {
      *
      * @param overlay 覆盖层对象
      * @param newName 新名称
+     * @return 重命名是否成功；新名称与现有文件冲突时返回 false
      */
-    public void renameOverlay(@NonNull Overlay overlay, @NonNull String newName) {
+    public boolean renameOverlay(@NonNull Overlay overlay, @NonNull String newName) {
+        String cleaned = sanitizeName(newName);
+        if (cleaned.isEmpty())
+            return false;
+        String targetFileName = cleaned + ".iec";
+        if (Files.exists(overlayDir.resolve(targetFileName)))
+            return false;
         OverlayProfile profile = new OverlayProfile();
-        profile.setName(newName);
+        profile.setName(cleaned);
         profile.setConfigs(overlay.getProfile().getConfigs());
-        saveOverlay(profile, overlay.getFileName());
+        try {
+            OverlayExporter.save(profile, overlayDir.resolve(targetFileName));
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to save overlay on rename.", e);
+            return false;
+        }
+        String oldFileName = overlay.getFileName();
+        if (!oldFileName.equals(targetFileName)) {
+            try {
+                FileUtils.deleteFileIfExist(overlayDir.resolve(oldFileName));
+            } catch (IOException e) {
+                Log.e(TAG, "Failed to delete old overlay file.", e);
+            }
+        }
+        return true;
     }
 
     /**
@@ -166,17 +185,16 @@ public final class OverlayManager {
      */
     @NonNull
     public Overlay duplicateOverlay(@NonNull Overlay overlay) {
-        Path target = FileUtils.getNextAvailableChildPathWithIndex(overlayDir, OVERLAY_BASENAME,
-                "json");
+        String fileName = getAvailableOverlayName(overlay.getFileName().replace(".iec", ""));
         OverlayProfile profile = new OverlayProfile();
-        profile.setName(overlay.getProfile().getName() + "-1");
+        profile.setName(fileName);
         profile.setConfigs(overlay.getProfile().getConfigs());
         try {
-            OverlayExporter.save(profile, target);
+            OverlayExporter.save(profile, overlayDir.resolve(fileName + ".iec"));
         } catch (IOException e) {
             Log.e(TAG, "Failed to duplicate overlay.", e);
         }
-        return new Overlay(profile, target.getFileName().toString(), false);
+        return new Overlay(profile, fileName + ".iec", false);
     }
 
     /**
@@ -189,14 +207,70 @@ public final class OverlayManager {
     public Overlay importOverlay(@NonNull Uri uri) {
         try {
             OverlayProfile profile = OverlayParser.parse(uri, WinfusionApplication.getInstance());
-            Path target = FileUtils.getNextAvailableChildPathWithIndex(overlayDir, OVERLAY_BASENAME,
-                    "json");
-            OverlayExporter.save(profile, target);
-            return new Overlay(profile, target.getFileName().toString(), false);
+            String baseName = extractNameFromUri(uri);
+            String fileName = getAvailableImportName(baseName);
+            profile.setName(fileName);
+            OverlayExporter.save(profile, overlayDir.resolve(fileName + ".iec"));
+            return new Overlay(profile, fileName + ".iec", false);
         } catch (IOException | OverlayParser.BadOverlayProfileFormatException e) {
             Log.e(TAG, "Failed to import overlay.", e);
             return null;
         }
+    }
+
+    /**
+     * 从 Uri 提取文件名（去掉 .iec 后缀）。
+     */
+    @NonNull
+    private String extractNameFromUri(@NonNull Uri uri) {
+        String segment = uri.getLastPathSegment();
+        if (segment == null)
+            return "overlay";
+        int dot = segment.lastIndexOf('.');
+        return dot > 0 ? segment.substring(0, dot) : segment;
+    }
+
+    /**
+     * 生成不冲突的覆盖层文件名（非导入场景，重名追加 -1、-2...）。
+     */
+    @NonNull
+    private String getAvailableOverlayName(@NonNull String baseName) {
+        String cleaned = sanitizeName(baseName);
+        if (cleaned.isEmpty())
+            cleaned = "overlay";
+        if (!Files.exists(overlayDir.resolve(cleaned + ".iec")))
+            return cleaned;
+        for (int i = 1; i <= 1024; i++) {
+            String candidate = cleaned + "-" + i;
+            if (!Files.exists(overlayDir.resolve(candidate + ".iec")))
+                return candidate;
+        }
+        throw new IllegalStateException("Tried 1024 times but no available overlay name: " + cleaned);
+    }
+
+    /**
+     * 生成不冲突的导入文件名（重名追加 (副本)，再次重名继续累加）。
+     */
+    @NonNull
+    private String getAvailableImportName(@NonNull String baseName) {
+        String cleaned = sanitizeName(baseName);
+        if (cleaned.isEmpty())
+            cleaned = "overlay";
+        if (!Files.exists(overlayDir.resolve(cleaned + ".iec")))
+            return cleaned;
+        String candidate = cleaned;
+        do {
+            candidate += "(副本)";
+        } while (Files.exists(overlayDir.resolve(candidate + ".iec")));
+        return candidate;
+    }
+
+    /**
+     * 清洗文件名中的非法字符，避免生成无效路径。
+     */
+    @NonNull
+    private static String sanitizeName(@NonNull String name) {
+        return name.replaceAll("[/\\\\:*?\"<>|]", "_").trim();
     }
 
     /**
