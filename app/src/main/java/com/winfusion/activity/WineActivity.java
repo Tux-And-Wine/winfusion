@@ -20,6 +20,8 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.ActivityWineBinding;
+import com.winfusion.dialog.EditTextDialogFragment;
+import com.winfusion.dialog.EditTextDialogFragmentArgs;
 import com.winfusion.dialog.LaunchProgressDialogFragment;
 import com.winfusion.dialog.LogDialogFragment;
 import com.winfusion.dialog.TaskManagerDialogFragment;
@@ -201,6 +203,7 @@ public class WineActivity extends AppCompatActivity {
 
     private void showControlOverlayDialog() {
         ArrayList<String> items = new ArrayList<>();
+        items.add(getString(R.string.create_overlay));
         items.add(getString(R.string.control_overlay_off));
 
         ArrayList<Overlay> overlays = new ArrayList<>(OverlayManager.getInstance().getOverlays());
@@ -213,26 +216,64 @@ public class WineActivity extends AppCompatActivity {
                         .setTitle(R.string.control_overlay)
                         .setItems(itemArray, (dialog, which) -> {
                             if (which == 0) {
+                                showCreateOverlayDialog();
+                                return;
+                            }
+                            if (which == 1) {
                                 binding.overlay.setVisibility(GONE);
                                 return;
                             }
-                            showOverlayActionDialog(overlays.get(which - 1));
+                            showOverlayActionDialog(overlays.get(which - 2));
                         })
                         .create()
         ).show(getSupportFragmentManager(), null);
     }
 
+    private void showCreateOverlayDialog() {
+        EditTextDialogFragment dialog = new EditTextDialogFragment(result -> {
+            Overlay overlay = OverlayManager.getInstance().createOverlay(result);
+            enterEditMode(overlay);
+        }, null);
+        dialog.setArguments(new EditTextDialogFragmentArgs.Builder(R.string.overlay_name,
+                getString(R.string.untitled_overlay)).build().toBundle());
+        dialog.show(getSupportFragmentManager(), null);
+    }
+
     private void showOverlayActionDialog(@NonNull Overlay overlay) {
-        String[] actions = {getString(R.string.load_and_run), getString(R.string.edit)};
+        String[] actions = {getString(R.string.load_and_run), getString(R.string.edit),
+                getString(R.string.delete)};
         new WrappedDialogFragment(
                 new MaterialAlertDialogBuilder(this)
                         .setTitle(overlay.getProfile().getName())
                         .setItems(actions, (dialog, which) -> {
                             if (which == 0)
                                 loadOverlay(overlay);
-                            else
+                            else if (which == 1)
                                 enterEditMode(overlay);
+                            else
+                                showDeleteOverlayDialog(overlay);
                         })
+                        .create()
+        ).show(getSupportFragmentManager(), null);
+    }
+
+    private void showDeleteOverlayDialog(@NonNull Overlay overlay) {
+        new WrappedDialogFragment(
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.delete)
+                        .setMessage(R.string.delete_overlay_description)
+                        .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                            OverlayManager.getInstance().deleteOverlay(overlay);
+                            if (editingOverlay != null
+                                    && editingOverlay.getFileName().equals(overlay.getFileName())) {
+                                binding.overlay.getController().setFinishEditListener(null);
+                                binding.overlay.getController().updateStatus(
+                                        WidgetProvider.Status.Control);
+                                editingOverlay = null;
+                                binding.overlay.setVisibility(GONE);
+                            }
+                        })
+                        .setNegativeButton(android.R.string.cancel, null)
                         .create()
         ).show(getSupportFragmentManager(), null);
     }

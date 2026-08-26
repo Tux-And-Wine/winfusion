@@ -382,6 +382,7 @@
     <string name="mask_opacity">Background opacity</string>
     <string name="finish">Finish</string>
     <string name="load_and_run">Load and run</string>
+    <string name="create_overlay">New overlay</string>
 
     <string name="binding_mode">Binding mode</string>
 

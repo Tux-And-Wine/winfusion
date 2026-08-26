@@ -382,6 +382,7 @@
     <string name="mask_opacity">背景不透明度</string>
     <string name="finish">完成</string>
     <string name="load_and_run">加载并运行</string>
+    <string name="create_overlay">新建方案</string>
 
     <string name="binding_mode">绑定模式</string>
 
