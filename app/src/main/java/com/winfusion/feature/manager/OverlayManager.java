@@ -18,7 +18,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.regex.Pattern;
 
 /**
  * 叠加层管理器类，用于提供叠加层管理功能，是静态单例的。
@@ -26,7 +25,7 @@ import java.util.regex.Pattern;
 public final class OverlayManager {
 
     public static final String OVERLAYS_DIR = "overlays";
-    public static final String ASSETS_OVERLAY_DIR = "overlay";
+    public static final String ASSETS_OVERLAY_DIR = "builtin/overlay";
     private static final String TAG = "OverlayManager";
     private static OverlayManager INSTANCE;
 
@@ -39,6 +38,7 @@ public final class OverlayManager {
         } catch (IOException e) {
             Log.e(TAG, "Failed to create overlays dir.", e);
         }
+        installBuiltinOverlay();
     }
 
     public static OverlayManager getInstance() {
@@ -51,14 +51,13 @@ public final class OverlayManager {
      * 安装全部的内置覆盖层。
      */
     public void installBuiltinOverlay() {
-        Pattern pattern = Pattern.compile("^default-[0-9]+.iec$");
         Context context = WinfusionApplication.getInstance();
         try {
             String[] files = context.getAssets().list(ASSETS_OVERLAY_DIR);
             if (files == null)
                 return;
             for (String f : files) {
-                if (!pattern.matcher(f).matches())
+                if (!f.endsWith(".iec"))
                     continue;
                 Path target = overlayDir.resolve(f);
                 if (Files.isRegularFile(target))
@@ -67,7 +66,7 @@ public final class OverlayManager {
                 FileUtils.copyFileFromAssets(context, assetsPath, target);
             }
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            Log.e(TAG, "Failed to install builtin overlays.", e);
         }
     }
 
@@ -219,13 +218,20 @@ public final class OverlayManager {
     }
 
     /**
-     * 从 Uri 提取文件名（去掉 .iec 后缀）。
+     * 从 Uri 提取文件名（去掉目录前缀与 .iec 后缀）。
      */
     @NonNull
     private String extractNameFromUri(@NonNull Uri uri) {
         String segment = uri.getLastPathSegment();
         if (segment == null)
             return "overlay";
+        // SAF 返回的路径形如 primary:xxx.iec 或 document/xxx.iec，剥掉前缀
+        int colon = segment.lastIndexOf(':');
+        if (colon >= 0)
+            segment = segment.substring(colon + 1);
+        int slash = segment.lastIndexOf('/');
+        if (slash >= 0)
+            segment = segment.substring(slash + 1);
         int dot = segment.lastIndexOf('.');
         return dot > 0 ? segment.substring(0, dot) : segment;
     }
