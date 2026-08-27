@@ -62,7 +62,8 @@ public class DebugSettingsProvider implements SettingsProvider {
                 .setChildrenKeys(
                         SettingKeys.DebugWineChannels.key(),
                         SettingKeys.DebugBox64Log.key(),
-                        SettingKeys.DebugWriteLogFile.key()
+                        SettingKeys.DebugWriteLogFile.key(),
+                        SettingKeys.DebugWinebootLog.key()
                 )
                 .create();
         add(root);
@@ -94,6 +95,15 @@ public class DebugSettingsProvider implements SettingsProvider {
                 new SwitchModel.Builder(SettingKeys.DebugWriteLogFile.key(), config)
                         .setTitle(R.string.write_log_file)
                         .setDescription(R.string.write_log_file_description)
+                        .setFlags(FLAG_NORMAL)
+                        .create()
+        );
+
+        // debug -> wineboot log
+        add(
+                new SwitchModel.Builder(SettingKeys.DebugWinebootLog.key(), config)
+                        .setTitle(R.string.wineboot_log)
+                        .setDescription(R.string.wineboot_log_description)
                         .setFlags(FLAG_NORMAL)
                         .create()
         );

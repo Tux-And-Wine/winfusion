@@ -153,6 +153,18 @@ public class DebugSettingsConfig {
     }
 
     /**
+     * 是否将 wine 前缀配置阶段（wineboot）的日志写入文件。
+     *
+     * @return 写入返回 true
+     */
+    public boolean isWriteWinebootLog() {
+        ConfigElement element = config.getGlobal().get(SettingKeys.DebugWinebootLog.key());
+        if (element == null)
+            element = config.getDefault().get(SettingKeys.DebugWinebootLog.key());
+        return element != null && element.getAsBool();
+    }
+
+    /**
      * 重置为单例，供测试使用。
      */
     public static synchronized void resetInstance() {

@@ -3,6 +3,7 @@ package com.winfusion.feature.launcher.configure;
 import static com.winfusion.feature.launcher.Constants.BUILTIN_WINE_VERSION;
 
 import android.content.Context;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 
@@ -15,17 +16,24 @@ import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.launcher.log.WineLogFile;
 import com.winfusion.feature.manager.ContentManager;
+import com.winfusion.feature.setting.DebugSettingsConfig;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.FileUtils;
 
+import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
 
 public class WineConfigure extends Configure {
+
+    private static final String TAG = "WineConfigure";
 
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context) throws LauncherException {
@@ -80,19 +88,37 @@ public class WineConfigure extends Configure {
         if (profile.getBox64BinaryPath() == null)
             throw new LauncherException("Box64 must be configured before wine.");
 
+        WinebootLogWriter winebootLog = null;
         try {
-            new ShellExecutor()
+            if (DebugSettingsConfig.getInstance().isWriteWinebootLog())
+                winebootLog = new WinebootLogWriter(context);
+
+            ShellExecutor executor = new ShellExecutor()
                     .putEnv(profile.getEnv())
                     .setCommand(
                             profile.getBox64BinaryPath().toString(),
                             Objects.requireNonNull(profile.getWineBinaryPath()).toString(),
                             "wineboot"
-                    )
-                    .exec()
-                    .waitFor();
+                    );
+
+            if (winebootLog != null) {
+                executor.onStdOut(winebootLog::writeLine);
+                executor.onStdErr(winebootLog::writeLine);
+            }
+
+            executor.exec().waitFor();
+
             installFonts(profile.getContainer().getWinePrefixDir(), context);
         } catch (IOException | InterruptedException | CompressorException e) {
             throw new LauncherException(e);
+        } finally {
+            if (winebootLog != null) {
+                try {
+                    winebootLog.close();
+                } catch (IOException e) {
+                    Log.w(TAG, "Failed to close wineboot log.", e);
+                }
+            }
         }
 
         SettingWrapper wrapper = profile.getSettingWrapper();
@@ -112,6 +138,32 @@ public class WineConfigure extends Configure {
                     prefixPath.resolve("drive_c/windows"),
                     FileUtils.getAssetFileSize(context, Constants.FONTS_COMPONENT_ASSET),
                     getProgressCallback());
+        }
+    }
+
+    private static final class WinebootLogWriter implements AutoCloseable {
+
+        private final BufferedWriter writer;
+
+        WinebootLogWriter(@NonNull Context context) throws IOException {
+            writer = new BufferedWriter(new OutputStreamWriter(
+                    WineLogFile.openTruncated(context, WineLogFile.WINEBOOT_LOG_FILE_NAME),
+                    StandardCharsets.UTF_8));
+        }
+
+        synchronized void writeLine(@NonNull String line) {
+            try {
+                writer.write(line);
+                writer.newLine();
+                writer.flush();
+            } catch (IOException e) {
+                Log.w(TAG, "Failed to write wineboot log.", e);
+            }
+        }
+
+        @Override
+        public synchronized void close() throws IOException {
+            writer.close();
         }
     }
 }

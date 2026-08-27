@@ -474,6 +474,8 @@
     <string name="box64_log_verbose">Verbose</string>
     <string name="write_log_file">Write logs to file</string>
     <string name="write_log_file_description">Write container output to /sdcard/Download/WinFusion/wine_logs.txt in real time.</string>
+    <string name="wineboot_log">Wine prefix logs</string>
+    <string name="wineboot_log_description">Write wine prefix configuration (wineboot) output to /sdcard/Download/WinFusion/wineboot_log.txt.</string>
     <string name="container_log">Log</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>

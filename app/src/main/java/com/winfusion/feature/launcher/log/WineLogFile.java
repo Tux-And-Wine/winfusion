@@ -38,6 +38,7 @@ public final class WineLogFile {
     public static final String DIRECTORY_NAME = "WinFusion";
     public static final String LOG_FILE_NAME = "wine_logs.txt";
     public static final String OUTPUT_FILE_NAME = "output_logs.txt";
+    public static final String WINEBOOT_LOG_FILE_NAME = "wineboot_log.txt";
 
     private WineLogFile() {
     }

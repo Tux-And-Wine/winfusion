@@ -72,6 +72,7 @@ public enum SettingKeys implements Key {
     DebugWineChannels(Debug, "WineChannels", v("")),
     DebugBox64Log(Debug, "Box64Log", v("0")),
     DebugWriteLogFile(Debug, "WriteLogFile", v(false)),
+    DebugWinebootLog(Debug, "WinebootLog", v(false)),
 
     // environment variables
     ContainerEnvVarsList(Container, "EnvVarsList", v(EnvVarPresets.buildDefaultEnvVars())),
