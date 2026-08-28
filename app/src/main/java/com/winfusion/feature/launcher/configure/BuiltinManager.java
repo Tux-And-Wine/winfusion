@@ -30,7 +30,8 @@ import java.util.Objects;
  * 解压与版本切换。这些组件属于配置环境的一部分，与用户侧的 WFP 完全分离。
  * </p>
  * <ul>
- *     <li>wine：保底组件，仅在配置环境阶段解压，不参与版本切换。</li>
+ *     <li>wine：配置环境阶段把所有内置版本解压到各自独立目录，
+ *     启动时按容器选择直接引用对应版本目录。</li>
  *     <li>box64 / mesa：全局唯一，启动时若容器选择与当前记录版本不一致，
  *     先清理旧产物再解压新版本，并更新全局记录。</li>
  *     <li>dxvk / vkd3d：按容器直接解压到对应 wine prefix，全局记录当前生效版本。</li>
@@ -38,7 +39,6 @@ import java.util.Objects;
  */
 public final class BuiltinManager {
 
-    private static final String KEY_BUILTIN_WINE = "builtin_wine_version";
     private static final String KEY_BUILTIN_BOX64 = "builtin_box64_version";
     private static final String KEY_BUILTIN_MESA = "builtin_mesa_version";
     private static final String KEY_BUILTIN_DXVK = "builtin_dxvk_version";
@@ -56,17 +56,29 @@ public final class BuiltinManager {
     }
 
     /**
-     * 是否还有内置组件未安装（wine / box64 / mesa 默认版本）。
+     * 是否还有内置组件未安装（wine 所有版本 / box64 / mesa 默认版本）。
      */
     public static boolean needsInstall(@NonNull Context context) {
-        return !isInstalled(context, KEY_BUILTIN_WINE)
+        return !wineVersionsInstalled()
                 || !isInstalled(context, KEY_BUILTIN_BOX64)
                 || !isInstalled(context, KEY_BUILTIN_MESA);
     }
 
     /**
-     * 配置环境阶段解压保底内置组件（wine / box64 / mesa 默认版本）。
-     * 已解压的组件会跳过。进度回调为三个组件累加的全局进度。
+     * wine 的所有内置版本目录是否都已解压。
+     */
+    private static boolean wineVersionsInstalled() {
+        for (String version : getCandidateVersions("wine")) {
+            if (!Files.isDirectory(getWineVersionDir(version)))
+                return false;
+        }
+        return true;
+    }
+
+    /**
+     * 配置环境阶段解压保底内置组件。
+     * wine 解压所有内置版本到各自独立目录；box64 / mesa 解压默认版本。
+     * 已解压的组件会跳过。进度回调为所有组件累加的全局进度。
      *
      * @param callback 解压进度回调，可为空
      */
@@ -77,12 +89,29 @@ public final class BuiltinManager {
             if (callback != null)
                 callback.onProgress(source, dest, 0, completed[0] + currentRead);
         };
-        completed[0] += install(context, KEY_BUILTIN_WINE, DIR_WINE,
-                Constants.BUILTIN_WINE_VERSION, getWineDir(), merged);
+        for (String version : getCandidateVersions("wine")) {
+            completed[0] += installWineVersion(context, version, merged);
+        }
         completed[0] += install(context, KEY_BUILTIN_BOX64, DIR_BOX64,
                 Constants.BUILTIN_BOX64_VERSION, getBox64Dir(), merged);
         install(context, KEY_BUILTIN_MESA, DIR_MESA,
                 Constants.BUILTIN_MESA_VERSION, getMesaDir(), merged);
+    }
+
+    /**
+     * 解压单个 wine 内置版本到其独立目录，已解压则跳过。
+     *
+     * @return 本次实际解压的包大小；已解压跳过时返回 0
+     */
+    private static long installWineVersion(@NonNull Context context, @NonNull String version,
+                                           @Nullable CompressCallback callback)
+            throws IOException, CompressorException {
+        Path targetDir = getWineVersionDir(version);
+        if (Files.isDirectory(targetDir))
+            return 0;
+        long size = assetSize(context, assetPath(DIR_WINE, version));
+        extractAsset(context, assetPath(DIR_WINE, version), targetDir, callback);
+        return size;
     }
 
     /**
@@ -108,8 +137,10 @@ public final class BuiltinManager {
     public static long getPendingDefaultSize(@NonNull Context context) {
         long total = 0;
         try {
-            if (!isInstalled(context, KEY_BUILTIN_WINE))
-                total += assetSize(context, assetPath(DIR_WINE, Constants.BUILTIN_WINE_VERSION));
+            for (String version : getCandidateVersions("wine")) {
+                if (!Files.isDirectory(getWineVersionDir(version)))
+                    total += assetSize(context, assetPath(DIR_WINE, version));
+            }
             if (!isInstalled(context, KEY_BUILTIN_BOX64))
                 total += assetSize(context, assetPath(DIR_BOX64, Constants.BUILTIN_BOX64_VERSION));
             if (!isInstalled(context, KEY_BUILTIN_MESA))
@@ -191,6 +222,11 @@ public final class BuiltinManager {
     }
 
     @NonNull
+    public static Path getWineVersionDir(@NonNull String version) {
+        return getWineDir().resolve(version);
+    }
+
+    @NonNull
     public static Path getBox64Dir() {
         return getBuiltinDir().resolve(DIR_BOX64);
     }
@@ -210,14 +246,13 @@ public final class BuiltinManager {
      * 内置包随 APK 打包，版本列表固定写死，新增/删除需同步修改此处与 assets。
      *
      * @param category 组件类别（box64 / wine / dxvk / vkd3d / mesa）
-     * @return 版本标识列表，如 {@code [box64-0.3.5, box64-0.4.0]}
+     * @return 版本标识列表，如 {@code [box64-0.4.0, box64-0.4.3]}
      */
     @NonNull
     public static List<String> getCandidateVersions(@NonNull String category) {
         return switch (category) {
-            case "box64" -> List.of(
-                    "box64-0.3.5", "box64-0.4.0", "box64-0.4.2", "box64-0.4.3");
-            case "wine" -> List.of("wine-10.5_x86_64");
+            case "box64" -> List.of("box64-0.4.0", "box64-0.4.2", "box64-0.4.3");
+            case "wine" -> List.of("wine-10.5_x86_64", "wine-10.15_x86_64");
             case "mesa" -> List.of("mesa-26.2.0");
             case "dxvk" -> List.of("dxvk-1.10.3", "dxvk-2.3.1", "dxvk-2.4.1");
             case "vkd3d" -> List.of(

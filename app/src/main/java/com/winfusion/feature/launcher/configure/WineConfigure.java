@@ -52,7 +52,7 @@ public class WineConfigure extends Configure {
         if (wineVersion.isEmpty())
             wineVersion = BUILTIN_WINE_VERSION;
 
-        Path wfpHome = BuiltinManager.getWineDir();
+        Path wfpHome = BuiltinManager.getWineVersionDir(wineVersion);
         Path wfpDir = ContentManager.getInstance().getWfpDirIfExtracted(
                 wineVersion, WfpType.Wine);
         if (wfpDir != null)
