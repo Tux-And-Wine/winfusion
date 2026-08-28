@@ -19,7 +19,6 @@ import androidx.fragment.app.DialogFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.button.MaterialButton;
 import com.google.android.material.checkbox.MaterialCheckBox;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.divider.MaterialDivider;
@@ -173,10 +172,9 @@ public class EnvVarsActivity extends AppCompatActivity {
 
         View content = getLayoutInflater().inflate(R.layout.popup_env_var_presets, null);
         LinearLayout container = content.findViewById(R.id.container_presets);
-        MaterialButton confirm = content.findViewById(R.id.button_confirm);
 
         if (preset.multi) {
-            addMultiOptions(container, confirm, position, name, value, preset);
+            addMultiOptions(container, position, name, value, preset);
         } else {
             addSingleOptions(container, position, name, preset.values);
         }
@@ -208,8 +206,8 @@ public class EnvVarsActivity extends AppCompatActivity {
         }
     }
 
-    private void addMultiOptions(@NonNull LinearLayout container, @NonNull MaterialButton confirm,
-                                 int position, @NonNull String name, @NonNull String value,
+    private void addMultiOptions(@NonNull LinearLayout container, int position,
+                                 @NonNull String name, @NonNull String value,
                                  @NonNull EnvVarPresets.Preset preset) {
         List<String> selected = splitPresetValue(value, preset.separator);
         List<MaterialCheckBox> boxes = new ArrayList<>();
@@ -220,21 +218,28 @@ public class EnvVarsActivity extends AppCompatActivity {
             MaterialTextView text = row.findViewById(R.id.text_option);
             text.setText(optionValue);
             checkBox.setChecked(selected.contains(optionValue));
+            checkBox.setOnCheckedChangeListener((button, isChecked) ->
+                    applyMultiSelection(position, name, preset, boxes));
             row.setOnClickListener(v -> checkBox.toggle());
             boxes.add(checkBox);
             container.addView(row);
         }
-        confirm.setVisibility(View.VISIBLE);
-        confirm.setOnClickListener(v -> {
-            List<String> checked = new ArrayList<>();
-            for (int i = 0; i < boxes.size(); i++) {
-                if (boxes.get(i).isChecked())
-                    checked.add(preset.values.get(i));
-            }
-            String joined = checked.isEmpty() ? "" : String.join(preset.separator, checked);
-            dismissPresetPopup();
-            adapter.update(position, name, joined);
-        });
+    }
+
+    /**
+     * 勾选状态变化时立即生效：收集所有勾选项，按分隔符拼接后写回列表，
+     * 无需额外的确认按钮：勾选即生效。
+     */
+    private void applyMultiSelection(int position, @NonNull String name,
+                                     @NonNull EnvVarPresets.Preset preset,
+                                     @NonNull List<MaterialCheckBox> boxes) {
+        List<String> checked = new ArrayList<>();
+        for (int i = 0; i < boxes.size(); i++) {
+            if (boxes.get(i).isChecked())
+                checked.add(preset.values.get(i));
+        }
+        String joined = checked.isEmpty() ? "" : String.join(preset.separator, checked);
+        adapter.update(position, name, joined);
     }
 
     /**
@@ -262,17 +267,18 @@ public class EnvVarsActivity extends AppCompatActivity {
         int unspecH = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
         content.measure(unspecW, unspecH);
         int naturalWidth = content.getMeasuredWidth();
-        int naturalHeight = content.getMeasuredHeight();
 
         int screenWidth = getResources().getDisplayMetrics().widthPixels;
         int screenHeight = getResources().getDisplayMetrics().heightPixels;
         int panelWidth = Math.min(naturalWidth, (int) (screenWidth * PANEL_MAX_WIDTH_RATIO));
-
-        content.measure(View.MeasureSpec.makeMeasureSpec(panelWidth, View.MeasureSpec.EXACTLY), unspecH);
-        int wrappedHeight = content.getMeasuredHeight();
-
         int maxHeight = (int) (screenHeight * PANEL_MAX_HEIGHT_RATIO);
-        int panelHeight = Math.min(wrappedHeight, maxHeight);
+
+        // 以 maxHeight 为 AT_MOST 约束重新测量，让 ScrollView 收缩并在内部滚动，
+        // 避免选项内容超过面板高度时被截断。
+        content.measure(
+                View.MeasureSpec.makeMeasureSpec(panelWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST));
+        int panelHeight = content.getMeasuredHeight();
 
         PopupWindow popup = new PopupWindow(content, panelWidth, panelHeight, true);
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
