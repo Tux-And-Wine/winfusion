@@ -62,12 +62,17 @@ public class Container {
 
     /**
      * 获取容器的用户主目录。
+     * <p>
+     * 主目录位于 rootfs 内部（{@code rootfs/home/<uuid>}），这样 wine 进程的
+     * 工作目录和 HOME 都落在必然存在的 rootfs 下，避免 wine 启动时无法
+     * 打开工作目录。
+     * </p>
      *
      * @return 用户主目录路径
      */
     @NonNull
     public Path getUserHomeDir() {
-        return home.resolve(USER_HOME_DIR);
+        return Rootfs.INSTANCE.getRootfsDir().resolve(USER_HOME_DIR).resolve(uuid);
     }
 
     /**

@@ -386,6 +386,7 @@ public class Launcher {
             FileUtils.checkDirectory(rootfs.getRootfsDir());
             FileUtils.checkDirectory(rootfs.getTmpDir());
             FileUtils.checkDirectory(rootfs.getXkbDir());
+            FileUtils.checkDirectory(profile.getContainer().getUserHomeDir());
         } catch (IOException e) {
             Log.e(TAG, "Failed to check dir.", e);
         }
