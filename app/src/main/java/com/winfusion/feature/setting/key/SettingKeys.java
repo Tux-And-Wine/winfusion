@@ -67,6 +67,12 @@ public enum SettingKeys implements Key {
     ContainerBox64Preset(ContainerBox64, "Preset", v("compatibility")),
     ContainerBox64RunControlFile(ContainerBox64, "RunControlFile", v("builtin")),
 
+    // fex (arm64ec)
+    ContainerFEX(Container, "FEX"), // group
+    ContainerFEXVersion(ContainerFEX, "Version", v(Constants.BUILTIN_FEX_VERSION)),
+    ContainerFEXPreset(ContainerFEX, "Preset", v("compatibility")),
+    ContainerFEXHodll(ContainerFEX, "Hodll", v("2")),
+
     // debug (global)
     Debug("Debug"),
     DebugWineChannels(Debug, "WineChannels", v("")),
@@ -116,6 +122,9 @@ public enum SettingKeys implements Key {
     LabelBox64(Label, "Box64"),
     LabelBox64Choose(LabelBox64, "Choose"),
     LabelBox64ManagePresets(LabelBox64, "ManagePresets"),
+    LabelFEX(Label, "FEX"),
+    LabelFEXChoose(LabelFEX, "Choose"),
+    LabelFEXManagePresets(LabelFEX, "ManagePresets"),
     LabelEnvVars(Label, "EnvVars"),
     LabelDrives(Label, "Drives");
 

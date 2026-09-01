@@ -9,6 +9,9 @@ public enum WfpType {
     Wine("wine"),
     Box64("box64"),
 
+    // fex (arm64ec)
+    FEX("fex"),
+
     // directx wrapper
     DXVK("dxvk"),
     VKD3D("vkd3d"),

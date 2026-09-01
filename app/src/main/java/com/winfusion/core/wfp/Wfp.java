@@ -8,6 +8,7 @@ public class Wfp {
     private String wfpHome;
     private WfpType wfpType = WfpType.Unknown;
     private String name;
+    private String arch;
     private String by;
     private String url;
     private String details;
@@ -25,6 +26,15 @@ public class Wfp {
     @Nullable
     public String getName() {
         return name;
+    }
+
+    /**
+     * 架构标识（仅 wine 类型包使用），取值 {@code "arm64ec"} / {@code "x86_64"}。
+     * 未声明时返回 null。
+     */
+    @Nullable
+    public String getArch() {
+        return arch;
     }
 
     @Nullable
@@ -52,6 +62,10 @@ public class Wfp {
 
     public void setName(@Nullable String name) {
         this.name = name;
+    }
+
+    public void setArch(@Nullable String arch) {
+        this.arch = arch;
     }
 
     public void setBy(@Nullable String by) {

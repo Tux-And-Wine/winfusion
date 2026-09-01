@@ -258,6 +258,8 @@ public final class ContentManager {
             return true;
         if (wrapper.getContainerBox64Version().equals(wfpIdentifier))
             return true;
+        if (wrapper.getContainerFexVersion().equals(wfpIdentifier))
+            return true;
         if (wrapper.getContainerGraphicsDirectXWrapper8_11().equals(wfpIdentifier))
             return true;
         if (wrapper.getContainerGraphicsDirectXWrapper12().equals(wfpIdentifier))
@@ -477,6 +479,24 @@ public final class ContentManager {
             return null;
         }
         return null;
+    }
+
+    /**
+     * 读取 wfp 包的元数据（info.json），包不存在或格式错误时返回 null。
+     *
+     * @param id   wfp 包标识（info.json 的 name）
+     * @param type wfp 包类型
+     */
+    @Nullable
+    public Wfp loadWfp(@NonNull String id, @NonNull WfpType type) {
+        Path profile = getWfpHomeByType(type, id).resolve(WfpProfile);
+        if (!Files.isRegularFile(profile))
+            return null;
+        try {
+            return WfpParser.parse(profile);
+        } catch (IOException | WfpParser.BadWfpFormatException e) {
+            return null;
+        }
     }
 
     /**

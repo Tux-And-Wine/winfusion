@@ -43,12 +43,14 @@ public final class BuiltinManager {
     private static final String KEY_BUILTIN_MESA = "builtin_mesa_version";
     private static final String KEY_BUILTIN_DXVK = "builtin_dxvk_version";
     private static final String KEY_BUILTIN_VKD3D = "builtin_vkd3d_version";
+    private static final String KEY_BUILTIN_FEX = "builtin_fex_version";
 
     private static final String ASSET_PREFIX = "builtin/";
     private static final String DIR_WINE = "wine";
     private static final String DIR_BOX64 = "box64";
     private static final String DIR_MESA = "drivers";
     private static final String DIR_GRAPHIC = "graphic";
+    private static final String DIR_FEX = "fex";
 
     private static final String TZST_SUFFIX = ".tzst";
 
@@ -216,6 +218,35 @@ public final class BuiltinManager {
         recordVersion(context, key, selectedVersion);
     }
 
+    /**
+     * 解压内置 FEX 到指定目录（临时目录）。
+     * 包内为 system32 结构（libarm64ecfex.dll / libwow64fex.dll / wowbox64.dll）。
+     * 是否解压由调用方判断，此处只执行解压。
+     */
+    public static void extractFexTo(@NonNull Context context, @NonNull String selectedVersion,
+                                    @NonNull Path targetDir) throws IOException, CompressorException {
+        if (selectedVersion.isEmpty())
+            return;
+        extractAsset(context, assetPath(DIR_FEX, selectedVersion), targetDir, null);
+    }
+
+    /**
+     * 读取全局记录中最后解压的 FEX 版本。
+     *
+     * @return 最后解压的 FEX 版本，未记录时返回 null
+     */
+    @Nullable
+    public static String getRecordedFexVersion(@NonNull Context context) {
+        return recordedVersion(context, KEY_BUILTIN_FEX);
+    }
+
+    /**
+     * 记录最后解压的 FEX 版本。
+     */
+    public static void recordFexVersion(@NonNull Context context, @NonNull String version) {
+        recordVersion(context, KEY_BUILTIN_FEX, version);
+    }
+
     @NonNull
     public static Path getWineDir() {
         return getBuiltinDir().resolve(DIR_WINE);
@@ -252,11 +283,12 @@ public final class BuiltinManager {
     public static List<String> getCandidateVersions(@NonNull String category) {
         return switch (category) {
             case "box64" -> List.of("box64-0.4.0", "box64-0.4.2", "box64-0.4.3");
-            case "wine" -> List.of("wine-10.5_x86_64", "wine-10.15_x86_64");
+            case "wine" -> List.of("wine-10.5_x86_64", "wine-10.14_arm64ec");
             case "mesa" -> List.of("mesa-26.2.0");
             case "dxvk" -> List.of("dxvk-1.10.3", "dxvk-2.3.1", "dxvk-2.4.1");
             case "vkd3d" -> List.of(
                     "vkd3d-2.14.1", "vkd3d-3.0", "vkd3d-3.0.1", "vkd3d-3.1.0");
+            case "fex" -> List.of("FEX-2512", "FEX-2601", "FEX-2603");
             default -> List.of();
         };
     }

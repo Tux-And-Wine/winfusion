@@ -16,6 +16,7 @@ public final class WfpParser {
 
     private static final String Type = "type";
     private static final String Name = "name";
+    private static final String Arch = "arch";
     private static final String By = "by";
     private static final String Url = "url";
     private static final String Details = "details";
@@ -52,6 +53,7 @@ public final class WfpParser {
         wfp.setWfpHome(path == null ? null : path.getParent().toAbsolutePath().toString());
         wfp.setWfpType(WfpType.fromId(json.get(Type).getAsString()));
         wfp.setName(json.get(Name).getAsString());
+        wfp.setArch(json.has(Arch) ? json.get(Arch).getAsString() : null);
         wfp.setBy(json.has(By) ? json.get(By).getAsString() : null);
         wfp.setUrl(json.has(Url) ? json.get(Url).getAsString() : null);
         wfp.setDetails(json.has(Details) ? json.get(Details).getAsString() : null);

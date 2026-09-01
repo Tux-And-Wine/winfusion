@@ -535,6 +535,68 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取容器的 FEX 版本。
+     * 关联 {@link SettingKeys#ContainerFEXVersion}
+     *
+     * @return 容器的 FEX 版本标识
+     */
+    @NonNull
+    public String getContainerFexVersion() {
+        return getFromLocalPriority(SettingKeys.ContainerFEXVersion).getAsString();
+    }
+
+    /**
+     * 设定容器的 FEX 版本。
+     * 关联 {@link SettingKeys#ContainerFEXVersion}
+     *
+     * @param version 容器的 FEX 版本标识
+     */
+    public void setContainerFexVersion(@NonNull String version) {
+        setForLocalPriority(SettingKeys.ContainerFEXVersion, new ConfigPrimitive(version));
+    }
+
+    /**
+     * 获取容器的 FEX 预设。
+     * 关联 {@link SettingKeys#ContainerFEXPreset}
+     *
+     * @return 容器的 FEX 预设标识
+     */
+    @NonNull
+    public String getContainerFexPreset() {
+        return getFromLocalPriority(SettingKeys.ContainerFEXPreset).getAsString();
+    }
+
+    /**
+     * 设定容器的 FEX 预设。
+     * 关联 {@link SettingKeys#ContainerFEXPreset}
+     *
+     * @param preset 容器的 FEX 预设标识
+     */
+    public void setContainerFexPreset(@NonNull String preset) {
+        setForLocalPriority(SettingKeys.ContainerFEXPreset, new ConfigPrimitive(preset));
+    }
+
+    /**
+     * 获取容器的 HODLL 选择。
+     * 关联 {@link SettingKeys#ContainerFEXHodll}
+     *
+     * @return 0 = libwow64fex.dll，1 = wowbox64.dll，2 = 不设置（使用 wine 默认）
+     */
+    public int getContainerFexHodll() {
+        return Integer.parseInt(getFromLocalPriority(SettingKeys.ContainerFEXHodll).getAsString());
+    }
+
+    /**
+     * 设定容器的 HODLL 选择。
+     * 关联 {@link SettingKeys#ContainerFEXHodll}
+     *
+     * @param hodll 0 = libwow64fex.dll，1 = wowbox64.dll，2 = 不设置
+     */
+    public void setContainerFexHodll(int hodll) {
+        setForLocalPriority(SettingKeys.ContainerFEXHodll, new ConfigPrimitive(String.valueOf(hodll)));
+    }
+
+    /**
      * 获取容器的环境变量列表。
      * 关联 {@link SettingKeys#ContainerEnvVarsList}
      *

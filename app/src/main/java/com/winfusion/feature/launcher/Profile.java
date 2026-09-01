@@ -3,8 +3,11 @@ package com.winfusion.feature.launcher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.winfusion.core.wfp.Wfp;
+import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.content.model.BaseContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
+import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.feature.manager.ContentManager;
@@ -33,6 +36,7 @@ public class Profile {
     private Container container;
     private Shortcut shortcut;
     private Path wineBinaryPath;
+    private Path wineHome;
     private Path box64BinaryPath;
     private Path soundfontPath;
 
@@ -154,6 +158,25 @@ public class Profile {
     }
 
     /**
+     * 设置 Wine 本体目录（lib/wine 所在目录）。
+     *
+     * @param path Wine 本体目录
+     */
+    public void setWineHome(@NonNull Path path) {
+        wineHome = path;
+    }
+
+    /**
+     * 获取 Wine 本体目录。
+     *
+     * @return Wine 本体目录
+     */
+    @Nullable
+    public Path getWineHome() {
+        return wineHome;
+    }
+
+    /**
      * 设置 Box64 可执行文件路径
      *
      * @param path Box64 可执行文件路径
@@ -222,5 +245,36 @@ public class Profile {
             case Shortcut -> shortcut.saveConfig();
             case Standalone -> throw new IllegalArgumentException("Not support standalone.");
         }
+    }
+
+    /**
+     * 判断当前容器/快捷方式使用的 Wine 是否为 ARM64EC 版本。
+     * <p>
+     * ARM64EC Wine 原生运行在 aarch64 上，通过 ARM64EC ABI 转译 x86_64 PE 模块，
+     * 因此不需要 Box64 包装，其 unix 侧位于 {@code lib/wine/aarch64-unix}。
+     * </p>
+     *
+     * @return 内置包按版本后缀 {@code _arm64ec} 判断，wfp 包按 info.json 的 arch 字段判断
+     */
+    public boolean isArm64EC() {
+        return isArm64ECWineVersion(settingWrapper.getContainerWineVersion());
+    }
+
+    /**
+     * 判断给定 Wine 版本标识是否为 ARM64EC 版本。
+     * <p>
+     * 内置包按版本后缀 {@code _arm64ec} 判断；wfp 包按 info.json 的 arch 字段判断。
+     * </p>
+     *
+     * @param version Wine 版本标识（内置包名或 wfp 的 name）
+     * @return 如果该版本是 ARM64EC 则返回 true
+     */
+    public static boolean isArm64ECWineVersion(@NonNull String version) {
+        // 内置包：版本列表写死，直接按后缀判断
+        if (BuiltinManager.getCandidateVersions("wine").contains(version))
+            return version.endsWith("_arm64ec");
+        // wfp 包：读 info.json 的 arch 字段
+        Wfp wfp = ContentManager.getInstance().loadWfp(version, WfpType.Wine);
+        return wfp != null && "arm64ec".equals(wfp.getArch());
     }
 }

@@ -140,7 +140,8 @@ public class Launcher {
             try {
                 SettingWrapper settingWrapper = profile.getSettingWrapper();
                 profile.refreshSoundfonts();
-                BuiltinManager.ensureBox64(context, settingWrapper.getContainerBox64Version());
+                if (!profile.isArm64EC())
+                    BuiltinManager.ensureBox64(context, settingWrapper.getContainerBox64Version());
                 BuiltinManager.ensureMesa(context,
                         pickMesaVersion(settingWrapper));
             } catch (IOException | CompressorException e) {
@@ -479,15 +480,23 @@ public class Launcher {
 
     private void startTaskManagerAgent() {
         try {
-            if (profile.getBox64BinaryPath() == null || profile.getWineBinaryPath() == null)
+            if (profile.getWineBinaryPath() == null ||
+                    (!profile.isArm64EC() && profile.getBox64BinaryPath() == null))
                 return;
-            taskManagerExecutor = new ShellExecutor()
-                    .setCommand(
-                            profile.getBox64BinaryPath().toString(),
-                            profile.getWineBinaryPath().toString(),
-                            "wftm.exe"
-                    )
-                    .putEnv(profile.getEnv())
+            ShellExecutor executor = new ShellExecutor().putEnv(profile.getEnv());
+            if (profile.isArm64EC()) {
+                executor.setCommand(
+                        profile.getWineBinaryPath().toString(),
+                        "wftm.exe"
+                );
+            } else {
+                executor.setCommand(
+                        profile.getBox64BinaryPath().toString(),
+                        profile.getWineBinaryPath().toString(),
+                        "wftm.exe"
+                );
+            }
+            taskManagerExecutor = executor
                     .setWorkingDir(profile.getContainer().getUserHomeDir())
                     .onStdOut(line -> Log.d(TAG, "wftm: " + line))
                     .onStdErr(line -> Log.w(TAG, "wftm: " + line))
@@ -516,7 +525,8 @@ public class Launcher {
 
     @NonNull
     private String[] buildCommand() {
-        if (profile.getBox64BinaryPath() == null || profile.getWineBinaryPath() == null)
+        if (profile.getWineBinaryPath() == null ||
+                (!profile.isArm64EC() && profile.getBox64BinaryPath() == null))
             throw new IllegalArgumentException("Binary path is not set.");
 
         String resolution = profile.getSettingWrapper().getContainerDisplayResolution().toLowerCase();
@@ -528,7 +538,8 @@ public class Launcher {
                 throw new IllegalArgumentException("Shortcut target is not set.");
             String args = wrapper.getShortcutInfoExecArgs();
             ArrayList<String> command = new ArrayList<>();
-            command.add(profile.getBox64BinaryPath().toString());
+            if (!profile.isArm64EC())
+                command.add(profile.getBox64BinaryPath().toString());
             command.add(profile.getWineBinaryPath().toString());
             command.add("explorer.exe");
             command.add("/desktop=shell," + resolution);
@@ -541,13 +552,14 @@ public class Launcher {
         if (wfmPath == null)
             throw new IllegalArgumentException("WFM path is not set.");
 
-        return new String[]{
-                profile.getBox64BinaryPath().toString(),
-                profile.getWineBinaryPath().toString(),
-                "explorer.exe",
-                "/desktop=shell," + resolution,
-                WFM_WINDOWS_PATH
-        };
+        ArrayList<String> command = new ArrayList<>();
+        if (!profile.isArm64EC())
+            command.add(profile.getBox64BinaryPath().toString());
+        command.add(profile.getWineBinaryPath().toString());
+        command.add("explorer.exe");
+        command.add("/desktop=shell," + resolution);
+        command.add(WFM_WINDOWS_PATH);
+        return command.toArray(new String[0]);
     }
 
     private final InputInterface inputInterface = new InputInterface() {
@@ -624,18 +636,22 @@ public class Launcher {
 
     private void stopWineServer() throws IOException, InterruptedException {
         Path wineBinary = profile.getWineBinaryPath();
-        Path box64Binary = profile.getBox64BinaryPath();
-        if (wineBinary == null || box64Binary == null || wineBinary.getParent() == null)
+        if (wineBinary == null || wineBinary.getParent() == null ||
+                (!profile.isArm64EC() && profile.getBox64BinaryPath() == null))
             return;
         Path wineServer = wineBinary.getParent().resolve("wineserver");
         if (!Files.isRegularFile(wineServer))
             return;
 
         for (String option : new String[]{"-k", "-w"}) {
-            ShellExecutor command = new ShellExecutor()
-                    .setCommand(box64Binary.toString(), wineServer.toString(), option)
-                    .putEnv(profile.getEnv())
-                    .exec();
+            ShellExecutor command = new ShellExecutor().putEnv(profile.getEnv());
+            if (profile.isArm64EC()) {
+                command.setCommand(wineServer.toString(), option);
+            } else {
+                command.setCommand(
+                        profile.getBox64BinaryPath().toString(), wineServer.toString(), option);
+            }
+            command.exec();
             if (!command.waitFor(1, TimeUnit.SECONDS)) {
                 command.stop(true);
                 Log.w(TAG, "wineserver " + option + " timed out.");

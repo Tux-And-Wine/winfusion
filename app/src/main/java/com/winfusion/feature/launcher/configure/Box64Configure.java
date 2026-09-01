@@ -23,6 +23,8 @@ public class Box64Configure extends Configure {
 
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context) throws LauncherException {
+        if (profile.isArm64EC())
+            return;
         setupBox64BinaryPath(profile);
         setupEnv(profile, context);
     }

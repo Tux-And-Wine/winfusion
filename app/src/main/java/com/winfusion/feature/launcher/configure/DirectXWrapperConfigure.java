@@ -107,7 +107,8 @@ public class DirectXWrapperConfigure extends Configure {
      * </p>
      */
     private void stopWineServer(@NonNull Profile profile) throws LauncherException {
-        if (profile.getBox64BinaryPath() == null || profile.getWineBinaryPath() == null)
+        if (profile.getWineBinaryPath() == null ||
+                (!profile.isArm64EC() && profile.getBox64BinaryPath() == null))
             return;
         Path wineserver = profile.getWineBinaryPath().getParent().resolve("wineserver");
         if (!Files.isRegularFile(wineserver))
@@ -127,9 +128,13 @@ public class DirectXWrapperConfigure extends Configure {
                                       @NonNull String option)
             throws IOException, InterruptedException, LauncherException {
         ShellExecutor command = new ShellExecutor()
-                .putEnv(profile.getEnv())
-                .setCommand(profile.getBox64BinaryPath().toString(), wineserver.toString(), option)
-                .exec();
+                .putEnv(profile.getEnv());
+        if (profile.isArm64EC()) {
+            command.setCommand(wineserver.toString(), option);
+        } else {
+            command.setCommand(profile.getBox64BinaryPath().toString(), wineserver.toString(), option);
+        }
+        command.exec();
         if (!command.waitFor(5, TimeUnit.SECONDS)) {
             command.stopAndWait(true, 1, TimeUnit.SECONDS);
             throw new LauncherException("Timed out waiting for wineserver " + option + ".");

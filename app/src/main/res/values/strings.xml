@@ -77,6 +77,7 @@
 
     <string name="choose_wine">Choose Wine</string>
     <string name="choose_box64">Choose Box64</string>
+    <string name="choose_fex">Choose FEX</string>
     <string name="box64_preset">Box64 Preset</string>
     <string name="box64_preset_description">Box64 dynarec preset injected into the launched process.</string>
     <string name="manage_box64_presets">Manage Presets</string>
@@ -106,6 +107,19 @@
 
     <string name="wine_version_description">Wine package used to run this container.</string>
     <string name="box64_version_description">Box64 package used to translate x86_64 binaries.</string>
+
+    <string name="fex">FEX</string>
+    <string name="fex_description">FEX-Emu settings for ARM64EC Wine.</string>
+    <string name="fex_version_description">FEX package used to translate x86_64 binaries under ARM64EC.</string>
+    <string name="fex_preset">FEX Preset</string>
+    <string name="fex_preset_description">FEX-Emu preset injected into the launched process.</string>
+    <string name="fex_hodll">HODLL (32-bit emulator)</string>
+    <string name="fex_hodll_description">Emulator used to run 32-bit (wow64) modules under ARM64EC.</string>
+    <string name="fex_hodll_libwow64fex">libwow64fex.dll</string>
+    <string name="fex_hodll_wowbox64">wowbox64.dll</string>
+    <string name="fex_hodll_default">Default</string>
+    <string name="manage_fex_presets">Manage Presets</string>
+    <string name="manage_fex_presets_description">Create, edit, import or export FEX presets.</string>
 
     <string name="switch_wine_prefix_title">Switch Wine version</string>
     <string name="switch_wine_prefix_description">The Wine prefix of this container has already been initialized. Switching the Wine version will delete the current Wine prefix and recreate it on the next launch.</string>

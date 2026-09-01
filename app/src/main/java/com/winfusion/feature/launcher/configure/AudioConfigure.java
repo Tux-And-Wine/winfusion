@@ -161,17 +161,26 @@ public class AudioConfigure extends Configure {
                     return;
             }
         }
-        if (profile.getBox64BinaryPath() == null || profile.getWineBinaryPath() == null)
+        if (profile.getWineBinaryPath() == null ||
+                (!profile.isArm64EC() && profile.getBox64BinaryPath() == null))
             throw new IllegalStateException("Wine must be configured before audio.");
         ShellExecutor command = new ShellExecutor()
-                .putEnv(profile.getEnv())
-                .setCommand(
-                        profile.getBox64BinaryPath().toString(),
-                        profile.getWineBinaryPath().toString(),
-                        "reg", "add", "HKCU\\Software\\Wine\\Drivers",
-                        "/v", "Audio", "/t", "REG_SZ", "/d", audioDriver, "/f"
-                )
-                .exec();
+                .putEnv(profile.getEnv());
+        if (profile.isArm64EC()) {
+            command.setCommand(
+                    profile.getWineBinaryPath().toString(),
+                    "reg", "add", "HKCU\\Software\\Wine\\Drivers",
+                    "/v", "Audio", "/t", "REG_SZ", "/d", audioDriver, "/f"
+            );
+        } else {
+            command.setCommand(
+                    profile.getBox64BinaryPath().toString(),
+                    profile.getWineBinaryPath().toString(),
+                    "reg", "add", "HKCU\\Software\\Wine\\Drivers",
+                    "/v", "Audio", "/t", "REG_SZ", "/d", audioDriver, "/f"
+            );
+        }
+        command.exec();
         if (!command.waitFor(30, TimeUnit.SECONDS)) {
             command.stopAndWait(true, 1, TimeUnit.SECONDS);
             throw new IllegalStateException("Wine registry update timed out.");

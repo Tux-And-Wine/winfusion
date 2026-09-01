@@ -77,6 +77,7 @@
 
     <string name="choose_wine">选择Wine</string>
     <string name="choose_box64">选择Box64</string>
+    <string name="choose_fex">选择FEX</string>
     <string name="box64_preset">Box64预设</string>
     <string name="box64_preset_description">注入到启动进程的Box64动态翻译预设。</string>
     <string name="manage_box64_presets">管理预设</string>
@@ -106,6 +107,19 @@
 
     <string name="wine_version_description">此容器运行使用的 Wine 包。</string>
     <string name="box64_version_description">用于翻译 x86_64 程序的 Box64 包。</string>
+
+    <string name="fex">FEX</string>
+    <string name="fex_description">ARM64EC Wine 的 FEX-Emu 转译设置。</string>
+    <string name="fex_version_description">ARM64EC 下用于翻译 x86_64 程序的 FEX 包。</string>
+    <string name="fex_preset">FEX 预设</string>
+    <string name="fex_preset_description">注入到启动进程的 FEX-Emu 预设。</string>
+    <string name="fex_hodll">HODLL（32 位模拟器）</string>
+    <string name="fex_hodll_description">ARM64EC 下运行 32 位（wow64）模块所使用的模拟器。</string>
+    <string name="fex_hodll_libwow64fex">libwow64fex.dll</string>
+    <string name="fex_hodll_wowbox64">wowbox64.dll</string>
+    <string name="fex_hodll_default">默认</string>
+    <string name="manage_fex_presets">管理预设</string>
+    <string name="manage_fex_presets_description">创建、编辑、导入或导出 FEX 预设。</string>
 
     <string name="switch_wine_prefix_title">切换 Wine 版本</string>
     <string name="switch_wine_prefix_description">此容器的 Wine 前缀已初始化。切换 Wine 版本将删除当前的 Wine 前缀，并在下次启动时重新配置。</string>

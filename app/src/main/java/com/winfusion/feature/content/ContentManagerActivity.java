@@ -118,6 +118,7 @@ public class ContentManagerActivity extends AppCompatActivity {
         if (mode != LaunchMode.Standalone &&
                 modeFilter != Filter.Box64 &&
                 modeFilter != Filter.Wine &&
+                modeFilter != Filter.FEX &&
                 modeFilter != Filter.DirectX_8_to_11 &&
                 modeFilter != Filter.DirectX_12 &&
                 modeFilter != Filter.Vulkan_Driver &&
@@ -284,7 +285,7 @@ public class ContentManagerActivity extends AppCompatActivity {
         if (contentId == null)
             return;
         WfpType type = model.getWfp().getWfpType();
-        boolean lazyExtract = type == WfpType.DXVK || type == WfpType.VKD3D;
+        boolean lazyExtract = type == WfpType.DXVK || type == WfpType.VKD3D || type == WfpType.FEX;
         if (model.getWfp().getWfpHome() == null || lazyExtract) {
             selectContent(contentId);
             UiUtils.showShortToast(this, R.string.switch_content_success);
@@ -511,6 +512,8 @@ public class ContentManagerActivity extends AppCompatActivity {
             titleId = R.string.choose_wine;
         else if (modeFilter == Filter.Box64)
             titleId = R.string.choose_box64;
+        else if (modeFilter == Filter.FEX)
+            titleId = R.string.choose_fex;
         else if (modeFilter == Filter.Soundfont)
             titleId = R.string.choose_soundfont;
         else if (modeFilter == Filter.DirectX_8_to_11)

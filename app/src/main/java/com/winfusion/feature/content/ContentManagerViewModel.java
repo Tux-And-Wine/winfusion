@@ -57,6 +57,7 @@ public class ContentManagerViewModel extends ViewModel {
         All,
         Box64,              // for config
         Wine,               // for config
+        FEX,                // for config
         DirectX_Wrapper,
         DirectX_8_to_11,    // for config
         DirectX_12,         // for config
@@ -193,6 +194,7 @@ public class ContentManagerViewModel extends ViewModel {
         switch (modeFilter) {
             case Box64 -> settingWrapper.setContainerBox64Version(value);
             case Wine -> settingWrapper.setContainerWineVersion(value);
+            case FEX -> settingWrapper.setContainerFexVersion(value);
             case DirectX_8_to_11 -> settingWrapper.setContainerGraphicsDirectXWrapper8_11(value);
             case DirectX_12 -> settingWrapper.setContainerGraphicsDirectXWrapper12(value);
             case Vulkan_Driver -> settingWrapper.setContainerGraphicsDriverVulkan(value);
@@ -396,6 +398,7 @@ public class ContentManagerViewModel extends ViewModel {
             case All, DirectX_Wrapper, Graphics_Driver -> null;
             case Box64 -> settingWrapper.getContainerBox64Version();
             case Wine -> settingWrapper.getContainerWineVersion();
+            case FEX -> settingWrapper.getContainerFexVersion();
             case DirectX_8_to_11 -> settingWrapper.getContainerGraphicsDirectXWrapper8_11();
             case DirectX_12 -> settingWrapper.getContainerGraphicsDirectXWrapper12();
             case Vulkan_Driver -> settingWrapper.getContainerGraphicsDriverVulkan();
@@ -447,6 +450,7 @@ public class ContentManagerViewModel extends ViewModel {
         String category = switch (modeFilter) {
             case Box64 -> "box64";
             case Wine -> "wine";
+            case FEX -> "fex";
             case DirectX_8_to_11 -> "dxvk";
             case DirectX_12 -> "vkd3d";
             case Vulkan_Driver, OpenGL_Driver -> "mesa";
@@ -458,6 +462,7 @@ public class ContentManagerViewModel extends ViewModel {
         WfpType type = switch (category) {
             case "box64" -> WfpType.Box64;
             case "wine" -> WfpType.Wine;
+            case "fex" -> WfpType.FEX;
             case "dxvk" -> WfpType.DXVK;
             case "vkd3d" -> WfpType.VKD3D;
             default -> WfpType.Mesa;
@@ -485,6 +490,8 @@ public class ContentManagerViewModel extends ViewModel {
             applyFilterWfp(list, models, Set.of(WfpType.Box64));
         } else if (filter == Filter.Wine) {
             applyFilterWfp(list, models, Set.of(WfpType.Wine));
+        } else if (filter == Filter.FEX) {
+            applyFilterWfp(list, models, Set.of(WfpType.FEX));
         } else if (filter == Filter.DirectX_Wrapper) {
             applyFilterWfp(list, models, Set.of(WfpType.DXVK, WfpType.VKD3D, WfpType.WineD3D));
         } else if (filter == Filter.DirectX_8_to_11) {
