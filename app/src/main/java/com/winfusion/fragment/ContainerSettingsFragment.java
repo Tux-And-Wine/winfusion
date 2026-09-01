@@ -5,7 +5,9 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.winfusion.feature.launcher.Profile;
 import com.winfusion.feature.setting.SettingsFragment;
+import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.feature.setting.provider.ContainerSettingsProvider;
 import com.winfusion.feature.setting.provider.SettingsProvider;
 import com.winfusion.utils.LaunchMode;
@@ -15,6 +17,7 @@ public class ContainerSettingsFragment extends SettingsFragment {
     private ContainerSettingsFragmentArgs args;
     private SettingsProvider provider;
     private LaunchMode mode;
+    private boolean builtArm64EC;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -27,15 +30,27 @@ public class ContainerSettingsFragment extends SettingsFragment {
     public void onResume() {
         super.onResume();
         // 从管理页等外部页面返回后，刷新动态下拉（导入/导出可能改变了自定义预设）
-        if (provider instanceof ContainerSettingsProvider containerProvider)
+        if (provider instanceof ContainerSettingsProvider containerProvider) {
+            // Wine 架构（x86_64 / ARM64EC）变化时重建组结构，否则仅刷新动态选项
+            boolean current = Profile.isArm64ECWineVersion(
+                    new SettingWrapper(getConfig()).getContainerWineVersion());
+            if (current != builtArm64EC) {
+                provider = null;
+                rebuildSettingList();
+                return;
+            }
             containerProvider.refreshDynamicModels();
+        }
     }
 
     @NonNull
     @Override
     protected SettingsProvider getProvider() {
-        if (provider == null)
+        if (provider == null) {
             provider = new ContainerSettingsProvider(requireContext(), getConfig(), mode);
+            builtArm64EC = Profile.isArm64ECWineVersion(
+                    new SettingWrapper(getConfig()).getContainerWineVersion());
+        }
         return provider;
     }
 

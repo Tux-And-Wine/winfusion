@@ -46,6 +46,11 @@
             android:exported="true" />
 
         <activity
+            android:name=".activity.FEXPresetEditorActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="true" />
+
+        <activity
             android:name=".feature.input.overlay.OverlayEditorActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:exported="true" />

@@ -18,11 +18,17 @@ import androidx.fragment.app.FragmentActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.activity.Box64PresetEditorActivity;
+import com.winfusion.activity.FEXPresetEditorActivity;
 import com.winfusion.core.box64.Box64Preset;
 import com.winfusion.core.box64.Box64PresetManager;
 import com.winfusion.core.box64.exception.Box64ProfileBadFormatException;
+import com.winfusion.core.fex.FEXPreset;
+import com.winfusion.core.fex.FEXPresetManager;
+import com.winfusion.core.fex.exception.FEXProfileBadFormatException;
 import com.winfusion.dialog.Box64PresetEditDialogFragment;
 import com.winfusion.dialog.Box64PresetNameDialog;
+import com.winfusion.dialog.FEXPresetEditDialogFragment;
+import com.winfusion.dialog.FEXPresetNameDialog;
 import com.winfusion.feature.content.ContentManagerActivity;
 import com.winfusion.feature.content.ContentManagerViewModel;
 import com.winfusion.feature.content.ContentManagerActivityArgs;
@@ -30,6 +36,7 @@ import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
+import com.winfusion.feature.launcher.Profile;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.DrivesActivity;
 import com.winfusion.feature.setting.EnvVarsActivity;
@@ -75,6 +82,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
     private final String uuid;
     private final Config.SourceType sourceType;
     private boolean winePrefixInitialized;
+    private final boolean arm64ec;
     private Container container;
     private Runnable modelRefreshListener;
     private final List<SingleChoiceModel> dynamicModels = new ArrayList<>();
@@ -108,6 +116,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
             default -> throw new IllegalArgumentException("Unsupported type: " + buildType);
         };
         winePrefixInitialized = !wrapper.getContainerInfoWineVersionAtCreation().isEmpty();
+        arm64ec = Profile.isArm64ECWineVersion(wrapper.getContainerWineVersion());
         build();
     }
 
@@ -132,7 +141,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerAudio.key(),
                         SettingKeys.ContainerGraphics.key(),
                         SettingKeys.ContainerWine.key(),
-                        SettingKeys.ContainerBox64.key(),
+                        arm64ec ? SettingKeys.ContainerFEX.key() : SettingKeys.ContainerBox64.key(),
                         SettingKeys.LabelDrives.key(),
                         SettingKeys.LabelEnvVars.key()
                 )
@@ -440,62 +449,136 @@ public class ContainerSettingsProvider implements SettingsProvider {
         wineChooseModel.setOnClickInterceptor(this::onWineChooseClick);
         add(wineChooseModel);
 
-        // container -> box64
-        add(
-                new GroupModel.Builder(SettingKeys.ContainerBox64.key())
-                        .setIcon(R.drawable.ic_box64)
-                        .setTitle(R.string.box64)
-                        .setDescription(R.string.box64_version_description)
-                        .setFlags(FLAG_NORMAL)
-                        .setChildrenKeys(
-                                SettingKeys.LabelBox64Choose.key(),
-                                SettingKeys.ContainerBox64Preset.key(),
-                                SettingKeys.LabelBox64ManagePresets.key()
-                        )
-                        .create()
-        );
+        // container -> box64（仅 x86_64，ARM64EC 不需要 Box64）
+        if (!arm64ec) {
+            add(
+                    new GroupModel.Builder(SettingKeys.ContainerBox64.key())
+                            .setIcon(R.drawable.ic_box64)
+                            .setTitle(R.string.box64)
+                            .setDescription(R.string.box64_version_description)
+                            .setFlags(FLAG_NORMAL)
+                            .setChildrenKeys(
+                                    SettingKeys.LabelBox64Choose.key(),
+                                    SettingKeys.ContainerBox64Preset.key(),
+                                    SettingKeys.LabelBox64ManagePresets.key()
+                            )
+                            .create()
+            );
 
-        // container -> box64 -> manage presets
-        add(
-                new ActionModel.Builder(SettingKeys.LabelBox64ManagePresets.key())
-                        .setTitle(R.string.manage_box64_presets)
-                        .setDescription(R.string.manage_box64_presets_description)
-                        .setFlags(FLAG_DETAIL)
-                        .setActions(
-                                new ActivityAction(
-                                        new Bundle(),
-                                        Box64PresetEditorActivity.class
-                                )
-                        )
-                        .create()
-        );
+            // container -> box64 -> manage presets
+            add(
+                    new ActionModel.Builder(SettingKeys.LabelBox64ManagePresets.key())
+                            .setTitle(R.string.manage_box64_presets)
+                            .setDescription(R.string.manage_box64_presets_description)
+                            .setFlags(FLAG_DETAIL)
+                            .setActions(
+                                    new ActivityAction(
+                                            new Bundle(),
+                                            Box64PresetEditorActivity.class
+                                    )
+                            )
+                            .create()
+            );
 
-        // container -> box64 -> choose box64 preset
-        add(createBox64PresetModel(sourceType));
+            // container -> box64 -> choose box64 preset
+            add(createBox64PresetModel(sourceType));
 
-        // container -> box64 -> choose box64
-        add(
-                new ActionModel.Builder(SettingKeys.LabelBox64Choose.key())
-                        .setTitle(R.string.choose_box64)
-                        .setDescription(R.string.box64_version_description)
-                        .setFlags(FLAG_DETAIL)
-                        .setSubModel(
-                                new SubModel.Builder(SettingKeys.ContainerBox64Version.key(), config)
-                                        .setDefaultSource(sourceType)
-                                        .create()
-                        )
-                        .setActions(
-                                new ActivityAction(
-                                        new ContentManagerActivityArgs.Builder(
-                                                getContentMode().name(),
-                                                uuid,
-                                                ContentManagerViewModel.Filter.Box64.name()
-                                        ).build().toBundle(),
-                                        ContentManagerActivity.class
-                                )
-                        )
-                        .create()
-        );
+            // container -> box64 -> choose box64
+            add(
+                    new ActionModel.Builder(SettingKeys.LabelBox64Choose.key())
+                            .setTitle(R.string.choose_box64)
+                            .setDescription(R.string.box64_version_description)
+                            .setFlags(FLAG_DETAIL)
+                            .setSubModel(
+                                    new SubModel.Builder(SettingKeys.ContainerBox64Version.key(), config)
+                                            .setDefaultSource(sourceType)
+                                            .create()
+                            )
+                            .setActions(
+                                    new ActivityAction(
+                                            new ContentManagerActivityArgs.Builder(
+                                                    getContentMode().name(),
+                                                    uuid,
+                                                    ContentManagerViewModel.Filter.Box64.name()
+                                            ).build().toBundle(),
+                                            ContentManagerActivity.class
+                                    )
+                            )
+                            .create()
+            );
+        }
+
+        // container -> fex（仅 ARM64EC）
+        if (arm64ec) {
+            add(
+                    new GroupModel.Builder(SettingKeys.ContainerFEX.key())
+                            .setIcon(R.drawable.ic_architecture)
+                            .setTitle(R.string.fex)
+                            .setDescription(R.string.fex_description)
+                            .setFlags(FLAG_NORMAL)
+                            .setChildrenKeys(
+                                    SettingKeys.LabelFEXChoose.key(),
+                                    SettingKeys.ContainerFEXPreset.key(),
+                                    SettingKeys.ContainerFEXHodll.key(),
+                                    SettingKeys.LabelFEXManagePresets.key()
+                            )
+                            .create()
+            );
+
+            // container -> fex -> manage presets
+            add(
+                    new ActionModel.Builder(SettingKeys.LabelFEXManagePresets.key())
+                            .setTitle(R.string.manage_fex_presets)
+                            .setDescription(R.string.manage_fex_presets_description)
+                            .setFlags(FLAG_DETAIL)
+                            .setActions(
+                                    new ActivityAction(
+                                            new Bundle(),
+                                            FEXPresetEditorActivity.class
+                                    )
+                            )
+                            .create()
+            );
+
+            // container -> fex -> choose fex preset
+            add(createFexPresetModel(sourceType));
+
+            // container -> fex -> choose fex
+            add(
+                    new ActionModel.Builder(SettingKeys.LabelFEXChoose.key())
+                            .setTitle(R.string.choose_fex)
+                            .setDescription(R.string.fex_version_description)
+                            .setFlags(FLAG_DETAIL)
+                            .setSubModel(
+                                    new SubModel.Builder(SettingKeys.ContainerFEXVersion.key(), config)
+                                            .setDefaultSource(sourceType)
+                                            .create()
+                            )
+                            .setActions(
+                                    new ActivityAction(
+                                            new ContentManagerActivityArgs.Builder(
+                                                    getContentMode().name(),
+                                                    uuid,
+                                                    ContentManagerViewModel.Filter.FEX.name()
+                                            ).build().toBundle(),
+                                            ContentManagerActivity.class
+                                    )
+                            )
+                            .create()
+            );
+
+            // container -> fex -> hodll
+            add(
+                    new SingleChoiceModel.Builder(SettingKeys.ContainerFEXHodll.key(), config)
+                            .setTitle(R.string.fex_hodll)
+                            .setDescription(R.string.fex_hodll_description)
+                            .setFlags(FLAG_DETAIL)
+                            .setChoiceNamesId(R.array.fexHodllNames)
+                            .setChoiceValuesId(R.array.fexHodllValues)
+                            .setDefaultSource(sourceType)
+                            .create()
+            );
+        }
 
         // container -> drives
         Bundle drivesArgs = new Bundle();
@@ -620,8 +703,13 @@ public class ContainerSettingsProvider implements SettingsProvider {
      * 用于从外部页面（如管理页导入预设）返回后同步下拉选项。
      */
     public void refreshDynamicModels() {
-        for (SingleChoiceModel model : dynamicModels)
-            refreshBox64PresetChoices(model);
+        for (SingleChoiceModel model : dynamicModels) {
+            String key = model.getDataKey();
+            if (SettingKeys.ContainerBox64Preset.key().equals(key))
+                refreshBox64PresetChoices(model);
+            else if (SettingKeys.ContainerFEXPreset.key().equals(key))
+                refreshFexPresetChoices(model);
+        }
         notifyModelsChanged();
     }
 
@@ -799,6 +887,162 @@ public class ContainerSettingsProvider implements SettingsProvider {
     @NonNull
     private String getLocalizedPresetName(@NonNull String presetName) {
         return Box64PresetManager.getLocalizedPresetName(context, presetName);
+    }
+
+    // ---- FEX 预设（结构与 Box64 预设一致）----
+
+    @NonNull
+    private SingleChoiceModel createFexPresetModel(@NonNull Config.SourceType sourceType) {
+        SingleChoiceModel model = new SingleChoiceModel.Builder(SettingKeys.ContainerFEXPreset.key(), config)
+                .setTitle(R.string.fex_preset)
+                .setDescription(R.string.fex_preset_description)
+                .setFlags(FLAG_DETAIL)
+                .setDefaultSource(sourceType)
+                .create();
+        model.getTrailingButtons().addAll(createFexPresetTrailingButtons(model));
+        refreshFexPresetChoices(model);
+        dynamicModels.add(model);
+        return model;
+    }
+
+    private void refreshFexPresetChoices(@NonNull SingleChoiceModel model) {
+        try {
+            List<FEXPreset> presets = FEXPresetManager.getAllPresets(context);
+            String[] names = new String[presets.size()];
+            String[] values = new String[presets.size()];
+            for (int i = 0; i < presets.size(); i++) {
+                FEXPreset preset = presets.get(i);
+                values[i] = preset.getName();
+                names[i] = preset.isBuiltin()
+                        ? getLocalizedFexPresetName(preset.getName()) : preset.getName();
+            }
+            model.setDynamicChoices(names, values);
+        } catch (IOException | FEXProfileBadFormatException e) {
+            model.setDynamicChoices(new String[0], new String[0]);
+        }
+    }
+
+    private List<SingleChoiceModel.TrailingButton> createFexPresetTrailingButtons(
+            @NonNull SingleChoiceModel model) {
+        List<SingleChoiceModel.TrailingButton> buttons = new ArrayList<>();
+        buttons.add(new SingleChoiceModel.TrailingButton(R.drawable.ic_add,
+                () -> showFexPresetEditDialog(model, null, false)));
+        buttons.add(new SingleChoiceModel.TrailingButton(R.drawable.ic_edit,
+                () -> {
+                    FEXPreset selected = getSelectedFexPreset(model);
+                    if (selected == null)
+                        return;
+                    if (selected.isBuiltin()) {
+                        showMessageDialog(R.string.builtin_preset_edit_hint);
+                        return;
+                    }
+                    showFexPresetEditDialog(model, selected, false);
+                }));
+        buttons.add(new SingleChoiceModel.TrailingButton(R.drawable.ic_content_copy,
+                () -> {
+                    FEXPreset selected = getSelectedFexPreset(model);
+                    if (selected == null)
+                        return;
+                    String baseName = selected.isBuiltin()
+                            ? getLocalizedFexPresetName(selected.getName()) : selected.getName();
+                    String defaultName = baseName + context.getString(R.string.preset_copy_suffix);
+                    FEXPresetNameDialog.confirmAndRenameIfConflict(context, defaultName,
+                            finalName -> {
+                                try {
+                                    FEXPresetManager.duplicatePreset(context,
+                                            selected.getName(), finalName);
+                                    refreshFexPresetChoices(model);
+                                    notifyModelsChanged();
+                                    showToast(R.string.preset_duplicated);
+                                } catch (IOException | FEXProfileBadFormatException e) {
+                                    showToast(R.string.preset_import_failed);
+                                }
+                            });
+                }));
+        buttons.add(new SingleChoiceModel.TrailingButton(R.drawable.ic_delete,
+                () -> {
+                    FEXPreset selected = getSelectedFexPreset(model);
+                    if (selected == null)
+                        return;
+                    if (selected.isBuiltin()) {
+                        showMessageDialog(R.string.builtin_preset_delete_hint);
+                        return;
+                    }
+                    confirmDeleteFexPreset(model, selected);
+                }));
+        return buttons;
+    }
+
+    private void showFexPresetEditDialog(@NonNull SingleChoiceModel model,
+                                         @Nullable FEXPreset preset, boolean readonly) {
+        if (!(context instanceof androidx.fragment.app.FragmentActivity activity))
+            return;
+        FEXPreset editTarget = preset != null ? preset : createEmptyFexPreset();
+        FEXPresetEditDialogFragment dialog = new FEXPresetEditDialogFragment(editTarget,
+                readonly, saved -> {
+            try {
+                FEXPresetManager.updatePreset(context, saved);
+                refreshFexPresetChoices(model);
+                model.setValue(model.getElementCreator().create(saved.getName()));
+                notifyModelsChanged();
+            } catch (IOException e) {
+                showToast(R.string.preset_import_failed);
+            }
+        });
+        dialog.show(activity.getSupportFragmentManager(), "fex_preset_edit");
+    }
+
+    private void confirmDeleteFexPreset(@NonNull SingleChoiceModel model,
+                                        @NonNull FEXPreset preset) {
+        if (!(context instanceof androidx.fragment.app.FragmentActivity activity))
+            return;
+        new MaterialAlertDialogBuilder(activity)
+                .setMessage(R.string.delete_preset_confirm)
+                .setPositiveButton(R.string.delete_preset, (dialog, which) -> {
+                    try {
+                        FEXPresetManager.removeCustomPreset(context, preset.getName());
+                        refreshFexPresetChoices(model);
+                        model.resetToDefault();
+                        notifyModelsChanged();
+                    } catch (IOException e) {
+                        showToast(R.string.preset_import_failed);
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    @Nullable
+    private FEXPreset getSelectedFexPreset(@NonNull SingleChoiceModel model) {
+        String selected = model.getValue().getAsString();
+        try {
+            FEXPreset preset = FEXPresetManager.findPreset(context, selected);
+            if (preset == null) {
+                List<FEXPreset> all = FEXPresetManager.getAllPresets(context);
+                return all.isEmpty() ? null : all.get(0);
+            }
+            return preset;
+        } catch (IOException | FEXProfileBadFormatException e) {
+            return null;
+        }
+    }
+
+    @NonNull
+    private FEXPreset createEmptyFexPreset() {
+        FEXPreset preset = new FEXPreset();
+        preset.setName(getDefaultFexPresetName());
+        return preset;
+    }
+
+    @NonNull
+    private String getDefaultFexPresetName() {
+        return context.getString(R.string.preset_name) + "-" +
+                (FEXPresetManager.getCustomPresets(context).size() + 1);
+    }
+
+    @NonNull
+    private String getLocalizedFexPresetName(@NonNull String presetName) {
+        return FEXPresetManager.getLocalizedPresetName(context, presetName);
     }
 
     private void add(@NonNull BaseModel model) {

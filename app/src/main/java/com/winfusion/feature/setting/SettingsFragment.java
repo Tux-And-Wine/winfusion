@@ -212,6 +212,16 @@ public abstract class SettingsFragment extends Fragment {
     }
 
     /**
+     * 重建设置列表（重新创建适配器与提供器）。
+     * 用于 Wine 架构（x86_64 / ARM64EC）等结构性变化后刷新组结构。
+     */
+    protected void rebuildSettingList() {
+        if (binding == null)
+            return;
+        setupSettingList();
+    }
+
+    /**
      * 设置项列表 adapter 创建完成后的钩子。
      * 子类可在此为提供器注入刷新回调等。
      */
