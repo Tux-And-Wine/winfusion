@@ -142,7 +142,7 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
                 iconId = switch (wfpModel.getWfp().getWfpType()) {
                     case Wine -> R.drawable.ic_winehq;
                     case Box64 -> R.drawable.ic_box64;
-                    case FEX -> R.drawable.ic_architecture;
+                    case FEX -> R.drawable.ic_fex;
                     case DXVK, VKD3D, WineD3D -> R.drawable.ic_build;
                     case Mesa, MesaTurnip, MesaVenus, MesaWrapper, MesaZink, MesaVirGL ->
                             R.drawable.ic_mesa;
@@ -152,7 +152,7 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
                 iconId = switch (remoteContentModel.getContent().getType()) {
                     case Wine -> R.drawable.ic_winehq;
                     case Box64 -> R.drawable.ic_box64;
-                    case FEX -> R.drawable.ic_architecture;
+                    case FEX -> R.drawable.ic_fex;
                     case DXVK, VKD3D, WineD3D -> R.drawable.ic_build;
                     case Mesa, MesaTurnip, MesaVenus, MesaWrapper, MesaZink, MesaVirGL ->
                             R.drawable.ic_mesa;

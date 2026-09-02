@@ -512,7 +512,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
         if (arm64ec) {
             add(
                     new GroupModel.Builder(SettingKeys.ContainerFEX.key())
-                            .setIcon(R.drawable.ic_architecture)
+                            .setIcon(R.drawable.ic_fex)
                             .setTitle(R.string.fex)
                             .setDescription(R.string.fex_description)
                             .setFlags(FLAG_NORMAL)
