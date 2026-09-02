@@ -71,7 +71,7 @@ public enum SettingKeys implements Key {
     ContainerFEX(Container, "FEX"), // group
     ContainerFEXVersion(ContainerFEX, "Version", v(Constants.BUILTIN_FEX_VERSION)),
     ContainerFEXPreset(ContainerFEX, "Preset", v("compatibility")),
-    ContainerFEXHodll(ContainerFEX, "Hodll", v("2")),
+    ContainerFEXHodll(ContainerFEX, "Hodll", v("0")),
 
     // debug (global)
     Debug("Debug"),

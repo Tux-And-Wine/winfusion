@@ -580,7 +580,7 @@ public class SettingWrapper {
      * 获取容器的 HODLL 选择。
      * 关联 {@link SettingKeys#ContainerFEXHodll}
      *
-     * @return 0 = libwow64fex.dll，1 = wowbox64.dll，2 = 不设置（使用 wine 默认）
+     * @return 0 = libwow64fex.dll，1 = wowbox64.dll
      */
     public int getContainerFexHodll() {
         return Integer.parseInt(getFromLocalPriority(SettingKeys.ContainerFEXHodll).getAsString());
@@ -590,7 +590,7 @@ public class SettingWrapper {
      * 设定容器的 HODLL 选择。
      * 关联 {@link SettingKeys#ContainerFEXHodll}
      *
-     * @param hodll 0 = libwow64fex.dll，1 = wowbox64.dll，2 = 不设置
+     * @param hodll 0 = libwow64fex.dll，1 = wowbox64.dll
      */
     public void setContainerFexHodll(int hodll) {
         setForLocalPriority(SettingKeys.ContainerFEXHodll, new ConfigPrimitive(String.valueOf(hodll)));

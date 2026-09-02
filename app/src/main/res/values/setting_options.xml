@@ -157,13 +157,11 @@
     <string-array name="fexHodllNames">
         <item>@string/fex_hodll_libwow64fex</item>
         <item>@string/fex_hodll_wowbox64</item>
-        <item>@string/fex_hodll_default</item>
     </string-array>
 
     <string-array name="fexHodllValues">
         <item>0</item>
         <item>1</item>
-        <item>2</item>
     </string-array>
 
     <!-- Box64 Log Level -->

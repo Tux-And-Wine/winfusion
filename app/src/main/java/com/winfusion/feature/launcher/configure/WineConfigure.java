@@ -101,10 +101,8 @@ public class WineConfigure extends Configure {
         int hodll = wrapper.getContainerFexHodll();
         if (hodll == 0) {
             env.put("HODLL", "libwow64fex.dll");
-        } else if (hodll == 1) {
-            env.put("HODLL", "wowbox64.dll");
         } else {
-            env.remove("HODLL");
+            env.put("HODLL", "wowbox64.dll");
         }
 
         EnvVars fexEnv = FEXPresetManager.getEnvVars(context, wrapper.getContainerFexPreset());

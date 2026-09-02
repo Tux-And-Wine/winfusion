@@ -117,7 +117,6 @@
     <string name="fex_hodll_description">ARM64EC 下运行 32 位（wow64）模块所使用的模拟器。</string>
     <string name="fex_hodll_libwow64fex">libwow64fex.dll</string>
     <string name="fex_hodll_wowbox64">wowbox64.dll</string>
-    <string name="fex_hodll_default">默认</string>
     <string name="manage_fex_presets">管理预设</string>
     <string name="manage_fex_presets_description">创建、编辑、导入或导出 FEX 预设。</string>
 

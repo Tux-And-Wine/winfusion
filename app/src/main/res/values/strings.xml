@@ -117,7 +117,6 @@
     <string name="fex_hodll_description">Emulator used to run 32-bit (wow64) modules under ARM64EC.</string>
     <string name="fex_hodll_libwow64fex">libwow64fex.dll</string>
     <string name="fex_hodll_wowbox64">wowbox64.dll</string>
-    <string name="fex_hodll_default">Default</string>
     <string name="manage_fex_presets">Manage Presets</string>
     <string name="manage_fex_presets_description">Create, edit, import or export FEX presets.</string>
 
