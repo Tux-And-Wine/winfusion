@@ -472,6 +472,30 @@
 
     <string name="debug_settings">调试设置</string>
     <string name="debug_settings_description">Wine 调试、Box64 日志级别与日志文件选项。</string>
+
+    <string name="about">关于</string>
+    <string name="about_subtitle">在 Android 上运行 Windows 应用</string>
+    <string name="about_details">详情</string>
+    <string name="about_version">版本</string>
+    <string name="about_target_sdk">目标 SDK</string>
+    <string name="about_cpu">CPU</string>
+    <string name="about_gpu">GPU</string>
+    <string name="about_github">GitHub 仓库</string>
+    <string name="about_github_description">github.com/Tux-And-Wine/winfusion</string>
+    <string name="about_report_issue">报告问题</string>
+    <string name="about_copy_system_info">复制系统信息</string>
+    <string name="about_copied">已复制到剪贴板</string>
+    <string name="about_unknown">未知</string>
+    <string name="about_contributors">开发者信息</string>
+    <string name="about_contributor">贡献者</string>
+    <string name="about_community">社区</string>
+    <string name="about_member">成员</string>
+    <string name="about_organization_url">github.com/Tux-And-Wine</string>
+    <string name="about_actions">操作项</string>
+    <string name="about_acknowledgements">鸣谢</string>
+    <string name="about_acknowledgements_description">winfusion 用到的开源项目</string>
+    <string name="about_license">开源协议</string>
+    <string name="about_license_description">GNU 通用公共许可证 v3.0</string>
     <string name="wine_debug">Wine 调试</string>
     <string name="wine_debug_description">容器启动时注入的 WINEDEBUG 频道。留空时使用 -all 关闭调试。</string>
     <string name="wine_debug_search_hint">搜索频道…</string>

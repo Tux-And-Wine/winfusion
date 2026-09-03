@@ -473,6 +473,30 @@
 
     <string name="debug_settings">Debug settings</string>
     <string name="debug_settings_description">Wine debug channels, Box64 log level and log file options.</string>
+
+    <string name="about">About</string>
+    <string name="about_subtitle">Run Windows applications on Android</string>
+    <string name="about_details">Details</string>
+    <string name="about_version">Version</string>
+    <string name="about_target_sdk">Target SDK</string>
+    <string name="about_cpu">CPU</string>
+    <string name="about_gpu">GPU</string>
+    <string name="about_github">GitHub Repository</string>
+    <string name="about_github_description">github.com/Tux-And-Wine/winfusion</string>
+    <string name="about_report_issue">Report an Issue</string>
+    <string name="about_copy_system_info">Copy System Info</string>
+    <string name="about_copied">Copied to clipboard</string>
+    <string name="about_unknown">Unknown</string>
+    <string name="about_contributors">Developer Info</string>
+    <string name="about_contributor">Contributor</string>
+    <string name="about_community">Community</string>
+    <string name="about_member">Member</string>
+    <string name="about_organization_url">github.com/Tux-And-Wine</string>
+    <string name="about_actions">Actions</string>
+    <string name="about_acknowledgements">Acknowledgements</string>
+    <string name="about_acknowledgements_description">Open-source projects used by winfusion</string>
+    <string name="about_license">License</string>
+    <string name="about_license_description">GNU General Public License v3.0</string>
     <string name="wine_debug">Wine debug</string>
     <string name="wine_debug_description">WINEDEBUG channels injected at container launch. Leave empty to disable with -all.</string>
     <string name="wine_debug_search_hint">Search channels…</string>

@@ -48,9 +48,21 @@ public class HomeSettingFragment extends Fragment {
     private void setupSettingsList() {
         GridLayoutManager gridLayoutManager = new GridLayoutManager(getContext(),
                 getResources().getInteger(R.integer.setting_list_grid_columns));
-        binding.listSettings.setLayoutManager(gridLayoutManager);
-
         HomeSettingAdapter homeSettingAdapter = new HomeSettingAdapter(createSettingOptionModels());
+
+        // 卡片数为奇数时，最后一个占满整行，避免在网格中半宽留空
+        final int spanCount = gridLayoutManager.getSpanCount();
+        final int itemCount = homeSettingAdapter.getItemCount();
+        gridLayoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+            @Override
+            public int getSpanSize(int position) {
+                if (position == itemCount - 1 && itemCount % spanCount != 0)
+                    return spanCount;
+                return 1;
+            }
+        });
+
+        binding.listSettings.setLayoutManager(gridLayoutManager);
         binding.listSettings.setAdapter(homeSettingAdapter);
     }
 
@@ -82,6 +94,18 @@ public class HomeSettingFragment extends Fragment {
                         .setClickTask(() -> {
                             Navigation.findNavController(requireActivity(), R.id.fragment_container)
                                     .navigate(R.id.nav_debug_settings);
+                        })
+                        .build()
+        );
+
+        models.add(
+                new HomeSettingModel.Builder()
+                        .setTitleId(R.string.about)
+                        .setDescriptionId(R.string.about_subtitle)
+                        .setIconId(R.drawable.ic_info)
+                        .setClickTask(() -> {
+                            Navigation.findNavController(requireActivity(), R.id.fragment_container)
+                                    .navigate(R.id.nav_about);
                         })
                         .build()
         );

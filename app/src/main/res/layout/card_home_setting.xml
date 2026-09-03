@@ -44,6 +44,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
+                android:minLines="2"
                 tools:text="Description" />
 
             <com.google.android.material.textview.MaterialTextView
