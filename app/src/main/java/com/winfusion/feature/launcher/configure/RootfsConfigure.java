@@ -1,6 +1,7 @@
 package com.winfusion.feature.launcher.configure;
 
 import android.content.Context;
+import android.os.Build;
 
 import androidx.annotation.NonNull;
 
@@ -21,6 +22,7 @@ public class RootfsConfigure extends Configure {
     public void configure(@NonNull Profile profile, @NonNull Context context) throws LauncherException {
         installRootfsIfNeeded(context);
         setupEnv(profile);
+        createUserHomeSymlink(profile);
     }
 
     @Override
@@ -56,7 +58,11 @@ public class RootfsConfigure extends Configure {
 
         env.put("HOME", profile.getContainer().getUserHomeDir().toString());
         env.put("USER", Constants.USER_NAME);
-        env.put("LD_LIBRARY_PATH", rootfs.getRootfsDir().resolve("usr/lib").toString());
+        env.put("LOGNAME", Constants.USER_NAME);
+        env.put("USERNAME", Constants.USER_NAME);
+        env.put("LD_LIBRARY_PATH", rootfs.getRootfsDir().resolve("usr/lib").toString()
+                + ":/system/" + getSystemLibDir()
+                + ":/vendor/" + getSystemLibDir());
         // for fontconfig
         env.put("FONTCONFIG_PATH", rootfs.getRootfsDir().resolve("usr/etc/fonts").toString());
         env.put("FONTCONFIG_FILE", rootfs.getRootfsDir().resolve("usr/etc/fonts/fonts.conf").toString());
@@ -66,6 +72,14 @@ public class RootfsConfigure extends Configure {
         env.put("LANG", locale);
         env.put("LC_ALL", locale);
         env.put("LANGUAGE", locale);
+    }
+
+    private void createUserHomeSymlink(@NonNull Profile profile) throws LauncherException {
+        try {
+            profile.getRootfs().createUserHomeSymlink(profile.getContainer().getHomeDir());
+        } catch (IOException e) {
+            throw new LauncherException("Failed to create user home symlink.", e);
+        }
     }
 
     private static String resolveWineLocale(@NonNull String region) {
@@ -89,5 +103,11 @@ public class RootfsConfigure extends Configure {
         else
             name = language + "_" + country;
         return name + ".UTF-8";
+    }
+
+    @NonNull
+    private static String getSystemLibDir() {
+        String abi = Build.SUPPORTED_ABIS[0];
+        return abi.contains("64") ? "lib64" : "lib";
     }
 }
