@@ -101,7 +101,7 @@ public class HomeSettingFragment extends Fragment {
         models.add(
                 new HomeSettingModel.Builder()
                         .setTitleId(R.string.about)
-                        .setDescriptionId(R.string.about_subtitle)
+                        .setDescriptionId(R.string.about_description)
                         .setIconId(R.drawable.ic_info)
                         .setClickTask(() -> {
                             Navigation.findNavController(requireActivity(), R.id.fragment_container)
