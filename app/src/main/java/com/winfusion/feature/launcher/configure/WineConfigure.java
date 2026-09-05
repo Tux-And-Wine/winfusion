@@ -127,8 +127,6 @@ public class WineConfigure extends Configure {
         String fexVersion = profile.getSettingWrapper().getContainerFexVersion();
         if (fexVersion.isEmpty())
             return;
-        if (Objects.equals(fexVersion, BuiltinManager.getRecordedFexVersion(context)))
-            return;
 
         Path wineHome = profile.getWineHome();
         if (wineHome == null)
@@ -155,7 +153,6 @@ public class WineConfigure extends Configure {
                 copyFiles(fexSystem32, syswow64);
             }
 
-            BuiltinManager.recordFexVersion(context, fexVersion);
         } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
             throw new LauncherException("Failed to extract FEX: " + e.getMessage());
         } finally {
@@ -217,13 +214,13 @@ public class WineConfigure extends Configure {
             if (profile.isArm64EC()) {
                 executor.setCommand(
                         Objects.requireNonNull(profile.getWineBinaryPath()).toString(),
-                        "wineboot"
+                        "wineboot", "-i"
                 );
             } else {
                 executor.setCommand(
                         profile.getBox64BinaryPath().toString(),
                         Objects.requireNonNull(profile.getWineBinaryPath()).toString(),
-                        "wineboot"
+                        "wineboot", "-i"
                 );
             }
 

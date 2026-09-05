@@ -201,8 +201,8 @@ public class Launcher {
                     new XkbConfigure(),
                     new SoundfontConfigure(),
                     new Box64Configure(),
-                    new WineConfigure(),
                     new DriveConfigure(),
+                    new WineConfigure(),
                     new AudioConfigure(),
                     new GraphicsDriverConfigure(),
                     new Direct3DComponentConfigure(),
@@ -644,7 +644,7 @@ public class Launcher {
         }
     };
 
-    private void stopWineServer() throws IOException, InterruptedException {
+    private void stopWineServer() {
         Path wineBinary = profile.getWineBinaryPath();
         if (wineBinary == null || wineBinary.getParent() == null ||
                 (!profile.isArm64EC() && profile.getBox64BinaryPath() == null))
@@ -654,17 +654,21 @@ public class Launcher {
             return;
 
         for (String option : new String[]{"-k", "-w"}) {
-            ShellExecutor command = new ShellExecutor().putEnv(profile.getEnv());
-            if (profile.isArm64EC()) {
-                command.setCommand(wineServer.toString(), option);
-            } else {
-                command.setCommand(
-                        profile.getBox64BinaryPath().toString(), wineServer.toString(), option);
-            }
-            command.exec();
-            if (!command.waitFor(1, TimeUnit.SECONDS)) {
-                command.stop(true);
-                Log.w(TAG, "wineserver " + option + " timed out.");
+            try {
+                ShellExecutor command = new ShellExecutor().putEnv(profile.getEnv());
+                if (profile.isArm64EC()) {
+                    command.setCommand(wineServer.toString(), option);
+                } else {
+                    command.setCommand(
+                            profile.getBox64BinaryPath().toString(), wineServer.toString(), option);
+                }
+                command.exec();
+                if (!command.waitFor(3, TimeUnit.SECONDS)) {
+                    command.stop(true);
+                    Log.w(TAG, "wineserver " + option + " timed out, forced kill.");
+                }
+            } catch (IOException | InterruptedException e) {
+                Log.w(TAG, "Failed to run wineserver " + option + ".", e);
             }
         }
     }
@@ -675,27 +679,21 @@ public class Launcher {
         launched = false;
         if (taskManagerExecutor != null) {
             try {
-                if (!taskManagerExecutor.stopAndWait(true, 1, TimeUnit.SECONDS))
-                    Log.w(TAG, "TaskManager agent did not exit within 1 second.");
+                if (!taskManagerExecutor.stopAndWait(true, 2, TimeUnit.SECONDS))
+                    Log.w(TAG, "TaskManager agent did not exit within 2 seconds.");
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
         }
         if (shellExecutor != null) {
             try {
-                if (!shellExecutor.stopAndWait(true, 1, TimeUnit.SECONDS))
-                    Log.w(TAG, "Wine did not exit within 1 second.");
+                if (!shellExecutor.stopAndWait(true, 2, TimeUnit.SECONDS))
+                    Log.w(TAG, "Wine did not exit within 2 seconds.");
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
         }
-        try {
-            stopWineServer();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (IOException e) {
-            Log.e(TAG, "Failed to stop wineserver.", e);
-        }
+        stopWineServer();
         if (shmServer != null)
             shmServer.stop();
         controllerRouter.stop();
@@ -712,12 +710,6 @@ public class Launcher {
         }
         if (executor != null)
             executor.shutdown();
-
-        try {
-            profile.getRootfs().deleteUserHomeSymlink();
-        } catch (IOException e) {
-            Log.e(TAG, "Failed to delete user home symlink.", e);
-        }
 
         shmServer = null;
         weston = null;
