@@ -17,7 +17,6 @@ import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.core.shm.SHMDriverType;
 import com.winfusion.core.shm.SHMServer;
 import com.winfusion.core.shm.SHMServerCallback;
-import com.winfusion.core.shm.driver.ALSADriver;
 import com.winfusion.core.shm.driver.BaseSHMDriver;
 import com.winfusion.core.shm.driver.GameControllerDriver;
 import com.winfusion.core.shm.driver.MIDIDriver;
@@ -65,6 +64,7 @@ import com.winfusion.utils.LaunchMode;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -324,15 +324,6 @@ public class Launcher {
             @Override
             public BaseSHMDriver onRequireDriver(int clientType) {
                 SHMDriverType driverType = SHMDriverType.fromValue(clientType);
-                if (driverType == SHMDriverType.ALSARCM) {
-                    if (profile.getSettingWrapper().getContainerAudioDriver() !=
-                            SettingOptions.AudioDriver.ALSA)
-                        return null;
-                    int gain = profile.getSettingWrapper()
-                            .getContainerAudioVolumeGain();
-                    return new ALSADriver(gain, executor, (driver, exception) ->
-                            emit(cb -> cb.onRunningFatal(exception.toString())));
-                }
                 if (driverType == SHMDriverType.GameController)
                     return new GameControllerDriver(executor,
                             (driver, exception) ->
@@ -387,10 +378,29 @@ public class Launcher {
             FileUtils.checkDirectory(rootfs.getRootfsDir());
             FileUtils.checkDirectory(rootfs.getTmpDir());
             FileUtils.checkDirectory(rootfs.getXkbDir());
-            FileUtils.checkDirectory(profile.getContainer().getUserHomeDir());
+            rootfs.createUserHomeSymlink(profile.getContainer().getHomeDir());
+            createTmpSymlink(rootfs);
         } catch (IOException e) {
             Log.e(TAG, "Failed to check dir.", e);
         }
+    }
+
+    private void createTmpSymlink(@NonNull Rootfs rootfs) throws IOException {
+        Path rootfsDir = rootfs.getRootfsDir();
+        Path usrTmpDir = rootfsDir.resolve("usr/tmp");
+        Path tmpLink = rootfsDir.resolve("tmp");
+
+        Files.createDirectories(usrTmpDir);
+
+        if (Files.exists(tmpLink, LinkOption.NOFOLLOW_LINKS)) {
+            if (!Files.isSymbolicLink(tmpLink)) {
+                Files.delete(tmpLink);
+            } else {
+                return;
+            }
+        }
+
+        Files.createSymbolicLink(tmpLink, Paths.get("usr/tmp"));
     }
 
     private Path wfmPath;
@@ -702,6 +712,12 @@ public class Launcher {
         }
         if (executor != null)
             executor.shutdown();
+
+        try {
+            profile.getRootfs().deleteUserHomeSymlink();
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to delete user home symlink.", e);
+        }
 
         shmServer = null;
         weston = null;

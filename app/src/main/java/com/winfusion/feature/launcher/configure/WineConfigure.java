@@ -68,9 +68,6 @@ public class WineConfigure extends Configure {
         profile.setWineHome(wfpHome);
 
         String unixDir = profile.isArm64EC() ? "aarch64-unix" : "x86_64-unix";
-        Path wineAlsaPath = wfpHome.resolve("lib/wine/" + unixDir + "/winealsa.so");
-        if (!Files.isRegularFile(wineAlsaPath))
-            throw new LauncherException("Wine package does not include winealsa.so: " + wineVersion);
 
         Path wineBinaryPath = wfpHome.resolve("bin/wine");
         if (!Files.isRegularFile(wineBinaryPath)) {

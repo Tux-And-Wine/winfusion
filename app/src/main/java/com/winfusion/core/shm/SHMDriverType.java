@@ -3,7 +3,6 @@ package com.winfusion.core.shm;
 public enum SHMDriverType {
 
     MIDISynth(1),
-    ALSARCM(2),
     GameController(3),
     TaskManager(4),
     Unknown(-1);
