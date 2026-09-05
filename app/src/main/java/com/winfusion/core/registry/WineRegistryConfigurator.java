@@ -28,6 +28,8 @@ import java.util.Map;
 public final class WineRegistryConfigurator {
 
     private static final String DLL_OVERRIDES_KEY = "Software\\Wine\\DllOverrides";
+    private static final String DRIVERS_KEY = "Software\\Wine\\Drivers";
+    private static final String AUDIO_VALUE = "Audio";
 
     private WineRegistryConfigurator() {
     }
@@ -61,6 +63,40 @@ public final class WineRegistryConfigurator {
 
         if (applyOverrides(context, overrides))
             new WineRegExporter(registry).export(userRegPath, WineRegExporter.RegType.User);
+    }
+
+    /**
+     * 设置 Wine 音频驱动。
+     * <p>
+     * 写入 {@code HKEY_CURRENT_USER\Software\Wine\Drivers} 下的 {@code Audio} 值，
+     * 告诉 Wine 使用指定的音频驱动（如 {@code alsa}）。
+     * 仅在值发生变化时写回注册表文件。
+     * </p>
+     *
+     * @param userRegPath user.reg 文件路径
+     * @param driver      音频驱动名称（如 "alsa"、"pulse"）
+     * @throws IOException       如果读写注册表文件失败
+     * @throws RegistryException 如果解析或导出注册表失败
+     */
+    public static void applyAudioDriver(@NonNull Path userRegPath,
+                                         @NonNull String driver)
+            throws IOException, RegistryException {
+        if (!Files.isRegularFile(userRegPath))
+            return;
+
+        Registry registry = new WineRegParser().parse(userRegPath, StandardCharsets.UTF_8);
+        RegistryKey key = RegistryKeys.getHkeyCurrentUser().resolve(DRIVERS_KEY);
+        RegistryItemContext context = registry.getItemContext(key);
+        if (context == null)
+            context = registry.createItem(key);
+
+        RegistryData data = context.getValue(AUDIO_VALUE);
+        String current = data != null && data.isData(DataType.REG_SZ)
+                ? data.getAsString().getString() : null;
+        if (!driver.equals(current)) {
+            context.putValue(AUDIO_VALUE, new StringData(driver));
+            new WineRegExporter(registry).export(userRegPath, WineRegExporter.RegType.User);
+        }
     }
 
     private static boolean applyOverrides(@NonNull RegistryItemContext context,
