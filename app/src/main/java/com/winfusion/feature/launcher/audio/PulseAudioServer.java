@@ -5,10 +5,14 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 
 import com.winfusion.core.shell.ShellExecutor;
+import com.winfusion.feature.setting.key.SettingOptions;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -20,10 +24,17 @@ public final class PulseAudioServer {
     private static final String TAG = "PulseAudioServer";
     private static final AtomicReference<ShellExecutor> RUNNING = new AtomicReference<>();
 
+    private static final String LINE_SLES = "load-module module-sles-sink";
+    private static final String LINE_AAUDIO = "load-module module-aaudio-sink";
+
+    public static final String SINK_NAME_AAUDIO = "aaudio_output";
+    public static final String SINK_NAME_SLES = "sles_output";
+
     private PulseAudioServer() {
     }
 
-    public static void start(@NonNull Path rootfsDir) throws Exception {
+    public static void start(@NonNull Path rootfsDir,
+                             @NonNull SettingOptions.AudioBackend backend) throws Exception {
         stop();
 
         Path pulseaudioBin = rootfsDir.resolve("usr/bin/pulseaudio");
@@ -49,14 +60,17 @@ public final class PulseAudioServer {
         } catch (Exception ignored) {
         }
 
+        writeSinkConfig(defaultPa, backend);
+
         Log.i(TAG, "PulseAudio binary: " + pulseaudioBin);
         Log.i(TAG, "PulseAudio module path: " + modulesDir);
         Log.i(TAG, "PulseAudio etc dir: " + etcPulse);
         Log.i(TAG, "PulseAudio default.pa: " + defaultPa);
+        Log.i(TAG, "PulseAudio backend: " + backend);
 
         ShellExecutor executor = new ShellExecutor()
                 .setWorkingDir(rootfsDir)
-                .putEnv("HOME", rootfsDir.toString())
+                .putEnv("HOME", rootfsDir.resolve("home/tux").toString())
                 .putEnv("LD_LIBRARY_PATH", libDir.toString())
                 .putEnv("PULSE_CONFIG_PATH", etcPulse.toString())
                 .putEnv("PULSE_RUNTIME_PATH", tmpDir.toString())
@@ -74,8 +88,7 @@ public final class PulseAudioServer {
                         "-F", defaultPa.toString(),
                         "--exit-idle-time=-1",
                         "--log-target=stderr",
-                        "--log-level=info",
-                        "--load=module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1"
+                        "--log-level=info"
                 )
                 .onStdOut(line -> Log.d(TAG, line))
                 .onStdErr(line -> Log.d(TAG, line))
@@ -92,6 +105,37 @@ public final class PulseAudioServer {
         }
 
         Log.i(TAG, "PulseAudio started successfully.");
+    }
+
+    private static void writeSinkConfig(@NonNull Path defaultPa,
+                                         @NonNull SettingOptions.AudioBackend backend) {
+        try {
+            List<String> lines = Files.exists(defaultPa)
+                    ? new ArrayList<>(Files.readAllLines(defaultPa, StandardCharsets.UTF_8))
+                    : new ArrayList<>();
+
+            lines.removeIf(l -> {
+                String t = l.trim();
+                return t.equals(LINE_SLES) || t.equals("#" + LINE_SLES)
+                        || t.equals(LINE_AAUDIO) || t.equals("#" + LINE_AAUDIO);
+            });
+
+            switch (backend) {
+                case AAudio -> {
+                    lines.add(LINE_AAUDIO);
+                    lines.add("#" + LINE_SLES);
+                }
+                case OpenSLES -> {
+                    lines.add(LINE_SLES);
+                    lines.add("#" + LINE_AAUDIO);
+                }
+            }
+
+            Files.write(defaultPa, lines, StandardCharsets.UTF_8);
+            Log.i(TAG, "Wrote sink config to " + defaultPa);
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to write sink config.", e);
+        }
     }
 
     public static void stop() {
