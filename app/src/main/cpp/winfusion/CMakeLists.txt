@@ -201,37 +201,6 @@ add_library(
 )
 
 add_library(
-        winfusion_alsa_ipc STATIC
-        ${WINFUSION_SRC_DIR}/shm/drivers/alsa-ipc.c
-)
-
-target_include_directories(
-        winfusion_alsa_ipc PUBLIC
-        ${WINFUSION_INCLUDE_DIR}
-)
-
-target_compile_features(
-        winfusion_alsa_ipc PUBLIC
-        c_std_99
-)
-
-set_target_properties(
-        winfusion_alsa_ipc PROPERTIES
-        POSITION_INDEPENDENT_CODE ON
-)
-
-target_link_libraries(
-        winfusion_alsa_ipc PUBLIC
-        Winfusion::SHMRing
-        Threads::Threads
-)
-
-add_library(
-        Winfusion::ALSAIPC ALIAS
-        winfusion_alsa_ipc
-)
-
-add_library(
         winfusion_task_manager_ipc STATIC
         ${WINFUSION_SRC_DIR}/shm/drivers/task-manager-ipc.c
 )
@@ -273,8 +242,6 @@ add_library(
         ${WINFUSION_SRC_DIR}/shm/drivers/game_controller_driver.c
         ${WINFUSION_SRC_DIR}/shm/drivers/task-manager-ipc.c
         ${WINFUSION_SRC_DIR}/shm/drivers/task_manager_driver.c
-        ${WINFUSION_SRC_DIR}/shm/drivers/alsa-ipc.c
-        ${WINFUSION_SRC_DIR}/shm/drivers/alsa_driver.c
         ${WINFUSION_SRC_DIR}/wayland/weston.c
         ${WINFUSION_SRC_DIR}/wayland/weston-config.c
         ${WINFUSION_SRC_DIR}/wayland/weston-input.c
