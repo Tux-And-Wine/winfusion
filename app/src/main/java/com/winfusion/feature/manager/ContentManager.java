@@ -426,7 +426,7 @@ public final class ContentManager {
 
         clearWfpProducts(home);
         try (InputStream inputStream = Files.newInputStream(wfpFile)) {
-            ArchiveType archiveType = ArchiveTypeDetector.detect(inputStream);
+            ArchiveType archiveType = ArchiveTypeDetector.detect(wfpFile);
             if (archiveType == null)
                 throw new CompressorException("Unknown archive type.");
             TarCompressor.extract(archiveType, inputStream, home, null);
@@ -450,7 +450,7 @@ public final class ContentManager {
             throw new IOException("Wfp archive is not found: " + id);
 
         try (InputStream inputStream = Files.newInputStream(wfpFile)) {
-            ArchiveType archiveType = ArchiveTypeDetector.detect(inputStream);
+            ArchiveType archiveType = ArchiveTypeDetector.detect(wfpFile);
             if (archiveType == null)
                 throw new CompressorException("Unknown archive type.");
             TarCompressor.extract(archiveType, inputStream, targetDir, null);
