@@ -21,6 +21,7 @@
     <string name="vulkan">Vulkan</string>
     <string name="opengl">OpenGL</string>
     <string name="directx_wrapper">DirectX 封装</string>
+    <string name="direct3d_component">Direct3D 组件</string>
     <string name="yes">是</string>
     <string name="no">否</string>
 
@@ -55,8 +56,7 @@
     <string name="alsa">ALSA</string>
     <string name="pulse_audio">PulseAudio</string>
 
-    <string name="audio_driver">音频驱动</string>
-    <string name="audio_backend">音频后端</string>
+    <string name="audio_backend">PulseAudio 后端</string>
     <string name="audio_volume_gain">音频音量增益</string>
 
     <string name="soundfont">音色库</string>
@@ -425,6 +425,7 @@
     <string name="save">保存</string>
     <string name="save_overlay_warning_description">虚拟控件已修改，是否保存更改？</string>
     <string name="quit">退出</string>
+    <string name="close">关闭</string>
 
     <string name="choose_icon_from_gallery">从图库选择图标</string>
     <string name="extract_icon_from_target_exe_file">从目标exe文件提取图标</string>
@@ -450,7 +451,7 @@
     <string name="environment_install_failed">环境配置失败</string>
     <string name="xkb">XKB</string>
 
-    <string name="opensl">OpenSL</string>
+    <string name="opensles">OpenSLES</string>
     <string name="aaudio">AAudio</string>
 
     <string name="import_reg_failed_description">导入reg失败，发生错误。</string>
@@ -504,6 +505,7 @@
     <string name="wine_debug_all_warning_title">启用 +all</string>
     <string name="wine_debug_all_warning_message">启用 +all 将开启 Wine 的全部调试频道，日志量会急剧增加，可能导致性能严重下降、界面卡死甚至闪退。确定要启用吗？</string>
     <string name="wine_debug_all_warning_confirm">确定启用</string>
+    <string name="wine_debug_quick_channels">快速频道</string>
     <string name="box64_log">Box64 日志</string>
     <string name="box64_log_description">容器启动时注入的 BOX64_LOG 级别。</string>
     <string name="box64_log_disabled">关闭</string>

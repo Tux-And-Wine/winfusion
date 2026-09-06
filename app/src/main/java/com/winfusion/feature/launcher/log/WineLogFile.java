@@ -93,6 +93,7 @@ public final class WineLogFile {
                 StandardOpenOption.WRITE);
     }
 
+    @SuppressWarnings("NewApi")
     @NonNull
     private static OutputStream openMediaStore(@NonNull Context context, @NonNull String fileName)
             throws IOException {

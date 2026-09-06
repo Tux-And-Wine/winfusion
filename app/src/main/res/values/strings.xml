@@ -55,8 +55,7 @@
     <string name="alsa">ALSA</string>
     <string name="pulse_audio">PulseAudio</string>
 
-    <string name="audio_driver">Audio driver</string>
-    <string name="audio_backend">Audio backend</string>
+    <string name="audio_backend">PulseAudio backend</string>
     <string name="audio_volume_gain">Audio volume gain</string>
 
     <string name="soundfont">Soundfont</string>
@@ -450,7 +449,7 @@
     <string name="environment_install_failed">Failed to configure environment</string>
     <string name="xkb">XKB</string>
 
-    <string name="opensl">OpenSL</string>
+    <string name="opensles">OpenSLES</string>
     <string name="aaudio">AAudio</string>
 
     <string name="import_reg_failed_description">Import reg failed, error occurred.</string>
@@ -505,6 +504,7 @@
     <string name="wine_debug_all_warning_title">Enable +all</string>
     <string name="wine_debug_all_warning_message">Enabling +all turns on every Wine debug channel. Log volume will explode and this can cause severe slowdowns, freezes or crashes. Are you sure you want to enable it?</string>
     <string name="wine_debug_all_warning_confirm">Enable</string>
+    <string name="wine_debug_quick_channels">Quick channels</string>
     <string name="box64_log">Box64 log</string>
     <string name="box64_log_description">BOX64_LOG level injected at container launch.</string>
     <string name="box64_log_disabled">Disabled</string>
