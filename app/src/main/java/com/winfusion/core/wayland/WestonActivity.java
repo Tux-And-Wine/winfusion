@@ -24,6 +24,7 @@ import com.winfusion.application.WinfusionApplication;
 import com.winfusion.core.wayland.exception.WaylandException;
 import com.winfusion.core.wayland.exception.WaylandRuntimeException;
 import com.winfusion.databinding.ActivityWestonBinding;
+import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.utils.LifecycleUi;
 
 import java.io.IOException;
@@ -86,7 +87,7 @@ public class WestonActivity extends AppCompatActivity {
         }
 
         config.setSocketPath(tmpDir.resolve("wayland-0").toString());
-        config.setXkbConfigRootPath(filesDir.resolve("xkb").toString());
+        config.setXkbConfigRootPath(Rootfs.INSTANCE.getXkbDir().toString());
         config.setXdgRuntimePath(tmpDir.toString());
         config.setRenderRefreshRate(60);
         config.setRendererType(WESTON_RENDERER_GL);
