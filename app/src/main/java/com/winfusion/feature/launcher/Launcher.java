@@ -202,8 +202,8 @@ public class Launcher {
                     new XkbConfigure(),
                     new SoundfontConfigure(),
                     new Box64Configure(),
-                    new DriveConfigure(),
                     new WineConfigure(),
+                    new DriveConfigure(),
                     new AudioConfigure(),
                     new GraphicsDriverConfigure(),
                     new Direct3DComponentConfigure(),
@@ -645,7 +645,7 @@ public class Launcher {
         }
     };
 
-    private void stopWineServer() {
+    private void stopWineServer() throws IOException, InterruptedException {
         Path wineBinary = profile.getWineBinaryPath();
         if (wineBinary == null || wineBinary.getParent() == null ||
                 (!profile.isArm64EC() && profile.getBox64BinaryPath() == null))
@@ -655,19 +655,17 @@ public class Launcher {
             return;
 
         for (String option : new String[]{"-k", "-w"}) {
-            try {
-                Log.i(TAG, "Running wineserver " + option);
-                ShellExecutor command = new ShellExecutor().putEnv(profile.getEnv());
-                if (profile.isArm64EC()) {
-                    command.setCommand(wineServer.toString(), option);
-                } else {
-                    command.setCommand(
-                            profile.getBox64BinaryPath().toString(), wineServer.toString(), option);
-                }
-                command.exec().waitFor();
-                Log.i(TAG, "wineserver " + option + " completed");
-            } catch (IOException | InterruptedException e) {
-                Log.w(TAG, "Failed to run wineserver " + option + ".", e);
+            ShellExecutor command = new ShellExecutor().putEnv(profile.getEnv());
+            if (profile.isArm64EC()) {
+                command.setCommand(wineServer.toString(), option);
+            } else {
+                command.setCommand(
+                        profile.getBox64BinaryPath().toString(), wineServer.toString(), option);
+            }
+            command.exec();
+            if (!command.waitFor(1, TimeUnit.SECONDS)) {
+                command.stop(true);
+                Log.w(TAG, "wineserver " + option + " timed out.");
             }
         }
     }
@@ -678,21 +676,27 @@ public class Launcher {
         launched = false;
         if (taskManagerExecutor != null) {
             try {
-                if (!taskManagerExecutor.stopAndWait(true, 2, TimeUnit.SECONDS))
-                    Log.w(TAG, "TaskManager agent did not exit within 2 seconds.");
+                if (!taskManagerExecutor.stopAndWait(true, 1, TimeUnit.SECONDS))
+                    Log.w(TAG, "TaskManager agent did not exit within 1 second.");
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
         }
         if (shellExecutor != null) {
             try {
-                if (!shellExecutor.stopAndWait(true, 2, TimeUnit.SECONDS))
-                    Log.w(TAG, "Wine did not exit within 2 seconds.");
+                if (!shellExecutor.stopAndWait(true, 1, TimeUnit.SECONDS))
+                    Log.w(TAG, "Wine did not exit within 1 second.");
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
         }
-        stopWineServer();
+        try {
+            stopWineServer();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to stop wineserver.", e);
+        }
         if (shmServer != null)
             shmServer.stop();
         controllerRouter.stop();
@@ -709,6 +713,12 @@ public class Launcher {
         }
         if (executor != null)
             executor.shutdown();
+
+        try {
+            profile.getRootfs().deleteUserHomeSymlink();
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to delete user home symlink.", e);
+        }
 
         shmServer = null;
         weston = null;
