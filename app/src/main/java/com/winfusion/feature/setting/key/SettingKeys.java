@@ -39,10 +39,8 @@ public enum SettingKeys implements Key {
 
     // audio
     ContainerAudio(Container, "Audio"),
-    ContainerAudioDriver(ContainerAudio, "Driver",
-            v(SettingOptions.AudioDriver.ALSA.option())),
     ContainerAudioBackend(ContainerAudio, "Backend",
-            v(SettingOptions.AudioBackend.AAudio.option())),
+            v(SettingOptions.AudioBackend.OpenSLES.option())),
     ContainerAudioVolumeGain(ContainerAudio, "VolumeGain", v(0)),
     ContainerAudioBackgroundPlayback(ContainerAudio, "BackgroundPlayback", v(true)),
     ContainerAudioMIDIVolumeGain(ContainerAudio, "MIDIVolumeGain", v(0)),

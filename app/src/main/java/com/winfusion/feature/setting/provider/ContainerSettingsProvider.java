@@ -233,7 +233,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .setDescription(R.string.container_audio_description)
                 .setFlags(FLAG_NORMAL)
                 .setChildrenKeys(
-                        SettingKeys.ContainerAudioDriver.key(),
+                        SettingKeys.ContainerAudioBackend.key(),
                         SettingKeys.ContainerAudioVolumeGain.key(),
                         SettingKeys.LabelMIDI.key(),
                         SettingKeys.LabelMIDISoundfont.key(),
@@ -242,17 +242,6 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .create();
         audioModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(audioModel);
-
-        // container -> audio -> driver
-        add(
-                new SingleChoiceModel.Builder(SettingKeys.ContainerAudioDriver.key(), config)
-                        .setTitle(R.string.audio_driver)
-                        .setFlags(FLAG_DETAIL)
-                        .setChoiceNamesId(R.array.audioDriverNames)
-                        .setChoiceValuesId(R.array.audioDriverValues)
-                        .setDefaultSource(sourceType)
-                        .create()
-        );
 
         // container -> audio -> backend
         add(

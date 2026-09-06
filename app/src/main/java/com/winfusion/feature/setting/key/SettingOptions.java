@@ -99,39 +99,11 @@ public final class SettingOptions {
     }
 
     /**
-     * 音频驱动设置项枚举。
-     */
-    public enum AudioDriver implements Option<String> {
-        ALSA("alsa"),
-        PulseAudio("pulse");
-
-        private final String v;
-
-        AudioDriver(@NonNull String v) {
-            this.v = v;
-        }
-
-        @NonNull
-        @Override
-        public String option() {
-            return v;
-        }
-
-        @NonNull
-        public static AudioDriver from(@NonNull String v) {
-            for (AudioDriver o : AudioDriver.values())
-                if (Objects.equals(o.v, v))
-                    return o;
-            throw new IllegalArgumentException("Not enum of AudioDriver: " + v);
-        }
-    }
-
-    /**
-     * 音频后端设置项枚举。
+     * PulseAudio 音频后端设置项枚举。
      */
     public enum AudioBackend implements Option<String> {
-        OpenSL("opensl"),
-        AAudio("aaudio");
+        AAudio("aaudio"),
+        OpenSLES("opensles");
 
         private final String v;
 

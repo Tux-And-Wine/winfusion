@@ -238,28 +238,6 @@ public class SettingWrapper {
     }
 
     /**
-     * 获取容器的音频驱动。
-     * 关联 {@link SettingKeys#ContainerAudioDriver}
-     *
-     * @return 容器的音频驱动
-     */
-    @NonNull
-    public SettingOptions.AudioDriver getContainerAudioDriver() {
-        return SettingOptions.AudioDriver.from(
-                getFromLocalPriority(SettingKeys.ContainerAudioDriver).getAsString());
-    }
-
-    /**
-     * 设定容器的音频驱动。
-     * 关联 {@link SettingKeys#ContainerAudioDriver}
-     *
-     * @param driver 容器的音频驱动
-     */
-    public void setContainerAudioDriver(@NonNull SettingOptions.AudioDriver driver) {
-        setForLocalPriority(SettingKeys.ContainerAudioDriver, new ConfigPrimitive(driver.option()));
-    }
-
-    /**
      * 获取容器的音频后端。
      * 关联 {@link SettingKeys#ContainerAudioBackend}
      *
