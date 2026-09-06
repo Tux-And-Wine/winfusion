@@ -331,6 +331,7 @@ public class EnvVarsActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
+        super.onBackPressed();
         handleExit();
     }
 

@@ -71,9 +71,10 @@ public class CommonSavableViewHolder extends CommonViewHolder<SavableModel> {
         return Math.round(value * itemView.getResources().getDisplayMetrics().density);
     }
 
+    @SuppressWarnings("ResourceType")
     private android.graphics.drawable.Drawable getSelectableBackground() {
         int[] attrs = {android.R.attr.selectableItemBackgroundBorderless};
-        android.content.res.TypedArray ta = itemView.getContext().obtainStyledAttributes(attrs);
+        android.content.res.TypedArray ta = itemView.getContext().obtainStyledAttributes(null, attrs);
         try {
             return ta.getDrawable(0);
         } finally {

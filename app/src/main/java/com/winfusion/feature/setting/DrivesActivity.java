@@ -6,6 +6,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -58,6 +59,13 @@ public class DrivesActivity extends AppCompatActivity {
 
         if (!setupConfig())
             return;
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleExit();
+            }
+        });
 
         setupToolbar();
         setupList();
@@ -130,8 +138,11 @@ public class DrivesActivity extends AppCompatActivity {
         String path = adapter.getPath(position);
         DriveEditDialogFragment fragment =
                 DriveEditDialogFragment.newInstance(letter, path, adapter.getUsedLetters());
-        fragment.setDriveEditListener((newLetter, newPath) ->
-                adapter.update(position, newLetter, newPath));
+        fragment.setDriveEditListener((newLetter, newPath) -> {
+            if (adapter == null)
+                return;
+            adapter.update(position, newLetter, newPath);
+        });
         fragment.show(getSupportFragmentManager(), EDIT_DIALOG_TAG);
     }
 
@@ -150,11 +161,6 @@ public class DrivesActivity extends AppCompatActivity {
         if (binding == null || adapter == null)
             return;
         binding.textEmpty.setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
-    }
-
-    @Override
-    public void onBackPressed() {
-        handleExit();
     }
 
     @Override
@@ -184,10 +190,15 @@ public class DrivesActivity extends AppCompatActivity {
                         .setTitle(R.string.save)
                         .setMessage(R.string.drives_need_save_description)
                         .setPositiveButton(R.string.yes, (dialog, which) -> {
+                            if (isFinishing())
+                                return;
                             save();
                             finish();
                         })
-                        .setNegativeButton(R.string.no, (dialog, which) -> finish())
+                        .setNegativeButton(R.string.no, (dialog, which) -> {
+                            if (!isFinishing())
+                                finish();
+                        })
                         .setNeutralButton(android.R.string.cancel, null)
                         .create()
         ).show(getSupportFragmentManager(), null);
@@ -322,10 +333,16 @@ public class DrivesActivity extends AppCompatActivity {
                 String letter = letters.get(position);
                 itemBinding.textLetter.setText(letter + ":");
                 itemBinding.textPath.setText(paths.get(position));
-                itemBinding.buttonRemove.setOnClickListener(v ->
-                        remove(getBindingAdapterPosition()));
-                itemBinding.getRoot().setOnClickListener(v ->
-                        openEditDialog(getBindingAdapterPosition()));
+                itemBinding.buttonRemove.setOnClickListener(v -> {
+                    int pos = getBindingAdapterPosition();
+                    if (pos != RecyclerView.NO_POSITION)
+                        remove(pos);
+                });
+                itemBinding.getRoot().setOnClickListener(v -> {
+                    int pos = getBindingAdapterPosition();
+                    if (pos != RecyclerView.NO_POSITION)
+                        openEditDialog(pos);
+                });
             }
         }
     }
