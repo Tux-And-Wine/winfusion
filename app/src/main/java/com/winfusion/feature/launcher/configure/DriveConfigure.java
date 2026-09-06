@@ -58,13 +58,13 @@ public class DriveConfigure extends Configure {
     }
 
     /**
-     * 确保 c: 指向前缀内的 drive_c。
+     * 创建 drive_c 目录并确保 c: 指向它。
      */
     private void linkSystemDrive(@NonNull Path dosdevices, @NonNull Path prefixDir)
             throws IOException {
         Path driveC = prefixDir.resolve("drive_c");
-        if (Files.isDirectory(driveC))
-            Files.createSymbolicLink(dosdevices.resolve("c:"), Paths.get("../drive_c"));
+        Files.createDirectories(driveC);
+        Files.createSymbolicLink(dosdevices.resolve("c:"), Paths.get("../drive_c"));
     }
 
     /**

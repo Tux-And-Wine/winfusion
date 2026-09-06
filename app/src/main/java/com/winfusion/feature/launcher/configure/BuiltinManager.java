@@ -249,7 +249,7 @@ public final class BuiltinManager {
 
     @NonNull
     public static Path getWineDir() {
-        return getBuiltinDir().resolve(DIR_WINE);
+        return Rootfs.INSTANCE.getRootfsDir().resolve("opt/wine");
     }
 
     @NonNull

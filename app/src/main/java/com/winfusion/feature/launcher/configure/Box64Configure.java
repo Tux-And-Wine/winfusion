@@ -3,6 +3,7 @@ package com.winfusion.feature.launcher.configure;
 import static com.winfusion.feature.launcher.Constants.BUILTIN_BOX64_VERSION;
 
 import android.content.Context;
+import android.os.Build;
 
 import androidx.annotation.NonNull;
 
@@ -52,8 +53,11 @@ public class Box64Configure extends Configure {
 
     private void setupEnv(@NonNull Profile profile, @NonNull Context context) throws LauncherException {
         Map<String, String> env = profile.getEnv();
+        String sysLibDir = Build.SUPPORTED_ABIS[0].contains("64") ? "lib64" : "lib";
         env.put("BOX64_LD_LIBRARY_PATH", profile.getRootfs().getRootfsDir()
-                .resolve("usr/lib-x86_64").toString());
+                .resolve("usr/lib-x86_64").toString()
+                + ":/system/" + sysLibDir
+                + ":/vendor/" + sysLibDir);
         env.put("BOX64_PREFER_EMULATED", "1");
 
         String presetName = profile.getSettingWrapper().getContainerBox64Preset();

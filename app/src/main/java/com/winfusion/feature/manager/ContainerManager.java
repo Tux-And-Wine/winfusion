@@ -29,8 +29,7 @@ import java.util.UUID;
  */
 public final class ContainerManager {
 
-    public static final String CONTAINERS_DIR = "containers";
-    public static final String CONTAINER_BASENAME = "container";
+    public static final String CONTAINER_BASENAME = "tux";
     public static final String DATA_FORMAT = "yyyy-MM-dd HH:mm:ss";
     private static final String TAG = "ContainerManager";
     private static ContainerManager INSTANCE;
@@ -39,7 +38,7 @@ public final class ContainerManager {
     private final Path containersDir;
 
     private ContainerManager() {
-        containersDir = WinfusionApplication.getInstance().getFilesDir().toPath().resolve(CONTAINERS_DIR);
+        containersDir = Rootfs.INSTANCE.getContainersDir();
         try {
             FileUtils.checkDirectory(containersDir);
         } catch (IOException e) {
@@ -64,6 +63,7 @@ public final class ContainerManager {
     public void refreshContainers() {
         containerMap.clear();
         try {
+            FileUtils.checkDirectory(containersDir);
             FileUtils.listPaths(containersDir, path -> {
                 if (!Files.isDirectory(path))
                     return;
@@ -115,6 +115,7 @@ public final class ContainerManager {
         try {
             FileUtils.deleteDirectories(home);
             containerMap.remove(container.getUUID());
+            Rootfs.INSTANCE.deleteUserHomeSymlink();
         } catch (IOException e) {
             Log.e(TAG, "Failed to delete container.", e);
         }
@@ -129,6 +130,11 @@ public final class ContainerManager {
      */
     @NonNull
     public Container createContainer(@NonNull String containerName) {
+        try {
+            FileUtils.checkDirectory(containersDir);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to create containers dir.", e);
+        }
         Path home = FileUtils.getNextAvailableChildPathWithIndex(containersDir, CONTAINER_BASENAME,
                 null);
         JsonConfig config = new JsonConfig();
@@ -188,7 +194,6 @@ public final class ContainerManager {
      */
     private void checkContainerDirs(@NonNull Container container) {
         try {
-            FileUtils.checkDirectory(container.getUserHomeDir());
             FileUtils.checkDirectory(container.getIconDir());
             FileUtils.checkDirectory(container.getShortcutDir());
             FileUtils.checkDirectory(container.getWinePrefixDir());

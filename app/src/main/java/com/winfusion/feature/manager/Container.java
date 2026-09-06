@@ -19,7 +19,7 @@ import java.util.HashMap;
  */
 public class Container {
 
-    public static final String USER_HOME_DIR = "home";
+    public static final String CONTAINER_DATA_DIR = "home";
     public static final String WINE_PREFIX_DIR = "prefix";
     public static final String SHORTCUT_DIR = "shortcuts";
     public static final String ICON_DIR = "icons";
@@ -51,9 +51,12 @@ public class Container {
     }
 
     /**
-     * 获取容器的主目录。
+     * 获取容器的数据目录。
+     * <p>
+     * 即 {@code rootfs/home/containers/container<N>/home}。
+     * </p>
      *
-     * @return 主目录路径
+     * @return 数据目录路径
      */
     @NonNull
     public Path getHomeDir() {
@@ -63,16 +66,16 @@ public class Container {
     /**
      * 获取容器的用户主目录。
      * <p>
-     * 主目录位于 rootfs 内部（{@code rootfs/home/<uuid>}），这样 wine 进程的
-     * 工作目录和 HOME 都落在必然存在的 rootfs 下，避免 wine 启动时无法
-     * 打开工作目录。
+     * 返回 {@code rootfs/home/tux}，这是一个符号链接，指向当前容器的
+     * {@link #getHomeDir()} 目录。启动容器时由 {@link Rootfs#createUserHomeSymlink(Path)}
+     * 创建或切换。
      * </p>
      *
-     * @return 用户主目录路径
+     * @return 用户主目录路径（symlink）
      */
     @NonNull
     public Path getUserHomeDir() {
-        return Rootfs.INSTANCE.getRootfsDir().resolve(USER_HOME_DIR).resolve(uuid);
+        return Rootfs.INSTANCE.getUserHomeDir();
     }
 
     /**

@@ -26,8 +26,8 @@ import java.util.Objects;
  * Rootfs 安装器。
  * <p>
  * Rootfs 是全局共享的，与具体容器无关。安装状态记录在
- * {@code SharedPreferences} 的版本标记中，并提供文件完整性兜底检查。
- * 应用首次启动获得存储权限后自动解压，容器启动阶段也会再次兜底检查。
+ * {@code SharedPreferences} 的版本标记中。
+ * 应用首次启动获得存储权限后自动解压，容器启动阶段也会再次检查。
  * </p>
  */
 public final class RootfsInstaller {
@@ -37,10 +37,8 @@ public final class RootfsInstaller {
 
     public static boolean needsInstall(@NonNull Context context) {
         SharedPreferences sp = context.getSharedPreferences(Constants.CONFIG_NAME, MODE_PRIVATE);
-        Path rootfsDir = Rootfs.INSTANCE.getRootfsDir();
         return !Objects.equals(sp.getString(Constants.KEY_BUILTIN_ROOTFS_VERSION, null),
-                Constants.BUILTIN_ROOTFS_VERSION) ||
-                !Files.isRegularFile(rootfsDir.resolve("usr/lib/libvulkan.so"));
+                Constants.BUILTIN_ROOTFS_VERSION);
     }
 
     public static long getArchiveSize(@NonNull Context context) throws IOException {

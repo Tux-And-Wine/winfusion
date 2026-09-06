@@ -63,6 +63,7 @@ public class RootfsConfigure extends Configure {
         env.put("LD_LIBRARY_PATH", rootfs.getRootfsDir().resolve("usr/lib").toString()
                 + ":/system/" + getSystemLibDir()
                 + ":/vendor/" + getSystemLibDir());
+        env.put("XDG_RUNTIME_DIR", rootfs.getTmpDir().toString());
         // for fontconfig
         env.put("FONTCONFIG_PATH", rootfs.getRootfsDir().resolve("usr/etc/fonts").toString());
         env.put("FONTCONFIG_FILE", rootfs.getRootfsDir().resolve("usr/etc/fonts/fonts.conf").toString());

@@ -303,6 +303,8 @@ public final class ContentManager {
 
     @NonNull
     private Path getWfpHomeByType(@NonNull WfpType type, @NonNull String id) {
+        if (type == WfpType.Wine)
+            return Rootfs.INSTANCE.getRootfsDir().resolve("opt/wine").resolve(id);
         return getWfpDir().resolve(type.getId()).resolve(id);
     }
 

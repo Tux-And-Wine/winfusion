@@ -149,11 +149,11 @@ public class Launcher {
                         "Failed to ensure builtin components: " + e.getMessage()));
                 return;
             }
+            checkDirs();
             if (!configureComponents() || !launched)
                 return;
 
             emit(cb -> cb.onStageChanged(true, 0));
-            checkDirs();
 
             try {
                 startSHMServer();
@@ -195,7 +195,8 @@ public class Launcher {
     }
 
     @NonNull
-    private boolean configureComponents() {        synchronized (INSTALL_LOCK) {
+    private boolean configureComponents() {
+        synchronized (INSTALL_LOCK) {
             Configure[] configures = new Configure[]{
                     new RootfsConfigure(),
                     new XkbConfigure(),
