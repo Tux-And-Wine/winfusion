@@ -1,6 +1,7 @@
 package com.winfusion.feature.launcher.configure;
 
 import android.content.Context;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 
@@ -31,6 +32,7 @@ import java.util.concurrent.TimeUnit;
 
 public class DirectXWrapperConfigure extends Configure {
 
+    private static final String TAG = "DirectXWrapperCfg";
     private static final String NATIVE = "native,builtin";
     private static final String BUILTIN = "builtin";
 
@@ -54,7 +56,7 @@ public class DirectXWrapperConfigure extends Configure {
 
         Path userRegistry = profile.getContainer().getRegistryPath(WineRegExporter.RegType.User);
         if (!Files.isRegularFile(userRegistry))
-            throw new LauncherException("Wine user registry is not ready: " + userRegistry);
+            return;
 
         try {
             WineDllOverrides dllOverrides = WineDllOverridesParser.parseFromAssets(
@@ -119,14 +121,13 @@ public class DirectXWrapperConfigure extends Configure {
         } catch (IOException | InterruptedException e) {
             if (e instanceof InterruptedException)
                 Thread.currentThread().interrupt();
-            else
-                throw new LauncherException(e);
+            Log.w(TAG, "Failed to stop wineserver, continuing.", e);
         }
     }
 
     private void runWineServerCommand(@NonNull Profile profile, @NonNull Path wineserver,
                                       @NonNull String option)
-            throws IOException, InterruptedException, LauncherException {
+            throws IOException, InterruptedException {
         ShellExecutor command = new ShellExecutor()
                 .putEnv(profile.getEnv());
         if (profile.isArm64EC()) {
@@ -135,9 +136,9 @@ public class DirectXWrapperConfigure extends Configure {
             command.setCommand(profile.getBox64BinaryPath().toString(), wineserver.toString(), option);
         }
         command.exec();
-        if (!command.waitFor(5, TimeUnit.SECONDS)) {
-            command.stopAndWait(true, 1, TimeUnit.SECONDS);
-            throw new LauncherException("Timed out waiting for wineserver " + option + ".");
+        if (!command.waitFor(3, TimeUnit.SECONDS)) {
+            command.stop(true);
+            Log.w(TAG, "wineserver " + option + " timed out, forced kill.");
         }
     }
 

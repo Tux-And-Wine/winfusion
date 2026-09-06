@@ -656,6 +656,7 @@ public class Launcher {
 
         for (String option : new String[]{"-k", "-w"}) {
             try {
+                Log.i(TAG, "Running wineserver " + option);
                 ShellExecutor command = new ShellExecutor().putEnv(profile.getEnv());
                 if (profile.isArm64EC()) {
                     command.setCommand(wineServer.toString(), option);
@@ -663,11 +664,8 @@ public class Launcher {
                     command.setCommand(
                             profile.getBox64BinaryPath().toString(), wineServer.toString(), option);
                 }
-                command.exec();
-                if (!command.waitFor(3, TimeUnit.SECONDS)) {
-                    command.stop(true);
-                    Log.w(TAG, "wineserver " + option + " timed out, forced kill.");
-                }
+                command.exec().waitFor();
+                Log.i(TAG, "wineserver " + option + " completed");
             } catch (IOException | InterruptedException e) {
                 Log.w(TAG, "Failed to run wineserver " + option + ".", e);
             }
