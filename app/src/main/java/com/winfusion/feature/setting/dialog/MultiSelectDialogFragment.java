@@ -6,6 +6,7 @@ import android.text.Editable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -50,7 +51,6 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
         binding.listChoices.setAdapter(adapter);
         initFromModel();
         setupSpecialCheckboxes();
-        adjustListHeight();
 
         binding.editSearch.addTextChangedListener(new SimpleTextWatcher() {
             @Override
@@ -165,6 +165,19 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
         }
     }
 
+    @Override
+    public void onStart() {
+        super.onStart();
+        Dialog dialog = getDialog();
+        if (dialog == null || dialog.getWindow() == null)
+            return;
+        int screenH = requireContext().getResources().getDisplayMetrics().heightPixels;
+        int maxH = Math.round(screenH * 0.85f);
+        dialog.getWindow().setLayout(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                Math.min(maxH, screenH));
+    }
+
     /**
      * 汇总最终选中值：+all / -all 单独作为唯一值，否则为频道列表。
      */
@@ -201,20 +214,6 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
             choices.add(new Choice(name, value));
         }
         return choices;
-    }
-
-    /**
-     * 列表高度按屏幕实际可用高度计算（无标题栏后固定部分更少），
-     * 尽量填满屏幕减少留白，横屏/小屏不溢出。
-     */
-    private void adjustListHeight() {
-        float density = requireContext().getResources().getDisplayMetrics().density;
-        int screenHeightDp = Math.round(
-                requireContext().getResources().getDisplayMetrics().heightPixels / density);
-        int heightDp = Math.max(100, Math.min(360, screenHeightDp - 200));
-        ViewGroup.LayoutParams params = binding.listChoices.getLayoutParams();
-        params.height = Math.round(heightDp * density);
-        binding.listChoices.setLayoutParams(params);
     }
 
     @Override
