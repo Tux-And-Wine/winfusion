@@ -479,8 +479,12 @@
     <string name="about_details">Details</string>
     <string name="about_version">Version</string>
     <string name="about_target_sdk">Target SDK</string>
+    <string name="about_os">Android OS</string>
+    <string name="about_brand">Brand / Manufacturer</string>
+    <string name="about_model">Model</string>
     <string name="about_cpu">CPU</string>
     <string name="about_gpu">GPU</string>
+    <string name="about_architecture">CPU ISA Architecture</string>
     <string name="about_github">GitHub Repository</string>
     <string name="about_github_description">github.com/Tux-And-Wine/winfusion</string>
     <string name="about_report_issue">Report an Issue</string>

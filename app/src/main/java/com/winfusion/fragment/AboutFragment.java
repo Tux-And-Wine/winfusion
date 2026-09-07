@@ -97,28 +97,47 @@ public class AboutFragment extends Fragment {
         final String finalVersionName = versionName;
 
         int targetSdk = context.getApplicationInfo().targetSdkVersion;
+        String osVersion = "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")";
+        String brand = Build.BRAND + " / " + Build.MANUFACTURER;
+        String model = Build.MODEL;
         String architecture = String.join(", ", Build.SUPPORTED_ABIS);
         String cpuName = queryCpuName();
         String gpuName = queryGpuName();
         final String finalTargetSdk = String.valueOf(targetSdk);
+        final String finalOsVersion = osVersion;
+        final String finalBrand = brand;
+        final String finalModel = model;
         final String finalCpuName = cpuName == null || cpuName.isEmpty()
                 ? context.getString(R.string.about_unknown) : cpuName;
         final String finalGpuName = gpuName == null || gpuName.isEmpty()
                 ? context.getString(R.string.about_unknown) : gpuName;
+        final String finalArchitecture = architecture;
 
         binding.textVersionValue.setText(finalVersionName);
         binding.textTargetSdkValue.setText(finalTargetSdk);
+        binding.textOsValue.setText(finalOsVersion);
+        binding.textBrandValue.setText(finalBrand);
+        binding.textModelValue.setText(finalModel);
         binding.textCpuValue.setText(finalCpuName);
         binding.textGpuValue.setText(finalGpuName);
+        binding.textArchitectureValue.setText(finalArchitecture);
 
         binding.itemVersion.setOnClickListener(v -> copyToClipboard(
                 getString(R.string.about_version), finalVersionName));
         binding.itemTargetSdk.setOnClickListener(v -> copyToClipboard(
                 getString(R.string.about_target_sdk), finalTargetSdk));
+        binding.itemOs.setOnClickListener(v -> copyToClipboard(
+                getString(R.string.about_os), finalOsVersion));
+        binding.itemBrand.setOnClickListener(v -> copyToClipboard(
+                getString(R.string.about_brand), finalBrand));
+        binding.itemModel.setOnClickListener(v -> copyToClipboard(
+                getString(R.string.about_model), finalModel));
         binding.itemCpu.setOnClickListener(v -> copyToClipboard(
                 getString(R.string.about_cpu), finalCpuName));
         binding.itemGpu.setOnClickListener(v -> copyToClipboard(
                 getString(R.string.about_gpu), finalGpuName));
+        binding.itemArchitecture.setOnClickListener(v -> copyToClipboard(
+                getString(R.string.about_architecture), finalArchitecture));
 
         binding.itemCopyInfo.setOnClickListener(v -> copySystemInfo(
                 finalVersionName, finalTargetSdk, finalCpuName, finalGpuName, architecture));
@@ -299,7 +318,7 @@ public class AboutFragment extends Fragment {
                 + "Model: " + Build.MODEL + "\n"
                 + "CPU: " + cpuName + "\n"
                 + "GPU: " + gpuName + "\n"
-                + "Architecture: " + architecture;
+                + "CPU ISA Architecture: " + architecture;
         copyToClipboard(getString(R.string.about_copy_system_info), info);
     }
 

@@ -6,7 +6,6 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
-import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -21,6 +20,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.DialogAcknowledgementsBinding;
 import com.winfusion.databinding.ListItemAcknowledgementBinding;
+import com.winfusion.utils.DialogSizeUtils;
 
 import java.util.Arrays;
 import java.util.List;
@@ -34,6 +34,9 @@ import java.util.function.Consumer;
  */
 public class AcknowledgementsDialogFragment extends DialogFragment {
 
+    private static final int ITEM_HEIGHT_DP = 56;
+    private static final int ITEM_COUNT = 7;
+
     private DialogAcknowledgementsBinding binding;
 
     @NonNull
@@ -41,19 +44,18 @@ public class AcknowledgementsDialogFragment extends DialogFragment {
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         binding = DialogAcknowledgementsBinding.inflate(getLayoutInflater());
 
-        return new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.about_acknowledgements)
-                .setView(binding.getRoot())
-                .setNegativeButton(android.R.string.cancel, null)
-                .create();
-    }
+        AcknowledgementAdapter adapter = new AcknowledgementAdapter(project -> {
+            dismiss();
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(project.url));
+                startActivity(intent);
+            } catch (ActivityNotFoundException ignored) {
+            }
+        });
 
-    @Nullable
-    @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
-                             @Nullable Bundle savedInstanceState) {
-
-        List<Acknowledgement> projects = Arrays.asList(
+        binding.listAcknowledgements.setLayoutManager(new LinearLayoutManager(requireContext()));
+        binding.listAcknowledgements.setAdapter(adapter);
+        adapter.submitList(Arrays.asList(
                 new Acknowledgement(R.drawable.ic_winehq, "Wine", "LGPL-2.1",
                         "winehq.org", "https://www.winehq.org/"),
                 new Acknowledgement(R.drawable.ic_mesa, "Mesa 3D", "MIT",
@@ -69,22 +71,42 @@ public class AcknowledgementsDialogFragment extends DialogFragment {
                         "FEX-Emu/FEX", "https://github.com/FEX-Emu/FEX"),
                 new Acknowledgement(R.drawable.ic_winehq, "Hangover", "LGPL-2.1",
                         "AndreRH/hangover", "https://github.com/AndreRH/hangover")
-        );
+        ));
 
-        AcknowledgementAdapter adapter = new AcknowledgementAdapter(project -> {
-            dismiss();
-            try {
-                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(project.url));
-                startActivity(intent);
-            } catch (ActivityNotFoundException ignored) {
-            }
-        });
+        return new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.about_acknowledgements)
+                .setView(binding.getRoot())
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+    }
 
-        binding.listAcknowledgements.setLayoutManager(new LinearLayoutManager(requireContext()));
-        binding.listAcknowledgements.setAdapter(adapter);
-        adapter.submitList(projects);
+    @Override
+    public void onStart() {
+        super.onStart();
+        DialogSizeUtils.fitToScreen(this);
+        adjustListHeight();
+    }
 
-        return binding.getRoot();
+    /**
+     * 根据列表项数量和可用屏幕高度动态限制 RecyclerView 高度，
+     * 避免小屏设备上对话框溢出屏幕。
+     */
+    private void adjustListHeight() {
+        if (binding == null)
+            return;
+
+        float density = requireContext().getResources().getDisplayMetrics().density;
+        int screenHeightPx = requireContext().getResources().getDisplayMetrics().heightPixels;
+        int maxAvailablePx = (int) (screenHeightPx * 0.6f);
+        int contentHeightPx = Math.round(ITEM_HEIGHT_DP * ITEM_COUNT * density);
+        int targetHeightPx = Math.min(contentHeightPx, maxAvailablePx);
+        targetHeightPx = Math.max(targetHeightPx, Math.round(ITEM_HEIGHT_DP * density));
+
+        ViewGroup.LayoutParams params = binding.listAcknowledgements.getLayoutParams();
+        if (params.height != targetHeightPx) {
+            params.height = targetHeightPx;
+            binding.listAcknowledgements.setLayoutParams(params);
+        }
     }
 
     @Override

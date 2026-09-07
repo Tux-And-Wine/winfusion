@@ -15,6 +15,7 @@ import com.winfusion.core.box64.Box64Preset;
 import com.winfusion.core.box64.EnvItem;
 import com.winfusion.databinding.DialogBox64PresetEditBinding;
 import com.winfusion.databinding.ListItemEnvVarEditBinding;
+import com.winfusion.utils.DialogSizeUtils;
 import com.winfusion.utils.FileUtils;
 
 import org.json.JSONArray;
@@ -92,6 +93,12 @@ public class Box64PresetEditDialogFragment extends DialogFragment {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .create();
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        DialogSizeUtils.fitToScreen(this);
     }
 
     private void loadVarRows() {

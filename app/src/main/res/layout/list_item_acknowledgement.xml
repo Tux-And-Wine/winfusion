@@ -6,64 +6,60 @@
     android:layout_height="wrap_content"
     android:background="?android:attr/selectableItemBackground"
     android:gravity="center_vertical"
-    android:minHeight="72dp"
+    android:minHeight="48dp"
     android:orientation="horizontal"
-    android:padding="16dp">
+    android:paddingHorizontal="8dp"
+    android:paddingVertical="8dp">
 
     <ImageView
         android:id="@+id/image_icon"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:layout_marginStart="8dp"
-        android:layout_marginEnd="24dp"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_marginEnd="8dp"
         tools:ignore="ContentDescription"
         tools:src="@drawable/ic_winehq" />
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="16dp"
+        android:layout_marginEnd="8dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <LinearLayout
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/text_name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/text_name"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="?attr/colorOnSurface"
-                android:textStyle="bold"
-                style="?attr/textAppearanceTitleMedium"
-                tools:text="Wine" />
-
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/text_license"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:textColor="?attr/colorPrimary"
-                style="?attr/textAppearanceBodySmall"
-                tools:text="LGPL-2.1" />
-        </LinearLayout>
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="?attr/colorOnSurface"
+            android:textStyle="bold"
+            style="?attr/textAppearanceTitleSmall"
+            tools:text="HansKristian-Work/vkd3d-proton" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/text_description"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="1dp"
             android:textColor="?attr/colorOnSurfaceVariant"
             style="?attr/textAppearanceBodySmall"
-            tools:text="Windows compatibility layer" />
+            tools:text="doitsujin/dxvk" />
+
     </LinearLayout>
 
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/text_license"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="2dp"
+        android:textColor="?attr/colorPrimary"
+        style="?attr/textAppearanceLabelSmall"
+        tools:text="LGPL-2.1" />
+
     <ImageView
-        android:layout_width="16dp"
-        android:layout_height="16dp"
+        android:layout_width="12dp"
+        android:layout_height="12dp"
         android:alpha="0.6"
         android:contentDescription="@null"
         android:src="@drawable/ic_chevron_right"

@@ -3,7 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/scroll_license"
     android:layout_width="match_parent"
-    android:layout_height="360dp"
+    android:layout_height="wrap_content"
+    android:maxHeight="360dp"
     android:scrollbars="vertical">
 
     <com.google.android.material.textview.MaterialTextView

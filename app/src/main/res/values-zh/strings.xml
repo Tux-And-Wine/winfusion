@@ -480,8 +480,12 @@
     <string name="about_details">详情</string>
     <string name="about_version">版本</string>
     <string name="about_target_sdk">目标 SDK</string>
+    <string name="about_os">Android 系统</string>
+    <string name="about_brand">品牌 / 制造商</string>
+    <string name="about_model">型号</string>
     <string name="about_cpu">CPU</string>
     <string name="about_gpu">GPU</string>
+    <string name="about_architecture">CPU 指令集架构</string>
     <string name="about_github">GitHub 仓库</string>
     <string name="about_github_description">github.com/Tux-And-Wine/winfusion</string>
     <string name="about_report_issue">报告问题</string>

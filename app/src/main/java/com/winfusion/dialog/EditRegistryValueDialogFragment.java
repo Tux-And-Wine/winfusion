@@ -35,6 +35,7 @@ import com.winfusion.core.registry.data.ResourceListData;
 import com.winfusion.core.registry.data.ResourceRequirementsListData;
 import com.winfusion.core.registry.data.StringData;
 import com.winfusion.databinding.DialogEditRegistryValueBinding;
+import com.winfusion.utils.DialogSizeUtils;
 import com.winfusion.utils.NoFilterArrayAdapter;
 import com.winfusion.utils.SimpleTextWatcher;
 import com.winfusion.utils.TextChecker;
@@ -113,6 +114,12 @@ public class EditRegistryValueDialogFragment extends DialogFragment {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .create();
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        DialogSizeUtils.fitToScreen(this);
     }
 
     @Nullable

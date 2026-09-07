@@ -15,6 +15,7 @@ import com.winfusion.core.box64.EnvItem;
 import com.winfusion.core.fex.FEXPreset;
 import com.winfusion.databinding.DialogFexPresetEditBinding;
 import com.winfusion.databinding.ListItemEnvVarEditBinding;
+import com.winfusion.utils.DialogSizeUtils;
 import com.winfusion.utils.FileUtils;
 
 import org.json.JSONArray;
@@ -92,6 +93,12 @@ public class FEXPresetEditDialogFragment extends DialogFragment {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .create();
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        DialogSizeUtils.fitToScreen(this);
     }
 
     private void loadVarRows() {

@@ -13,23 +13,24 @@
         android:layout_height="wrap_content"
         android:background="?android:attr/selectableItemBackground"
         android:gravity="center_vertical"
-        android:minHeight="72dp"
+        android:minHeight="56dp"
         android:orientation="horizontal"
-        android:padding="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp">
 
         <ImageView
             android:id="@+id/image_avatar"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="24dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="16dp"
             android:contentDescription="@null"
             tools:ignore="ContentDescription" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="24dp"
+            android:layout_marginEnd="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -38,22 +39,22 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textColor="?attr/colorOnSurface"
-                style="?attr/textAppearanceTitleMedium"
+                style="?attr/textAppearanceTitleSmall"
                 tools:text="moze30" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/text_role"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="1dp"
                 android:textColor="?attr/colorOnSurfaceVariant"
-                style="?attr/textAppearanceBodyMedium"
+                style="?attr/textAppearanceBodySmall"
                 tools:text="Lead Developer" />
         </LinearLayout>
 
         <ImageView
-            android:layout_width="16dp"
-            android:layout_height="16dp"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
             android:alpha="0.6"
             android:contentDescription="@null"
             android:src="@drawable/ic_chevron_right"

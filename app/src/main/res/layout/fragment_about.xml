@@ -92,15 +92,16 @@
                         android:layout_height="wrap_content"
                         android:background="?android:attr/selectableItemBackground"
                         android:gravity="center_vertical"
-                        android:minHeight="72dp"
+                        android:minHeight="56dp"
                         android:orientation="horizontal"
-                        android:padding="16dp">
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:layout_marginStart="8dp"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_info"
                             app:tint="?attr/colorOnSurfaceVariant"
@@ -109,7 +110,7 @@
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:layout_weight="1"
                             android:orientation="vertical">
 
@@ -122,13 +123,11 @@
 
                             <com.google.android.material.textview.MaterialTextView
                                 android:id="@+id/text_version_value"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                android:ellipsize="end"
-                                android:maxLines="1"
+                                android:layout_marginTop="2dp"
                                 android:textColor="?attr/colorOnSurfaceVariant"
-                                style="?attr/textAppearanceLabelLarge"
+                                style="?attr/textAppearanceBodySmall"
                                 tools:text="1.0" />
                         </LinearLayout>
                     </LinearLayout>
@@ -145,15 +144,16 @@
                         android:layout_height="wrap_content"
                         android:background="?android:attr/selectableItemBackground"
                         android:gravity="center_vertical"
-                        android:minHeight="72dp"
+                        android:minHeight="56dp"
                         android:orientation="horizontal"
-                        android:padding="16dp">
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:layout_marginStart="8dp"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_android"
                             app:tint="?attr/colorOnSurfaceVariant"
@@ -162,7 +162,7 @@
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:layout_weight="1"
                             android:orientation="vertical">
 
@@ -175,13 +175,11 @@
 
                             <com.google.android.material.textview.MaterialTextView
                                 android:id="@+id/text_target_sdk_value"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                android:ellipsize="end"
-                                android:maxLines="1"
+                                android:layout_marginTop="2dp"
                                 android:textColor="?attr/colorOnSurfaceVariant"
-                                style="?attr/textAppearanceLabelLarge"
+                                style="?attr/textAppearanceBodySmall"
                                 tools:text="28" />
                         </LinearLayout>
                     </LinearLayout>
@@ -198,15 +196,16 @@
                         android:layout_height="wrap_content"
                         android:background="?android:attr/selectableItemBackground"
                         android:gravity="center_vertical"
-                        android:minHeight="72dp"
+                        android:minHeight="56dp"
                         android:orientation="horizontal"
-                        android:padding="16dp">
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:layout_marginStart="8dp"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_cpu"
                             app:tint="?attr/colorOnSurfaceVariant"
@@ -215,7 +214,7 @@
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:layout_weight="1"
                             android:orientation="vertical">
 
@@ -228,13 +227,11 @@
 
                             <com.google.android.material.textview.MaterialTextView
                                 android:id="@+id/text_cpu_value"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                android:ellipsize="end"
-                                android:maxLines="1"
+                                android:layout_marginTop="2dp"
                                 android:textColor="?attr/colorOnSurfaceVariant"
-                                style="?attr/textAppearanceLabelLarge"
+                                style="?attr/textAppearanceBodySmall"
                                 tools:text="Snapdragon 8 Gen 2" />
                         </LinearLayout>
                     </LinearLayout>
@@ -251,15 +248,16 @@
                         android:layout_height="wrap_content"
                         android:background="?android:attr/selectableItemBackground"
                         android:gravity="center_vertical"
-                        android:minHeight="72dp"
+                        android:minHeight="56dp"
                         android:orientation="horizontal"
-                        android:padding="16dp">
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:layout_marginStart="8dp"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_gpu"
                             app:tint="?attr/colorOnSurfaceVariant"
@@ -268,7 +266,7 @@
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:layout_weight="1"
                             android:orientation="vertical">
 
@@ -281,13 +279,11 @@
 
                             <com.google.android.material.textview.MaterialTextView
                                 android:id="@+id/text_gpu_value"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                android:ellipsize="end"
-                                android:maxLines="1"
+                                android:layout_marginTop="2dp"
                                 android:textColor="?attr/colorOnSurfaceVariant"
-                                style="?attr/textAppearanceLabelLarge"
+                                style="?attr/textAppearanceBodySmall"
                                 tools:text="Adreno (TM) 640" />
                         </LinearLayout>
                     </LinearLayout>
@@ -295,7 +291,215 @@
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginStart="56dp"
+                        android:layout_marginStart="48dp"
+                        android:background="?attr/colorOutlineVariant" />
+
+                    <LinearLayout
+                        android:id="@+id/item_os"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?android:attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:minHeight="56dp"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp">
+
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_marginEnd="16dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_android"
+                            app:tint="?attr/colorOnSurfaceVariant"
+                            tools:ignore="ContentDescription" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="16dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <com.google.android.material.textview.MaterialTextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/about_os"
+                                android:textColor="?attr/colorOnSurface"
+                                style="?attr/textAppearanceTitleMedium" />
+
+                            <com.google.android.material.textview.MaterialTextView
+                                android:id="@+id/text_os_value"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                style="?attr/textAppearanceBodySmall"
+                                tools:text="Android 14 (API 34)" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginStart="48dp"
+                        android:background="?attr/colorOutlineVariant" />
+
+                    <LinearLayout
+                        android:id="@+id/item_brand"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?android:attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:minHeight="56dp"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp">
+
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_marginEnd="16dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_info"
+                            app:tint="?attr/colorOnSurfaceVariant"
+                            tools:ignore="ContentDescription" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="16dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <com.google.android.material.textview.MaterialTextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/about_brand"
+                                android:textColor="?attr/colorOnSurface"
+                                style="?attr/textAppearanceTitleMedium" />
+
+                            <com.google.android.material.textview.MaterialTextView
+                                android:id="@+id/text_brand_value"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                style="?attr/textAppearanceBodySmall"
+                                tools:text="Xiaomi / Xiaomi" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginStart="48dp"
+                        android:background="?attr/colorOutlineVariant" />
+
+                    <LinearLayout
+                        android:id="@+id/item_model"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?android:attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:minHeight="56dp"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp">
+
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_marginEnd="16dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_developer_board"
+                            app:tint="?attr/colorOnSurfaceVariant"
+                            tools:ignore="ContentDescription" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="16dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <com.google.android.material.textview.MaterialTextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/about_model"
+                                android:textColor="?attr/colorOnSurface"
+                                style="?attr/textAppearanceTitleMedium" />
+
+                            <com.google.android.material.textview.MaterialTextView
+                                android:id="@+id/text_model_value"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                style="?attr/textAppearanceBodySmall"
+                                tools:text="22101316G" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginStart="48dp"
+                        android:background="?attr/colorOutlineVariant" />
+
+                    <LinearLayout
+                        android:id="@+id/item_architecture"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?android:attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:minHeight="56dp"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp">
+
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_marginEnd="16dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_architecture"
+                            app:tint="?attr/colorOnSurfaceVariant"
+                            tools:ignore="ContentDescription" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="16dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <com.google.android.material.textview.MaterialTextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/about_architecture"
+                                android:textColor="?attr/colorOnSurface"
+                                style="?attr/textAppearanceTitleMedium" />
+
+                            <com.google.android.material.textview.MaterialTextView
+                                android:id="@+id/text_architecture_value"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                style="?attr/textAppearanceBodySmall"
+                                tools:text="arm64-v8a" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginStart="48dp"
                         android:background="?attr/colorOutlineVariant" />
 
                     <LinearLayout
@@ -304,15 +508,16 @@
                         android:layout_height="wrap_content"
                         android:background="?android:attr/selectableItemBackground"
                         android:gravity="center_vertical"
-                        android:minHeight="72dp"
+                        android:minHeight="56dp"
                         android:orientation="horizontal"
-                        android:padding="16dp">
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:layout_marginStart="8dp"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_content_copy"
                             app:tint="?attr/colorOnSurfaceVariant"
@@ -367,7 +572,8 @@
                     android:layout_height="wrap_content"
                     android:gravity="center_horizontal"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="12dp">
 
                     <ImageView
                         android:id="@+id/image_organization_avatar"
@@ -420,15 +626,16 @@
                         android:layout_height="wrap_content"
                         android:background="?android:attr/selectableItemBackground"
                         android:gravity="center_vertical"
-                        android:minHeight="72dp"
+                        android:minHeight="56dp"
                         android:orientation="horizontal"
-                        android:padding="16dp">
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:layout_marginStart="8dp"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_favorite"
                             app:tint="?attr/colorOnSurfaceVariant"
@@ -437,7 +644,7 @@
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:layout_weight="1"
                             android:orientation="vertical">
 
@@ -452,11 +659,9 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
-                                android:ellipsize="end"
-                                android:maxLines="1"
                                 android:text="@string/about_acknowledgements_description"
                                 android:textColor="?attr/colorOnSurfaceVariant"
-                                style="?attr/textAppearanceBodyMedium" />
+                                style="?attr/textAppearanceBodySmall" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -472,15 +677,16 @@
                         android:layout_height="wrap_content"
                         android:background="?android:attr/selectableItemBackground"
                         android:gravity="center_vertical"
-                        android:minHeight="72dp"
+                        android:minHeight="56dp"
                         android:orientation="horizontal"
-                        android:padding="16dp">
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:layout_marginStart="8dp"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_gavel"
                             app:tint="?attr/colorOnSurfaceVariant"
@@ -489,7 +695,7 @@
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:layout_weight="1"
                             android:orientation="vertical">
 
@@ -504,11 +710,9 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
-                                android:ellipsize="end"
-                                android:maxLines="1"
                                 android:text="@string/about_license_description"
                                 android:textColor="?attr/colorOnSurfaceVariant"
-                                style="?attr/textAppearanceBodyMedium" />
+                                style="?attr/textAppearanceBodySmall" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -524,15 +728,16 @@
                         android:layout_height="wrap_content"
                         android:background="?android:attr/selectableItemBackground"
                         android:gravity="center_vertical"
-                        android:minHeight="72dp"
+                        android:minHeight="56dp"
                         android:orientation="horizontal"
-                        android:padding="16dp">
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:layout_marginStart="8dp"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_star_filled"
                             app:tint="?attr/colorOnSurfaceVariant"
@@ -541,7 +746,7 @@
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:layout_weight="1"
                             android:orientation="vertical">
 
@@ -556,11 +761,9 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
-                                android:ellipsize="end"
-                                android:maxLines="1"
                                 android:text="@string/about_github_description"
                                 android:textColor="?attr/colorOnSurfaceVariant"
-                                style="?attr/textAppearanceBodyMedium" />
+                                style="?attr/textAppearanceBodySmall" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -576,15 +779,16 @@
                         android:layout_height="wrap_content"
                         android:background="?android:attr/selectableItemBackground"
                         android:gravity="center_vertical"
-                        android:minHeight="72dp"
+                        android:minHeight="56dp"
                         android:orientation="horizontal"
-                        android:padding="16dp">
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp">
 
                         <ImageView
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:layout_marginStart="8dp"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_build"
                             app:tint="?attr/colorOnSurfaceVariant"
@@ -593,7 +797,7 @@
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="24dp"
+                            android:layout_marginEnd="16dp"
                             android:layout_weight="1"
                             android:orientation="vertical">
 
@@ -608,11 +812,9 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
-                                android:ellipsize="end"
-                                android:maxLines="1"
                                 android:text="@string/about_report_issue_description"
                                 android:textColor="?attr/colorOnSurfaceVariant"
-                                style="?attr/textAppearanceBodyMedium" />
+                                style="?attr/textAppearanceBodySmall" />
                         </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>

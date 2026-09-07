@@ -12,6 +12,7 @@ import androidx.fragment.app.DialogFragment;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.databinding.DialogProcessingBinding;
+import com.winfusion.utils.DialogSizeUtils;
 
 public class InfiniteProgressDialogFragment extends DialogFragment {
 
@@ -41,6 +42,12 @@ public class InfiniteProgressDialogFragment extends DialogFragment {
                 .setCancelable(false)
                 .setView(binding.getRoot())
                 .create();
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        DialogSizeUtils.fitToScreen(this);
     }
 
     @Nullable

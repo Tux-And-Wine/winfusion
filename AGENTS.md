@@ -69,6 +69,23 @@
 - 需要考虑横竖屏的切换逻辑
 - 页面切换有基础的平移动画（动画速度为300ms）
 
+### 7.1 对话框尺寸适配（强制标准）
+
+所有 `DialogFragment` 子类必须在 `onStart()` 中调用 `DialogSizeUtils.fitToScreen(this)` 进行响应式尺寸适配，保证 360dp 小屏到 2k 大屏均有合理显示效果。
+
+**强制要求：**
+- 新增或修改 `DialogFragment` 子类时，必须在 `onStart()` 中添加 `DialogSizeUtils.fitToScreen(this)`
+- `dialog_license.xml` 等布局中禁止硬编码高度（如 `layout_height="360dp"`），应使用 `wrap_content` + `maxHeight` 限制上限
+- RecyclerView 类对话框（如 `dialog_acknowledgements.xml`）必须设置 `android:maxHeight` 防止内容撑爆屏幕
+
+**已有特殊尺寸逻辑的例外（无需调用 DialogSizeUtils）：**
+- `LogDialogFragment`：已有 `sizeToScreen()` 按屏幕自适应宽度（上限 560dp）+ 动态 ScrollView 高度
+- `TaskManagerDialogFragment`：已有 `adjustListHeight()` 动态限制列表高度（96dp~320dp）
+- `LaunchProgressDialogFragment`：宽度固定为屏幕 45%，无需额外适配
+- `EnvironmentProgressDialogFragment`：宽度固定为屏幕 85%，无需额外适配
+
+**工具类位置：** `com.winfusion.utils.DialogSizeUtils`
+
 ## 6. Git 管理
 
 - 提交描述按照历史提交规律进行：格式为 `模块: 概要`，如 `ui: xxx`、`log: xxx`、`env: xxx`、`debug: xxx`

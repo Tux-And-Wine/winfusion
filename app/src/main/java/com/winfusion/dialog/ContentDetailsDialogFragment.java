@@ -20,6 +20,7 @@ import com.winfusion.R;
 import com.winfusion.core.soundfont.SoundFontInfo;
 import com.winfusion.core.wfp.Wfp;
 import com.winfusion.databinding.DialogContentDetailsBinding;
+import com.winfusion.utils.DialogSizeUtils;
 import com.winfusion.utils.TextUtils;
 import com.winfusion.utils.UiUtils;
 
@@ -86,6 +87,12 @@ public class ContentDetailsDialogFragment extends DialogFragment {
         }
 
         return builder.create();
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        DialogSizeUtils.fitToScreen(this);
     }
 
     @Nullable
