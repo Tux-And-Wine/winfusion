@@ -69,6 +69,13 @@ public class EnvVarsActivity extends AppCompatActivity {
         setContentView(binding.getRoot());
         UiUtils.setActivityNotFullscreen(this);
 
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleExit();
+            }
+        });
+
         if (!setupConfig())
             return;
 
@@ -327,12 +334,6 @@ public class EnvVarsActivity extends AppCompatActivity {
         if (binding == null || adapter == null)
             return;
         binding.textEmpty.setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
-    }
-
-    @Override
-    public void onBackPressed() {
-        super.onBackPressed();
-        handleExit();
     }
 
     private void handleExit() {

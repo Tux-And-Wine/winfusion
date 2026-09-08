@@ -26,7 +26,6 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
 
     private static final String VALUE_ALL = "+all";
     private static final String VALUE_NONE = "-all";
-    private static final String[] QUICK_VALUES = {"err", "warn", "fixme", "loaddll"};
 
     private MultiSelectModel model;
     private DialogMultiSelectBinding binding;
@@ -72,8 +71,8 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
     }
 
     /**
-     * 根据模型当前值初始化复选框与频道列表：
-     * 值为 +all / -all 时选中对应特殊项，否则勾选对应频道。
+     * 根据模型当前值初始化频道列表：
+     * 值为 +all / -all 时清空频道列表，否则勾选对应频道。
      */
     private void initFromModel() {
         List<String> selected = model.getSelectedValues();
@@ -83,19 +82,10 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
         binding.checkboxAll.setChecked(all);
         binding.checkboxNone.setChecked(none);
 
-        binding.checkboxErr.setChecked(selected.contains("err"));
-        binding.checkboxWarn.setChecked(selected.contains("warn"));
-        binding.checkboxFixme.setChecked(selected.contains("fixme"));
-        binding.checkboxLoaddll.setChecked(selected.contains("loaddll"));
-
         if (all || none)
             selected = new ArrayList<>();
         else
             selected = new ArrayList<>(selected);
-        selected.remove("err");
-        selected.remove("warn");
-        selected.remove("fixme");
-        selected.remove("loaddll");
         adapter.setItems(buildChoices(), selected);
     }
 
@@ -113,18 +103,8 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
             if (!binding.checkboxNone.isChecked())
                 return;
             binding.checkboxAll.setChecked(false);
-            uncheckQuickOptions();
             adapter.uncheckAll();
         });
-
-        View.OnClickListener quickOptionListener = v -> {
-            if (binding.checkboxAll.isChecked())
-                binding.checkboxAll.setChecked(false);
-        };
-        binding.checkboxErr.setOnClickListener(quickOptionListener);
-        binding.checkboxWarn.setOnClickListener(quickOptionListener);
-        binding.checkboxFixme.setOnClickListener(quickOptionListener);
-        binding.checkboxLoaddll.setOnClickListener(quickOptionListener);
     }
 
     private void confirmEnableAll() {
@@ -133,36 +113,11 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
                 .setMessage(R.string.wine_debug_all_warning_message)
                 .setPositiveButton(R.string.wine_debug_all_warning_confirm, (dialog, which) -> {
                     binding.checkboxNone.setChecked(false);
-                    uncheckQuickOptions();
                     adapter.uncheckAll();
                 })
                 .setNegativeButton(android.R.string.cancel, (dialog, which) ->
                         binding.checkboxAll.setChecked(false))
                 .show();
-    }
-
-    private void uncheckQuickOptions() {
-        binding.checkboxErr.setChecked(false);
-        binding.checkboxWarn.setChecked(false);
-        binding.checkboxFixme.setChecked(false);
-        binding.checkboxLoaddll.setChecked(false);
-    }
-
-    private void syncQuickCheckbox(@NonNull String value, boolean checked) {
-        switch (value) {
-            case "err":
-                binding.checkboxErr.setChecked(checked);
-                break;
-            case "warn":
-                binding.checkboxWarn.setChecked(checked);
-                break;
-            case "fixme":
-                binding.checkboxFixme.setChecked(checked);
-                break;
-            case "loaddll":
-                binding.checkboxLoaddll.setChecked(checked);
-                break;
-        }
     }
 
     @Override
@@ -189,16 +144,8 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
             return List.of(VALUE_NONE);
 
         List<String> selected = new ArrayList<>();
-        if (binding.checkboxErr.isChecked()) selected.add("err");
-        if (binding.checkboxWarn.isChecked()) selected.add("warn");
-        if (binding.checkboxFixme.isChecked()) selected.add("fixme");
-        if (binding.checkboxLoaddll.isChecked()) selected.add("loaddll");
-
         for (String value : adapter.getSelectedValues()) {
-            if (!QUICK_VALUES[0].equals(value) && !QUICK_VALUES[1].equals(value) &&
-                !QUICK_VALUES[2].equals(value) && !QUICK_VALUES[3].equals(value)) {
-                selected.add(value);
-            }
+            selected.add(value);
         }
         return selected;
     }
@@ -298,9 +245,7 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
                 item.checked = isChecked;
                 if (isChecked) {
                     binding.checkboxAll.setChecked(false);
-                    syncQuickCheckbox(item.value, true);
-                } else {
-                    syncQuickCheckbox(item.value, false);
+                    binding.checkboxNone.setChecked(false);
                 }
             });
         }

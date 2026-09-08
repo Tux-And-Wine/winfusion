@@ -124,6 +124,7 @@ public class DebugSettingsProvider implements SettingsProvider {
      * </p>
      */
     private static final String[] WINE_DEBUG_CHANNELS = {
+            "err", "warn", "fixme", "loaddll",
             "accel", "acledit", "aclui", "actctx", "activeds", "actxprxy", "adpcm", "adsldp",
             "advapi", "advpack", "alsa", "amsi", "android", "animate", "appbar", "apphelp",
             "appwizcpl", "appx", "arp", "asmshader", "aspi", "aspnet_regiis", "atl", "atlthunk",
@@ -147,9 +148,9 @@ public class DebugSettingsProvider implements SettingsProvider {
             "dpvsetup", "dragdrop", "driver", "dsa", "dsdmo", "dsound", "dsound3d", "dsquery",
             "dssenh", "dsuiext", "dswave", "dwmapi", "dwrite", "dwrite_file", "dx8vb", "dxcore",
             "dxdiag", "dxgi", "dxtrans", "dxva2", "edit", "eject", "enhmetafile", "enumeration",
-            "environ", "err", "esync", "event", "eventlog", "evr", "exception", "exec",
+            "environ", "esync", "event", "eventlog", "evr", "exception", "exec",
             "explorer", "explorerframe", "extrac32", "faultrep", "fc", "file", "find", "findstr",
-            "fixme", "fixup", "fltlib", "fltmgr", "font", "fontcache", "fontsub", "fps",
+            "fixup", "fltlib", "fltmgr", "font", "fontcache", "fontsub", "fps",
             "frametime", "fsutil", "fusion", "fwpuclnt", "g711", "gamebar", "gameux", "gamingtcui",
             "gdi", "gdiplus", "gecko", "geolocator", "ginput", "gl_compat", "global", "globalmem",
             "glu", "graphics", "gsm", "handle", "header", "heap", "hid", "hlink",
@@ -159,7 +160,7 @@ public class DebugSettingsProvider implements SettingsProvider {
             "input", "inseng", "int", "int21", "int31", "io", "ipaddress", "iphlpapi",
             "ir50_32", "itss", "joycpl", "jpeg", "jscript", "jscript_disas", "jsproxy", "kerberos",
             "kernelbase", "key", "keyboard", "klist", "ksecdd", "lanman", "listbox", "listview",
-            "loaddll", "loadperf", "local", "locale", "localspl", "localui", "macdrv", "magnification",
+            "loadperf", "local", "locale", "localspl", "localui", "macdrv", "magnification",
             "makecab", "manipulation", "mapi", "mci", "mciavi", "mcicda", "mcimidi", "mciqtz",
             "mciwave", "mdi", "media", "mediacontrol", "mediaplayer", "menu", "menubuilder", "message",
             "messaging", "metafile", "mfplat", "mgmtapi", "midi", "mlang", "mmaux", "mmc",
@@ -196,7 +197,7 @@ public class DebugSettingsProvider implements SettingsProvider {
             "unwind", "updown", "updspapi", "url", "urlmon", "usb", "usbd", "user",
             "uxtheme", "variant", "vbscript", "vbscript_disas", "vccorlib", "vcomp", "vcruntime", "vdmdbg",
             "ver", "virtdisk", "virtual", "virtual_ranges", "vkd3d", "volume", "vulkan", "vxd",
-            "warn", "wavemap", "waylanddrv", "wbemdisp", "wbemprox", "web", "webservices", "websocket",
+            "wavemap", "waylanddrv", "wbemdisp", "wbemprox", "web", "webservices", "websocket",
             "wer", "wevtapi", "wevtutil", "wftm", "wgl", "where", "whoami", "wia",
             "wimgapi", "win", "wincodecs", "wineboot", "winebrowser", "winecfg", "winedbg", "winediag",
             "winemapi", "winemine", "winemsibuilder", "wineusb", "winevdm", "winfusionmidi", "winfusiontm", "wing",

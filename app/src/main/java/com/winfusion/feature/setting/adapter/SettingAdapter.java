@@ -187,7 +187,7 @@ public class SettingAdapter
                             () -> notifyItemChanged(position)));
                 } else if (model instanceof MultiSelectModel multiSelectModel) {
                     agent.showDialogFragment(new MultiSelectDialogFragment(multiSelectModel,
-                            () -> notifyItemChanged(position)));
+                            SettingAdapter.this::notifyAllItemsChanged));
                 } else if (model instanceof SwitchModel || model instanceof SwitchLinkModel) {
                     // 开关的值已由控件自身更新，这里无需处理
                 } else if (model instanceof GroupModel groupModel) {
@@ -227,6 +227,11 @@ public class SettingAdapter
                 }
 
                 notifyItemChanged(position);
+            }
+
+            @Override
+            public void onItemChanged(int position) {
+                notifyAllItemsChanged();
             }
         };
     }

@@ -72,8 +72,10 @@ public class MultiSelectModel extends SavableModel {
     public List<String> getSelectedValues() {
         List<String> selected = new ArrayList<>();
         String value = getValue().getAsString();
-        if (value == null || value.isEmpty())
+        if (value == null || value.isEmpty()) {
+            selected.add("-all");
             return selected;
+        }
         for (String item : value.split(",")) {
             if (!item.isBlank())
                 selected.add(item.trim());
