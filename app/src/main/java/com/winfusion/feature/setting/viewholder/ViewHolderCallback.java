@@ -7,4 +7,6 @@ public interface ViewHolderCallback {
     void onItemClick(int position);
 
     void onItemClearButtonClick(int position);
+
+    void onItemChanged(int position);
 }

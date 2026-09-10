@@ -1,7 +1,6 @@
 package com.winfusion.feature.launcher.configure;
 
 import android.content.Context;
-import android.util.Log;
 
 import androidx.annotation.NonNull;
 
@@ -12,12 +11,12 @@ import com.winfusion.core.registry.WineDllOverridesParser;
 import com.winfusion.core.registry.WineRegistryConfigurator;
 import com.winfusion.core.registry.exception.RegistryException;
 import com.winfusion.core.registry.exporter.WineRegExporter;
-import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.core.wfp.WfpParser;
 import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.launcher.WineServerUtils;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.setting.key.SettingWrapper;
@@ -28,11 +27,9 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.TimeUnit;
 
 public class DirectXWrapperConfigure extends Configure {
 
-    private static final String TAG = "DirectXWrapperCfg";
     private static final String NATIVE = "native,builtin";
     private static final String BUILTIN = "builtin";
 
@@ -52,8 +49,9 @@ public class DirectXWrapperConfigure extends Configure {
             throw new LauncherException("Failed to extract dx wrapper: " + e.getMessage());
         }
 
-        stopWineServer(profile);
-
+        // wineboot/前面的步骤可能留下 wineserver，先结束它再直接改写 user.reg，
+        // 否则会被 wineserver 的内存状态覆盖。
+        WineServerUtils.stop(profile);
         Path userRegistry = profile.getContainer().getRegistryPath(WineRegExporter.RegType.User);
         if (!Files.isRegularFile(userRegistry))
             return;
@@ -97,49 +95,6 @@ public class DirectXWrapperConfigure extends Configure {
         }
 
         BuiltinManager.ensureDxvk(context, selected, container.getWinePrefixDir());
-    }
-
-    /**
-     * 完整停止 wineserver，确保其缓存的注册表已经落盘。
-     * <p>
-     * wineboot 或前面的 reg 命令可能留下仍在运行的 wineserver。直接改写
-     * user.reg 会和它的内存状态竞争，退出时还可能覆盖刚写入的 DllOverrides。
-     * 先执行 {@code -k}，再执行 {@code -w} 等待它完全退出，后续启动会创建
-     * 一个全新的 wineserver。
-     * </p>
-     */
-    private void stopWineServer(@NonNull Profile profile) throws LauncherException {
-        if (profile.getWineBinaryPath() == null ||
-                (!profile.isArm64EC() && profile.getBox64BinaryPath() == null))
-            return;
-        Path wineserver = profile.getWineBinaryPath().getParent().resolve("wineserver");
-        if (!Files.isRegularFile(wineserver))
-            return;
-        try {
-            runWineServerCommand(profile, wineserver, "-k");
-            runWineServerCommand(profile, wineserver, "-w");
-        } catch (IOException | InterruptedException e) {
-            if (e instanceof InterruptedException)
-                Thread.currentThread().interrupt();
-            Log.w(TAG, "Failed to stop wineserver, continuing.", e);
-        }
-    }
-
-    private void runWineServerCommand(@NonNull Profile profile, @NonNull Path wineserver,
-                                      @NonNull String option)
-            throws IOException, InterruptedException {
-        ShellExecutor command = new ShellExecutor()
-                .putEnv(profile.getEnv());
-        if (profile.isArm64EC()) {
-            command.setCommand(wineserver.toString(), option);
-        } else {
-            command.setCommand(profile.getBox64BinaryPath().toString(), wineserver.toString(), option);
-        }
-        command.exec();
-        if (!command.waitFor(3, TimeUnit.SECONDS)) {
-            command.stop(true);
-            Log.w(TAG, "wineserver " + option + " timed out, forced kill.");
-        }
     }
 
     private static boolean isNative(@NonNull String wrapper) {

@@ -20,6 +20,7 @@ import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.launcher.WineServerUtils;
 import com.winfusion.feature.launcher.log.WineLogFile;
 import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.setting.DebugSettingsConfig;
@@ -48,6 +49,10 @@ public class WineConfigure extends Configure {
         setupEnv(profile, context);
         setupFexBinary(profile, context);
         setupWinePrefixIfNeeded(profile, context);
+        // 结束可能残留的 wineserver（首次启动由 wineboot 拉起，或上次异常退出遗留）。
+        // wineserver 会把注册表缓存在内存中，后续 Configure 直接改写 user.reg 会被它无视
+        // 甚至回写覆盖，导致壁纸/音频等配置在首次启动时不生效。
+        WineServerUtils.stop(profile);
     }
 
     @Override

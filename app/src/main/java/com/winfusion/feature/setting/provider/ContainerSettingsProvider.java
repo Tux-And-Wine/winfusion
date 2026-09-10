@@ -39,6 +39,7 @@ import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.launcher.Profile;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.DrivesActivity;
+import com.winfusion.feature.setting.WallpaperActivity;
 import com.winfusion.feature.setting.EnvVarsActivity;
 import com.winfusion.feature.setting.key.SettingKeys;
 import com.winfusion.feature.setting.key.SettingWrapper;
@@ -143,6 +144,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerWine.key(),
                         arm64ec ? SettingKeys.ContainerFEX.key() : SettingKeys.ContainerBox64.key(),
                         SettingKeys.LabelDrives.key(),
+                        SettingKeys.LabelWallpaper.key(),
                         SettingKeys.LabelEnvVars.key()
                 )
                 .create();
@@ -584,6 +586,22 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .create();
         drivesModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(drivesModel);
+
+        // container -> wallpaper
+        Bundle wallpaperArgs = new Bundle();
+        wallpaperArgs.putString(WallpaperActivity.EXTRA_MODE, buildType.name());
+        wallpaperArgs.putString(WallpaperActivity.EXTRA_UUID, uuid);
+        ActionModel wallpaperModel = new ActionModel.Builder(SettingKeys.LabelWallpaper.key())
+                .setIcon(R.drawable.ic_photo_library)
+                .setTitle(R.string.wallpaper)
+                .setDescription(R.string.container_wallpaper_description)
+                .setFlags(FLAG_NORMAL)
+                .setActions(
+                        new ActivityAction(wallpaperArgs, WallpaperActivity.class)
+                )
+                .create();
+        wallpaperModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(wallpaperModel);
 
         // container -> environment variables
         Bundle envVarsArgs = new Bundle();

@@ -52,6 +52,7 @@ import com.winfusion.feature.launcher.configure.DriveConfigure;
 import com.winfusion.feature.launcher.configure.GraphicsDriverConfigure;
 import com.winfusion.feature.launcher.configure.RootfsConfigure;
 import com.winfusion.feature.launcher.configure.SoundfontConfigure;
+import com.winfusion.feature.launcher.configure.WallpaperConfigure;
 import com.winfusion.feature.launcher.configure.WineConfigure;
 import com.winfusion.feature.launcher.configure.XkbConfigure;
 import com.winfusion.feature.launcher.log.WineLog;
@@ -205,6 +206,7 @@ public class Launcher {
                     new WineConfigure(),
                     new DriveConfigure(),
                     new AudioConfigure(),
+                    new WallpaperConfigure(),
                     new GraphicsDriverConfigure(),
                     new Direct3DComponentConfigure(),
                     new DirectXWrapperConfigure()
@@ -645,29 +647,8 @@ public class Launcher {
         }
     };
 
-    private void stopWineServer() throws IOException, InterruptedException {
-        Path wineBinary = profile.getWineBinaryPath();
-        if (wineBinary == null || wineBinary.getParent() == null ||
-                (!profile.isArm64EC() && profile.getBox64BinaryPath() == null))
-            return;
-        Path wineServer = wineBinary.getParent().resolve("wineserver");
-        if (!Files.isRegularFile(wineServer))
-            return;
-
-        for (String option : new String[]{"-k", "-w"}) {
-            ShellExecutor command = new ShellExecutor().putEnv(profile.getEnv());
-            if (profile.isArm64EC()) {
-                command.setCommand(wineServer.toString(), option);
-            } else {
-                command.setCommand(
-                        profile.getBox64BinaryPath().toString(), wineServer.toString(), option);
-            }
-            command.exec();
-            if (!command.waitFor(1, TimeUnit.SECONDS)) {
-                command.stop(true);
-                Log.w(TAG, "wineserver " + option + " timed out.");
-            }
-        }
+    private void stopWineServer() {
+        WineServerUtils.stop(profile);
     }
 
     private void clean() {
@@ -690,13 +671,7 @@ public class Launcher {
                 Thread.currentThread().interrupt();
             }
         }
-        try {
-            stopWineServer();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (IOException e) {
-            Log.e(TAG, "Failed to stop wineserver.", e);
-        }
+        stopWineServer();
         if (shmServer != null)
             shmServer.stop();
         controllerRouter.stop();

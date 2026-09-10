@@ -527,4 +527,17 @@
     <string name="export_log">导出</string>
     <string name="log_exported">日志已导出到 /sdcard/Download/WinFusion/output_logs.txt。</string>
     <string name="log_export_failed">日志导出失败。</string>
+    <string name="wallpaper">桌面壁纸</string>
+    <string name="container_wallpaper_description">桌面壁纸与配色主题。</string>
+    <string name="wallpaper_theme">主题</string>
+    <string name="wallpaper_theme_light">浅色</string>
+    <string name="wallpaper_theme_dark">深色</string>
+    <string name="wallpaper_background">背景</string>
+    <string name="wallpaper_background_image">图片</string>
+    <string name="wallpaper_background_color">纯色</string>
+    <string name="wallpaper_choose_image">选择图片</string>
+    <string name="wallpaper_restore_default">恢复默认</string>
+    <string name="wallpaper_default_hint">当前使用内置默认壁纸。</string>
+    <string name="wallpaper_color_hint">#RRGGBB</string>
+    <string name="wallpaper_image_pick_failed">无法加载所选图片。</string>
 </resources>

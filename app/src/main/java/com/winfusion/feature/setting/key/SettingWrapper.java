@@ -617,6 +617,27 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取容器的桌面壁纸主题。
+     * 关联 {@link SettingKeys#ContainerWallpaper}
+     *
+     * @return 主题字符串，格式为 {@code THEME,BackgroundType,#RRGGBB,stamp}
+     */
+    @NonNull
+    public String getContainerWallpaper() {
+        return getFromLocalPriority(SettingKeys.ContainerWallpaper).getAsString();
+    }
+
+    /**
+     * 设定容器的桌面壁纸主题。
+     * 关联 {@link SettingKeys#ContainerWallpaper}
+     *
+     * @param wallpaper 主题字符串，格式为 {@code THEME,BackgroundType,#RRGGBB,stamp}
+     */
+    public void setContainerWallpaper(@NonNull String wallpaper) {
+        setForLocalPriority(SettingKeys.ContainerWallpaper, new ConfigPrimitive(wallpaper));
+    }
+
+    /**
      * 获取容器当前安装的 Wine 版本。
      * 关联 {@link SettingKeys#ContainerInstalledWine}
      *

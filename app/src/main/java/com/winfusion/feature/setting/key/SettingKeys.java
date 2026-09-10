@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.winfusion.core.env.EnvVarPresets;
+import com.winfusion.core.wallpaper.WineThemeManager;
 import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.setting.Key;
 import com.winfusion.feature.setting.value.ConfigElement;
@@ -84,6 +85,9 @@ public enum SettingKeys implements Key {
     // drives
     ContainerDrives(Container, "Drives", v(Constants.DEFAULT_DRIVES)),
 
+    // desktop wallpaper
+    ContainerWallpaper(Container, "Wallpaper", v(WineThemeManager.DEFAULT_DESKTOP_THEME)),
+
     // installed
     ContainerInstalled(Container, "Installed"),
     ContainerInstalledWine(ContainerInstalled, "Wine"),
@@ -124,7 +128,8 @@ public enum SettingKeys implements Key {
     LabelFEXChoose(LabelFEX, "Choose"),
     LabelFEXManagePresets(LabelFEX, "ManagePresets"),
     LabelEnvVars(Label, "EnvVars"),
-    LabelDrives(Label, "Drives");
+    LabelDrives(Label, "Drives"),
+    LabelWallpaper(Label, "Wallpaper");
 
     private final String key;
     private final ConfigElement defaultValue;
