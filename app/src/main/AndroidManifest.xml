@@ -33,7 +33,8 @@
             android:name=".activity.WineActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:exported="true"
-            android:screenOrientation="landscape" />
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="adjustNothing" />
 
         <activity
             android:name=".activity.RegistryEditorActivity"
