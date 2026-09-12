@@ -57,6 +57,7 @@ public class WineActivity extends AppCompatActivity {
     private LaunchMode mode;
     private String uuid;
     private String title;
+    private String execPath;
     private Container container;
     private Shortcut shortcut;
     private int launchProgress = -1;
@@ -69,6 +70,7 @@ public class WineActivity extends AppCompatActivity {
         WineActivityArgs args = WineActivityArgs.fromBundle(getIntent().getExtras());
         mode = LaunchMode.valueOf(args.getMode());
         uuid = args.getUuid();
+        execPath = args.getExecPath();
 
         setContentView(binding.getRoot());
         UiUtils.setActivityFullscreen(this);
@@ -370,7 +372,7 @@ public class WineActivity extends AppCompatActivity {
     }
 
     private void startLauncher() {
-        launcher = new Launcher(this, mode, uuid);
+        launcher = new Launcher(this, mode, uuid, execPath);
         binding.textInput.setCallback(new WestonInputConnection.Callback() {
             @Override
             public void onTextUpdate(@Nullable byte[] preedit, int cursorBegin,

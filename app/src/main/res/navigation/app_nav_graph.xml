@@ -95,6 +95,23 @@
             app:destination="@id/activity_wine"
         />
 
+        <action
+            android:id="@+id/action_to_file_manager"
+            app:destination="@id/nav_file_manager"
+            app:enterAnim="@anim/anim_slide_in"
+            app:popExitAnim="@anim/anim_slide_out" />
+
+    </fragment>
+
+    <fragment
+        android:id="@+id/nav_file_manager"
+        android:name="com.winfusion.feature.filemanager.FileManagerFragment"
+        tools:layout="@layout/fragment_file_manager">
+
+        <argument
+            android:name="container_uuid"
+            app:argType="string" />
+
     </fragment>
 
     <fragment
@@ -218,6 +235,12 @@
         <argument
             android:name="uuid"
             app:argType="string" />
+
+        <argument
+            android:name="exec_path"
+            app:argType="string"
+            android:defaultValue="@null"
+            app:nullable="true" />
 
     </activity>
 

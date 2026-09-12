@@ -182,9 +182,13 @@ public class ContainerPropertiesFragment extends Fragment {
                 new CommonPropertyModel.Builder()
                         .setTitleId(R.string.open_in_file_manager)
                         .setDescriptionId(R.string.open_in_file_manager_description)
-                        .setIconId(R.drawable.ic_upload)
+                        .setIconId(R.drawable.ic_folder_open)
                         .setClickTask(() -> {
-
+                            ContainerPropertiesFragmentDirections.ActionToFileManager action =
+                                    ContainerPropertiesFragmentDirections.actionToFileManager(
+                                            args.getContainerUuid()
+                                    );
+                            NavHostFragment.findNavController(this).navigate(action);
                         })
                         .build()
         );

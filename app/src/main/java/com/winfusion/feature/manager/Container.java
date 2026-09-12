@@ -11,6 +11,7 @@ import com.winfusion.feature.setting.key.SettingKeys;
 import com.winfusion.feature.setting.value.ConfigElement;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 
@@ -86,6 +87,19 @@ public class Container {
     @NonNull
     public Path getWinePrefixDir() {
         return home.resolve(WINE_PREFIX_DIR);
+    }
+
+    /**
+     * 判断 Wine 前缀是否已初始化。
+     * <p>
+     * 容器的 prefix 目录在创建容器时就会预创建，因此不能只看目录是否存在，
+     * 必须以 wineboot 的产物 {@code system.reg} 为准。
+     * </p>
+     *
+     * @return 如果前缀已由 wineboot 初始化则返回 true，否则返回 false
+     */
+    public boolean isWinePrefixInitialized() {
+        return Files.isRegularFile(getWinePrefixDir().resolve(REG_SYSTEM));
     }
 
     /**

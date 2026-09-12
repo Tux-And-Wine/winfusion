@@ -39,6 +39,7 @@ public class Profile {
     private Path wineHome;
     private Path box64BinaryPath;
     private Path soundfontPath;
+    private String execPath;
 
     public Profile(@NonNull LaunchMode mode, @NonNull String uuid, @NonNull Path filesDir) {
 
@@ -61,6 +62,29 @@ public class Profile {
                 throw new IllegalArgumentException("Unsupported launch mode: " + mode.name());
             }
         }
+    }
+
+    /**
+     * 设置直接启动的程序路径（DOS 路径）。
+     * <p>
+     * 设置后从容器启动时会改为运行该程序，而不是默认的 wfm.exe。
+     * 用于文件管理器中直接运行 exe。
+     * </p>
+     *
+     * @param execPath DOS 路径，例如 {@code C:\windows\notepad.exe}；空白值视为未设置
+     */
+    public void setExecPath(@Nullable String execPath) {
+        this.execPath = (execPath == null || execPath.isBlank()) ? null : execPath;
+    }
+
+    /**
+     * 获取直接启动的程序路径（DOS 路径）。
+     *
+     * @return DOS 路径；未设置时返回 null
+     */
+    @Nullable
+    public String getExecPath() {
+        return execPath;
     }
 
     /**

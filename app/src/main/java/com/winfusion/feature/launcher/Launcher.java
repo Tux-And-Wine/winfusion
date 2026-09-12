@@ -111,12 +111,19 @@ public class Launcher {
     private GameControllerDriver controllerDriver;
     private TaskManagerDriver taskManagerDriver;
 
-    public Launcher(@NonNull Context context, @NonNull LaunchMode mode, @NonNull String uuid) {
+    /**
+     * 创建启动器。
+     *
+     * @param execPath 从容器启动时直接运行的程序 DOS 路径；为 null 时运行默认的 wfm.exe
+     */
+    public Launcher(@NonNull Context context, @NonNull LaunchMode mode, @NonNull String uuid,
+                    @Nullable String execPath) {
         // 只用于文件/资源访问，统一持有 application context，
         // 避免后台任务通过 Launcher 长期持有 Activity。
         this.context = context.getApplicationContext();
         controllerRouter = new AndroidGameControllerRouter(context);
         profile = new Profile(mode, uuid, Paths.get(context.getFilesDir().getAbsolutePath()));
+        profile.setExecPath(execPath);
         waylandKeymap = new WaylandKeymap();
         androidKeymap = new AndroidKeymap();
         waylandButtonKeymap = new WaylandButtonKeymap();
@@ -562,7 +569,7 @@ public class Launcher {
             return command.toArray(new String[0]);
         }
 
-        if (wfmPath == null)
+        if (wfmPath == null && profile.getExecPath() == null)
             throw new IllegalArgumentException("WFM path is not set.");
 
         ArrayList<String> command = new ArrayList<>();
@@ -571,7 +578,7 @@ public class Launcher {
         command.add(profile.getWineBinaryPath().toString());
         command.add("explorer.exe");
         command.add("/desktop=shell," + resolution);
-        command.add(WFM_WINDOWS_PATH);
+        command.add(profile.getExecPath() != null ? profile.getExecPath() : WFM_WINDOWS_PATH);
         return command.toArray(new String[0]);
     }
 

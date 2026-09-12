@@ -7,4 +7,5 @@
     <integer name="shortcut_property_list_grid_columns">1</integer>
     <integer name="content_list_grid_columns">1</integer>
     <integer name="overlay_profile_list_grid_columns">1</integer>
+    <integer name="file_manager_grid_columns">3</integer>
 </resources>

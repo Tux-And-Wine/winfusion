@@ -201,7 +201,7 @@
     <string name="registry_editor_description">View and edit the container registry.</string>
 
     <string name="open_in_file_manager">Open in file manager</string>
-    <string name="open_in_file_manager_description">Open container\'s drive in system file manager.</string>
+    <string name="open_in_file_manager_description">Browse and manage files inside this container.</string>
 
     <string name="create_shortcut">Create shortcut</string>
     <string name="create_shortcut_description">Choose a file from the container\'s drive to create a shortcut.</string>
@@ -539,4 +539,34 @@
     <string name="wallpaper_default_hint">Using the built-in default wallpaper.</string>
     <string name="wallpaper_color_hint">#RRGGBB</string>
     <string name="wallpaper_image_pick_failed">Failed to load the selected image.</string>
+
+    <string name="file_manager">File manager</string>
+    <string name="file_manager_empty_description">This folder is empty.</string>
+    <string name="file_manager_prefix_not_initialized">The container has not been started yet, so no drives are available. Start the container once to initialize its Wine prefix.</string>
+    <string name="file_manager_view_style">Switch view style</string>
+    <string name="file_manager_read_failed">Failed to read the folder.</string>
+    <string name="file_manager_operation_failed">Operation failed.</string>
+    <string name="file_manager_create_folder_failed">Failed to create the folder.</string>
+    <string name="file_manager_rename_failed">Failed to rename.</string>
+    <string name="file_manager_remove_failed">Failed to remove.</string>
+    <string name="file_manager_paste_failed">Failed to paste.</string>
+    <string name="file_manager_paste_invalid">Cannot paste here.</string>
+    <string name="file_manager_copying">Copying files…</string>
+    <string name="file_manager_removing">Removing files…</string>
+    <string name="file_manager_remove_description">Remove \"%1$s\"? This cannot be undone.</string>
+    <string name="file_manager_run_title">Run program</string>
+    <string name="file_manager_run_description">Run \"%1$s\" in this container?</string>
+    <string name="file_manager_cannot_run">This file cannot be run.</string>
+    <string name="file_manager_info_title">Information</string>
+    <string name="file_manager_info_message">Type: %1$s\nSize: %2$s\nModified: %3$s</string>
+    <string name="file_manager_info_location">Location: %1$s</string>
+    <string name="file_manager_calculating">Calculating…</string>
+    <string name="file_manager_item_count">Contains %1$d items</string>
+    <string name="file_manager_type_file">File</string>
+    <string name="file_manager_type_folder">Folder</string>
+    <string name="file_manager_type_drive">Drive</string>
+    <string name="new_folder">New folder</string>
+    <string name="copy">Copy</string>
+    <string name="cut">Cut</string>
+    <string name="paste">Paste</string>
 </resources>
