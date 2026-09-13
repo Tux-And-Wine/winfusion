@@ -9,7 +9,6 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -29,6 +28,13 @@ public class ShortcutsFragment extends Fragment {
     private FragmentShortcutsBinding binding;
     private ShortcutAdapter shortcutAdapter;
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        // 每次切到本页都刷新，保证看到最新的快捷方式
+        updateList();
+    }
+
     public View onCreateView(@NonNull LayoutInflater inflater,
                              ViewGroup container, Bundle savedInstanceState) {
 
@@ -41,12 +47,6 @@ public class ShortcutsFragment extends Fragment {
         });
 
         return binding.getRoot();
-    }
-
-    @Override
-    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
-        updateList();
     }
 
     @Override
