@@ -216,6 +216,9 @@
 
     <string name="duplicate">复制</string>
     <string name="duplicate_container_description">创建容器C盘及其设置的副本。</string>
+    <string name="duplicating_container">正在复制容器…</string>
+    <string name="duplicate_container_succeeded">容器已复制。</string>
+    <string name="duplicate_container_failed">复制容器失败。</string>
 
     <string name="delete">删除</string>
     <string name="delete_container_description">永久删除容器的设置和C盘。</string>

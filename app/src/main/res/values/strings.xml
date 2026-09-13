@@ -215,6 +215,9 @@
 
     <string name="duplicate">Duplicate</string>
     <string name="duplicate_container_description">Create a duplicate of the container\'s C drive and its settings.</string>
+    <string name="duplicating_container">Duplicating the container…</string>
+    <string name="duplicate_container_succeeded">Container duplicated.</string>
+    <string name="duplicate_container_failed">Failed to duplicate the container.</string>
 
     <string name="delete">Delete</string>
     <string name="delete_container_description">Permanently delete the container\'s settings and C drive.</string>

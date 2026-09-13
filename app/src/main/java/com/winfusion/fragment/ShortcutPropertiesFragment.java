@@ -306,13 +306,14 @@ public class ShortcutPropertiesFragment extends Fragment {
                                    @NonNull Consumer<T> onResult) {
         showProgress(progressMsgId);
         FutureTask<Void> future = new FutureTask<>(() -> {
-            T result;
+            T value;
             try {
-                result = task.get();
+                value = task.get();
             } catch (Throwable t) {
                 Log.e(TAG, "Background task failed.", t);
-                result = null;
+                value = null;
             }
+            final T result = value;
             LifecycleUi.post(this, () -> {
                 if (!isAdded() || binding == null)
                     return;

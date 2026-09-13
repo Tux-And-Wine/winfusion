@@ -23,6 +23,7 @@ import androidx.navigation.NavBackStackEntry;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.GridLayoutManager;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.adapter.CommonPropertyAdapter;
 import com.winfusion.databinding.FragmentContainerPropertiesBinding;
@@ -30,10 +31,12 @@ import com.winfusion.dialog.ConfirmByInputDialogFragment;
 import com.winfusion.dialog.ConfirmByInputDialogFragmentArgs;
 import com.winfusion.dialog.EditTextDialogFragment;
 import com.winfusion.dialog.EditTextDialogFragmentArgs;
+import com.winfusion.dialog.EnvironmentProgressDialogFragment;
 import com.winfusion.dialog.InfiniteProgressDialogFragment;
 import com.winfusion.dialog.InfiniteProgressDialogFragmentArgs;
 import com.winfusion.dialog.MenuDialogFragment;
 import com.winfusion.dialog.MenuDialogFragmentArgs;
+import com.winfusion.dialog.WrappedDialogFragment;
 import com.winfusion.feature.filemanager.FileManagerFragment;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
@@ -64,6 +67,7 @@ public class ContainerPropertiesFragment extends Fragment {
 
     private static final String TAG = "ContainerProperties";
     private static final String PROGRESS_DIALOG_TAG = "ContainerPropertiesProgressDialog";
+    private static final String DUPLICATE_PROGRESS_DIALOG_TAG = "ContainerDuplicateProgressDialog";
 
     private FragmentContainerPropertiesBinding binding;
     private ContainerPropertiesFragmentArgs args;
@@ -107,6 +111,7 @@ public class ContainerPropertiesFragment extends Fragment {
         // 任务已取消，其回调不会再执行，进度对话框必须在此关闭，
         // 否则这个不可取消的对话框会一直留在界面上
         dismissProgress();
+        dismissDuplicateProgress();
         binding = null;
         adapter = null;
         sourceList = null;
@@ -280,13 +285,14 @@ public class ContainerPropertiesFragment extends Fragment {
                                    @NonNull Consumer<T> onResult) {
         showProgress(progressMsgId);
         FutureTask<Void> future = new FutureTask<>(() -> {
-            T result;
+            T value;
             try {
-                result = task.get();
+                value = task.get();
             } catch (Throwable t) {
                 Log.e(TAG, "Background task failed.", t);
-                result = null;
+                value = null;
             }
+            final T result = value;
             LifecycleUi.post(this, () -> {
                 if (!isAdded() || binding == null)
                     return;
@@ -436,9 +442,7 @@ public class ContainerPropertiesFragment extends Fragment {
                         .setTitleId(R.string.duplicate)
                         .setDescriptionId(R.string.duplicate_container_description)
                         .setIconId(R.drawable.ic_content_copy)
-                        .setClickTask(() -> {
-
-                        })
+                        .setClickTask(this::confirmDuplicateContainer)
                         .build()
         );
 
@@ -562,6 +566,97 @@ public class ContainerPropertiesFragment extends Fragment {
                 UiUtils.showShortToast(requireContext(), R.string.create_shortcut_failed);
             }
         });
+    }
+
+    /**
+     * 复制容器：先弹确认框，确认后在后台拷贝并显示百分比进度。
+     */
+    private void confirmDuplicateContainer() {
+        new WrappedDialogFragment(
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.duplicate)
+                        .setMessage(R.string.duplicate_container_description)
+                        .setPositiveButton(android.R.string.ok, (dialog, which) -> duplicateContainer())
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .create()
+        ).show(getParentFragmentManager(), null);
+    }
+
+    private void duplicateContainer() {
+        String newName = containerName.getValue() + getString(R.string.preset_copy_suffix);
+        showDuplicateProgress();
+
+        FutureTask<Void> future = new FutureTask<>(() -> {
+            final boolean result;
+            try {
+                ContainerManager.getInstance().duplicateContainer(container, newName,
+                        this::postDuplicateProgress);
+                result = true;
+            } catch (IOException | RuntimeException e) {
+                Log.e(TAG, "Failed to duplicate container.", e);
+                result = false;
+            }
+
+            LifecycleUi.post(this, () -> {
+                if (!isAdded() || binding == null)
+                    return;
+                dismissDuplicateProgress();
+                if (result) {
+                    ContainerManager.getInstance().refreshContainers();
+                    UiUtils.showShortToast(requireContext(),
+                            R.string.duplicate_container_succeeded);
+                } else {
+                    UiUtils.showShortToast(requireContext(),
+                            R.string.duplicate_container_failed);
+                }
+            });
+            return null;
+        }) {
+            @Override
+            protected void done() {
+                activeTasks.remove(this);
+            }
+        };
+
+        activeTasks.add(future);
+        try {
+            ioExecutor.execute(future);
+        } catch (RejectedExecutionException e) {
+            activeTasks.remove(future);
+            dismissDuplicateProgress();
+        }
+    }
+
+    /**
+     * 后台线程上报复制进度，切回主线程后更新对话框（FragmentManager 只能在主线程访问）。
+     */
+    private void postDuplicateProgress(int percent) {
+        LifecycleUi.post(this, () -> {
+            EnvironmentProgressDialogFragment dialog = findDuplicateProgress();
+            if (dialog != null)
+                dialog.setProgress(percent);
+        });
+    }
+
+    private void showDuplicateProgress() {
+        if (findDuplicateProgress() != null)
+            return;
+        EnvironmentProgressDialogFragment dialog = new EnvironmentProgressDialogFragment();
+        dialog.setTitle(getString(R.string.duplicating_container));
+        dialog.setIndeterminate();
+        dialog.show(getParentFragmentManager(), DUPLICATE_PROGRESS_DIALOG_TAG);
+    }
+
+    @Nullable
+    private EnvironmentProgressDialogFragment findDuplicateProgress() {
+        return (EnvironmentProgressDialogFragment) getParentFragmentManager()
+                .findFragmentByTag(DUPLICATE_PROGRESS_DIALOG_TAG);
+    }
+
+    private void dismissDuplicateProgress() {
+        EnvironmentProgressDialogFragment dialog = findDuplicateProgress();
+        if (dialog != null)
+            dialog.dismissAllowingStateLoss();
     }
 
     private void showProgress(@StringRes int msgId) {
