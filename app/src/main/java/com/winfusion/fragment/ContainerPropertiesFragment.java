@@ -1,14 +1,18 @@
 package com.winfusion.fragment;
 
 import android.os.Bundle;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.SavedStateHandle;
+import androidx.navigation.NavBackStackEntry;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.GridLayoutManager;
 
@@ -17,16 +21,35 @@ import com.winfusion.adapter.CommonPropertyAdapter;
 import com.winfusion.databinding.FragmentContainerPropertiesBinding;
 import com.winfusion.dialog.ConfirmByInputDialogFragment;
 import com.winfusion.dialog.ConfirmByInputDialogFragmentArgs;
+import com.winfusion.dialog.EditTextDialogFragment;
+import com.winfusion.dialog.EditTextDialogFragmentArgs;
+import com.winfusion.dialog.InfiniteProgressDialogFragment;
+import com.winfusion.dialog.InfiniteProgressDialogFragmentArgs;
+import com.winfusion.feature.filemanager.FileManagerFragment;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
+import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.model.CommonPropertyModel;
+import com.winfusion.utils.FileNameChecker;
 import com.winfusion.utils.LaunchMode;
+import com.winfusion.utils.LifecycleUi;
 import com.winfusion.utils.UiUtils;
 
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.RejectedExecutionException;
 
 public class ContainerPropertiesFragment extends Fragment {
+
+    private static final String TAG = "ContainerProperties";
+    private static final String PROGRESS_DIALOG_TAG = "ContainerPropertiesProgressDialog";
 
     private FragmentContainerPropertiesBinding binding;
     private ContainerPropertiesFragmentArgs args;
@@ -35,6 +58,10 @@ public class ContainerPropertiesFragment extends Fragment {
     private MutableLiveData<String> containerName;
     private Container container;
 
+    private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
+    private final Set<Future<?>> activeTasks = new CopyOnWriteArraySet<>();
+    private SavedStateHandle savedStateHandle;
+
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -42,6 +69,37 @@ public class ContainerPropertiesFragment extends Fragment {
         container = ContainerManager.getInstance().getContainerByUUID(args.getContainerUuid());
         if (container == null)
             throw new IllegalArgumentException("Invalid container: " + args.getContainerUuid());
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+
+        // 文件管理器挑选模式下回传所选文件的 DOS 路径；返回本页时由 LiveData 送达
+        NavBackStackEntry entry = NavHostFragment.findNavController(this).getCurrentBackStackEntry();
+        savedStateHandle = entry.getSavedStateHandle();
+        savedStateHandle.<String>getLiveData(FileManagerFragment.RESULT_PICKED_FILE)
+                .observe(getViewLifecycleOwner(), this::onFilePicked);
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        for (Future<?> task : activeTasks)
+            task.cancel(true);
+        activeTasks.clear();
+        // 任务已取消，其回调不会再执行，进度对话框必须在此关闭，
+        // 否则这个不可取消的对话框会一直留在界面上
+        dismissProgress();
+        binding = null;
+        adapter = null;
+        sourceList = null;
+    }
+
+    @Override
+    public void onDestroy() {
+        super.onDestroy();
+        ioExecutor.shutdownNow();
     }
 
     @Nullable
@@ -62,19 +120,10 @@ public class ContainerPropertiesFragment extends Fragment {
         return binding.getRoot();
     }
 
-    @Override
-    public void onDestroyView() {
-        super.onDestroyView();
-        binding = null;
-        adapter = null;
-    }
-
     private void setupButtons() {
         binding.buttonBack.setOnClickListener(v ->
                 requireActivity().getOnBackPressedDispatcher().onBackPressed());
-        binding.buttonShortcut.setOnClickListener(v -> {
-            // TODO: 在桌面创建快捷方式
-        });
+        binding.buttonShortcut.setOnClickListener(v -> startPickFile());
         binding.buttonStart.setOnClickListener(v -> {
             ContainerPropertiesFragmentDirections.ActionToWine action =
                     ContainerPropertiesFragmentDirections.actionToWine(LaunchMode.Container.name(),
@@ -199,9 +248,7 @@ public class ContainerPropertiesFragment extends Fragment {
                         .setTitleId(R.string.create_shortcut)
                         .setDescriptionId(R.string.create_shortcut_description)
                         .setIconId(R.drawable.ic_shortcut)
-                        .setClickTask(() -> {
-
-                        })
+                        .setClickTask(this::startPickFile)
                         .build()
         );
 
@@ -272,5 +319,120 @@ public class ContainerPropertiesFragment extends Fragment {
 //                        })
 //                        .build()
 //        );
+    }
+
+    /**
+     * 开始创建快捷方式：先允许用户检查前缀状态，再进入文件管理器的挑选模式。
+     */
+    private void startPickFile() {
+        if (!container.isWinePrefixInitialized()) {
+            UiUtils.showShortToast(requireContext(),
+                    R.string.file_manager_prefix_not_initialized);
+            return;
+        }
+
+        ContainerPropertiesFragmentDirections.ActionToFileManager action =
+                ContainerPropertiesFragmentDirections.actionToFileManager(args.getContainerUuid());
+        action.setPickFile(true);
+        NavHostFragment.findNavController(this).navigate(action);
+    }
+
+    /**
+     * 文件管理器挑选完成后回传所选文件的 DOS 路径。
+     */
+    private void onFilePicked(@Nullable String dosPath) {
+        // 消费后立即清除，避免页面重建时用陈旧值再次弹窗
+        if (savedStateHandle != null)
+            savedStateHandle.remove(FileManagerFragment.RESULT_PICKED_FILE);
+        if (dosPath == null || dosPath.isEmpty())
+            return;
+        if (binding == null)
+            return;
+        showNameDialog(dosPath);
+    }
+
+    /**
+     * 弹出命名对话框，确认后在后台创建快捷方式。
+     */
+    private void showNameDialog(@NonNull String dosPath) {
+        String defaultName = fileNameOf(dosPath);
+        EditTextDialogFragment dialog = new EditTextDialogFragment(
+                name -> createShortcut(dosPath, name), new FileNameChecker());
+        dialog.setArguments(new EditTextDialogFragmentArgs.Builder(
+                R.string.create_shortcut_name, defaultName).build().toBundle());
+        dialog.show(getParentFragmentManager(), null);
+    }
+
+    /**
+     * 从 DOS 路径中取不含扩展名的文件名作为默认名称。
+     */
+    @NonNull
+    private static String fileNameOf(@NonNull String dosPath) {
+        int separator = Math.max(dosPath.lastIndexOf('\\'), dosPath.lastIndexOf('/'));
+        String name = separator < 0 ? dosPath : dosPath.substring(separator + 1);
+        int dot = name.lastIndexOf('.');
+        if (dot > 0)
+            name = name.substring(0, dot);
+        return name.isEmpty() ? "shortcut" : name;
+    }
+
+    /**
+     * 在后台线程创建快捷方式文件并刷新缓存。
+     */
+    private void createShortcut(@NonNull String dosPath, @NonNull String displayName) {
+        showProgress(R.string.create_shortcut_creating);
+        FutureTask<Void> future = new FutureTask<>(() -> {
+            try {
+                ShortcutManager.getInstance().createShortcut(container, displayName, dosPath);
+            } catch (IOException | RuntimeException e) {
+                Log.e(TAG, "Failed to create shortcut.", e);
+                LifecycleUi.post(this, () -> {
+                    if (!isAdded())
+                        return;
+                    dismissProgress();
+                    UiUtils.showShortToast(requireContext(),
+                            R.string.create_shortcut_failed);
+                });
+                return null;
+            }
+
+            LifecycleUi.post(this, () -> {
+                if (!isAdded())
+                    return;
+                dismissProgress();
+                ShortcutManager.getInstance().refreshShortcuts();
+                UiUtils.showShortToast(requireContext(),
+                        R.string.create_shortcut_succeeded);
+            });
+            return null;
+        }) {
+            @Override
+            protected void done() {
+                activeTasks.remove(this);
+            }
+        };
+
+        activeTasks.add(future);
+        try {
+            ioExecutor.execute(future);
+        } catch (RejectedExecutionException e) {
+            // 页面销毁后线程池已关闭，任务直接丢弃
+            activeTasks.remove(future);
+            dismissProgress();
+        }
+    }
+
+    private void showProgress(@StringRes int msgId) {
+        InfiniteProgressDialogFragment dialog = new InfiniteProgressDialogFragment();
+        dialog.setArguments(new InfiniteProgressDialogFragmentArgs.Builder(msgId)
+                .build().toBundle());
+        dialog.show(getParentFragmentManager(), PROGRESS_DIALOG_TAG);
+    }
+
+    private void dismissProgress() {
+        InfiniteProgressDialogFragment dialog = (InfiniteProgressDialogFragment)
+                getParentFragmentManager().findFragmentByTag(PROGRESS_DIALOG_TAG);
+        if (dialog != null)
+            dialog.dismissAllowingStateLoss();
     }
 }

@@ -16,6 +16,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
+import androidx.navigation.NavBackStackEntry;
+import androidx.navigation.NavController;
 import androidx.navigation.Navigation;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -35,9 +37,9 @@ import com.winfusion.dialog.WrappedDialogFragment;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.model.MenuModel;
+import com.winfusion.utils.FileNameChecker;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.LifecycleUi;
-import com.winfusion.utils.TextChecker;
 import com.winfusion.utils.UiUtils;
 
 import java.io.IOException;
@@ -74,12 +76,15 @@ public class FileManagerFragment extends Fragment {
     private static final String TAG = "FileManager";
     private static final String VIEW_STYLE_STATE = "file_manager_view_style";
     private static final String PROGRESS_DIALOG_TAG = "FileManagerProgressDialog";
+    /** 挑选模式下回传所选项的 SavedStateHandle 键。 */
+    public static final String RESULT_PICKED_FILE = "file_manager_picked_file";
     /** 目录大小扫描的中间结果上报间隔，避免频繁刷新对话框。 */
     private static final long SIZE_REPORT_INTERVAL_MS = 200;
 
     private FragmentFileManagerBinding binding;
     private Container container;
     private FileManagerAdapter adapter;
+    private boolean pickMode;
     private final Deque<FileInfoModel> folderStack = new ArrayDeque<>();
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
@@ -112,6 +117,7 @@ public class FileManagerFragment extends Fragment {
         container = ContainerManager.getInstance().getContainerByUUID(args.getContainerUuid());
         if (container == null)
             throw new IllegalArgumentException("Invalid container: " + args.getContainerUuid());
+        pickMode = args.getPickFile();
 
         if (savedInstanceState != null) {
             String style = savedInstanceState.getString(VIEW_STYLE_STATE);
@@ -172,7 +178,8 @@ public class FileManagerFragment extends Fragment {
     }
 
     private void setupToolbar() {
-        binding.layoutAppbar.textTitle.setText(R.string.file_manager);
+        binding.layoutAppbar.textTitle.setText(pickMode
+                ? R.string.file_manager_pick_title : R.string.file_manager);
         binding.layoutAppbar.toolbar.setNavigationOnClickListener(v -> navigateUp());
         binding.layoutAppbar.toolbar.inflateMenu(R.menu.menu_file_manager);
         updateViewStyleMenuItem();
@@ -193,6 +200,7 @@ public class FileManagerFragment extends Fragment {
     private void setupList() {
         adapter = new FileManagerAdapter(container, this::openEntry, this::showEntryMenu);
         adapter.setViewStyle(viewStyle);
+        adapter.setMenuEnabled(!pickMode);
         binding.listFiles.setAdapter(adapter);
         applyLayoutManager();
 
@@ -231,11 +239,11 @@ public class FileManagerFragment extends Fragment {
                     : R.drawable.ic_view_grid);
         }
 
-        // 根目录是盘符列表，不允许新建文件夹
+        // 根目录是盘符列表，不允许新建文件夹；挑选模式下也不显示
         MenuItem newFolderItem = binding.layoutAppbar.toolbar.getMenu()
                 .findItem(R.id.action_new_folder);
         if (newFolderItem != null)
-            newFolderItem.setVisible(!folderStack.isEmpty());
+            newFolderItem.setVisible(!folderStack.isEmpty() && !pickMode);
     }
 
     private void setupPasteButton() {
@@ -312,7 +320,8 @@ public class FileManagerFragment extends Fragment {
         updateViewStyleMenuItem();
 
         if (folderStack.isEmpty()) {
-            binding.layoutAppbar.textTitle.setText(R.string.file_manager);
+            binding.layoutAppbar.textTitle.setText(pickMode
+                    ? R.string.file_manager_pick_title : R.string.file_manager);
             return;
         }
 
@@ -329,25 +338,60 @@ public class FileManagerFragment extends Fragment {
     private void updatePasteButton() {
         if (binding == null)
             return;
-        binding.buttonPaste.setVisibility(clipboard == null ? GONE : VISIBLE);
+        binding.buttonPaste.setVisibility(clipboard == null || pickMode ? GONE : VISIBLE);
     }
 
     /**
-     * 点击条目：目录进入，文件询问是否运行。
+     * 点击条目：目录进入；文件在挑选模式下直接回传，否则询问是否运行。
      */
     private void openEntry(@NonNull FileInfoModel model) {
         if (model.getType() == FileInfoModel.Type.FILE) {
-            openFile(model);
+            if (pickMode)
+                pickFile(model);
+            else
+                openFile(model);
             return;
         }
         folderStack.push(model);
         refreshContent();
     }
 
-    private void openFile(@NonNull FileInfoModel file) {
+    /**
+     * 挑选模式：把所选文件的 DOS 路径写回上一个页面的 SavedStateHandle。
+     */
+    private void pickFile(@NonNull FileInfoModel file) {
+        if (!isRunnableFile(file)) {
+            UiUtils.showShortToast(requireContext(), R.string.file_manager_pick_invalid);
+            return;
+        }
+
+        String dosPath = DrivePaths.toDosPath(container, file.getPath());
+        if (dosPath == null) {
+            UiUtils.showShortToast(requireContext(), R.string.file_manager_pick_invalid);
+            return;
+        }
+
+        NavController navController = NavHostFragment.findNavController(this);
+        NavBackStackEntry previous = navController.getPreviousBackStackEntry();
+        if (previous == null) {
+            UiUtils.showShortToast(requireContext(), R.string.file_manager_pick_invalid);
+            return;
+        }
+        previous.getSavedStateHandle().set(RESULT_PICKED_FILE, dosPath);
+        navController.popBackStack();
+    }
+
+    /**
+     * 是否属于允许创建快捷方式的可执行文件类型。
+     */
+    private boolean isRunnableFile(@NonNull FileInfoModel file) {
         String name = file.getName().toLowerCase(Locale.ENGLISH);
-        if (!name.endsWith(".exe") && !name.endsWith(".bat") && !name.endsWith(".msi")
-                && !name.endsWith(".lnk")) {
+        return name.endsWith(".exe") || name.endsWith(".bat") || name.endsWith(".msi")
+                || name.endsWith(".lnk");
+    }
+
+    private void openFile(@NonNull FileInfoModel file) {
+        if (!isRunnableFile(file)) {
             UiUtils.showShortToast(requireContext(), R.string.file_manager_cannot_run);
             return;
         }
@@ -755,27 +799,5 @@ public class FileManagerFragment extends Fragment {
             }
         }
         Files.deleteIfExists(path);
-    }
-
-    /**
-     * 文件名合法性检查。
-     */
-    private static class FileNameChecker implements TextChecker {
-
-        @Override
-        public boolean check(@NonNull String textStr) {
-            if (textStr.isEmpty())
-                return false;
-            return !textStr.contains("/") && !textStr.contains("\\") &&
-                    !textStr.contains(":") && !textStr.contains("*") &&
-                    !textStr.contains("?") && !textStr.contains("\"") &&
-                    !textStr.contains("<") && !textStr.contains(">") &&
-                    !textStr.contains("|");
-        }
-
-        @Override
-        public int getTipsId() {
-            return R.string.name_invalid_description;
-        }
     }
 }

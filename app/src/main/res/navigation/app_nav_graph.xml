@@ -112,6 +112,11 @@
             android:name="container_uuid"
             app:argType="string" />
 
+        <argument
+            android:name="pick_file"
+            app:argType="boolean"
+            android:defaultValue="false" />
+
     </fragment>
 
     <fragment

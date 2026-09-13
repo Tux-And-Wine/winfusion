@@ -12,6 +12,7 @@ import androidx.annotation.Nullable;
 import com.winfusion.core.desktop.Desktop;
 import com.winfusion.core.desktop.DesktopParser;
 import com.winfusion.core.desktop.exception.BadDesktopFormatException;
+import com.winfusion.core.env.DrivePaths;
 import com.winfusion.core.image.ico.IconDecoder;
 import com.winfusion.core.image.ico.exception.BadIconFormatException;
 import com.winfusion.core.pe.IconParser;
@@ -244,6 +245,11 @@ public final class IconLoader {
 
     /**
      * 把快捷方式目标（wine 路径）解析为容器内的真实文件路径。
+     * <p>
+     * 支持 C: 与全部实际挂载的盘符，按 {@link DrivePaths} 的真实盘列表解析。
+     * 启动参数由 {@code shortcutInfoExecArgs} 单独保存，因此这里不再按空格切分目标，
+     * 否则 {@code C:\Program Files\...} 这类含空格的路径会被截断。
+     * </p>
      *
      * @return 解析后的路径；无法解析时返回 null
      */
@@ -254,23 +260,7 @@ public final class IconLoader {
         if (target == null || target.isEmpty())
             return null;
 
-        String path = target.trim();
-        int space = path.indexOf(' ');
-        if (space > 0)
-            path = path.substring(0, space);
-
-        if (path.length() < 3 || path.charAt(1) != ':')
-            return null;
-        char drive = Character.toLowerCase(path.charAt(0));
-        if (drive != 'c')
-            return null;
-
-        String rest = path.substring(2).replace('\\', '/');
-        while (rest.startsWith("/"))
-            rest = rest.substring(1);
-
-        return shortcut.getContainer().getWinePrefixDir()
-                .resolve("drive_c").resolve(rest);
+        return DrivePaths.toUnixPath(shortcut.getContainer(), target.trim());
     }
 
     private boolean saveBitmapToCacheFile(@NonNull Bitmap bitmap) {

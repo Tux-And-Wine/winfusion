@@ -42,6 +42,7 @@ public class FileManagerAdapter extends RecyclerView.Adapter<FileManagerAdapter.
     private final Consumer<FileInfoModel> onClickCallback;
     private final Consumer<FileInfoModel> onMenuCallback;
     private ViewStyle viewStyle = ViewStyle.GRID;
+    private boolean menuEnabled = true;
 
     public FileManagerAdapter(@NonNull Container container,
                               @NonNull Consumer<FileInfoModel> onClickCallback,
@@ -70,6 +71,20 @@ public class FileManagerAdapter extends RecyclerView.Adapter<FileManagerAdapter.
             return;
         viewStyle = style;
         notifyDataSetChanged();
+    }
+
+    /**
+     * 是否显示条目菜单按钮（挑选文件模式下隐藏）。
+     */
+    public void setMenuEnabled(boolean enabled) {
+        if (menuEnabled == enabled)
+            return;
+        menuEnabled = enabled;
+        notifyDataSetChanged();
+    }
+
+    boolean isMenuEnabled() {
+        return menuEnabled;
     }
 
     @NonNull
@@ -141,7 +156,12 @@ public class FileManagerAdapter extends RecyclerView.Adapter<FileManagerAdapter.
          */
         public void bind(@NonNull FileInfoModel model) {
             itemView.setOnClickListener(v -> adapter.dispatchClick(model));
-            menuButton().setOnClickListener(v -> adapter.dispatchMenu(model));
+            if (adapter.isMenuEnabled()) {
+                menuButton().setVisibility(View.VISIBLE);
+                menuButton().setOnClickListener(v -> adapter.dispatchMenu(model));
+            } else {
+                menuButton().setVisibility(View.GONE);
+            }
 
             if (loadIconTask != null)
                 loadIconTask.cancel();

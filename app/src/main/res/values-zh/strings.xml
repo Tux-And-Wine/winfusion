@@ -206,6 +206,10 @@
 
     <string name="create_shortcut">创建快捷方式</string>
     <string name="create_shortcut_description">从容器的驱动器中选择文件创建快捷方式。</string>
+    <string name="create_shortcut_name">快捷方式名称</string>
+    <string name="create_shortcut_creating">正在创建快捷方式…</string>
+    <string name="create_shortcut_failed">创建快捷方式失败。</string>
+    <string name="create_shortcut_succeeded">快捷方式已创建。</string>
 
     <string name="clear_cache">清除缓存</string>
     <string name="clear_cache_description">清除运行时创建的未使用缓存文件。</string>
@@ -543,6 +547,8 @@
 
     <string name="file_manager">文件管理</string>
     <string name="file_manager_empty_description">此文件夹为空。</string>
+    <string name="file_manager_pick_title">选择文件</string>
+    <string name="file_manager_pick_invalid">只能选择可执行文件作为快捷方式的目标。</string>
     <string name="file_manager_prefix_not_initialized">容器尚未启动，暂无可用的驱动器。请先启动一次容器以初始化 Wine 前缀。</string>
     <string name="file_manager_view_style">切换视图样式</string>
     <string name="file_manager_read_failed">读取文件夹失败。</string>

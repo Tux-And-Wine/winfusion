@@ -205,6 +205,10 @@
 
     <string name="create_shortcut">Create shortcut</string>
     <string name="create_shortcut_description">Choose a file from the container\'s drive to create a shortcut.</string>
+    <string name="create_shortcut_name">Shortcut name</string>
+    <string name="create_shortcut_creating">Creating shortcut…</string>
+    <string name="create_shortcut_failed">Failed to create the shortcut.</string>
+    <string name="create_shortcut_succeeded">Shortcut created.</string>
 
     <string name="clear_cache">Clear cache</string>
     <string name="clear_cache_description">Clear unused cache files created during runtime.</string>
@@ -542,6 +546,8 @@
 
     <string name="file_manager">File manager</string>
     <string name="file_manager_empty_description">This folder is empty.</string>
+    <string name="file_manager_pick_title">Choose a file</string>
+    <string name="file_manager_pick_invalid">Only executable files can be used as a shortcut target.</string>
     <string name="file_manager_prefix_not_initialized">The container has not been started yet, so no drives are available. Start the container once to initialize its Wine prefix.</string>
     <string name="file_manager_view_style">Switch view style</string>
     <string name="file_manager_read_failed">Failed to read the folder.</string>

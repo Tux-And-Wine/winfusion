@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import com.winfusion.core.desktop.Desktop;
 import com.winfusion.core.desktop.DesktopParser;
 import com.winfusion.core.desktop.exception.BadDesktopFormatException;
+import com.winfusion.core.mslink.ShellLinkCreator;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.JsonConfig;
 import com.winfusion.feature.setting.exception.BadConfigFileFormatException;
@@ -15,6 +16,7 @@ import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.FileUtils;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -111,6 +113,118 @@ public final class ShortcutManager {
         } catch (IOException e) {
             Log.e(TAG, "Failed to delete shortcut.", e);
         }
+    }
+
+    /**
+     * 从 App 侧创建一个快捷方式。
+     * <p>
+     * 同时写入三份文件：快照配置文件（App 列表的数据来源）、桌面 {@code .lnk}
+     * （Wine 桌面显示与启动的入口）与 {@code .desktop}（与 Wine 自身的桌面集成
+     * 保持一致，供 {@link #refreshByDesktops} 去重）。
+     * </p>
+     *
+     * @param container  快捷方式所属的容器
+     * @param displayName 快捷方式显示名称
+     * @param dosPath    目标的 DOS 路径，例如 {@code C:\Games\game.exe}
+     * @return 创建成功的快照对象
+     * @throws IOException 如果写入文件失败
+     */
+    @NonNull
+    public Shortcut createShortcut(@NonNull Container container, @NonNull String displayName,
+                                   @NonNull String dosPath) throws IOException {
+
+        Path desktopDir = container.getDesktopDir();
+        Files.createDirectories(desktopDir);
+        Files.createDirectories(container.getShortcutDir());
+
+        String baseName = resolveAvailableBaseName(desktopDir, displayName);
+        String lnkFileName = baseName + LNK_SUFFIX;
+        String desktopFileName = baseName + DESKTOP_SUFFIX;
+        String uuid = UUID.randomUUID().toString();
+
+        Config config = new JsonConfig();
+        config.getLocal().loadEmpty();
+        SettingWrapper wrapper = new SettingWrapper(config);
+        wrapper.setShortcutInfoName(displayName);
+        wrapper.setShortcutInfoExecArgs("");
+        wrapper.setShortcutInfoLnkName(desktopFileName);
+        wrapper.setShortcutInfoTarget(dosPath);
+        wrapper.setShortcutInfoCreatedTime(LocalDateTime.now().format(
+                DateTimeFormatter.ofPattern(ContainerManager.DATA_FORMAT)));
+        wrapper.setShortcutInfoUUID(uuid);
+
+        Path profile = FileUtils.getNextAvailableChildPathWithIndex(container.getShortcutDir(),
+                SHORTCUT_BASENAME, "json");
+        try {
+            ShellLinkCreator.create(desktopDir.resolve(lnkFileName), dosPath, null, null, 0);
+            writeDesktopFile(desktopDir.resolve(desktopFileName), displayName, dosPath);
+            config.getLocal().save(profile);
+        } catch (IOException e) {
+            // 任一步失败时清理已写入的文件，避免留下半成品
+            try {
+                FileUtils.deleteFileIfExist(desktopDir.resolve(lnkFileName));
+                FileUtils.deleteFileIfExist(desktopDir.resolve(desktopFileName));
+                FileUtils.deleteFileIfExist(profile);
+            } catch (IOException cleanupError) {
+                Log.e(TAG, "Failed to clean up partial shortcut files.", cleanupError);
+            }
+            throw e;
+        }
+
+        Shortcut shortcut = new Shortcut(container, uuid, profile);
+        // 预热图标缓存，避免列表首次显示时逐条异步提取。
+        // 图标只是锦上添花，失败不应影响已经创建成功的快捷方式。
+        try {
+            shortcut.getIconLoader().loadIcon();
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Failed to preload shortcut icon.", e);
+        }
+        return shortcut;
+    }
+
+    /**
+     * 生成不与现有文件冲突的桌面文件名（不含后缀）。
+     * 重名时追加 {@code " (2)"}、{@code " (3)"} 等序号。
+     */
+    @NonNull
+    private static String resolveAvailableBaseName(@NonNull Path desktopDir,
+                                                   @NonNull String displayName) {
+        String baseName = displayName;
+        int index = 2;
+        while (Files.exists(desktopDir.resolve(baseName + LNK_SUFFIX))
+                || Files.exists(desktopDir.resolve(baseName + DESKTOP_SUFFIX))) {
+            baseName = displayName + " (" + index + ")";
+            index++;
+            if (index > 1024)
+                throw new IllegalStateException("Too many shortcuts with the same name.");
+        }
+        return baseName;
+    }
+
+    /**
+     * 写入 .desktop 文件，转义规则与 winemenubuilder 的 escape() 保持一致：
+     * 反斜杠转义为 4 个，双引号、美元符与反引号前缀两格反斜杠。
+     */
+    private static void writeDesktopFile(@NonNull Path outputFile, @NonNull String displayName,
+                                         @NonNull String dosPath) throws IOException {
+        StringBuilder escaped = new StringBuilder();
+        for (int i = 0; i < dosPath.length(); i++) {
+            char chr = dosPath.charAt(i);
+            if (chr == '\\') {
+                escaped.append("\\\\\\\\");
+            } else if (chr == '"' || chr == '$' || chr == '`') {
+                escaped.append("\\\\").append(chr);
+            } else {
+                escaped.append(chr);
+            }
+        }
+
+        String content = "[Desktop Entry]\n" +
+                "Name=" + displayName + "\n" +
+                "Exec=wine \"" + escaped + "\"\n" +
+                "Type=Application\n" +
+                "StartupNotify=true\n";
+        Files.write(outputFile, content.getBytes(StandardCharsets.UTF_8));
     }
 
     /**
