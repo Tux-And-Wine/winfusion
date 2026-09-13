@@ -78,6 +78,8 @@ public class FileManagerFragment extends Fragment {
     private static final String PROGRESS_DIALOG_TAG = "FileManagerProgressDialog";
     /** 挑选模式下回传所选项的 SavedStateHandle 键。 */
     public static final String RESULT_PICKED_FILE = "file_manager_picked_file";
+    /** 图标挑选模式下回传所选图标源文件的 SavedStateHandle 键。 */
+    public static final String RESULT_PICKED_ICON = "file_manager_picked_icon";
     /** 目录大小扫描的中间结果上报间隔，避免频繁刷新对话框。 */
     private static final long SIZE_REPORT_INTERVAL_MS = 200;
 
@@ -85,6 +87,7 @@ public class FileManagerFragment extends Fragment {
     private Container container;
     private FileManagerAdapter adapter;
     private boolean pickMode;
+    private boolean pickIconMode;
     private final Deque<FileInfoModel> folderStack = new ArrayDeque<>();
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
@@ -118,6 +121,10 @@ public class FileManagerFragment extends Fragment {
         if (container == null)
             throw new IllegalArgumentException("Invalid container: " + args.getContainerUuid());
         pickMode = args.getPickFile();
+        pickIconMode = args.getPickIcon();
+        // 两种挑选模式互斥，图标挑选也是一种挑选
+        if (pickIconMode)
+            pickMode = true;
 
         if (savedInstanceState != null) {
             String style = savedInstanceState.getString(VIEW_STYLE_STATE);
@@ -178,8 +185,9 @@ public class FileManagerFragment extends Fragment {
     }
 
     private void setupToolbar() {
-        binding.layoutAppbar.textTitle.setText(pickMode
-                ? R.string.file_manager_pick_title : R.string.file_manager);
+        binding.layoutAppbar.textTitle.setText(pickIconMode
+                ? R.string.file_manager_pick_icon_title
+                : pickMode ? R.string.file_manager_pick_title : R.string.file_manager);
         binding.layoutAppbar.toolbar.setNavigationOnClickListener(v -> navigateUp());
         binding.layoutAppbar.toolbar.inflateMenu(R.menu.menu_file_manager);
         updateViewStyleMenuItem();
@@ -320,8 +328,9 @@ public class FileManagerFragment extends Fragment {
         updateViewStyleMenuItem();
 
         if (folderStack.isEmpty()) {
-            binding.layoutAppbar.textTitle.setText(pickMode
-                    ? R.string.file_manager_pick_title : R.string.file_manager);
+            binding.layoutAppbar.textTitle.setText(pickIconMode
+                    ? R.string.file_manager_pick_icon_title
+                    : pickMode ? R.string.file_manager_pick_title : R.string.file_manager);
             return;
         }
 
@@ -346,7 +355,9 @@ public class FileManagerFragment extends Fragment {
      */
     private void openEntry(@NonNull FileInfoModel model) {
         if (model.getType() == FileInfoModel.Type.FILE) {
-            if (pickMode)
+            if (pickIconMode)
+                pickIconFile(model);
+            else if (pickMode)
                 pickFile(model);
             else
                 openFile(model);
@@ -354,6 +365,37 @@ public class FileManagerFragment extends Fragment {
         }
         folderStack.push(model);
         refreshContent();
+    }
+
+    /**
+     * 图标挑选模式：把所选图标源文件的容器内 unix 路径写回上一个页面的 SavedStateHandle。
+     * <p>
+     * 这里回传的是 unix 路径而不是 DOS 路径，因为图标提取在 App 侧进行，直接使用
+     * 容器内路径即可，无需依赖盘符已初始化。
+     * </p>
+     */
+    private void pickIconFile(@NonNull FileInfoModel file) {
+        if (!isIconSourceFile(file)) {
+            UiUtils.showShortToast(requireContext(), R.string.file_manager_pick_icon_invalid);
+            return;
+        }
+
+        NavController navController = NavHostFragment.findNavController(this);
+        NavBackStackEntry previous = navController.getPreviousBackStackEntry();
+        if (previous == null) {
+            UiUtils.showShortToast(requireContext(), R.string.file_manager_pick_icon_invalid);
+            return;
+        }
+        previous.getSavedStateHandle().set(RESULT_PICKED_ICON, file.getPath().toString());
+        navController.popBackStack();
+    }
+
+    /**
+     * 是否属于可作为图标来源的文件类型。
+     */
+    private boolean isIconSourceFile(@NonNull FileInfoModel file) {
+        String name = file.getName().toLowerCase(Locale.ENGLISH);
+        return name.endsWith(".exe") || name.endsWith(".dll") || name.endsWith(".ico");
     }
 
     /**

@@ -34,6 +34,7 @@ public class Container {
     private final Path home;
     private final Path profile;
     private Config config;
+    private ContainerIconLoader iconLoader;
 
     Container(@NonNull String uuid, @NonNull Path home) {
         this.uuid = uuid;
@@ -120,6 +121,19 @@ public class Container {
     @NonNull
     public Path getIconDir() {
         return home.resolve(ICON_DIR);
+    }
+
+    /**
+     * 获取容器的图标加载器对象。
+     * 如果图标加载器未创建则先创建，否则将直接返回缓存的加载器对象。
+     *
+     * @return 图标加载器对象
+     */
+    @NonNull
+    public synchronized ContainerIconLoader getIconLoader() {
+        if (iconLoader == null)
+            iconLoader = new ContainerIconLoader(this);
+        return iconLoader;
     }
 
     /**

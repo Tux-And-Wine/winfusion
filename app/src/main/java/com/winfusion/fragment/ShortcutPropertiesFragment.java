@@ -1,10 +1,12 @@
 package com.winfusion.fragment;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,6 +15,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.MutableLiveData;
 import androidx.navigation.fragment.NavHostFragment;
@@ -21,6 +24,8 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import com.winfusion.R;
 import com.winfusion.adapter.CommonPropertyAdapter;
 import com.winfusion.databinding.FragmentShortcutPropertiesBinding;
+import com.winfusion.dialog.InfiniteProgressDialogFragment;
+import com.winfusion.dialog.InfiniteProgressDialogFragmentArgs;
 import com.winfusion.dialog.MenuDialogFragment;
 import com.winfusion.dialog.MenuDialogFragmentArgs;
 import com.winfusion.feature.manager.Shortcut;
@@ -29,13 +34,25 @@ import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.model.CommonPropertyModel;
 import com.winfusion.model.MenuModel;
 import com.winfusion.utils.LaunchMode;
+import com.winfusion.utils.LifecycleUi;
 import com.winfusion.utils.ThemeUtils;
 import com.winfusion.utils.UiUtils;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public class ShortcutPropertiesFragment extends Fragment {
+
+    private static final String TAG = "ShortcutProperties";
+    private static final String PROGRESS_DIALOG_TAG = "ShortcutPropertiesProgressDialog";
 
     private FragmentShortcutPropertiesBinding binding;
     private ShortcutPropertiesFragmentArgs args;
@@ -44,6 +61,9 @@ public class ShortcutPropertiesFragment extends Fragment {
     private MutableLiveData<String> containerName;
     private MutableLiveData<String> shortcutName;
     private Shortcut shortcut;
+
+    private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
+    private final Set<Future<?>> activeTasks = new CopyOnWriteArraySet<>();
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -73,11 +93,22 @@ public class ShortcutPropertiesFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        for (Future<?> task : activeTasks)
+            task.cancel(true);
+        activeTasks.clear();
+        // 任务已取消，其回调不会再执行，进度对话框必须在此关闭
+        dismissProgress();
         binding = null;
         adapter = null;
         sourceList = null;
         containerName = null;
         shortcutName = null;
+    }
+
+    @Override
+    public void onDestroy() {
+        super.onDestroy();
+        ioExecutor.shutdownNow();
     }
 
     private void setupButtons() {
@@ -117,7 +148,11 @@ public class ShortcutPropertiesFragment extends Fragment {
     }
 
     private void updateShortcutIcon() {
-
+        Bitmap icon = shortcut.getIconLoader().getIcon();
+        if (icon != null)
+            updateIconByBitmap(icon);
+        else
+            updateIconByDefault();
     }
 
     private void updateIconByDefault() {
@@ -181,6 +216,8 @@ public class ShortcutPropertiesFragment extends Fragment {
                 true, this::extractIconFromTargetExeFile));
         models.add(new MenuModel(R.drawable.ic_file_download, R.string.save_icon_to_storage,
                 true, this::saveIconToStorage));
+        models.add(new MenuModel(R.drawable.ic_restore, R.string.restore_default_icon,
+                true, this::restoreDefaultIcon));
         MenuDialogFragment dialog = new MenuDialogFragment(models);
         dialog.setArguments(new MenuDialogFragmentArgs.Builder(R.string.icon).build().toBundle());
         dialog.show(getParentFragmentManager(), null);
@@ -193,28 +230,135 @@ public class ShortcutPropertiesFragment extends Fragment {
         systemFilePickerLauncher.launch(intent);
     }
 
+    /**
+     * 删除现有图标缓存，从快捷方式目标重新提取图标；提取不到图标视为失败。
+     */
     private void extractIconFromTargetExeFile() {
-        shortcut.getIconLoader().deleteIcon();
-        // TODO: 实现图标加载
-        //requestLoadIcon();
+        reloadDerivedIcon(true);
+    }
+
+    /**
+     * 恢复默认图标：删除自定义缓存后重新加载自动派生的图标（Desktop / 目标 exe）。
+     */
+    private void restoreDefaultIcon() {
+        reloadDerivedIcon(false);
     }
 
     private void saveIconToStorage() {
-        Path path = shortcut.getIconLoader().exportIcon();
-        if (path != null)
-            UiUtils.showShortToast(requireContext(), path.toString());
+        runBackground(R.string.icon_processing, shortcut.getIconLoader()::exportIcon, path -> {
+            if (path != null)
+                UiUtils.showShortToast(requireContext(), getString(R.string.saved_to) + path);
+            else
+                UiUtils.showShortToast(requireContext(), R.string.icon_none_description);
+        });
+    }
+
+    private void applyIconFromUri(@NonNull Uri uri) {
+        Context context = requireContext().getApplicationContext();
+        runBackground(R.string.icon_processing, () -> {
+            if (!shortcut.getIconLoader().setIcon(uri, context))
+                return null;
+            return shortcut.getIconLoader().getIcon();
+        }, bitmap -> {
+            if (bitmap != null) {
+                updateIconByBitmap(bitmap);
+                UiUtils.showShortToast(requireContext(), R.string.icon_changed);
+            } else {
+                // 失败时保留原有图标
+                UiUtils.showShortToast(requireContext(), R.string.icon_change_failed);
+            }
+        });
+    }
+
+    /**
+     * 删除自定义图标缓存并在后台重新加载自动派生的图标，完成后刷新界面并提示。
+     *
+     * @param requireIcon 是否要求必须派生出图标；为 true 时派生失败提示失败，否则提示已恢复默认
+     */
+    private void reloadDerivedIcon(boolean requireIcon) {
+        runBackground(R.string.icon_processing, () -> {
+            shortcut.getIconLoader().deleteIcon();
+            return shortcut.getIconLoader().loadIcon();
+        }, bitmap -> {
+            if (bitmap != null) {
+                updateIconByBitmap(bitmap);
+                UiUtils.showShortToast(requireContext(),
+                        requireIcon ? R.string.icon_changed : R.string.icon_restored);
+            } else {
+                updateIconByDefault();
+                UiUtils.showShortToast(requireContext(),
+                        requireIcon ? R.string.icon_change_failed : R.string.icon_restored);
+            }
+        });
+    }
+
+    /**
+     * 在后台执行任务，完成后在主线程回调结果；页面销毁或视图已释放时丢弃结果。
+     * <p>
+     * 任务抛出的异常会被记录并把结果置为 null，避免进度对话框因回调缺失而无法关闭。
+     * </p>
+     *
+     * @param progressMsgId 进度对话框文案
+     * @param task          后台任务
+     * @param onResult      主线程结果回调
+     */
+    private <T> void runBackground(@StringRes int progressMsgId, @NonNull Supplier<T> task,
+                                   @NonNull Consumer<T> onResult) {
+        showProgress(progressMsgId);
+        FutureTask<Void> future = new FutureTask<>(() -> {
+            T result;
+            try {
+                result = task.get();
+            } catch (Throwable t) {
+                Log.e(TAG, "Background task failed.", t);
+                result = null;
+            }
+            LifecycleUi.post(this, () -> {
+                if (!isAdded() || binding == null)
+                    return;
+                dismissProgress();
+                onResult.accept(result);
+            });
+            return null;
+        }) {
+            @Override
+            protected void done() {
+                activeTasks.remove(this);
+            }
+        };
+
+        activeTasks.add(future);
+        try {
+            ioExecutor.execute(future);
+        } catch (RejectedExecutionException e) {
+            // 页面销毁后线程池已关闭，任务直接丢弃
+            activeTasks.remove(future);
+            dismissProgress();
+        }
+    }
+
+    private void showProgress(@StringRes int msgId) {
+        InfiniteProgressDialogFragment dialog = new InfiniteProgressDialogFragment();
+        dialog.setArguments(new InfiniteProgressDialogFragmentArgs.Builder(msgId)
+                .build().toBundle());
+        dialog.show(getParentFragmentManager(), PROGRESS_DIALOG_TAG);
+    }
+
+    private void dismissProgress() {
+        InfiniteProgressDialogFragment dialog = (InfiniteProgressDialogFragment)
+                getParentFragmentManager().findFragmentByTag(PROGRESS_DIALOG_TAG);
+        if (dialog != null)
+            dialog.dismissAllowingStateLoss();
     }
 
     private final ActivityResultLauncher<Intent> systemFilePickerLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
-                if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
-                    Uri uri = result.getData().getData();
-                    if (uri == null)
-                        return;
-//                    if (shortcut.getIconLoader().setIcon(uri, requireContext()))
-//                        requestLoadIcon();
-                }
+                if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null)
+                    return;
+                Uri uri = result.getData().getData();
+                if (uri != null)
+                    applyIconFromUri(uri);
             }
     );
 }

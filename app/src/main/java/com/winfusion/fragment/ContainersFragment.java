@@ -51,8 +51,9 @@ public class ContainersFragment extends Fragment {
     }
 
     @Override
-    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
+    public void onResume() {
+        super.onResume();
+        // 每次切到本页都刷新，保证看到最新的容器名称与图标
         updateList();
     }
 

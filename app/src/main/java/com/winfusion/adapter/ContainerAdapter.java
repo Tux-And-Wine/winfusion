@@ -1,5 +1,6 @@
 package com.winfusion.adapter;
 
+import android.graphics.Bitmap;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
@@ -53,7 +54,11 @@ public class ContainerAdapter extends BaseListAdapter<ContainerModel, ContainerA
             binding.textTitle.setText(model.getName());
             binding.textTitle.setSelected(true);
 
-            binding.imageIcon.setImageResource(R.drawable.ic_container);
+            Bitmap icon = model.getContainer().getIconLoader().getIcon();
+            if (icon != null)
+                binding.imageIcon.setImageBitmap(icon);
+            else
+                binding.imageIcon.setImageResource(R.drawable.ic_container);
 
             binding.cardMain.setOnClickListener(v -> {
                 long now = System.currentTimeMillis();

@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 import com.winfusion.R;
 import com.winfusion.databinding.CardShortcutBinding;
 import com.winfusion.model.ShortcutModel;
+import com.winfusion.utils.UiUtils;
 
 import java.util.ArrayList;
 
@@ -36,7 +37,10 @@ public class ShortcutAdapter extends BaseListAdapter<ShortcutModel, ShortcutAdap
 
     public class ShortcutViewHolder extends BaseListAdapter.BaseViewHolder<ShortcutModel> {
 
+        private static final long DOUBLE_CLICK_THRESHOLD_MS = 300;
+
         private final CardShortcutBinding binding;
+        private long lastClickTime;
 
         public ShortcutViewHolder(@NonNull CardShortcutBinding binding) {
 
@@ -57,7 +61,16 @@ public class ShortcutAdapter extends BaseListAdapter<ShortcutModel, ShortcutAdap
             else
                 binding.imageIcon.setImageResource(R.drawable.ic_settings_filled);
 
-            binding.cardMain.setOnClickListener(v -> shortcutCallback.startShortcut(model));
+            binding.cardMain.setOnClickListener(v -> {
+                long now = System.currentTimeMillis();
+                if (now - lastClickTime < DOUBLE_CLICK_THRESHOLD_MS) {
+                    lastClickTime = 0;
+                    shortcutCallback.startShortcut(model);
+                } else {
+                    lastClickTime = now;
+                    UiUtils.showShortToast(v.getContext(), R.string.shortcut_launch_hint);
+                }
+            });
 
             binding.cardMain.setOnLongClickListener(v -> {
                 shortcutCallback.editShortcut(model);

@@ -420,6 +420,7 @@
     <string name="untitled_container">Untitled container</string>
     <string name="container_default_name">Container %1$d</string>
     <string name="container_launch_hint">Double-click to launch, long-press for settings</string>
+    <string name="shortcut_launch_hint">Double-click to launch, long-press for settings</string>
     <string name="untitled_overlay">Untitled overlay</string>
     <string name="overlay_name">Overlay name</string>
     <string name="delete_overlay_description">Do you want to delete this custom overlay?</string>
@@ -431,9 +432,15 @@
 
     <string name="choose_icon_from_gallery">Choose icon from gallery</string>
     <string name="extract_icon_from_target_exe_file">Extract icon from target exe file</string>
+    <string name="extract_icon_from_file">Extract icon from file</string>
     <string name="save_icon_to_storage">Save icon to storage</string>
+    <string name="restore_default_icon">Restore default icon</string>
     <string name="icon">Icon</string>
     <string name="icon_none_description">No icon to save.</string>
+    <string name="icon_change_failed">Failed to change the icon.</string>
+    <string name="icon_changed">Icon changed.</string>
+    <string name="icon_restored">Default icon restored.</string>
+    <string name="icon_processing">Processing the icon…</string>
 
     <string name="saved_to">Saved to: </string>
     <string name="import_success">Import successfully.</string>
@@ -548,6 +555,8 @@
     <string name="file_manager_empty_description">This folder is empty.</string>
     <string name="file_manager_pick_title">Choose a file</string>
     <string name="file_manager_pick_invalid">Only executable files can be used as a shortcut target.</string>
+    <string name="file_manager_pick_icon_title">Choose an icon source</string>
+    <string name="file_manager_pick_icon_invalid">Only exe, dll or ico files can be used as an icon source.</string>
     <string name="file_manager_prefix_not_initialized">The container has not been started yet, so no drives are available. Start the container once to initialize its Wine prefix.</string>
     <string name="file_manager_view_style">Switch view style</string>
     <string name="file_manager_read_failed">Failed to read the folder.</string>
