@@ -22,6 +22,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
@@ -197,6 +198,31 @@ public final class FileUtils {
                 return FileVisitResult.CONTINUE;
             }
         });
+    }
+
+    /**
+     * 清空文件夹的内容，但保留文件夹本身。
+     * 目录不存在时不做任何事。
+     *
+     * @param path 文件夹路径
+     * @throws IOException              如果遇到 IO 错误
+     * @throws IllegalArgumentException 如果路径存在但不是文件夹
+     */
+    public static void clearDirectory(@NonNull Path path) throws IOException {
+        if (!Files.exists(path))
+            return;
+        if (!Files.isDirectory(path))
+            throw new IllegalArgumentException("Not a directory: " + path);
+
+        try (DirectoryStream<Path> paths = Files.newDirectoryStream(path)) {
+            for (Path child : paths) {
+                // 目录（不跟随软链）递归删除，文件与软链直接删除
+                if (Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS))
+                    deleteDirectories(child);
+                else
+                    Files.delete(child);
+            }
+        }
     }
 
     /**

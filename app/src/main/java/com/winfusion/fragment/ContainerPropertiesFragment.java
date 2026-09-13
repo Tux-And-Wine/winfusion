@@ -430,9 +430,7 @@ public class ContainerPropertiesFragment extends Fragment {
                         .setTitleId(R.string.clear_cache)
                         .setDescriptionId(R.string.clear_cache_description)
                         .setIconId(R.drawable.ic_cached)
-                        .setClickTask(() -> {
-
-                        })
+                        .setClickTask(this::confirmClearCache)
                         .build()
         );
 
@@ -569,6 +567,32 @@ public class ContainerPropertiesFragment extends Fragment {
     }
 
     /**
+     * 清除缓存：先弹确认框，确认后在后台清空容器与应用的缓存目录。
+     */
+    private void confirmClearCache() {
+        new WrappedDialogFragment(
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.clear_cache)
+                        .setMessage(R.string.clear_cache_warning_description)
+                        .setPositiveButton(android.R.string.ok, (dialog, which) -> clearCache())
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .create()
+        ).show(getParentFragmentManager(), null);
+    }
+
+    private void clearCache() {
+        Context context = requireContext().getApplicationContext();
+        runBackground(R.string.clearing_cache, () ->
+                ContainerManager.getInstance().clearCache(context, container), success -> {
+            if (Boolean.TRUE.equals(success)) {
+                UiUtils.showShortToast(requireContext(), R.string.clear_cache_succeeded);
+            } else {
+                UiUtils.showShortToast(requireContext(), R.string.clear_cache_failed);
+            }
+        });
+    }
+
+    /**
      * 复制容器：先弹确认框，确认后在后台拷贝并显示百分比进度。
      */
     private void confirmDuplicateContainer() {
@@ -587,15 +611,16 @@ public class ContainerPropertiesFragment extends Fragment {
         showDuplicateProgress();
 
         FutureTask<Void> future = new FutureTask<>(() -> {
-            final boolean result;
+            boolean success;
             try {
                 ContainerManager.getInstance().duplicateContainer(container, newName,
                         this::postDuplicateProgress);
-                result = true;
+                success = true;
             } catch (IOException | RuntimeException e) {
                 Log.e(TAG, "Failed to duplicate container.", e);
-                result = false;
+                success = false;
             }
+            final boolean result = success;
 
             LifecycleUi.post(this, () -> {
                 if (!isAdded() || binding == null)

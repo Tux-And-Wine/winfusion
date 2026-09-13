@@ -1,5 +1,6 @@
 package com.winfusion.feature.manager;
 
+import android.content.Context;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -105,6 +106,29 @@ public final class ContainerManager {
         ArrayList<Container> list = new ArrayList<>(containerMap.values());
         list.sort(Comparator.comparing(container -> container.getHomeDir().getFileName().toString()));
         return list;
+    }
+
+    /**
+     * 清空容器缓存。
+     * <p>
+     * 清空两处内容并保留目录本身：容器 home 下的 {@code .cache}
+     * （壁纸 BMP、着色器缓存等）与 App 的全局缓存目录。这些文件都会在
+     * 后续运行中自动重建，不影响用户配置。
+     * </p>
+     *
+     * @param context   上下文，用于获取 App 全局缓存目录
+     * @param container 容器对象
+     * @return 清理成功返回 true，失败返回 false
+     */
+    public boolean clearCache(@NonNull Context context, @NonNull Container container) {
+        try {
+            FileUtils.clearDirectory(container.getCacheDir());
+            FileUtils.clearDirectory(context.getCacheDir().toPath());
+            return true;
+        } catch (IOException | RuntimeException e) {
+            Log.e(TAG, "Failed to clear cache.", e);
+            return false;
+        }
     }
 
     /**

@@ -24,6 +24,7 @@ public class Container {
     public static final String WINE_PREFIX_DIR = "prefix";
     public static final String SHORTCUT_DIR = "shortcuts";
     public static final String ICON_DIR = "icons";
+    public static final String CACHE_DIR = ".cache";
     public static final String PROFILE_JSON = "profile.json";
     public static final String REG_SYSTEM = "system.reg";
     public static final String REG_USER = "user.reg";
@@ -121,6 +122,20 @@ public class Container {
     @NonNull
     public Path getIconDir() {
         return home.resolve(ICON_DIR);
+    }
+
+    /**
+     * 获取运行时缓存目录。
+     * <p>
+     * 即容器 home 下的 {@code .cache}，存放 Wine/Mesa 运行期产生的可重建文件
+     * （如桌面壁纸 BMP、着色器缓存）。清空其内容即可释放空间，不影响用户配置。
+     * </p>
+     *
+     * @return 缓存目录路径
+     */
+    @NonNull
+    public Path getCacheDir() {
+        return home.resolve(CACHE_DIR);
     }
 
     /**

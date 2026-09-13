@@ -63,7 +63,6 @@ public final class WineThemeManager {
     /** 内置默认壁纸（drawable 资源中的 PNG）。 */
     private static final int DEFAULT_WALLPAPER_RES = R.drawable.wallpaper;
     private static final String USER_WALLPAPER_FILE_NAME = "wallpaper.png";
-    private static final String CACHE_DIR_NAME = ".cache";
     private static final String WALLPAPER_BMP_NAME = "wallpaper.bmp";
 
     /** 生成的壁纸最大高度，避免大图占用过多内存。 */
@@ -163,8 +162,7 @@ public final class WineThemeManager {
                              @NonNull String value) throws IOException {
         ThemeInfo info = new ThemeInfo(value);
 
-        Path home = container.getHomeDir();
-        Path cacheDir = home.resolve(CACHE_DIR_NAME);
+        Path cacheDir = container.getCacheDir();
         Files.createDirectories(cacheDir);
         Path wallpaperBmp = cacheDir.resolve(WALLPAPER_BMP_NAME);
         Path userReg = container.getRegistryPath(WineRegExporter.RegType.User);

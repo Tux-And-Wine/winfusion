@@ -213,6 +213,10 @@
 
     <string name="clear_cache">清除缓存</string>
     <string name="clear_cache_description">清除运行时创建的未使用缓存文件。</string>
+    <string name="clear_cache_warning_description">清除容器与应用的缓存？壁纸、着色器缓存等文件会在下次启动时自动重建。</string>
+    <string name="clearing_cache">正在清除缓存…</string>
+    <string name="clear_cache_succeeded">缓存已清除。</string>
+    <string name="clear_cache_failed">清除缓存失败。</string>
 
     <string name="duplicate">复制</string>
     <string name="duplicate_container_description">创建容器C盘及其设置的副本。</string>

@@ -212,6 +212,10 @@
 
     <string name="clear_cache">Clear cache</string>
     <string name="clear_cache_description">Clear unused cache files created during runtime.</string>
+    <string name="clear_cache_warning_description">Clear the container and app cache? Files such as the wallpaper and shader caches will be regenerated on the next launch.</string>
+    <string name="clearing_cache">Clearing cache…</string>
+    <string name="clear_cache_succeeded">Cache cleared.</string>
+    <string name="clear_cache_failed">Failed to clear the cache.</string>
 
     <string name="duplicate">Duplicate</string>
     <string name="duplicate_container_description">Create a duplicate of the container\'s C drive and its settings.</string>
