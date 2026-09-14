@@ -41,8 +41,6 @@ public final class BuiltinManager {
 
     private static final String KEY_BUILTIN_BOX64 = "builtin_box64_version";
     private static final String KEY_BUILTIN_MESA = "builtin_mesa_version";
-    private static final String KEY_BUILTIN_DXVK = "builtin_dxvk_version";
-    private static final String KEY_BUILTIN_VKD3D = "builtin_vkd3d_version";
     private static final String KEY_BUILTIN_FEX = "builtin_fex_version";
 
     private static final String ASSET_PREFIX = "builtin/";
@@ -198,24 +196,23 @@ public final class BuiltinManager {
     /**
      * 解压内置 dxvk / vkd3d 到指定 wine prefix 的 windows 目录。
      * 包内为 system32 / syswow64 结构，解压后自动覆盖对应 dll。
-     * 与全局记录版本一致时跳过。
+     * 是否已装由调用方按容器判断，此处只负责解压。
+     *
+     * @return 实际执行了解压返回 true；prefix 未初始化跳过时返回 false
      */
-    public static void ensureDxvk(@NonNull Context context, @NonNull String selectedVersion,
-                                  @NonNull Path winePrefixDir) throws IOException, CompressorException {
+    public static boolean ensureDxvk(@NonNull Context context, @NonNull String selectedVersion,
+                                     @NonNull Path winePrefixDir)
+            throws IOException, CompressorException {
         if (selectedVersion.isEmpty())
-            return;
-        boolean vkd3d = selectedVersion.startsWith("vkd3d");
-        String key = vkd3d ? KEY_BUILTIN_VKD3D : KEY_BUILTIN_DXVK;
-        if (Objects.equals(recordedVersion(context, key), selectedVersion))
-            return;
+            return false;
 
         Path windowsDir = winePrefixDir.resolve("drive_c/windows");
         if (!Files.isDirectory(windowsDir.resolve("system32"))
                 || !Files.isDirectory(windowsDir.resolve("syswow64")))
-            return;
+            return false;
 
         extractAsset(context, assetPath(DIR_GRAPHIC, selectedVersion), windowsDir, null);
-        recordVersion(context, key, selectedVersion);
+        return true;
     }
 
     /**
