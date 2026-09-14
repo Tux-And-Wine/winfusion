@@ -11,7 +11,7 @@ public final class Constants {
     public static final String CONFIG_NAME = "launcher_state";
 
     public static final String BUILTIN_ROOTFS_VERSION = "1";
-    public static final String BUILTIN_WINE_VERSION = "wine-10.5_x86_64";
+    public static final String BUILTIN_WINE_VERSION = "wine-10.14_arm64ec";
     public static final String BUILTIN_BOX64_VERSION = "box64-0.4.3";
     public static final String BUILTIN_MESA_VERSION = "mesa-26.2.0";
     public static final String BUILTIN_DXVK_VERSION = "dxvk-2.3.1";
