@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-apk-${{ github.workflow }}-${{ github.ref }}
@@ -48,11 +48,13 @@ jobs:
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Upload APK to Release
+        uses: softprops/action-gh-release@v3
         with:
-          name: winfusion-debug-${{ github.sha }}
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 1
+          tag_name: latest-debug
+          name: Pre-release latest-debug
+          files: app/build/outputs/apk/debug/*.apk
+          prerelease: true
+          draft: false
+          overwrite_files: true
+          generate_release_notes: true
