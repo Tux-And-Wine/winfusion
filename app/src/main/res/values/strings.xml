@@ -526,7 +526,6 @@
     <string name="wine_debug_all_warning_title">Enable +all</string>
     <string name="wine_debug_all_warning_message">Enabling +all turns on every Wine debug channel. Log volume will explode and this can cause severe slowdowns, freezes or crashes. Are you sure you want to enable it?</string>
     <string name="wine_debug_all_warning_confirm">Enable</string>
-    <string name="wine_debug_quick_channels">Quick channels</string>
     <string name="box64_log">Box64 log</string>
     <string name="box64_log_description">BOX64_LOG level injected at container launch.</string>
     <string name="box64_log_disabled">Disabled</string>

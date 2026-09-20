@@ -527,7 +527,6 @@
     <string name="wine_debug_all_warning_title">启用 +all</string>
     <string name="wine_debug_all_warning_message">启用 +all 将开启 Wine 的全部调试频道，日志量会急剧增加，可能导致性能严重下降、界面卡死甚至闪退。确定要启用吗？</string>
     <string name="wine_debug_all_warning_confirm">确定启用</string>
-    <string name="wine_debug_quick_channels">快速频道</string>
     <string name="box64_log">Box64 日志</string>
     <string name="box64_log_description">容器启动时注入的 BOX64_LOG 级别。</string>
     <string name="box64_log_disabled">关闭</string>
