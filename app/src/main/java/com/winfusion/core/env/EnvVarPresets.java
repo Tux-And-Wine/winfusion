@@ -102,21 +102,22 @@ public final class EnvVarPresets {
             new Preset("WINEESYNC", "1",
                     Arrays.asList("1", "0"), false, "", true),
             new Preset("MANGOHUD", "1",
-                    Arrays.asList("1", "0"), false, "", true),
+                    Arrays.asList("1", "0"), false, "", false),
             new Preset("DXVK_ASYNC", "1",
                     Arrays.asList("1", "0"), false, "", true),
             new Preset("GST_DEBUG", "0",
                     Arrays.asList("0", "1", "2", "3", "4", "5"), false, "", true),
             new Preset("MANGOHUD_CONFIG",
                     "fps,frame_timing=0,ram,gpu_name,vulkan_driver,cpu_mhz,arch,exec_name,swap,font_size=24,engine_version,position=top-left,background_alpha=0.0,hud_no_margin",
-                    Collections.<String>emptyList(), false, "", true),
+                    Collections.<String>emptyList(), false, "", false),
 
-            // 有预设值、但不随新建容器加入默认环境变量的变量
-            new Preset("DXVK_HUD", "",
+            new Preset("DXVK_HUD", "devinfo,fps,gpuload,version,api",
                     Arrays.asList("devinfo", "fps", "frametimes", "submissions", "drawcalls",
                             "pipelines", "descriptors", "memory", "gpuload", "version", "api",
                             "cs", "compiler", "samplers"),
-                    true, ",", false),
+                    true, ",", true),
+
+            // 有预设值、但不随新建容器加入默认环境变量的变量
             new Preset("DXVK_LOG_LEVEL", "",
                     Arrays.asList("none", "error", "warn", "info", "debug"), false, "", false),
             new Preset("MESA_VK_WSI_DEBUG", "",
