@@ -4,6 +4,7 @@ import static android.content.Context.MODE_PRIVATE;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -18,7 +19,9 @@ import com.winfusion.utils.FileUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Objects;
 
@@ -29,12 +32,45 @@ import java.util.Objects;
  * {@code SharedPreferences} 的版本标记中。
  * 应用首次启动获得存储权限后自动解压，容器启动阶段也会再次检查。
  * </p>
+ * <p>
+ * <b>重装不等于清空用户数据</b>：容器目录本身就是 {@code rootfs/home/containers/<name>}
+ * （见 {@link Rootfs#getContainersDir()}），且容器没有任何独立于目录的元数据，
+ * 所以整目录删除会让用户的所有容器与 Wine prefix 一起消失。重装时只清空
+ * {@code home} 之外的内容，让用户数据原地留存。
+ * </p>
  */
 public final class RootfsInstaller {
+
+    private static final String TAG = "RootfsInstaller";
+
+    /**
+     * 重装 rootfs 时保留的顶层目录名。
+     * <p>
+     * 容器数据（{@code rootfs/home/containers/<name>}）与用户主目录软链接
+     * （{@code rootfs/home/tux}，指向当前容器的数据目录）都在这棵子树下，
+     * 二者都是运行时生成的、内置包里没有的内容，必须原样留存。
+     * </p>
+     */
+    private static final String USER_DATA_DIR_NAME = "home";
+
+    /**
+     * 容器派生缓存目录名（位于容器目录下，如
+     * {@code rootfs/home/containers/tux1/.cache}）。
+     */
+    private static final String CACHE_DIR_NAME = ".cache";
 
     private RootfsInstaller() {
     }
 
+    /**
+     * 判断是否需要（重新）解压内置 rootfs。
+     * <p>
+     * 判据只有一个：版本标记与编译期常量是否一致。换了内置包就同步改
+     * {@link Constants#BUILTIN_ROOTFS_VERSION}，这是“该重装了”的唯一出口，
+     * 不做任何内容探测。调试期间不想动版本号时，用调试设置页的
+     * “重装 Rootfs”手动触发（见 {@code DebugSettingsFragment}）。
+     * </p>
+     */
     public static boolean needsInstall(@NonNull Context context) {
         SharedPreferences sp = context.getSharedPreferences(Constants.CONFIG_NAME, MODE_PRIVATE);
         return !Objects.equals(sp.getString(Constants.KEY_BUILTIN_ROOTFS_VERSION, null),
@@ -49,16 +85,86 @@ public final class RootfsInstaller {
             throws IOException, CompressorException {
         SharedPreferences sp = context.getSharedPreferences(Constants.CONFIG_NAME, MODE_PRIVATE);
         Path rootfsDir = Rootfs.INSTANCE.getRootfsDir();
+        long archiveSize = getArchiveSize(context);
         sp.edit().remove(Constants.KEY_BUILTIN_ROOTFS_VERSION).commit();
         try (InputStream inStream = context.getAssets().open(Constants.ROOTFS_PACKAGE_NAME)) {
-            if (Files.isDirectory(rootfsDir))
-                FileUtils.deleteDirectories(rootfsDir);
+            if (Files.isDirectory(rootfsDir)) {
+                purgeRootfs(rootfsDir);
+                clearContainerCaches();
+            }
             TarCompressor.extract(ArchiveType.TAR_ZST, inStream, Rootfs.INSTANCE.getFilesDir(),
-                    getArchiveSize(context), callback);
+                    archiveSize, callback);
         }
 
         SharedPreferences.Editor editor = sp.edit();
         editor.putString(Constants.KEY_BUILTIN_ROOTFS_VERSION, Constants.BUILTIN_ROOTFS_VERSION);
         editor.apply();
+    }
+
+    /**
+     * 清空 rootfs 的一级子项，但保留 {@link #USER_DATA_DIR_NAME}。
+     * <p>
+     * 保留而非“搬出去再搬回来”，是为了让用户数据从头到尾不离开原位：
+     * 解压中途被系统杀掉（80 MiB 的包解压要跑几十秒，切后台很容易被杀）也不会丢容器，
+     * 不需要额外的暂存目录与崩溃自愈逻辑。
+     * </p>
+     * <p>
+     * 逐个删除一级子项而不是删父目录，语义上等于“换掉系统，留下 home”：
+     * 被砍掉的插件、驱动会真的从设备上消失，而 {@code home} 下的容器、Wine prefix、
+     * 用户主目录软链接原样保留。
+     * </p>
+     *
+     * @param rootfsDir rootfs 根目录，调用前需确认其存在
+     */
+    private static void purgeRootfs(@NonNull Path rootfsDir) throws IOException {
+        Path keep = rootfsDir.resolve(USER_DATA_DIR_NAME).toAbsolutePath().normalize();
+        try {
+            FileUtils.listPaths(rootfsDir, child -> {
+                if (child.toAbsolutePath().normalize().equals(keep))
+                    return;
+                try {
+                    // 不跟随软链接：软链接本身作为文件删除，不会误删其指向的目标。
+                    if (Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS))
+                        FileUtils.deleteDirectories(child);
+                    else
+                        Files.deleteIfExists(child);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
+    }
+
+    /**
+     * 丢弃容器派生缓存（{@code rootfs/home/containers/&lt;name&gt;/.cache}）。
+     * <p>
+     * 换了 rootfs 就意味着插件、驱动、着色器都可能变，而这些缓存会在下次运行时自动重建；
+     * 留着旧的反而可能指向已经不存在的插件或驱动。用户配置（{@code profile.json}、
+     * Wine prefix 本体）不在缓存目录内，不受影响。
+     * </p>
+     */
+    private static void clearContainerCaches() {
+        Path containersDir = Rootfs.INSTANCE.getContainersDir();
+        if (!Files.isDirectory(containersDir))
+            return;
+        try {
+            FileUtils.listPaths(containersDir, containerDir ->
+                    deleteQuietly(containerDir.resolve(CACHE_DIR_NAME)));
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to clear container caches.", e);
+        }
+    }
+
+    private static void deleteQuietly(@NonNull Path path) {
+        try {
+            if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS))
+                FileUtils.deleteDirectories(path);
+            else
+                Files.deleteIfExists(path);
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to delete " + path, e);
+        }
     }
 }

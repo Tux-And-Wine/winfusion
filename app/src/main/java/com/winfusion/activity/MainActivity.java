@@ -37,7 +37,6 @@ import com.winfusion.utils.UiUtils;
 public class MainActivity extends AppCompatActivity {
 
     private static final int REQUEST_STORAGE_PERMISSION = 1;
-    private static final String ENVIRONMENT_INSTALL_DIALOG_TAG = "EnvironmentInstallDialog";
     private static final int TAB_CONTAINERS = 0;
     private static final int TAB_SHORTCUTS = 1;
     private static final int TAB_SETTINGS = 2;
@@ -140,13 +139,14 @@ public class MainActivity extends AppCompatActivity {
         EnvironmentProgressDialogFragment progressDialog = new EnvironmentProgressDialogFragment();
         progressDialog.setTitle(getString(R.string.environment_configuring));
         progressDialog.setIndeterminate();
-        progressDialog.show(getSupportFragmentManager(), ENVIRONMENT_INSTALL_DIALOG_TAG);
+        progressDialog.show(getSupportFragmentManager(),
+                EnvironmentInstallViewModel.PROGRESS_DIALOG_TAG);
     }
 
     @Nullable
     private EnvironmentProgressDialogFragment findEnvironmentProgressDialog() {
         return (EnvironmentProgressDialogFragment) getSupportFragmentManager()
-                .findFragmentByTag(ENVIRONMENT_INSTALL_DIALOG_TAG);
+                .findFragmentByTag(EnvironmentInstallViewModel.PROGRESS_DIALOG_TAG);
     }
 
     private void dismissEnvironmentProgressDialog() {

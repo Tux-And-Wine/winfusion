@@ -151,6 +151,26 @@ public final class BuiltinManager {
     }
 
     /**
+     * wine 全部内置版本的包大小合计。
+     * <p>
+     * wine 版本目录位于 {@code rootfs/opt/wine/&lt;version&gt;}，即在 rootfs 内部：
+     * rootfs 重装会连它们一起清掉、随后必须重新解压。重装进度需要把这一部分算进总量，
+     * 否则进度条到 100% 之后还要再跑两轮 wine 解压。
+     * </p>
+     *
+     * @return 所有内置 wine 版本的资产大小合计
+     */
+    public static long getWineTotalSize(@NonNull Context context) {
+        long total = 0;
+        try {
+            for (String version : getCandidateVersions("wine"))
+                total += assetSize(context, assetPath(DIR_WINE, version));
+        } catch (IOException ignored) {
+        }
+        return total;
+    }
+
+    /**
      * 确保 box64 的当前生效版本与容器选择一致。
      * 不一致时清理旧产物并解压新版本。
      */
@@ -158,10 +178,13 @@ public final class BuiltinManager {
             throws IOException, CompressorException {
         if (selectedVersion.isEmpty())
             selectedVersion = Constants.BUILTIN_BOX64_VERSION;
-        if (Objects.equals(recordedVersion(context, KEY_BUILTIN_BOX64), selectedVersion))
+        Path box64Dir = getBox64Dir();
+        // 除版本记录外还要校验产物本身：产物目录可能被外部清掉（rootfs 重装、用户手动删），
+        // 只看版本号会在这里提前返回，让设备永远缺 box64 却没有自愈机会。
+        if (Objects.equals(recordedVersion(context, KEY_BUILTIN_BOX64), selectedVersion)
+                && Files.isDirectory(box64Dir))
             return;
 
-        Path box64Dir = getBox64Dir();
         if (Files.isDirectory(box64Dir))
             FileUtils.deleteDirectories(box64Dir);
         extractAsset(context, assetPath(DIR_BOX64, selectedVersion), box64Dir, null);
@@ -176,11 +199,17 @@ public final class BuiltinManager {
             throws IOException, CompressorException {
         if (selectedVersion.isEmpty())
             selectedVersion = Constants.BUILTIN_MESA_VERSION;
-        if (Objects.equals(recordedVersion(context, KEY_BUILTIN_MESA), selectedVersion))
-            return;
 
         Path mesaDir = getMesaDir();
         Path rootfsOptMesa = getRootfsOptMesa();
+        // rootfs 重装会带走 rootfs/opt/mesa 这个软链接（它在 rootfs 内，而解压目录
+        // files/contents/builtin 在外面），此时版本记录仍在，只比对版本号会提前返回，
+        // 设备上就永远没有 mesa 可用。故一并校验产物与软链接是否都还在。
+        if (Objects.equals(recordedVersion(context, KEY_BUILTIN_MESA), selectedVersion)
+                && Files.isDirectory(mesaDir)
+                && Files.exists(rootfsOptMesa))
+            return;
+
         if (Files.isDirectory(mesaDir))
             FileUtils.deleteDirectories(mesaDir);
         Files.deleteIfExists(rootfsOptMesa);

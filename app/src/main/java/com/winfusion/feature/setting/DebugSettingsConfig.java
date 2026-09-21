@@ -8,7 +8,6 @@ import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.exception.BadConfigFileFormatException;
 import com.winfusion.feature.setting.key.SettingKeys;
 import com.winfusion.feature.setting.value.ConfigElement;
-import com.winfusion.feature.setting.value.ConfigPrimitive;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,7 +22,7 @@ import java.util.TreeMap;
  * 全局调试设置配置。
  * <p>
  * 存储于应用私有目录的 {@code debug.json}，对所有容器生效。
- * 调试设置包括：Wine 调试频道、Box64 日志级别、是否将日志写入文件。
+ * 调试设置包括：Wine 调试频道、Box64 日志级别、是否将日志写入文件、wineboot 日志。
  * </p>
  */
 public class DebugSettingsConfig {

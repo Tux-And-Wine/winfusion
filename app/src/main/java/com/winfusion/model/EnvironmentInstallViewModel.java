@@ -25,10 +25,21 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class EnvironmentInstallViewModel extends ViewModel {
 
+    /**
+     * 环境安装进度对话框的 Fragment tag。
+     * <p>
+     * 首次启动的自动安装（{@code MainActivity}）与调试设置页的手动重装
+     * （{@code DebugSettingsFragment}）共用同一个对话框：谁发起谁负责弹出，
+     * 关闭统一交给 {@code MainActivity} 的结束回调，因此两处必须用同一个 tag。
+     * </p>
+     */
+    public static final String PROGRESS_DIALOG_TAG = "EnvironmentInstallDialog";
+
     private final MutableLiveData<Integer> progressData = new MutableLiveData<>();
     private final MutableLiveData<Boolean> errorData = new MutableLiveData<>();
     private final MutableLiveData<Boolean> finishedData = new MutableLiveData<>();
     private final AtomicBoolean started = new AtomicBoolean();
+    private final AtomicBoolean reinstalling = new AtomicBoolean();
 
     /**
      * 进度：null 表示不确定模式，0~100 为百分比。
@@ -97,6 +108,55 @@ public class EnvironmentInstallViewModel extends ViewModel {
                 errorData.postValue(true);
             finishedData.postValue(true);
         });
+    }
+
+    /**
+     * 手动重装 Rootfs（调试设置页的“重装 Rootfs”）。
+     * <p>
+     * 与 {@link #startIfNeeded} 的区别：这里不受一次性闸门限制，可以反复触发；
+     * 只重装 rootfs 本体，随后补齐被它清掉的内置组件（wine 位于
+     * {@code rootfs/opt/wine} 内，必然要跟着重解压；box64 / mesa 在 rootfs 外，
+     * 仍然存在时由 {@link BuiltinManager#installDefaults} 自动跳过）。
+     * </p>
+     * <p>
+     * 用户容器数据由 {@link RootfsInstaller} 保证保留（rootfs 重装只清 {@code home}
+     * 之外的内容），所以这个操作对用户是无损的，仅用于换 rootfs 后立刻生效。
+     * </p>
+     *
+     * @return 本次是否真的启动了重装；上一次尚未结束时返回 false
+     */
+    public boolean reinstallRootfs() {
+        if (!reinstalling.compareAndSet(false, true))
+            return false;
+
+        Context app = WinfusionApplication.getInstance();
+        WinfusionApplication.getInstance().getExecutor().execute(() -> {
+            boolean success = false;
+            try {
+                // wine 位于 rootfs 内部，重装会被清掉，故其体积必须计入总量；
+                // getPendingDefaultSize 在重装前统计（此时 wine 目录尚在、不计入），
+                // 两者相加正好是本次真正需要解压的总字节数。
+                final long rootfsPlanned = RootfsInstaller.getArchiveSize(app);
+                final long totalSize = Math.max(1L, rootfsPlanned
+                        + BuiltinManager.getPendingDefaultSize(app)
+                        + BuiltinManager.getWineTotalSize(app));
+
+                RootfsInstaller.install(app, (source, dest, size, currentRead) ->
+                        postProgress((int) Math.min(100,
+                                Math.round(currentRead * 100.0 / totalSize))));
+                BuiltinManager.installDefaults(app, (source, dest, size, currentRead) ->
+                        postProgress((int) Math.min(100,
+                                Math.round((rootfsPlanned + currentRead) * 100.0 / totalSize))));
+                success = true;
+            } catch (IOException | CompressorException | RuntimeException ignored) {
+            } finally {
+                reinstalling.set(false);
+            }
+            if (!success)
+                errorData.postValue(true);
+            finishedData.postValue(true);
+        });
+        return true;
     }
 
     private void postProgress(int percent) {

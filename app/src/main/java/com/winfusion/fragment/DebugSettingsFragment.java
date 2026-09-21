@@ -11,24 +11,30 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavDirections;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.FragmentSettingsBinding;
+import com.winfusion.dialog.EnvironmentProgressDialogFragment;
 import com.winfusion.feature.setting.DebugSettingsConfig;
 import com.winfusion.feature.setting.adapter.SettingAdapter;
 import com.winfusion.feature.setting.adapter.SettingAdapterAgent;
 import com.winfusion.feature.setting.provider.DebugSettingsProvider;
 import com.winfusion.feature.setting.provider.SettingsProvider;
+import com.winfusion.model.EnvironmentInstallViewModel;
 
 import java.util.Deque;
 import java.util.LinkedList;
 
 /**
  * 全局调试设置页。
- * 提供 Wine 调试、Box64 日志、日志文件写入等全局调试设置。
+ * 提供 Wine 调试、Box64 日志、日志文件写入等全局调试设置，
+ * 以及“重装 Rootfs”这一不必改版本号即可换 rootfs 的入口。
  */
 public class DebugSettingsFragment extends Fragment {
 
@@ -85,10 +91,55 @@ public class DebugSettingsFragment extends Fragment {
         layoutManager = new LinearLayoutManager(getContext());
         layoutManager.setOrientation(LinearLayoutManager.VERTICAL);
         binding.listSettings.setLayoutManager(layoutManager);
-        SettingsProvider provider = new DebugSettingsProvider(requireContext());
+        SettingsProvider provider = new DebugSettingsProvider(requireContext(),
+                this::confirmRootfsReinstall);
         adapter = new SettingAdapter(provider.models(), provider.root().getLabelKey(),
                 createAgent());
         binding.listSettings.setAdapter(adapter);
+    }
+
+    /**
+     * 确认后重装 Rootfs。
+     * <p>
+     * 重装只清 rootfs 中 {@code home} 之外的内容——用户容器与 Wine prefix 都会保留，
+     * 但位于 {@code rootfs/opt/wine} 的内置 wine 需要跟着重新解压，耗时较长，
+     * 所以先让用户确认。
+     * </p>
+     */
+    private void confirmRootfsReinstall() {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.reinstall_rootfs)
+                .setMessage(R.string.reinstall_rootfs_confirm_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> startRootfsReinstall())
+                .show();
+    }
+
+    /**
+     * 发起重装并弹出进度对话框。
+     * <p>
+     * 进度更新与结束关闭都由 {@code MainActivity} 上同一份
+     * {@link EnvironmentInstallViewModel} 的回调统一处理：对话框刻意挂在 Activity 的
+     * FragmentManager 上并使用 {@link EnvironmentInstallViewModel#PROGRESS_DIALOG_TAG}，
+     * 正是为了让那个结束回调能关掉这里弹出的对话框。
+     * </p>
+     */
+    private void startRootfsReinstall() {
+        FragmentManager fragmentManager = requireActivity().getSupportFragmentManager();
+        // 首次启动的自动安装或上一次重装仍在进行时忽略重复触发（进度对话框已在展示）
+        if (fragmentManager.findFragmentByTag(
+                EnvironmentInstallViewModel.PROGRESS_DIALOG_TAG) != null)
+            return;
+
+        EnvironmentInstallViewModel viewModel = new ViewModelProvider(requireActivity())
+                .get(EnvironmentInstallViewModel.class);
+        if (!viewModel.reinstallRootfs())
+            return;
+
+        EnvironmentProgressDialogFragment progressDialog = new EnvironmentProgressDialogFragment();
+        progressDialog.setTitle(getString(R.string.environment_configuring));
+        progressDialog.setIndeterminate();
+        progressDialog.show(fragmentManager, EnvironmentInstallViewModel.PROGRESS_DIALOG_TAG);
     }
 
     @NonNull

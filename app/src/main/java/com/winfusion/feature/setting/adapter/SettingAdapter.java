@@ -36,6 +36,7 @@ import com.winfusion.feature.setting.model.TextModel;
 import com.winfusion.feature.setting.model.action.ActivityAction;
 import com.winfusion.feature.setting.model.action.BaseAction;
 import com.winfusion.feature.setting.model.action.DirectionAction;
+import com.winfusion.feature.setting.model.action.ExecuteAction;
 import com.winfusion.feature.setting.model.action.FragmentAction;
 import com.winfusion.feature.setting.viewholder.ActionViewHolder;
 import com.winfusion.feature.setting.viewholder.BaseViewHolder;
@@ -202,6 +203,11 @@ public class SettingAdapter
                                     position);
                         } else if (action instanceof DirectionAction directionAction) {
                             agent.toDirection(directionAction.getDirections(), position);
+                        } else if (action instanceof ExecuteAction executeAction) {
+                            // 就地执行、不跳转页面，返回栈保持原样（此处直接返回，
+                            // 不执行下面的 replaceTopPage）。
+                            executeAction.getCommand().run();
+                            return;
                         } else {
                             throw new IllegalArgumentException("Unsupported action: " + action);
                         }

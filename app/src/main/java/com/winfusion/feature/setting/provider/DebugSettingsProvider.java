@@ -13,11 +13,13 @@ import com.winfusion.R;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.DebugSettingsConfig;
 import com.winfusion.feature.setting.key.SettingKeys;
+import com.winfusion.feature.setting.model.ActionModel;
 import com.winfusion.feature.setting.model.BaseModel;
 import com.winfusion.feature.setting.model.GroupModel;
 import com.winfusion.feature.setting.model.MultiSelectModel;
 import com.winfusion.feature.setting.model.SingleChoiceModel;
 import com.winfusion.feature.setting.model.SwitchModel;
+import com.winfusion.feature.setting.model.action.ExecuteAction;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -25,7 +27,8 @@ import java.util.Map;
 /**
  * 全局调试设置项提供器。
  * <p>
- * 提供 Wine 调试频道（多选）、Box64 日志级别、是否写入日志文件三项设置。
+ * 提供 Wine 调试频道（多选）、Box64 日志级别、是否写入日志文件、wineboot 日志，
+ * 以及“重装 Rootfs”这一手动动作项。
  * </p>
  */
 public class DebugSettingsProvider implements SettingsProvider {
@@ -36,11 +39,21 @@ public class DebugSettingsProvider implements SettingsProvider {
     private GroupModel root;
     private final Context context;
     private final Config config;
+    private final Runnable rootfsReinstallRequest;
     private final HashMap<String, BaseModel> modelMap = new HashMap<>();
 
-    public DebugSettingsProvider(@NonNull Context context) {
+    /**
+     * 构造函数。
+     *
+     * @param context                上下文对象
+     * @param rootfsReinstallRequest 点击“重装 Rootfs”时要执行的逻辑，
+     *                               由界面层负责确认与进度展示
+     */
+    public DebugSettingsProvider(@NonNull Context context,
+                                 @NonNull Runnable rootfsReinstallRequest) {
         this.context = context;
         this.config = DebugSettingsConfig.getInstance().getConfig();
+        this.rootfsReinstallRequest = rootfsReinstallRequest;
         build();
     }
 
@@ -63,7 +76,8 @@ public class DebugSettingsProvider implements SettingsProvider {
                         SettingKeys.DebugWineChannels.key(),
                         SettingKeys.DebugBox64Log.key(),
                         SettingKeys.DebugWriteLogFile.key(),
-                        SettingKeys.DebugWinebootLog.key()
+                        SettingKeys.DebugWinebootLog.key(),
+                        SettingKeys.DebugReinstallRootfs.key()
                 )
                 .create();
         add(root);
@@ -105,6 +119,17 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .setTitle(R.string.wineboot_log)
                         .setDescription(R.string.wineboot_log_description)
                         .setFlags(FLAG_NORMAL)
+                        .create()
+        );
+
+        // debug -> reinstall rootfs
+        // 纯动作项：点击即在当前页执行，不跳转、不落配置（详见 ExecuteAction）。
+        add(
+                new ActionModel.Builder(SettingKeys.DebugReinstallRootfs.key())
+                        .setTitle(R.string.reinstall_rootfs)
+                        .setDescription(R.string.reinstall_rootfs_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setActions(new ExecuteAction(rootfsReinstallRequest))
                         .create()
         );
     }

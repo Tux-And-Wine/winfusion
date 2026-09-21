@@ -78,6 +78,8 @@ public enum SettingKeys implements Key {
     DebugBox64Log(Debug, "Box64Log", v("0")),
     DebugWriteLogFile(Debug, "WriteLogFile", v(false)),
     DebugWinebootLog(Debug, "WinebootLog", v(false)),
+    // 纯动作项，没有值，仅用于标识“重装 Rootfs”这一条设置
+    DebugReinstallRootfs(Debug, "ReinstallRootfs"),
 
     // environment variables
     ContainerEnvVarsList(Container, "EnvVarsList", v(EnvVarPresets.buildDefaultEnvVars())),

@@ -536,6 +536,9 @@
     <string name="write_log_file_description">Write container output to /sdcard/Download/WinFusion/wine_logs.txt in real time.</string>
     <string name="wineboot_log">Wine prefix logs</string>
     <string name="wineboot_log_description">Write wine prefix configuration (wineboot) output to /sdcard/Download/WinFusion/wineboot_log.txt.</string>
+    <string name="reinstall_rootfs">Reinstall rootfs</string>
+    <string name="reinstall_rootfs_description">Re-extract the built-in rootfs. Containers and Wine prefixes are kept, but the built-in Wine is extracted again.</string>
+    <string name="reinstall_rootfs_confirm_message">The built-in rootfs will be re-extracted. Containers and Wine prefixes are preserved, but the built-in Wine must be extracted again, which takes a while. Continue?</string>
     <string name="container_log">Log</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
