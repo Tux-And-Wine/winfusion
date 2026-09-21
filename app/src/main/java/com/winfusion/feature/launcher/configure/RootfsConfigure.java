@@ -64,6 +64,11 @@ public class RootfsConfigure extends Configure {
                 + ":/system/" + getSystemLibDir()
                 + ":/vendor/" + getSystemLibDir());
         env.put("XDG_RUNTIME_DIR", rootfs.getTmpDir().toString());
+        // GStreamer：HOME 已在上面给出，插件注册表缓存据此写到 $HOME/.cache/gstreamer-1.0；
+        // 插件目录显式指向 rootfs——编译期默认路径也在该处，显式声明以便 prefix 变化后仍可用。
+        // Wine（winegstreamer）与手工执行的 gst-inspect/gst-play 共用这套路径。
+        env.put("GST_PLUGIN_SYSTEM_PATH_1_0",
+                rootfs.getRootfsDir().resolve("usr/lib/gstreamer-1.0").toString());
         // for fontconfig
         env.put("FONTCONFIG_PATH", rootfs.getRootfsDir().resolve("usr/etc/fonts").toString());
         env.put("FONTCONFIG_FILE", rootfs.getRootfsDir().resolve("usr/etc/fonts/fonts.conf").toString());
