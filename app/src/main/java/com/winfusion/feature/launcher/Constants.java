@@ -20,6 +20,30 @@ public final class Constants {
 
     public static final String KEY_BUILTIN_ROOTFS_VERSION = "builtin_rootfs_version";
 
+    /**
+     * GStreamer 插件禁用集合（每行一个规范文件名，如 {@code libgstvpx.so}）。
+     * <p>
+     * 插件目录在 rootfs 内，重装会连同重命名一起被换掉，所以选择记在这里，
+     * 由启动流程每次做一次幂等同步。
+     * </p>
+     */
+    public static final String KEY_GST_DISABLED_PLUGINS = "gst_disabled_plugins";
+
+    /** 解码自检上次使用的媒体文件路径，仅用于回填输入框。 */
+    public static final String KEY_GST_LAST_MEDIA_PATH = "gst_last_media_path";
+
+    /** 解码自检上次填写的视频解码器（元素名），仅用于回填输入框。 */
+    public static final String KEY_GST_VIDEO_DECODER = "gst_video_decoder";
+
+    /** 解码自检上次填写的音频解码器（元素名），仅用于回填输入框。 */
+    public static final String KEY_GST_AUDIO_DECODER = "gst_audio_decoder";
+
+    /** 解码自检上次使用的 {@code GST_DEBUG} 取值，仅用于回填输入框。 */
+    public static final String KEY_GST_DEBUG = "gst_debug";
+
+    /** 解码自检上次使用的 {@code GST_PLUGIN_FEATURE_RANK} 取值，仅用于回填输入框。 */
+    public static final String KEY_GST_FEATURE_RANK = "gst_feature_rank";
+
     public static final String ROOTFS_PACKAGE_NAME = "builtin/rootfs.tzst";
     public static final String WFM_PACKAGE_NAME = "builtin/wineprefix/wfm.exe";
     public static final String WINE_DLL_OVERRIDES_ASSET = "builtin/wineprefix/wine_dll_overrides.json";

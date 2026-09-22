@@ -1,6 +1,7 @@
 package com.winfusion.fragment;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -174,7 +175,7 @@ public class DebugSettingsFragment extends Fragment {
             @Override
             public void toActivity(@NonNull Class<? extends Activity> activityClass,
                                    @NonNull Bundle bundle, int adapterPosition) {
-                throw new UnsupportedOperationException("Debug settings has no activities.");
+                startActivity(new Intent(requireContext(), activityClass).putExtras(bundle));
             }
 
             @Override

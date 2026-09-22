@@ -79,6 +79,11 @@
             android:exported="true" />
 
         <activity
+            android:name=".feature.gst.GstToolsActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="true" />
+
+        <activity
             android:name=".core.wayland.WestonActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode" />
 

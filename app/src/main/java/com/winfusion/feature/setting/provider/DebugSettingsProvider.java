@@ -6,10 +6,12 @@ import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_ICON;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_TITLE;
 
 import android.content.Context;
+import android.os.Bundle;
 
 import androidx.annotation.NonNull;
 
 import com.winfusion.R;
+import com.winfusion.feature.gst.GstToolsActivity;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.DebugSettingsConfig;
 import com.winfusion.feature.setting.key.SettingKeys;
@@ -19,6 +21,7 @@ import com.winfusion.feature.setting.model.GroupModel;
 import com.winfusion.feature.setting.model.MultiSelectModel;
 import com.winfusion.feature.setting.model.SingleChoiceModel;
 import com.winfusion.feature.setting.model.SwitchModel;
+import com.winfusion.feature.setting.model.action.ActivityAction;
 import com.winfusion.feature.setting.model.action.ExecuteAction;
 
 import java.util.HashMap;
@@ -28,7 +31,7 @@ import java.util.Map;
  * 全局调试设置项提供器。
  * <p>
  * 提供 Wine 调试频道（多选）、Box64 日志级别、是否写入日志文件、wineboot 日志，
- * 以及“重装 Rootfs”这一手动动作项。
+ * 以及「GStreamer 工具」（跳转页面）与「重装 Rootfs」（就地执行）两个动作项。
  * </p>
  */
 public class DebugSettingsProvider implements SettingsProvider {
@@ -77,6 +80,7 @@ public class DebugSettingsProvider implements SettingsProvider {
                         SettingKeys.DebugBox64Log.key(),
                         SettingKeys.DebugWriteLogFile.key(),
                         SettingKeys.DebugWinebootLog.key(),
+                        SettingKeys.DebugGstTools.key(),
                         SettingKeys.DebugReinstallRootfs.key()
                 )
                 .create();
@@ -130,6 +134,17 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .setDescription(R.string.reinstall_rootfs_description)
                         .setFlags(FLAG_NORMAL)
                         .setActions(new ExecuteAction(rootfsReinstallRequest))
+                        .create()
+        );
+
+        // debug -> gstreamer tools
+        // 跳转到独立页面：需要一份可搜索的插件列表与多选，设置页的模型表达不了。
+        add(
+                new ActionModel.Builder(SettingKeys.DebugGstTools.key())
+                        .setTitle(R.string.gst_tools)
+                        .setDescription(R.string.gst_tools_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setActions(new ActivityAction(new Bundle(), GstToolsActivity.class))
                         .create()
         );
     }

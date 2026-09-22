@@ -50,6 +50,7 @@ import com.winfusion.feature.launcher.configure.Direct3DComponentConfigure;
 import com.winfusion.feature.launcher.configure.DirectXWrapperConfigure;
 import com.winfusion.feature.launcher.configure.DriveConfigure;
 import com.winfusion.feature.launcher.configure.GraphicsDriverConfigure;
+import com.winfusion.feature.launcher.configure.GstPluginsConfigure;
 import com.winfusion.feature.launcher.configure.RootfsConfigure;
 import com.winfusion.feature.launcher.configure.SoundfontConfigure;
 import com.winfusion.feature.launcher.configure.WallpaperConfigure;
@@ -207,6 +208,8 @@ public class Launcher {
         synchronized (INSTALL_LOCK) {
             Configure[] configures = new Configure[]{
                     new RootfsConfigure(),
+                    // 紧跟 rootfs：重装会把插件目录里的禁用重命名一起换掉，需立即重新同步
+                    new GstPluginsConfigure(),
                     new XkbConfigure(),
                     new SoundfontConfigure(),
                     new Box64Configure(),

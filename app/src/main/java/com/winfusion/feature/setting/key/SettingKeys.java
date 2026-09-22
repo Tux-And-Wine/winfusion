@@ -80,6 +80,8 @@ public enum SettingKeys implements Key {
     DebugWinebootLog(Debug, "WinebootLog", v(false)),
     // 纯动作项，没有值，仅用于标识“重装 Rootfs”这一条设置
     DebugReinstallRootfs(Debug, "ReinstallRootfs"),
+    // 纯动作项，没有值，仅用于标识“GStreamer 工具”这一条设置
+    DebugGstTools(Debug, "GstTools"),
 
     // environment variables
     ContainerEnvVarsList(Container, "EnvVarsList", v(EnvVarPresets.buildDefaultEnvVars())),
