@@ -73,6 +73,7 @@
 
     <string name="choose_directx_8_11_wrapper" tools:ignore="TypographyDashes">Choose DirectX 8-11 wrapper</string>
     <string name="choose_directx_12_wrapper">Choose DirectX 12 wrapper</string>
+    <string name="wined3d">WineD3D</string>
 
     <string name="choose_wine">Choose Wine</string>
     <string name="choose_box64">Choose Box64</string>

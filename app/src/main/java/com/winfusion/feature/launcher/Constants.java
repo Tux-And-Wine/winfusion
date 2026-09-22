@@ -18,6 +18,12 @@ public final class Constants {
     public static final String BUILTIN_VKD3D_VERSION = "vkd3d-3.1.0";
     public static final String BUILTIN_FEX_VERSION = "FEX-2603";
 
+    /**
+     * DirectX 包装器选择中代表 Wine 自带实现的标记。
+     * 选此项时不解压任何原生 DLL，而是把 Wine 本体的内置 d3d DLL 复制回前缀。
+     */
+    public static final String BUILTIN_DX_WRAPPER = "builtin";
+
     public static final String KEY_BUILTIN_ROOTFS_VERSION = "builtin_rootfs_version";
 
     /**

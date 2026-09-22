@@ -36,6 +36,7 @@ import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
+import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.Profile;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.DrivesActivity;
@@ -84,6 +85,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
     private final Config.SourceType sourceType;
     private boolean winePrefixInitialized;
     private final boolean arm64ec;
+    private final DetailsFormatter dxWrapperFormatter;
     private Container container;
     private Runnable modelRefreshListener;
     private final List<SingleChoiceModel> dynamicModels = new ArrayList<>();
@@ -101,6 +103,13 @@ public class ContainerSettingsProvider implements SettingsProvider {
         this.context = context;
         this.config = config;
         this.buildType = buildType;
+        // DirectX 包装器值的显示格式化：{@code builtin} 显示为「Wine 自带实现」，
+        // 其它值（dxvk / vkd3d 版本）原样显示。
+        this.dxWrapperFormatter = element -> {
+            String value = element.getAsString();
+            return Constants.BUILTIN_DX_WRAPPER.equals(value)
+                    ? context.getString(R.string.wined3d) : value;
+        };
         SettingWrapper wrapper = new SettingWrapper(config);
         switch (buildType) {
             case Container -> {
@@ -376,6 +385,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                         .setDefaultSource(sourceType)
                                         .create()
                         )
+                        .setDetailsFormatter(dxWrapperFormatter)
                         .setActions(
                                 new ActivityAction(
                                         new ContentManagerActivityArgs.Builder(
@@ -400,6 +410,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                         .setDefaultSource(sourceType)
                                         .create()
                         )
+                        .setDetailsFormatter(dxWrapperFormatter)
                         .setActions(
                                 new ActivityAction(
                                         new ContentManagerActivityArgs.Builder(
