@@ -169,7 +169,7 @@ public final class UiUtils {
      * @param msg     短消息内容
      */
     public static void showShortToast(@NonNull Context context, @NonNull String msg) {
-        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show();
+        Toast.makeText(unwrapApplication(context), msg, Toast.LENGTH_SHORT).show();
     }
 
     /**
@@ -179,7 +179,22 @@ public final class UiUtils {
      * @param msgId   短消息的资源 id
      */
     public static void showShortToast(@NonNull Context context, @StringRes int msgId) {
-        Toast.makeText(context, msgId, Toast.LENGTH_SHORT).show();
+        Toast.makeText(unwrapApplication(context), msgId, Toast.LENGTH_SHORT).show();
+    }
+
+    /**
+     * 统一取应用级 Context 用于 Toast。
+     * <p>
+     * Toast 的 {@code ToastPresenter} 会被 native 侧的全局变量持有，直到系统端的
+     * binder 对端被回收，期间不会主动释放。若传入 Activity 作为 context，已销毁的
+     * Activity 会被其长期拖住，LeakCanary 会稳定报出 Library Leak。这里统一换用
+     * application context，从根上切断该引用链。
+     * </p>
+     */
+    @NonNull
+    private static Context unwrapApplication(@NonNull Context context) {
+        Context application = context.getApplicationContext();
+        return application != null ? application : context;
     }
 
     /**
