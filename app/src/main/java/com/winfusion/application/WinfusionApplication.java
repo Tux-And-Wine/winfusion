@@ -40,7 +40,16 @@ public class WinfusionApplication extends Application {
         registerActivityLifecycleCallbacks(mActivityLifecycleCallbacks);
         mThreadPoolExecutor = new ThreadPoolExecutor(4, 16, 10,
                 TimeUnit.SECONDS, new LinkedBlockingQueue<>(), new ThreadPoolExecutor.CallerRunsPolicy());
-        mThreadPoolExecutor.execute(ProcessCleanup::cleanup);
+        // 仅在主进程清理孤儿进程。应用存在多个进程（如分析用远程进程），
+        // 它们同样会走到 onCreate，若在其中清理，会把主进程正在运行的 wine 会话
+        // 误判为孤儿并杀掉，导致容器启动中途被打断。
+        if (isMainProcess())
+            mThreadPoolExecutor.execute(ProcessCleanup::cleanup);
+    }
+
+    private boolean isMainProcess() {
+        String processName = getProcessName();
+        return processName == null || processName.equals(getPackageName());
     }
 
     private final ActivityLifecycleCallbacks mActivityLifecycleCallbacks = new ActivityLifecycleCallbacks() {
