@@ -1,7 +1,5 @@
 package com.winfusion.feature.launcher.configure;
 
-import static com.winfusion.feature.launcher.Constants.BUILTIN_WINE_VERSION;
-
 import android.content.Context;
 import android.util.Log;
 
@@ -20,6 +18,7 @@ import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.launcher.WineBinaryUtils;
 import com.winfusion.feature.launcher.WineServerUtils;
 import com.winfusion.feature.launcher.log.WineLogFile;
 import com.winfusion.feature.manager.ContentManager;
@@ -60,30 +59,17 @@ public class WineConfigure extends Configure {
         return R.string.wine;
     }
 
+    /**
+     * 定位 wine 本体与二进制。
+     * <p>
+     * 具体逻辑在 {@link WineBinaryUtils#resolve(Profile)}：它按 <b>真实二进制的 ELF 架构</b>
+     * 决定走 box64 还是 FEX，而本类后续依赖的 {@link Profile#isArm64EC()} 正是由它写回 ——
+     * 所以「先定位、再分派」这个顺序不能反。启动链上 {@link Box64Configure} 比本类更早，
+     * 第一次解析实际发生在 {@code Launcher} 中（同一次启动内重复调用是空操作）。
+     * </p>
+     */
     private void setupWineBinaryPath(@NonNull Profile profile) throws LauncherException {
-        String wineVersion = profile.getSettingWrapper().getContainerWineVersion();
-        if (wineVersion.isEmpty())
-            wineVersion = BUILTIN_WINE_VERSION;
-
-        Path wfpHome = BuiltinManager.getWineVersionDir(wineVersion);
-        Path wfpDir = ContentManager.getInstance().getWfpDirIfExtracted(
-                wineVersion, WfpType.Wine);
-        if (wfpDir != null)
-            wfpHome = wfpDir;
-        profile.setWineHome(wfpHome);
-
-        String unixDir = profile.isArm64EC() ? "aarch64-unix" : "x86_64-unix";
-
-        Path wineBinaryPath = wfpHome.resolve("bin/wine");
-        if (!Files.isRegularFile(wineBinaryPath)) {
-            wineBinaryPath = wfpHome.resolve("lib/wine/" + unixDir + "/wine");
-            if (!Files.isRegularFile(wineBinaryPath))
-                throw new LauncherException("Wine binary is not found: " + wineVersion);
-        }
-        profile.setWineBinaryPath(wineBinaryPath);
-
-        profile.getSettingWrapper().setContainerInstalledWine(wineVersion);
-        profile.saveConfig();
+        WineBinaryUtils.resolve(profile);
     }
 
     private void setupEnv(@NonNull Profile profile, @NonNull Context context) {
@@ -113,7 +99,8 @@ public class WineConfigure extends Configure {
     }
 
     /**
-     * ARM64EC 下把选中的 FEX 二进制解压到 wine 本体与 wine 前缀。
+     * wine 二进制为 aarch64（即 ARM64EC Wine，见 {@link Profile#isArm64EC()}）时，
+     * 把选中的 FEX 二进制解压到 wine 本体与 wine 前缀。
      * <p>
      * FEX 包内为 system32 结构，解压后把其 DLL 同时写入：
      * <ul>
@@ -122,22 +109,29 @@ public class WineConfigure extends Configure {
      * </ul>
      * 在 wineboot 之前执行：首次启动前缀尚未初始化时跳过前缀写入，
      * 由 wineboot 从 wine 本体复制；已初始化（切换 FEX 版本）时则覆盖前缀中的旧 DLL。
-     * 已解压且版本一致时跳过。
+     * 已解压、版本一致<b>且 wine 本体里的 DLL 还在</b>时跳过（见 {@link #fexDllsInstalled}）。
      * </p>
      */
     private void setupFexBinary(@NonNull Profile profile, @NonNull Context context)
             throws LauncherException {
+        // 走 FEX 还是 box64 由 wine 二进制的真实 ELF 架构决定（见 WineBinaryUtils），
+        // 不看版本号标签：x86_64 的 wine 交给 box64，塞 FEX dll 进去毫无意义。
         if (!profile.isArm64EC())
             return;
         String fexVersion = profile.getSettingWrapper().getContainerFexVersion();
         if (fexVersion.isEmpty())
             return;
-        if (Objects.equals(fexVersion, BuiltinManager.getRecordedFexVersion(context)))
-            return;
-
         Path wineHome = profile.getWineHome();
         if (wineHome == null)
             throw new LauncherException("Wine home is not configured.");
+
+        // 版本记录不能单独当作「已经装好了」：它是 SharedPreferences 里的全局值，产物却在
+        // wine 本体里 —— rootfs 重装、换 wine 包、手动删目录都会把产物带走而记录仍在。
+        // 只看版本号会在这里提前返回，让容器永远缺 FEX 而且没有自愈机会（唯一的手动绕过
+        // 办法是改一次 FEX 版本号）。故与 ensureBox64 / ensureMesa 一致，一并校验产物本身。
+        if (Objects.equals(fexVersion, BuiltinManager.getRecordedFexVersion(context))
+                && fexDllsInstalled(profile, wineHome))
+            return;
 
         Path tempDir = null;
         try {
@@ -171,6 +165,24 @@ public class WineConfigure extends Configure {
                 }
             }
         }
+    }
+
+    /**
+     * FEX 的 DLL 是否已就位在 wine 本体里。
+     * <p>
+     * 只校验本次真正会被加载的那两件：x86_64 侧固定是 {@code libarm64ecfex.dll}，
+     * 32 位侧按 HODLL 取值取 {@code libwow64fex.dll} 或 {@code wowbox64.dll}
+     * （与 {@link #setupFexEnv} 同一套取值）。两者由同一次复制整批写入，缺任意一个
+     * 都说明这套 FEX 没装好。
+     * </p>
+     */
+    private boolean fexDllsInstalled(@NonNull Profile profile, @NonNull Path wineHome) {
+        Path windowsDir = wineHome.resolve("lib/wine/aarch64-windows");
+        String hodll = profile.getSettingWrapper().getContainerFexHodll() == 0
+                ? "libwow64fex.dll"
+                : "wowbox64.dll";
+        return Files.isRegularFile(windowsDir.resolve("libarm64ecfex.dll"))
+                && Files.isRegularFile(windowsDir.resolve(hodll));
     }
 
     /**

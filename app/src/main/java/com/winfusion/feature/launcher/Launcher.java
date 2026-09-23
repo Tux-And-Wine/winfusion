@@ -159,12 +159,20 @@ public class Launcher {
 
         executor.submit(() -> {
             try {
+                // 先定位 wine 二进制、按它的 ELF 架构决定走 FEX 还是 box64：
+                // 下面的 ensureBox64、整条 Configure 链（Box64Configure / WineConfigure）
+                // 以及 buildCommand() 都读 Profile.isArm64EC()，所以这一步必须在它们之前。
+                WineBinaryUtils.resolve(profile);
                 SettingWrapper settingWrapper = profile.getSettingWrapper();
                 profile.refreshSoundfonts();
                 if (!profile.isArm64EC())
                     BuiltinManager.ensureBox64(context, settingWrapper.getContainerBox64Version());
                 BuiltinManager.ensureMesa(context,
                         pickMesaVersion(settingWrapper));
+            } catch (LauncherException e) {
+                // wine 二进制找不到（包被删、换包没成功）：启动的硬前提，直接报错退出
+                emit(cb -> cb.onLaunchFailed(e.getMessage()));
+                return;
             } catch (IOException | CompressorException e) {
                 emit(cb -> cb.onLaunchFailed(
                         "Failed to ensure builtin components: " + e.getMessage()));

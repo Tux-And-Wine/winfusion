@@ -37,6 +37,10 @@ public class Profile {
     private Shortcut shortcut;
     private Path wineBinaryPath;
     private Path wineHome;
+    /**
+     * 本次启动按真实二进制探测到的架构；{@code null} 表示还没探测（见 {@link #isArm64EC()}）。
+     */
+    private Boolean wineArm64EC;
     private Path box64BinaryPath;
     private Path soundfontPath;
     private String execPath;
@@ -272,15 +276,46 @@ public class Profile {
     }
 
     /**
-     * 判断当前容器/快捷方式使用的 Wine 是否为 ARM64EC 版本。
+     * 设置本次启动探测到的 Wine 二进制架构。
+     * <p>
+     * 由 {@link WineBinaryUtils#resolve(Profile)} 在启动链最前面写入 —— box64 与 FEX
+     * 两条路的分派都要读它，因此必须在两者之前完成。
+     * </p>
+     *
+     * @param arm64EC 二进制为 aarch64（true）还是 x86_64（false）
+     */
+    public void setWineArm64EC(boolean arm64EC) {
+        wineArm64EC = arm64EC;
+    }
+
+    /**
+     * 获取本次启动探测到的架构。
+     *
+     * @return 探测到的架构；尚未探测时为 {@code null}
+     */
+    @Nullable
+    public Boolean getWineArm64EC() {
+        return wineArm64EC;
+    }
+
+    /**
+     * 判断当前容器/快捷方式使用的是否为 ARM64EC Wine，即「wine 二进制运行在 aarch64 上」。
      * <p>
      * ARM64EC Wine 原生运行在 aarch64 上，通过 ARM64EC ABI 转译 x86_64 PE 模块，
      * 因此不需要 Box64 包装，其 unix 侧位于 {@code lib/wine/aarch64-unix}。
      * </p>
+     * <p>
+     * <b>以二进制的 ELF 架构为准</b>（由 {@link WineBinaryUtils#resolve(Profile)} 探测后经
+     * {@link #setWineArm64EC(boolean)} 写入）；只有没探测过（例如设置页这种尚未启动容器的
+     * 场景）或二进制读不出架构时，才退回版本号标签。
+     * </p>
      *
-     * @return 内置包按版本后缀 {@code _arm64ec} 判断，wfp 包按 info.json 的 arch 字段判断
+     * @return 探测到的架构；未探测时按版本标识判断（内置包看 {@code _arm64ec} 后缀，
+     * wfp 包看 {@code info.json} 的 arch 字段）
      */
     public boolean isArm64EC() {
+        if (wineArm64EC != null)
+            return wineArm64EC;
         return isArm64ECWineVersion(settingWrapper.getContainerWineVersion());
     }
 
