@@ -19,7 +19,6 @@ import com.winfusion.core.shm.SHMServer;
 import com.winfusion.core.shm.SHMServerCallback;
 import com.winfusion.core.shm.driver.BaseSHMDriver;
 import com.winfusion.core.shm.driver.GameControllerDriver;
-import com.winfusion.core.shm.driver.MIDIDriver;
 import com.winfusion.core.shm.driver.TaskManagerDriver;
 import com.winfusion.core.shm.exception.SHMServerException;
 import com.winfusion.core.wayland.Weston;
@@ -41,6 +40,7 @@ import com.winfusion.feature.input.key.WaylandKeymap;
 import com.winfusion.feature.input.overlay.OverlayController;
 import com.winfusion.feature.input.overlay.OverlayView;
 import com.winfusion.feature.input.overlay.widget.WidgetProvider;
+import com.winfusion.feature.launcher.audio.FluidSynthServer;
 import com.winfusion.feature.launcher.audio.PulseAudioServer;
 import com.winfusion.feature.launcher.configure.AudioConfigure;
 import com.winfusion.feature.launcher.configure.Box64Configure;
@@ -358,18 +358,7 @@ public class Launcher {
                     return new TaskManagerDriver(executor,
                             (driver, exception) ->
                                     emit(cb -> cb.onRunningFatal(exception.toString())));
-                if (driverType != SHMDriverType.MIDISynth)
-                    return null;
-                Path soundfontPath = profile.getSoundfontPath();
-                if (soundfontPath == null) {
-                    Log.w(TAG, "MIDI driver requested without a configured SoundFont.");
-                    return null;
-                }
-                int gain = profile.getSettingWrapper()
-                        .getContainerAudioMIDIVolumeGain();
-                return new MIDIDriver(soundfontPath.toString(), gain, executor,
-                        (driver, exception) ->
-                                emit(cb -> cb.onRunningFatal(exception.toString())));
+                return null;
             }
 
             @Override
@@ -736,7 +725,9 @@ public class Launcher {
         controllerRouter.stop();
         controllerDriver = null;
         taskManagerDriver = null;
-        PulseAudioServer.stop();
+        // 两者都是 rootfs 里的独立进程：合成器直接杀掉，PulseAudio 先 -k 让守护进程自己退出
+        FluidSynthServer.stop();
+        PulseAudioServer.stop(profile.getRootfs().getRootfsDir());
         if (weston != null) {
             weston.stop();
             weston.destroy();

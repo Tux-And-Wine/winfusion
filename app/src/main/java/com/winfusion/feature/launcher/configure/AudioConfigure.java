@@ -11,6 +11,7 @@ import com.winfusion.core.registry.exporter.WineRegExporter;
 import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.launcher.audio.FluidSynthServer;
 import com.winfusion.feature.launcher.audio.PulseAudioServer;
 import com.winfusion.feature.setting.key.SettingOptions;
 
@@ -55,6 +56,8 @@ public class AudioConfigure extends Configure {
             applyVolumeGain(profile.getRootfs().getRootfsDir(), sinkName, volumeGain);
         }
 
+        startMidiSynth(profile);
+
         try {
             Path userRegistry = profile.getContainer()
                     .getRegistryPath(WineRegExporter.RegType.User);
@@ -96,6 +99,29 @@ public class AudioConfigure extends Configure {
             Log.i(TAG, "Set sink " + sinkName + " volume to " + volumeArg);
         } catch (Exception e) {
             Log.w(TAG, "Failed to set volume gain.", e);
+        }
+    }
+
+    /**
+     * 启动 MIDI 合成器（rootfs 里的 fluidsynth 进程）。
+     * <p>
+     * SoundFont 已由 {@link SoundfontConfigure} 校验并写进 {@link Profile}，
+     * 未配置 SoundFont 时不启动合成器（与旧的 MIDI 驱动行为一致）。
+     * </p>
+     */
+    private void startMidiSynth(@NonNull Profile profile) throws LauncherException {
+        Path soundfont = profile.getSoundfontPath();
+        if (soundfont == null) {
+            Log.i(TAG, "No MIDI SoundFont configured, skip starting FluidSynth.");
+            return;
+        }
+
+        int midiGain = profile.getSettingWrapper().getContainerAudioMIDIVolumeGain();
+        try {
+            FluidSynthServer.start(profile.getRootfs().getRootfsDir(), soundfont, midiGain);
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to start FluidSynth.", e);
+            throw new LauncherException("Failed to start FluidSynth.", e);
         }
     }
 

@@ -35,7 +35,7 @@ public final class PulseAudioServer {
 
     public static void start(@NonNull Path rootfsDir,
                              @NonNull SettingOptions.AudioBackend backend) throws Exception {
-        stop();
+        stop(rootfsDir);
 
         Path pulseaudioBin = rootfsDir.resolve("usr/bin/pulseaudio");
         if (!Files.isRegularFile(pulseaudioBin))
@@ -48,17 +48,6 @@ public final class PulseAudioServer {
         Path defaultPa = etcPulse.resolve("default.pa");
 
         Files.createDirectories(tmpDir);
-
-        ShellExecutor killExecutor = new ShellExecutor()
-                .setWorkingDir(rootfsDir)
-                .setCommand(pulseaudioBin.toString(), "-k")
-                .onStdOut(line -> Log.d(TAG, "kill: " + line))
-                .onStdErr(line -> Log.d(TAG, "kill: " + line));
-        try {
-            killExecutor.exec();
-            killExecutor.waitFor(2, TimeUnit.SECONDS);
-        } catch (Exception ignored) {
-        }
 
         writeSinkConfig(defaultPa, backend);
 
@@ -138,7 +127,13 @@ public final class PulseAudioServer {
         }
     }
 
-    public static void stop() {
+    /**
+     * 停止 PulseAudio：先执行 {@code pulseaudio -k} 让守护进程自己退出，再回收子进程。
+     *
+     * @param rootfsDir rootfs 根目录
+     */
+    public static void stop(@NonNull Path rootfsDir) {
+        killDaemon(rootfsDir);
         ShellExecutor executor = RUNNING.getAndSet(null);
         if (executor == null)
             return;
@@ -154,5 +149,36 @@ public final class PulseAudioServer {
     public static boolean isRunning() {
         ShellExecutor executor = RUNNING.get();
         return executor != null && executor.isRunning();
+    }
+
+    /**
+     * 执行 {@code pulseaudio -k}，让正在运行的守护进程退出。
+     * <p>
+     * 需要带上守护进程启动时的 PULSE_RUNTIME_PATH / XDG_RUNTIME_DIR，
+     * 否则找不到 socket，-k 会直接失败。
+     * </p>
+     *
+     * @param rootfsDir rootfs 根目录
+     */
+    private static void killDaemon(@NonNull Path rootfsDir) {
+        Path pulseaudioBin = rootfsDir.resolve("usr/bin/pulseaudio");
+        if (!Files.isRegularFile(pulseaudioBin))
+            return;
+
+        Path tmpDir = rootfsDir.resolve("usr/tmp");
+        ShellExecutor killExecutor = new ShellExecutor()
+                .setWorkingDir(rootfsDir)
+                .putEnv("LD_LIBRARY_PATH", rootfsDir.resolve("usr/lib").toString())
+                .putEnv("PULSE_RUNTIME_PATH", tmpDir.toString())
+                .putEnv("PULSE_STATE_PATH", tmpDir.toString())
+                .putEnv("XDG_RUNTIME_DIR", tmpDir.toString())
+                .setCommand(pulseaudioBin.toString(), "-k")
+                .onStdOut(line -> Log.d(TAG, "kill: " + line))
+                .onStdErr(line -> Log.d(TAG, "kill: " + line));
+        try {
+            killExecutor.exec();
+            killExecutor.waitFor(2, TimeUnit.SECONDS);
+        } catch (Exception ignored) {
+        }
     }
 }

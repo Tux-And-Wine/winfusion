@@ -139,37 +139,6 @@ add_library(
 )
 
 add_library(
-        winfusion_midi_ipc STATIC
-        ${WINFUSION_SRC_DIR}/shm/drivers/midi-ipc.c
-)
-
-target_include_directories(
-        winfusion_midi_ipc PUBLIC
-        ${WINFUSION_INCLUDE_DIR}
-)
-
-target_compile_features(
-        winfusion_midi_ipc PUBLIC
-        c_std_99
-)
-
-set_target_properties(
-        winfusion_midi_ipc PROPERTIES
-        POSITION_INDEPENDENT_CODE ON
-)
-
-target_link_libraries(
-        winfusion_midi_ipc PUBLIC
-        Winfusion::SHMRing
-        Threads::Threads
-)
-
-add_library(
-        Winfusion::MIDIIPC ALIAS
-        winfusion_midi_ipc
-)
-
-add_library(
         winfusion_game_controller_ipc STATIC
         ${WINFUSION_SRC_DIR}/shm/drivers/game-controller-ipc.c
 )
@@ -236,8 +205,6 @@ add_library(
         winfusion SHARED
         ${WINFUSION_SRC_DIR}/shm/shm-server.c
         ${WINFUSION_SRC_DIR}/shm/shm-ring.c
-        ${WINFUSION_SRC_DIR}/shm/drivers/midi-ipc.c
-        ${WINFUSION_SRC_DIR}/shm/drivers/midi_driver.c
         ${WINFUSION_SRC_DIR}/shm/drivers/game-controller-ipc.c
         ${WINFUSION_SRC_DIR}/shm/drivers/game_controller_driver.c
         ${WINFUSION_SRC_DIR}/shm/drivers/task-manager-ipc.c
@@ -265,7 +232,6 @@ target_link_libraries(
         dl
         EGL
         GLESv2
-        fluidsynth
         weston
         wayland-protocols-text-input-unstable-v3
         pixman
