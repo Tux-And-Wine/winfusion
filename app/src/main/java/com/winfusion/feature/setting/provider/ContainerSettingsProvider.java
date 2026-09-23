@@ -37,7 +37,7 @@ import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.launcher.Constants;
-import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.launcher.WineBinaryUtils;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.DrivesActivity;
 import com.winfusion.feature.setting.WallpaperActivity;
@@ -126,7 +126,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
             default -> throw new IllegalArgumentException("Unsupported type: " + buildType);
         };
         winePrefixInitialized = !wrapper.getContainerInfoWineVersionAtCreation().isEmpty();
-        arm64ec = Profile.isArm64ECWineVersion(wrapper.getContainerWineVersion());
+        // 读的是这份 wine 二进制本身（而不是版本号标签）：换过包、或包名与内容不符时，
+        // 设置页显示的分组要和实际启动走的那条路一致。二进制还没装出来才退回标签。
+        arm64ec = WineBinaryUtils.isArm64ECVersion(wrapper.getContainerWineVersion());
         build();
     }
 

@@ -1,6 +1,7 @@
 package com.winfusion.feature.launcher.configure;
 
 import android.content.Context;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 
@@ -16,6 +17,7 @@ import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.launcher.WineBinaryUtils;
 import com.winfusion.feature.launcher.WineServerUtils;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContentManager;
@@ -44,6 +46,8 @@ import java.util.Objects;
  * </p>
  */
 public class DirectXWrapperConfigure extends Configure {
+
+    private static final String TAG = "DirectXWrapperConfigure";
 
     private static final String NATIVE = "native,builtin";
 
@@ -151,8 +155,12 @@ public class DirectXWrapperConfigure extends Configure {
     /**
      * 把 wine 本体中的内置 d3d dll 复制回前缀，覆盖 system32 / syswow64 中的同名文件。
      * <p>
-     * 64 位目录：ARM64EC 取 {@code lib/wine/aarch64-windows}，否则 {@code lib/wine/x86_64-windows}；
-     * 32 位目录固定为 {@code lib/wine/i386-windows}。源文件不存在时跳过该 dll。
+     * 64 位目录按 wine 二进制的<b>真实架构</b>取（{@link Profile#isArm64EC()}，见
+     * {@link WineBinaryUtils#windowsModuleDirName(boolean)}）：ARM64EC 为
+     * {@code lib/wine/aarch64-windows}，否则 {@code lib/wine/x86_64-windows}；32 位目录固定为
+     * {@code lib/wine/i386-windows}。源文件不存在时跳过该 dll ——
+     * 但整个 64 位源目录都不存在是另一回事（架构判断与手里的 wine 对不上），会打一条 WARN，
+     * 否则这里会静默地一个 dll 都不复制，表现为「选了内置实现但 d3d 还是老样子」。
      * </p>
      */
     private void restoreBuiltinDlls(@NonNull Profile profile, @NonNull Path windowsDir,
@@ -162,11 +170,14 @@ public class DirectXWrapperConfigure extends Configure {
             throw new LauncherException("Wine home is not configured.");
 
         Path wineLibDir = wineHome.resolve("lib/wine");
-        String win64Dir = profile.isArm64EC() ? "aarch64-windows" : "x86_64-windows";
-        Path src64 = wineLibDir.resolve(win64Dir);
+        Path src64 = wineLibDir.resolve(WineBinaryUtils.windowsModuleDirName(profile.isArm64EC()));
         Path src32 = wineLibDir.resolve("i386-windows");
         Path dst64 = windowsDir.resolve("system32");
         Path dst32 = windowsDir.resolve("syswow64");
+
+        if (!Files.isDirectory(src64))
+            Log.w(TAG, "Builtin dll source " + src64 + " is missing: the wine binary's arch "
+                    + "does not match, nothing was restored.");
 
         for (String lib : libs) {
             String dll = lib + ".dll";

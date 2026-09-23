@@ -5,7 +5,7 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.launcher.WineBinaryUtils;
 import com.winfusion.feature.setting.SettingsFragment;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.feature.setting.provider.ContainerSettingsProvider;
@@ -32,7 +32,7 @@ public class ContainerSettingsFragment extends SettingsFragment {
         // 从管理页等外部页面返回后，刷新动态下拉（导入/导出可能改变了自定义预设）
         if (provider instanceof ContainerSettingsProvider containerProvider) {
             // Wine 架构（x86_64 / ARM64EC）变化时重建组结构，否则仅刷新动态选项
-            boolean current = Profile.isArm64ECWineVersion(
+            boolean current = WineBinaryUtils.isArm64ECVersion(
                     new SettingWrapper(getConfig()).getContainerWineVersion());
             if (current != builtArm64EC) {
                 provider = null;
@@ -48,7 +48,7 @@ public class ContainerSettingsFragment extends SettingsFragment {
     protected SettingsProvider getProvider() {
         if (provider == null) {
             provider = new ContainerSettingsProvider(requireContext(), getConfig(), mode);
-            builtArm64EC = Profile.isArm64ECWineVersion(
+            builtArm64EC = WineBinaryUtils.isArm64ECVersion(
                     new SettingWrapper(getConfig()).getContainerWineVersion());
         }
         return provider;
