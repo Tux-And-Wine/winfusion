@@ -84,6 +84,8 @@ public enum SettingKeys implements Key {
     DebugReinstallRootfs(Debug, "ReinstallRootfs"),
     // 纯动作项，没有值，仅用于标识“GStreamer 工具”这一条设置
     DebugGstTools(Debug, "GstTools"),
+    // 纯动作项，没有值，仅用于标识“MIDI 测试”这一条设置
+    DebugMidiTest(Debug, "MidiTest"),
 
     // environment variables
     ContainerEnvVarsList(Container, "EnvVarsList", v(EnvVarPresets.buildDefaultEnvVars())),

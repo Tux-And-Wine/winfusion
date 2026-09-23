@@ -671,4 +671,34 @@
     <string name="gst_feature_dialog_summary">%1$d features · showing %2$d</string>
     <string name="gst_feature_no_match">No feature matches the filter.</string>
     <string name="gst_feature_details">Feature details</string>
+
+    <string name="midi_test">MIDI test</string>
+    <string name="midi_test_description">Start FluidSynth and play the on-screen piano to check whether MIDI output works.</string>
+    <string name="midi_test_hint">Starts FluidSynth from the rootfs directly. A running container shares the same synthesizer process, so stop it before testing.</string>
+    <string name="midi_test_soundfont">SoundFont</string>
+    <string name="midi_test_instrument">Instrument</string>
+    <string name="midi_test_octave">Octave</string>
+    <string name="midi_test_octave_down">Octave down</string>
+    <string name="midi_test_octave_up">Octave up</string>
+    <string name="midi_test_keys">Keys</string>
+    <string name="midi_test_octaves_1">1</string>
+    <string name="midi_test_octaves_2">2</string>
+    <string name="midi_test_octaves_3">3</string>
+    <string name="midi_test_start">Start synthesizer</string>
+    <string name="midi_test_stop">Stop</string>
+    <string name="midi_test_gain">Gain</string>
+    <string name="midi_test_output">Synthesizer output</string>
+    <string name="midi_test_status">Synthesizer: %1$s · gain %2$s · last note: %3$s</string>
+    <string name="midi_test_state_running">running</string>
+    <string name="midi_test_state_stopped">stopped</string>
+    <string name="midi_test_no_note">none</string>
+    <string name="midi_test_no_output">No output yet. Tap Start synthesizer first.</string>
+    <string name="midi_test_started">Synthesizer started.</string>
+    <string name="midi_test_stopped">Synthesizer stopped.</string>
+    <string name="midi_test_reset_sent">Reset sent.</string>
+    <string name="midi_test_not_running">Start the synthesizer first.</string>
+    <string name="midi_test_start_failed">Failed to start FluidSynth: %1$s</string>
+    <string name="midi_test_start_failed_unknown">unknown error</string>
+    <string name="midi_test_no_soundfont">No SoundFont available. Install one in Contents first.</string>
+    <string name="midi_test_soundfont_unreadable">SoundFont is not readable: %1$s</string>
 </resources>

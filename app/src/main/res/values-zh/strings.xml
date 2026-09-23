@@ -672,4 +672,34 @@
     <string name="gst_feature_dialog_summary">共 %1$d 个特性 · 当前显示 %2$d 个</string>
     <string name="gst_feature_no_match">没有符合条件的特性。</string>
     <string name="gst_feature_details">特性详情</string>
+
+    <string name="midi_test">MIDI 测试</string>
+    <string name="midi_test_description">启动 FluidSynth，用屏幕上的钢琴确认 MIDI 到底出不出声。</string>
+    <string name="midi_test_hint">直接从 rootfs 启动 FluidSynth。容器里的合成器和这里是同一个进程，测试前请先停掉容器。</string>
+    <string name="midi_test_soundfont">音乐字体</string>
+    <string name="midi_test_instrument">乐器</string>
+    <string name="midi_test_octave">八度</string>
+    <string name="midi_test_octave_down">降低八度</string>
+    <string name="midi_test_octave_up">升高八度</string>
+    <string name="midi_test_keys">键盘</string>
+    <string name="midi_test_octaves_1">1</string>
+    <string name="midi_test_octaves_2">2</string>
+    <string name="midi_test_octaves_3">3</string>
+    <string name="midi_test_start">启动合成器</string>
+    <string name="midi_test_stop">停止</string>
+    <string name="midi_test_gain">增益</string>
+    <string name="midi_test_output">合成器输出</string>
+    <string name="midi_test_status">合成器：%1$s · 增益 %2$s · 最后音符：%3$s</string>
+    <string name="midi_test_state_running">运行中</string>
+    <string name="midi_test_state_stopped">已停止</string>
+    <string name="midi_test_no_note">无</string>
+    <string name="midi_test_no_output">还没有输出。先点「启动合成器」。</string>
+    <string name="midi_test_started">合成器已启动。</string>
+    <string name="midi_test_stopped">合成器已停止。</string>
+    <string name="midi_test_reset_sent">已发送复位。</string>
+    <string name="midi_test_not_running">请先启动合成器。</string>
+    <string name="midi_test_start_failed">启动 FluidSynth 失败：%1$s</string>
+    <string name="midi_test_start_failed_unknown">未知错误</string>
+    <string name="midi_test_no_soundfont">没有可用的音乐字体，请先在内容管理里安装。</string>
+    <string name="midi_test_soundfont_unreadable">音乐字体不可读：%1$s</string>
 </resources>

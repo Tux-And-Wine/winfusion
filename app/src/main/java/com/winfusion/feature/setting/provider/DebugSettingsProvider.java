@@ -12,6 +12,7 @@ import androidx.annotation.NonNull;
 
 import com.winfusion.R;
 import com.winfusion.feature.gst.GstToolsActivity;
+import com.winfusion.feature.midi.MidiTestActivity;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.DebugSettingsConfig;
 import com.winfusion.feature.setting.key.SettingKeys;
@@ -81,6 +82,7 @@ public class DebugSettingsProvider implements SettingsProvider {
                         SettingKeys.DebugWriteLogFile.key(),
                         SettingKeys.DebugWinebootLog.key(),
                         SettingKeys.DebugGstTools.key(),
+                        SettingKeys.DebugMidiTest.key(),
                         SettingKeys.DebugReinstallRootfs.key()
                 )
                 .create();
@@ -134,6 +136,17 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .setDescription(R.string.reinstall_rootfs_description)
                         .setFlags(FLAG_NORMAL)
                         .setActions(new ExecuteAction(rootfsReinstallRequest))
+                        .create()
+        );
+
+        // debug -> midi test
+        // 与 GStreamer 工具同理：要一块能按的钢琴键盘，设置页的模型表达不了
+        add(
+                new ActionModel.Builder(SettingKeys.DebugMidiTest.key())
+                        .setTitle(R.string.midi_test)
+                        .setDescription(R.string.midi_test_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setActions(new ActivityAction(new Bundle(), MidiTestActivity.class))
                         .create()
         );
 
