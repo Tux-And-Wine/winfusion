@@ -271,7 +271,7 @@ public class ContentManagerActivity extends AppCompatActivity {
         new WrappedDialogFragment(
                 new MaterialAlertDialogBuilder(this)
                         .setTitle(R.string.switch_content)
-                        .setMessage(getString(R.string.switch_content_description, model.getWfp().getName()))
+                        .setMessage(getString(R.string.switch_content_description, model.getTitle()))
                         .setPositiveButton(android.R.string.ok, (dialog, which) ->
                                 installAndSelectWfp(model))
                         .setNegativeButton(android.R.string.cancel, (dialog, which) ->

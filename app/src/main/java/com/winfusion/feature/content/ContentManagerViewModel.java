@@ -20,6 +20,7 @@ import com.winfusion.feature.content.model.BaseContentModel;
 import com.winfusion.feature.content.model.RemoteContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
 import com.winfusion.feature.content.model.WfpModel;
+import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContentManager;
@@ -31,7 +32,6 @@ import com.winfusion.utils.UriUtils;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
@@ -436,9 +436,21 @@ public class ContentManagerViewModel extends ViewModel {
                 model.setSelectable(true);
             addBuiltinCandidates(modeFilter, models);
         }
-        models.sort(Comparator.comparing(model -> model.getTitle() == null ? "" : model.getTitle(),
-                String.CASE_INSENSITIVE_ORDER));
+        models.sort((a, b) -> {
+            // Wine 自带实现（wined3d）置顶，其余按标题排序。
+            int byWineD3D = Integer.compare(wineD3DRank(a), wineD3DRank(b));
+            if (byWineD3D != 0)
+                return byWineD3D;
+            String titleA = a.getTitle() == null ? "" : a.getTitle();
+            String titleB = b.getTitle() == null ? "" : b.getTitle();
+            return String.CASE_INSENSITIVE_ORDER.compare(titleA, titleB);
+        });
         return models;
+    }
+
+    private static int wineD3DRank(@NonNull BaseContentModel model) {
+        return model instanceof WfpModel wfpModel
+                && wfpModel.getWfp().getWfpType() == WfpType.WineD3D ? 0 : 1;
     }
 
     /**
@@ -478,6 +490,19 @@ public class ContentManagerViewModel extends ViewModel {
             model.setSelectable(true);
             models.add(model);
         }
+
+        // DirectX 包装器额外提供「Wine 自带实现」选项：不需要任何原生 DLL，
+        // 选中后把 Wine 本体的内置 d3d DLL 复制回前缀，由 Wine 使用内置 wined3d。
+        if (modeFilter == Filter.DirectX_8_to_11 || modeFilter == Filter.DirectX_12) {
+            Wfp wfp = new Wfp();
+            wfp.setName(Constants.BUILTIN_DX_WRAPPER);
+            wfp.setWfpType(WfpType.WineD3D);
+
+            WfpModel model = new WfpModel(wfp);
+            model.setTitle(string(R.string.wined3d));
+            model.setSelectable(true);
+            models.add(model);
+        }
     }
 
     @NonNull
@@ -497,7 +522,7 @@ public class ContentManagerViewModel extends ViewModel {
         } else if (filter == Filter.DirectX_8_to_11) {
             applyFilterWfp(list, models, Set.of(WfpType.DXVK, WfpType.WineD3D));
         } else if (filter == Filter.DirectX_12) {
-            applyFilterWfp(list, models, Set.of(WfpType.VKD3D));
+            applyFilterWfp(list, models, Set.of(WfpType.VKD3D, WfpType.WineD3D));
         } else if (filter == Filter.Graphics_Driver) {
             applyFilterWfp(list, models, Set.of(WfpType.Mesa, WfpType.MesaTurnip, WfpType.MesaVenus,
                     WfpType.MesaWrapper, WfpType.MesaZink, WfpType.MesaVirGL));

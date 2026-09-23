@@ -74,6 +74,7 @@
 
     <string name="choose_directx_8_11_wrapper" tools:ignore="TypographyDashes">选择DirectX 8-11封装</string>
     <string name="choose_directx_12_wrapper">选择DirectX 12封装</string>
+    <string name="wined3d">WineD3D</string>
 
     <string name="choose_wine">选择Wine</string>
     <string name="choose_box64">选择Box64</string>

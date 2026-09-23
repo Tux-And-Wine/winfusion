@@ -13,8 +13,8 @@ import java.util.Map;
  * 由 {@code builtin/wineprefix/wine_dll_overrides.json} 加载，包含两类库：
  * <ul>
  *     <li>{@code default}：固定优先级的库（如 xinput / dinput 系列），值直接作为覆盖值写入；</li>
- *     <li>{@code direct3d}：按 DirectX 包装器决定优先级的库（dxvk 时 native 优先，内置时 builtin），
- *     分为 {@code dx8_11} 与 {@code dx12} 两组。</li>
+ *     <li>{@code direct3d}：Direct3D 相关库，统一使用 {@code native,builtin} 优先级，
+ *     实际生效的实现由前缀中的物理 DLL 决定，分为 {@code dx8_11} 与 {@code dx12} 两组。</li>
  * </ul>
  * </p>
  */
