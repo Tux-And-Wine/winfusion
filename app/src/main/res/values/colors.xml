@@ -147,4 +147,15 @@
     <color name="winfusion_overlay_editor_outlined">#8E9099</color>
     <color name="content_status_installed">#4CAF50</color>
     <color name="content_status_not_installed">#B89B2E</color>
+
+    <!--
+      容器日志按行类别区分用的高亮底色。
+      均为半透明，叠在日志区底色（深色模式 #242424 / 浅色模式 #E9E9E9）之上，
+      两种主题下都保持文字可读，不必各出一套。
+    -->
+    <color name="log_line_err">#4DFF5252</color>
+    <color name="log_line_warn">#4DFFB300</color>
+    <color name="log_line_fixme">#4DCE93D8</color>
+    <color name="log_line_trace">#4D9E9E9E</color>
+    <color name="log_line_self">#4D40C4FF</color>
 </resources>

@@ -28,6 +28,7 @@ import com.winfusion.dialog.TaskManagerDialogFragment;
 import com.winfusion.dialog.WrappedDialogFragment;
 import com.winfusion.core.wayland.WestonInputConnection;
 import com.winfusion.feature.launcher.Launcher;
+import com.winfusion.feature.launcher.log.WineLog;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.feature.manager.Overlay;
@@ -45,7 +46,7 @@ import java.util.ArrayList;
 
 import java.util.Objects;
 
-public class WineActivity extends AppCompatActivity {
+public class WineActivity extends AppCompatActivity implements LogDialogFragment.WineLogProvider {
 
     private static final String TAG = "WineActivity";
     private static final String LAUNCH_PROGRESS_DIALOG_TAG = "LaunchProgressDialog";
@@ -349,9 +350,24 @@ public class WineActivity extends AppCompatActivity {
                 (LogDialogFragment) getSupportFragmentManager().findFragmentByTag(LOG_DIALOG_TAG);
         if (existing != null && existing.isAdded())
             return;
-        LogDialogFragment dialog = new LogDialogFragment(
-                launcher != null ? launcher.getWineLog() : null);
+        LogDialogFragment dialog = new LogDialogFragment(getWineLog());
         dialog.show(getSupportFragmentManager(), LOG_DIALOG_TAG);
+    }
+
+    /**
+     * 获取当前容器的日志缓冲器，供日志弹窗绑定。
+     * <p>
+     * 走 {@link Launcher#getWineLog()}：Launcher 构造时就已经持有实例，
+     * 因此容器还在启动阶段（wine 尚未跑起来）打开日志弹窗也能绑到同一个对象，
+     * 后续写进去的日志会实时出现在弹窗里。
+     * </p>
+     *
+     * @return 日志缓冲器；launcher 尚未创建时返回 null
+     */
+    @Nullable
+    @Override
+    public WineLog getWineLog() {
+        return launcher == null ? null : launcher.getWineLog();
     }
 
     private void setupBackPress() {

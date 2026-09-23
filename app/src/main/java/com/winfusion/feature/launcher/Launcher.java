@@ -57,6 +57,7 @@ import com.winfusion.feature.launcher.configure.WallpaperConfigure;
 import com.winfusion.feature.launcher.configure.WineConfigure;
 import com.winfusion.feature.launcher.configure.XkbConfigure;
 import com.winfusion.feature.launcher.log.WineLog;
+import com.winfusion.feature.launcher.log.WineLogFile;
 import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.DebugSettingsConfig;
 import com.winfusion.feature.setting.key.SettingOptions;
@@ -107,7 +108,18 @@ public class Launcher {
     private OverlayView overlayView;
     private ShellExecutor shellExecutor;
     private ShellExecutor taskManagerExecutor;
-    private WineLog wineLog;
+    /**
+     * 容器日志缓冲器。
+     * <p>
+     * <b>必须在 Launcher 构造时就存在，不能在 {@link #startShell()} 里才创建。</b>
+     * 日志弹窗是把实例当作构造参数绑定的（见
+     * {@link com.winfusion.dialog.LogDialogFragment}），而 startShell() 之前还压着
+     * SHM、Weston、1 秒等待与 wfm 安装——用户在容器起来之前点开「日志」，
+     * 弹窗就会永久绑在 null 上：不注册监听、快照永远为空，
+     * 之后 wine 写得再多也一个字都显示不出来。
+     * </p>
+     */
+    private WineLog wineLog = new WineLog();
     private volatile boolean launched = false;
     private GameControllerDriver controllerDriver;
     private TaskManagerDriver taskManagerDriver;
@@ -480,18 +492,28 @@ public class Launcher {
             profile.getEnv().put(name, envVars.get(name));
 
         DebugSettingsConfig debugConfig = DebugSettingsConfig.getInstance();
-        profile.getEnv().put("WINEDEBUG", debugConfig.getWineDebugValue());
+        // 未选择任何调试频道时**不注入** WINEDEBUG：让 Wine 用它自身的默认值（err / warn / fixme
+        // 级别的消息照常输出）。注入 -all 会把包括 err / fixme 在内的输出全部静音，日志弹窗与
+        // 日志文件就永远是空的，用户看到的现象正是"日志功能坏了"。
+        // 容器环境变量里自己设过 WINEDEBUG 的，这里不覆盖了它的选择。
+        String wineDebug = debugConfig.getWineDebugValue();
+        if (wineDebug != null)
+            profile.getEnv().put("WINEDEBUG", wineDebug);
         profile.getEnv().put("BOX64_LOG", String.valueOf(debugConfig.getBox64LogLevel()));
 
-        wineLog = new WineLog();
+        boolean writeLogToFile = debugConfig.isWriteLogToFile();
+        // 复用构造时就建好的那一个实例：弹窗可能早已绑在它上面了，这里换成新对象会让弹窗失联
         try {
-            wineLog.setFileWriteEnabled(context, debugConfig.isWriteLogToFile());
+            wineLog.setFileWriteEnabled(context, writeLogToFile);
         } catch (RuntimeException e) {
             Log.e(TAG, "Failed to enable log file writing, continue without it.", e);
         }
 
+        String[] command = buildCommand();
+        writeLogBanner(command, writeLogToFile, wineDebug);
+
         shellExecutor = new ShellExecutor()
-                .setCommand(buildCommand())
+                .setCommand(command)
                 .putEnv(profile.getEnv())
                 .setWorkingDir(profile.getContainer().getUserHomeDir())
                 .onStdOut(this::writeLog)
@@ -499,6 +521,33 @@ public class Launcher {
                 .onExit(i -> emit(cb -> cb.onShellExit(i)))
                 .exec();
         startTaskManagerAgent();
+    }
+
+    /**
+     * 在日志开头写下本次启动的关键参数。
+     * <p>
+     * 命令行、实际生效的 {@code WINEDEBUG}、是否在写日志文件——这三条是"日志里看不到东西"时
+     * 的第一现场判据：没注入 WINEDEBUG 说明走的是 Wine 自身默认输出；日志文件一栏写明文件有
+     * 没有在写、写到哪个文件，省得用户对着空文件猜是"没输出"还是"没写进去"。
+     * </p>
+     *
+     * @param command        实际执行的命令行
+     * @param writeLogToFile 是否开启了日志文件写入
+     * @param wineDebug      注入的 {@code WINEDEBUG} 值；未注入时为 null
+     */
+    private void writeLogBanner(@NonNull String[] command, boolean writeLogToFile,
+                                @Nullable String wineDebug) {
+        if (wineLog == null)
+            return;
+        wineLog.write("[winfusion] launch: " + String.join(" ", command));
+        wineLog.write("[winfusion] " + (wineDebug == null
+                        ? "WINEDEBUG=<not injected: Wine built-in default>"
+                        : "WINEDEBUG=" + wineDebug)
+                + " BOX64_LOG=" + profile.getEnv().get("BOX64_LOG")
+                + " logfile=" + (writeLogToFile
+                        ? "/sdcard/Download/" + WineLogFile.DIRECTORY_NAME + "/"
+                        + WineLogFile.LOG_FILE_NAME
+                        : "<disabled: turn on \"Write logs to file\" in Debug settings>"));
     }
 
     private void startTaskManagerAgent() {
@@ -692,10 +741,10 @@ public class Launcher {
             weston.stop();
             weston.destroy();
         }
-        if (wineLog != null) {
-            wineLog.close();
-            wineLog = null;
-        }
+        // 关闭缓冲与文件写入，但立刻补一个新的空实例而不是置空：
+        // getWineLog() 只要返回过一次 null，早已绑定它的日志弹窗就再也接不上后续日志了
+        wineLog.close();
+        wineLog = new WineLog();
         if (executor != null)
             executor.shutdown();
 
@@ -710,7 +759,6 @@ public class Launcher {
         westonInput = null;
         shellExecutor = null;
         taskManagerExecutor = null;
-        wineLog = null;
         executor = null;
 
         // 释放对页面视图与回调的引用，切断 Launcher → Activity 的持有链

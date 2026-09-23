@@ -4,16 +4,18 @@ import android.content.Context;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -36,7 +38,26 @@ public class WineLog {
     private static final String TAG = "WineLog";
     private static final int MAX_LINES = 5000;
     private static final int FILE_QUEUE_CAPACITY = 2048;
+    /**
+     * 累积多少行就 flush 一次。
+     * <p>
+     * 逐行 {@code flush()} 时，容器输出高峰（每秒几千行）会让写入线程一直堵在存储 IO 上，
+     * 2048 的队列很快溢出并开始丢旧行；攒批之后 IO 次数下降两个数量级。
+     * </p>
+     */
+    private static final int FLUSH_THRESHOLD = 128;
+    /** 没有新行时最多等这么久，就把残留内容刷出去（避免最后几行迟迟不落盘）。 */
+    private static final long FLUSH_INTERVAL_MS = 200;
     private static final String SHUTDOWN_TOKEN = "\u0000WINEFUSION_LOG_SHUTDOWN";
+    /**
+     * 每行日志前缀的时间戳格式（{@code [HH:mm:ss]}）。
+     * <p>
+     * {@link DateTimeFormatter} 是线程安全的，多个输出线程可以共用；
+     * 这里不用 {@code SimpleDateFormat}（非线程安全，得额外拿 ThreadLocal 兜着）。
+     * </p>
+     */
+    private static final DateTimeFormatter TIME_FORMAT =
+            DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US);
 
     private final Object lock = new Object();
     private final ArrayDeque<String> lines = new ArrayDeque<>();
@@ -49,6 +70,10 @@ public class WineLog {
 
     /**
      * 写入一行日志。可从任意线程调用，内部会立即返回，文件写入不阻塞调用方。
+     * <p>
+     * 这里统一给每行加上 {@code [HH:mm:ss]} 时间戳，之后内存快照、日志文件、
+     * 导出文件都是同一份文本，不会出现"界面有时间、文件没有"的不一致。
+     * </p>
      *
      * @param line 日志行
      */
@@ -56,11 +81,13 @@ public class WineLog {
         if (closed.get())
             return;
 
+        String stamped = "[" + LocalTime.now().format(TIME_FORMAT) + "] " + line;
+
         List<WineLogListener> snapshot;
         synchronized (lock) {
             if (closed.get())
                 return;
-            lines.addLast(line);
+            lines.addLast(stamped);
             if (lines.size() > MAX_LINES)
                 lines.removeFirst();
             snapshot = new ArrayList<>(listeners);
@@ -68,10 +95,10 @@ public class WineLog {
 
         BlockingQueue<String> queue = fileQueue;
         if (queue != null)
-            enqueueFileWrite(queue, line);
+            enqueueFileWrite(queue, stamped);
 
         for (WineLogListener listener : snapshot)
-            listener.onLogLine(line);
+            listener.onLogLine(stamped);
     }
 
     /**
@@ -173,6 +200,11 @@ public class WineLog {
             }
         } catch (IOException | RuntimeException e) {
             Log.e(TAG, "Failed to open log file: " + WineLogFile.LOG_FILE_NAME, e);
+            // 打开失败只在 logcat 里留痕时，用户看到的是"根本没写文件"却无从得知原因，
+            // 所以同时往内存日志里补一行——日志弹窗打开就能看到这条。
+            write("[winfusion] cannot write log file /sdcard/Download/"
+                    + WineLogFile.DIRECTORY_NAME + "/" + WineLogFile.LOG_FILE_NAME
+                    + ": " + e);
         }
     }
 
@@ -222,26 +254,47 @@ public class WineLog {
 
     private static void fileWriterLoop(@NonNull BlockingQueue<String> queue,
                                        @NonNull BufferedWriter writer) {
+        int unflushed = 0;
         try {
             while (true) {
                 String line;
                 try {
-                    line = queue.take();
+                    // 带超时的取：攒够一批就落盘，长时间没日志时也能把残留刷出去
+                    line = queue.poll(FLUSH_INTERVAL_MS, TimeUnit.MILLISECONDS);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     break;
+                }
+                if (line == null) {
+                    if (unflushed > 0) {
+                        try {
+                            writer.flush();
+                        } catch (IOException e) {
+                            Log.w(TAG, "Failed to flush log writer.", e);
+                        }
+                        unflushed = 0;
+                    }
+                    continue;
                 }
                 if (SHUTDOWN_TOKEN.equals(line))
                     break;
                 try {
                     writer.write(line);
                     writer.newLine();
-                    writer.flush();
+                    if (++unflushed >= FLUSH_THRESHOLD) {
+                        writer.flush();
+                        unflushed = 0;
+                    }
                 } catch (IOException e) {
                     Log.w(TAG, "Failed to write log line, skip.", e);
                 }
             }
         } finally {
+            try {
+                writer.flush();
+            } catch (IOException e) {
+                Log.w(TAG, "Failed to flush log writer.", e);
+            }
             try {
                 writer.close();
             } catch (IOException e) {

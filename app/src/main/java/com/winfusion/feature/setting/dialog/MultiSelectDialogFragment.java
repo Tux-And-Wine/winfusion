@@ -25,7 +25,7 @@ import java.util.List;
 public class MultiSelectDialogFragment extends BaseDialogFragment {
 
     private static final String VALUE_ALL = "+all";
-    private static final String VALUE_NONE = "-all";
+    private static final String VALUE_NONE = MultiSelectModel.VALUE_DEFAULT;
 
     private MultiSelectModel model;
     private DialogMultiSelectBinding binding;
@@ -72,12 +72,13 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
 
     /**
      * 根据模型当前值初始化频道列表：
-     * 值为 +all / -all 时清空频道列表，否则勾选对应频道。
+     * 选中“+all”或“不注入”时清空频道列表，否则勾选对应频道。
+     * “不注入”同时也是“这项从没选过”的状态，所以两者都由模型统一判定。
      */
     private void initFromModel() {
         List<String> selected = model.getSelectedValues();
         boolean all = selected.size() == 1 && VALUE_ALL.equals(selected.get(0));
-        boolean none = selected.size() == 1 && VALUE_NONE.equals(selected.get(0));
+        boolean none = model.isDefaultSelection();
 
         binding.checkboxAll.setChecked(all);
         binding.checkboxNone.setChecked(none);

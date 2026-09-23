@@ -3,10 +3,12 @@ package com.winfusion.feature.setting;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.exception.BadConfigFileFormatException;
 import com.winfusion.feature.setting.key.SettingKeys;
+import com.winfusion.feature.setting.model.MultiSelectModel;
 import com.winfusion.feature.setting.value.ConfigElement;
 
 import java.io.IOException;
@@ -90,6 +92,10 @@ public class DebugSettingsConfig {
 
     /**
      * 获取已选中的 Wine 调试频道。
+     * <p>
+     * 值缺失、为空，或只存着 {@link MultiSelectModel#VALUE_DEFAULT}（设置页里表示
+     * “不注入”的那个选项）时都返回空列表——三者含义相同：本项没有指定任何频道。
+     * </p>
      *
      * @return 频道列表，可能为空
      */
@@ -101,22 +107,29 @@ public class DebugSettingsConfig {
         String value = element == null ? "" : element.getAsString();
         List<String> channels = new ArrayList<>();
         for (String channel : value.split(",")) {
-            if (!channel.isBlank())
-                channels.add(channel.trim());
+            String trimmed = channel.trim();
+            // “不注入”占位值不是 Wine 频道名，不能原样拼进 WINEDEBUG
+            if (!trimmed.isBlank() && !MultiSelectModel.VALUE_DEFAULT.equals(trimmed))
+                channels.add(trimmed);
         }
         return channels;
     }
 
     /**
      * 获取用于启动注入的 {@code WINEDEBUG} 值。
-     * 未选择任何频道时返回 {@code -all} 以关闭调试输出。
+     * <p>
+     * 没有选中任何频道时返回 {@code null}，表示<b>不注入</b>：让 Wine 用它自己的默认值
+     * （err / warn / fixme 级别的消息照常输出）。绝不能注入 {@code -all} —— 那会把所有
+     * 调试输出（含 err / fixme）一并静音，日志弹窗与日志文件就永远是空的，看起来就像
+     * 「日志功能坏了」。要彻底关闭输出请自行在容器环境变量里加 {@code WINEDEBUG=-all}。
+     * </p>
      *
-     * @return WINEDEBUG 值
+     * @return WINEDEBUG 值；未选择频道时返回 null
      */
-    @NonNull
+    @Nullable
     public String getWineDebugValue() {
         List<String> channels = getWineDebugChannels();
-        return channels.isEmpty() ? "-all" : String.join(",", channels);
+        return channels.isEmpty() ? null : String.join(",", channels);
     }
 
     /**

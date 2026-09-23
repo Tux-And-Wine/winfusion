@@ -522,7 +522,7 @@
     <string name="about_license">开源协议</string>
     <string name="about_license_description">GNU 通用公共许可证 v3.0</string>
     <string name="wine_debug">Wine 调试</string>
-    <string name="wine_debug_description">容器启动时注入的 WINEDEBUG 频道。留空时使用 -all 关闭调试。</string>
+    <string name="wine_debug_description">容器启动时注入的 WINEDEBUG 频道。未选择任何频道时不注入，Wine 保持自带的 err/warn/fixme 输出（要彻底静音可在容器环境变量里设 WINEDEBUG=-all）。</string>
     <string name="wine_debug_search_hint">搜索频道…</string>
     <string name="wine_debug_all_warning_title">启用 +all</string>
     <string name="wine_debug_all_warning_message">启用 +all 将开启 Wine 的全部调试频道，日志量会急剧增加，可能导致性能严重下降、界面卡死甚至闪退。确定要启用吗？</string>
@@ -541,6 +541,7 @@
     <string name="reinstall_rootfs_description">重新解压内置 rootfs。容器与 Wine 前缀会保留，内置 wine 需重新解压。</string>
     <string name="reinstall_rootfs_confirm_message">将重新解压内置 rootfs。容器与 Wine 前缀会保留，但内置 wine 需重新解压，耗时较长。是否继续？</string>
     <string name="container_log">日志</string>
+    <string name="log_empty_hint">暂无日志输出。容器启动后，wine 写出的标准输出与错误输出会显示在这里。</string>
     <string name="pause">暂停</string>
     <string name="resume">继续</string>
     <string name="clear_log">清理</string>

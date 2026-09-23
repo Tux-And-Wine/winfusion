@@ -521,7 +521,7 @@
     <string name="about_license">License</string>
     <string name="about_license_description">GNU General Public License v3.0</string>
     <string name="wine_debug">Wine debug</string>
-    <string name="wine_debug_description">WINEDEBUG channels injected at container launch. Leave empty to disable with -all.</string>
+    <string name="wine_debug_description">WINEDEBUG channels injected at container launch. With no channel selected nothing is injected, so Wine keeps its built-in err/warn/fixme output (set WINEDEBUG=-all in the container environment variables to silence it).</string>
     <string name="wine_debug_search_hint">Search channels…</string>
     <string name="wine_debug_all_warning_title">Enable +all</string>
     <string name="wine_debug_all_warning_message">Enabling +all turns on every Wine debug channel. Log volume will explode and this can cause severe slowdowns, freezes or crashes. Are you sure you want to enable it?</string>
@@ -540,6 +540,7 @@
     <string name="reinstall_rootfs_description">Re-extract the built-in rootfs. Containers and Wine prefixes are kept, but the built-in Wine is extracted again.</string>
     <string name="reinstall_rootfs_confirm_message">The built-in rootfs will be re-extracted. Containers and Wine prefixes are preserved, but the built-in Wine must be extracted again, which takes a while. Continue?</string>
     <string name="container_log">Log</string>
+    <string name="log_empty_hint">No log output yet. Content shows up after the container starts and Wine writes to stdout or stderr.</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
     <string name="clear_log">Clear</string>

@@ -11,11 +11,15 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.InterruptedIOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -26,8 +30,35 @@ public class ShellExecutor {
 
     private static final String TAG = "Shell";
 
+    /**
+     * 读取子进程输出 / 等待子进程结束所用的线程池。
+     * <p>
+     * <b>绝不能用 {@link CompletableFuture#runAsync(Runnable)} 的默认线程池</b>
+     * （不传 Executor 时就是 {@code ForkJoinPool.commonPool()}）：那个池只有
+     * {@code CPU 核数 - 1} 个线程，而且线程被 {@code BufferedReader.readLine()} 阻塞时
+     * <b>不会</b>补新线程（ForkJoinPool 的补偿机制只对 {@code ManagedBlocker} 生效）。
+     * </p>
+     * <p>
+     * 本应用同时挂着多个「一直不退」的子进程：weston、pulseaudio、fluidsynth、wine，
+     * <b>每个都要占 2 个读线程 + 1 个 waitFor 线程</b>。四个就是 12 个永久阻塞的线程，
+     * 远超 commonPool 的线程数，于是<b>最后提交的那个（wine）永远排不到线程</b>——
+     * 现象正是「容器跑得好好的，日志里却一个字都没有」（{@code onStdOut} 回调一次都没被调用，
+     * 内存缓冲与日志文件自然全空）。
+     * </p>
+     * <p>
+     * 这里用一个自己管理的 cached pool：按需建线程、不会互相饿死，空闲线程自动回收，
+     * 且都是 daemon 线程不影响进程退出。
+     * </p>
+     */
+    private static final ExecutorService IO_EXECUTOR = Executors.newCachedThreadPool(r -> {
+        Thread thread = new Thread(r, "shell-io");
+        thread.setDaemon(true);
+        return thread;
+    });
+
     private final HashMap<String, String> environment = new HashMap<>();
     private final ArrayList<String> command = new ArrayList<>();
+    private final Object stdInLock = new Object();
     private Path workingDir;
     private volatile Process process;
     private CompletableFuture<Void> stdOutFuture;
@@ -195,12 +226,39 @@ public class ShellExecutor {
     }
 
     /**
-     * 判断执行线程是否正在运行。
+     * 子进程是否在运行。
      *
      * @return 如果执行线程正在运行则返回 true，如果未创建或者已经结束则返回 false
      */
     public boolean isRunning() {
         return process != null && process.isAlive();
+    }
+
+    /**
+     * 向子进程的标准输入写入一行内容（自动补换行符）并刷新。
+     * <p>
+     * 用于驱动那种「从 stdin 读命令、一直挂着不退」的子进程（例如 fluidsynth 的 shell）。
+     * 子进程退出后（内部 process 字段被置空）会直接返回 false，不会抛异常。
+     * </p>
+     *
+     * @param line 要写入的一行内容，不需要自带换行符
+     * @return 写入成功返回 true；子进程未运行或写入失败返回 false
+     */
+    public boolean writeStdin(@NonNull String line) {
+        Process activeProcess = process;
+        if (activeProcess == null || !activeProcess.isAlive())
+            return false;
+        synchronized (stdInLock) {
+            try {
+                OutputStream stream = activeProcess.getOutputStream();
+                stream.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+                stream.flush();
+                return true;
+            } catch (IOException e) {
+                Log.d(TAG, "std_in write failed.", e);
+                return false;
+            }
+        }
     }
 
     /**
@@ -263,7 +321,8 @@ public class ShellExecutor {
                     } catch (IOException e) {
                         throw new RuntimeException(e);
                     }
-                }
+                },
+                IO_EXECUTOR
         ).exceptionally(
                 e -> {
                     Log.d(TAG, "std_out exception.", e);
@@ -287,7 +346,8 @@ public class ShellExecutor {
                     } catch (IOException e) {
                         throw new RuntimeException(e);
                     }
-                }
+                },
+                IO_EXECUTOR
         ).exceptionally(e -> {
             Log.d(TAG, "std_err exception.", e);
             return null;
@@ -307,7 +367,7 @@ public class ShellExecutor {
                 throw new RuntimeException(e);
             }
             return exitCode;
-        }).handle((i, e) -> {
+        }, IO_EXECUTOR).handle((i, e) -> {
             if (e != null) {
                 Log.d(TAG, "exec exception.", e);
                 i = 0;

@@ -76,7 +76,9 @@ public enum SettingKeys implements Key {
     Debug("Debug"),
     DebugWineChannels(Debug, "WineChannels", v("")),
     DebugBox64Log(Debug, "Box64Log", v("0")),
-    DebugWriteLogFile(Debug, "WriteLogFile", v(false)),
+    // 默认开启：容器日志写文件本来就是重构前的行为，改成默认关会让"日志里什么都没有"
+    // 与"没写文件"两件事叠在一起，用户无从判断。不想要的人在调试设置里关掉即可。
+    DebugWriteLogFile(Debug, "WriteLogFile", v(true)),
     DebugWinebootLog(Debug, "WinebootLog", v(false)),
     // 纯动作项，没有值，仅用于标识“重装 Rootfs”这一条设置
     DebugReinstallRootfs(Debug, "ReinstallRootfs"),
