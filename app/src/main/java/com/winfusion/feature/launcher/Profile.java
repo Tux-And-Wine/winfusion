@@ -305,15 +305,20 @@ public class Profile {
      * 因此不需要 Box64 包装，其 unix 侧位于 {@code lib/wine/aarch64-unix}。
      * </p>
      * <p>
-     * <b>以二进制的 ELF 架构为准</b>（由 {@link WineBinaryUtils#resolve(Profile)} 探测后经
-     * {@link #setWineArm64EC(boolean)} 写入）；只有没探测过（例如设置页这种尚未启动容器的
-     * 场景）或二进制读不出架构时，才退回版本号标签。
+     * <b>以二进制的 ELF 架构为准</b>。还没探测过时这里会<b>自己探测一次</b>
+     * （{@link WineBinaryUtils#ensureArchResolved(Profile)}，读 20 字节 ELF 头并缓存到本对象），
+     * 因此调用方<b>不需要</b>关心「{@link WineBinaryUtils#resolve(Profile)} 有没有先跑过」；
+     * 只有二进制还不在磁盘上（尚未安装）或读不出架构时，才退回版本号标签。
      * </p>
      *
-     * @return 探测到的架构；未探测时按版本标识判断（内置包看 {@code _arm64ec} 后缀，
-     * wfp 包看 {@code info.json} 的 arch 字段）
+     * @return 该容器的 wine 是否按 aarch64 运行；探不到二进制时按版本标识判断
+     * （内置包看 {@code _arm64ec} 后缀，wfp 包看 {@code info.json} 的 arch 字段）
      */
     public boolean isArm64EC() {
+        if (wineArm64EC != null)
+            return wineArm64EC;
+
+        WineBinaryUtils.ensureArchResolved(this);
         if (wineArm64EC != null)
             return wineArm64EC;
         return isArm64ECWineVersion(settingWrapper.getContainerWineVersion());

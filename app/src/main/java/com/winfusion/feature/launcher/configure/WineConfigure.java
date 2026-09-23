@@ -63,9 +63,11 @@ public class WineConfigure extends Configure {
      * 定位 wine 本体与二进制。
      * <p>
      * 具体逻辑在 {@link WineBinaryUtils#resolve(Profile)}：它按 <b>真实二进制的 ELF 架构</b>
-     * 决定走 box64 还是 FEX，而本类后续依赖的 {@link Profile#isArm64EC()} 正是由它写回 ——
-     * 所以「先定位、再分派」这个顺序不能反。启动链上 {@link Box64Configure} 比本类更早，
-     * 第一次解析实际发生在 {@code Launcher} 中（同一次启动内重复调用是空操作）。
+     * 决定走 box64 还是 FEX。本类后续用的 {@link Profile#isArm64EC()} 也以这次探测为准，
+     * 但它已不要求「先解析」—— 万一哪个调用点跑在解析之前，{@link Profile#isArm64EC()} 会
+     * 自己读一次 ELF 头（见 {@link WineBinaryUtils#ensureArchResolved(Profile)}）。启动链上
+     * {@link Box64Configure} 比本类更早，第一次解析实际发生在 {@code Launcher} 中
+     * （同一次启动内重复调用是空操作）。
      * </p>
      */
     private void setupWineBinaryPath(@NonNull Profile profile) throws LauncherException {

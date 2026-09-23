@@ -159,9 +159,10 @@ public class Launcher {
 
         executor.submit(() -> {
             try {
-                // 先定位 wine 二进制、按它的 ELF 架构决定走 FEX 还是 box64：
-                // 下面的 ensureBox64、整条 Configure 链（Box64Configure / WineConfigure）
-                // 以及 buildCommand() 都读 Profile.isArm64EC()，所以这一步必须在它们之前。
+                // 先定位 wine 二进制：wineBinaryPath / wineHome 是下面 ensureBox64 与整条
+                // Configure 链的硬前提，同时这一步按它的 ELF 架构决定走 FEX 还是 box64。
+                // 架构判断本身已不再依赖先后顺序（Profile.isArm64EC() 在未探测时会自己读一次
+                // ELF 头，见 WineBinaryUtils.ensureArchResolved），这里排在前面是为了路径。
                 WineBinaryUtils.resolve(profile);
                 SettingWrapper settingWrapper = profile.getSettingWrapper();
                 profile.refreshSoundfonts();
