@@ -226,6 +226,31 @@ public final class FileUtils {
     }
 
     /**
+     * 删除任意路径：目录递归删除，文件与软链直接删除，路径不存在则什么都不做。
+     * <p>
+     * 与 {@link #deleteDirectories(Path)} 的区别有两点，都是为「清理临时目录」这类场景准备的：
+     * <ul>
+     *   <li>不要求目标必须是目录 —— 目标缺失、或者是文件/软链都不算错误。清理缓存目录时
+     *       里面完全可能残留一个普通文件（例如中断的 remote 下载），老写法会抛
+     *       {@link IllegalArgumentException}；</li>
+     *   <li>不存在时静默返回，不会因为「目录还没建」这种正常情况抛异常。</li>
+     * </ul>
+     * 需要「目标必须是目录，否则报错」的语义时仍应使用 {@link #deleteDirectories(Path)}。
+     * </p>
+     *
+     * @param path 要删除的路径
+     * @throws IOException 如果删除过程中遇到 IO 错误
+     */
+    public static void deletePath(@NonNull Path path) throws IOException {
+        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS))
+            return;
+        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS))
+            deleteDirectories(path);
+        else
+            Files.delete(path);
+    }
+
+    /**
      * 如果文件存在的话，删除这个文件。
      *
      * @param path 文件的路径
