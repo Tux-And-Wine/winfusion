@@ -68,7 +68,7 @@ public class CommonViewHolder<T extends BaseModel>
         binding.buttonClear.setText(R.string.use_container_setting);
 
         binding.getRoot().setOnLongClickListener(v ->
-                viewHolderCallback.onItemLongClick(getAdapterPosition()));
+                viewHolderCallback.onItemLongClick(getBindingAdapterPosition()));
         binding.getRoot().setAlpha(1f);
         binding.getRoot().setClickable(true);
         if (model.getOnClickInterceptor() != null) {
@@ -76,7 +76,7 @@ public class CommonViewHolder<T extends BaseModel>
                     model.getOnClickInterceptor().run());
         } else {
             binding.getRoot().setOnClickListener(v ->
-                    viewHolderCallback.onItemClick(getAdapterPosition()));
+                    viewHolderCallback.onItemClick(getBindingAdapterPosition()));
         }
     }
 }

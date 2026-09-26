@@ -65,7 +65,7 @@ public class OverlayProfileAdapter extends ClickableListAdapter<OverlayProfileMo
 
         @Override
         protected void setup(@NonNull OverlayProfileModel model) {
-            binding.getRoot().setOnClickListener(v -> itemCallback.onClick(getAdapterPosition()));
+            binding.getRoot().setOnClickListener(v -> itemCallback.onClick(getBindingAdapterPosition()));
         }
 
         @Override

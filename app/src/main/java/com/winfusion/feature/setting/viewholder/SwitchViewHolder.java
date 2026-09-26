@@ -30,7 +30,7 @@ public class SwitchViewHolder extends CommonViewHolder<SwitchModel>{
         fromUser = true;
         binding.getRoot().setOnClickListener(v -> {
             binding.switchWidget.performClick();
-            viewHolderCallback.onItemClick(getAdapterPosition());
+            viewHolderCallback.onItemClick(getBindingAdapterPosition());
         });
     }
 }

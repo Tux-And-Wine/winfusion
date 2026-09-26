@@ -35,7 +35,7 @@ public class CommonSavableViewHolder extends CommonViewHolder<SavableModel> {
         }
         binding.buttonClear.setVisibility(model.canFollowed() ? VISIBLE : GONE);
         binding.buttonClear.setOnClickListener(v ->
-                viewHolderCallback.onItemClearButtonClick(getAdapterPosition()));
+                viewHolderCallback.onItemClearButtonClick(getBindingAdapterPosition()));
 
         bindTrailingButtons(model);
     }

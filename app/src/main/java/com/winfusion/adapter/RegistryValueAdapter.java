@@ -73,10 +73,10 @@ public class RegistryValueAdapter
         @Override
         protected void setup(@NonNull RegistryValueModel model) {
             binding.getRoot().setOnClickListener(v ->
-                    itemCallback.onClick(getAdapterPosition()));
+                    itemCallback.onClick(getBindingAdapterPosition()));
 
             binding.getRoot().setOnLongClickListener(v ->
-                    itemCallback.onLongClick(getAdapterPosition()));
+                    itemCallback.onLongClick(getBindingAdapterPosition()));
         }
 
         @Override

@@ -36,7 +36,7 @@ public class ActionViewHolder extends CommonViewHolder<ActionModel> {
         if (subModel != null) {
             binding.buttonClear.setVisibility(subModel.canFollowed() ? VISIBLE : GONE);
             binding.buttonClear.setOnClickListener(v ->
-                    viewHolderCallback.onItemClearButtonClick(getAdapterPosition()));
+                    viewHolderCallback.onItemClearButtonClick(getBindingAdapterPosition()));
         }
     }
 }

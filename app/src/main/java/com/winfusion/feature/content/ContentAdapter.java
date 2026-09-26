@@ -73,11 +73,11 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
                 if (model.isSelectable())
                     binding.radioSelect.performClick();
                 else
-                    itemCallback.onClick(getAdapterPosition());
+                    itemCallback.onClick(getBindingAdapterPosition());
             });
             binding.radioSelect.setOnCheckedChangeListener((buttonView, isChecked) -> {
                 if (fromUser && isChecked)
-                    internalSetSelectedPosition(getAdapterPosition());
+                    internalSetSelectedPosition(getBindingAdapterPosition());
             });
         }
 
@@ -131,7 +131,7 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
         private void updateSelectStatus(@NonNull BaseContentModel model) {
             binding.radioSelect.setVisibility(model.isSelectable() ? VISIBLE : GONE);
             fromUser = false;
-            binding.radioSelect.setChecked(getSelectedPosition() == getAdapterPosition());
+            binding.radioSelect.setChecked(getSelectedPosition() == getBindingAdapterPosition());
             fromUser = true;
         }
 
