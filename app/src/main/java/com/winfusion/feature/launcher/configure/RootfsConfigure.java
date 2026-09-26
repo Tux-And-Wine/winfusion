@@ -64,6 +64,10 @@ public class RootfsConfigure extends Configure {
                 + ":/system/" + getSystemLibDir()
                 + ":/vendor/" + getSystemLibDir());
         env.put("XDG_RUNTIME_DIR", rootfs.getTmpDir().toString());
+        // 隐藏变量：不写进容器环境变量列表（EnvVarsActivity 只编辑 ContainerEnvVarsList），
+        // 由这里在容器启动前无条件注入，供容器内的程序识别自己跑在哪个桌面上。
+        // startShell() 在整条 Configure 链之后才应用那份列表，所以用户自设同名项仍可覆盖它。
+        env.put("XDG_CURRENT_DESKTOP", "tuxdesktop");
         // GStreamer：HOME 已在上面给出，插件注册表缓存据此写到 $HOME/.cache/gstreamer-1.0；
         // 插件目录显式指向 rootfs——编译期默认路径也在该处，显式声明以便 prefix 变化后仍可用。
         // Wine（winegstreamer）与手工执行的 gst-inspect/gst-play 共用这套路径。
