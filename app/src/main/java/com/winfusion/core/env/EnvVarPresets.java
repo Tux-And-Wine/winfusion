@@ -101,6 +101,12 @@ public final class EnvVarPresets {
                     Arrays.asList("1", "0"), false, "", true),
             new Preset("WINEESYNC", "1",
                     Arrays.asList("1", "0"), false, "", true),
+            // 视频解码：让 Wine 的 mfplat 不再创建 Media Foundation 的 DXGI device manager
+            // （MFCreateDXGIDeviceManager 直接返回 E_NOTIMPL），Unity H264 一类游戏解码
+            // 卡死/黑屏时用它绕开；只有带 winlator 补丁的 wine 认这个变量。
+            // 注意 Wine 侧只判断「变量存在且非空」，所以填 0 并不等于关闭，要关掉得删掉这一行。
+            new Preset("WINE_DO_NOT_CREATE_DXGI_DEVICE_MANAGER", "1",
+                    Arrays.asList("1", "0"), false, "", true),
             new Preset("MANGOHUD", "1",
                     Arrays.asList("1", "0"), false, "", false),
             new Preset("DXVK_ASYNC", "1",
