@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import com.winfusion.R;
 import com.winfusion.adapter.HomeSettingAdapter;
 import com.winfusion.databinding.FragmentHomeSettingsBinding;
+import com.winfusion.feature.content.ContentManagerViewModel;
 import com.winfusion.model.HomeSettingModel;
 import com.winfusion.utils.LaunchMode;
 
@@ -80,6 +81,24 @@ public class HomeSettingFragment extends Fragment {
                             args.putString("mode", LaunchMode.Standalone.name());
                             args.putString("uuid", null);
                             args.putString("filter", null);
+                            Navigation.findNavController(requireActivity(), R.id.fragment_container)
+                                    .navigate(R.id.activity_content_manager, args);
+                        })
+                        .build()
+        );
+
+        // 音色库的导入/删除是全局的事，跟具体容器无关，所以入口放在这里，
+        // 容器设置里只留「这个容器加载哪几个」（那是容器自己的配置）。
+        models.add(
+                new HomeSettingModel.Builder()
+                        .setTitleId(R.string.midi_soundfont_manager)
+                        .setDescriptionId(R.string.midi_soundfont_manager_description)
+                        .setIconId(R.drawable.ic_piano)
+                        .setClickTask(() -> {
+                            Bundle args = new Bundle();
+                            args.putString("mode", LaunchMode.Standalone.name());
+                            args.putString("uuid", null);
+                            args.putString("filter", ContentManagerViewModel.Filter.Soundfont.name());
                             Navigation.findNavController(requireActivity(), R.id.fragment_container)
                                     .navigate(R.id.activity_content_manager, args);
                         })

@@ -53,6 +53,7 @@ import com.winfusion.feature.setting.model.SingleChoiceModel;
 import com.winfusion.feature.setting.model.SliderModel;
 import com.winfusion.feature.setting.model.SubModel;
 import com.winfusion.feature.setting.model.action.ActivityAction;
+import com.winfusion.feature.setting.model.action.ExecuteAction;
 import com.winfusion.feature.setting.model.common.DetailsFormatter;
 import com.winfusion.feature.setting.model.common.IntegerElementCreator;
 import com.winfusion.utils.FileUtils;
@@ -67,6 +68,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+
+// 内置音色库名在 manager 的 Constants 里，而上面已 import 了 launcher 那个同名类
+// （Constants.BUILTIN_DX_WRAPPER 等在用），类型 import 只能二选一，所以按 ContentManager /
+// SettingKeys 的既有写法静态导入这一个字段。
+import static com.winfusion.feature.manager.Constants.BuiltinSoundfont;
 
 /**
  * 容器设置项提供器，用于提供专用于容器和快照的设置项。
@@ -86,6 +92,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
     private boolean winePrefixInitialized;
     private final boolean arm64ec;
     private final DetailsFormatter dxWrapperFormatter;
+    private final DetailsFormatter soundfontListFormatter;
+    private final Runnable soundfontSelectRequest;
     private Container container;
     private Runnable modelRefreshListener;
     private final List<SingleChoiceModel> dynamicModels = new ArrayList<>();
@@ -93,22 +101,38 @@ public class ContainerSettingsProvider implements SettingsProvider {
     /**
      * 构造函数。
      *
-     * @param context   上下文
-     * @param config    配置对象
-     * @param buildType 构造目标
+     * @param context                上下文
+     * @param config                 配置对象
+     * @param buildType              构造目标
+     * @param soundfontSelectRequest 点击「要加载的音色库」时打开多选对话框的逻辑，
+     *                               由界面层提供（对话框要用 FragmentManager，提供器拿不到）
      * @throws IllegalArgumentException 如果 buildType 是 {@link LaunchMode#Standalone}
      */
     public ContainerSettingsProvider(@NonNull Context context, @NonNull Config config,
-                                     @NonNull LaunchMode buildType) {
+                                     @NonNull LaunchMode buildType,
+                                     @NonNull Runnable soundfontSelectRequest) {
         this.context = context;
         this.config = config;
         this.buildType = buildType;
+        this.soundfontSelectRequest = soundfontSelectRequest;
         // DirectX 包装器值的显示格式化：{@code builtin} 显示为「Wine 自带实现」，
         // 其它值（dxvk / vkd3d 版本）原样显示。
         this.dxWrapperFormatter = element -> {
             String value = element.getAsString();
             return Constants.BUILTIN_DX_WRAPPER.equals(value)
                     ? context.getString(R.string.wined3d) : value;
+        };
+        // 音色库那一行显示的是勾中的一组文件名（配置里逗号分隔）；一个都没有时
+        // 实际会落到内置音色库（见 SettingWrapper#setContainerAudioMIDISoundFonts）。
+        this.soundfontListFormatter = element -> {
+            String value = element.getAsString();
+            List<String> names = new ArrayList<>();
+            for (String item : value.split(",")) {
+                String name = item.trim();
+                if (!name.isEmpty() && !names.contains(name))
+                    names.add(name);
+            }
+            return names.isEmpty() ? BuiltinSoundfont : String.join(", ", names);
         };
         SettingWrapper wrapper = new SettingWrapper(config);
         switch (buildType) {
@@ -249,8 +273,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerAudioBackend.key(),
                         SettingKeys.ContainerAudioVolumeGain.key(),
                         SettingKeys.LabelMIDI.key(),
-                        SettingKeys.LabelMIDISoundfont.key(),
-                        SettingKeys.ContainerAudioMIDIVolumeGain.key()
+                        SettingKeys.LabelMIDISoundfontList.key(),
+                        SettingKeys.ContainerAudioMIDIVolumeGain.key(),
+                        SettingKeys.ContainerAudioMIDIDriver.key()
                 )
                 .create();
         audioModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
@@ -273,8 +298,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setTitle(R.string.audio_volume_gain)
                         .setDescription(R.string.audio_volume_gain_description)
                         .setFlags(FLAG_DETAIL)
-                        .setValueFrom(-50)
-                        .setValueTo(50)
+                        .setValueFrom(0)
+                        .setValueTo(100)
                         .setValueStep(1)
                         .setDetailsFormatter(percentageFormatter)
                         .setDefaultSource(sourceType)
@@ -287,27 +312,22 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .create()
         );
 
-        // container -> audio -> choose midi soundfont
+        // container -> audio -> which midi soundfonts to load
+        // 容器只决定「加载哪几个」：勾一个＝只用它（隔离），勾几个＝一起加载
+        // （GM 主库 + GS 变体包这类组合要用）。音色库文件本身的导入/删除在设置主页的
+        // 「MIDI 音色库管理」里 —— 那是全局的事，跟具体容器无关，没必要在这里再来一份。
         add(
-                new ActionModel.Builder(SettingKeys.LabelMIDISoundfont.key())
-                        .setTitle(R.string.choose_soundfont)
-                        .setDescription(R.string.audio_midi_soundfont_description)
+                new ActionModel.Builder(SettingKeys.LabelMIDISoundfontList.key())
+                        .setTitle(R.string.midi_soundfonts)
+                        .setDescription(R.string.midi_soundfonts_description)
                         .setFlags(FLAG_DETAIL)
                         .setSubModel(
                                 new SubModel.Builder(SettingKeys.ContainerAudioMIDISoundFont.key(), config)
                                         .setDefaultSource(sourceType)
                                         .create()
                         )
-                        .setActions(
-                                new ActivityAction(
-                                        new ContentManagerActivityArgs.Builder(
-                                                getContentMode().name(),
-                                                uuid,
-                                                ContentManagerViewModel.Filter.Soundfont.name()
-                                        ).build().toBundle(),
-                                        ContentManagerActivity.class
-                                )
-                        )
+                        .setDetailsFormatter(soundfontListFormatter)
+                        .setActions(new ExecuteAction(soundfontSelectRequest))
                         .create()
         );
 
@@ -317,10 +337,25 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setTitle(R.string.midi_volume_gain)
                         .setDescription(R.string.audio_midi_volume_gain_description)
                         .setFlags(FLAG_DETAIL)
-                        .setValueFrom(-50)
-                        .setValueTo(50)
+                        .setValueFrom(0)
+                        .setValueTo(100)
                         .setValueStep(1)
                         .setDetailsFormatter(percentageFormatter)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> audio -> midi synthesizer audio driver
+        // 空值（Auto）表示不注入 WINE_MIDI_AUDIO_DRIVER，交给 Wine 侧按内置候选链挑；
+        // 选了某个驱动就只用它，建不出来时合成器端口不出现（不回落到别的驱动）。
+        add(
+                new AutoTextModel.Builder(SettingKeys.ContainerAudioMIDIDriver.key(), config)
+                        .setTitle(R.string.midi_audio_driver)
+                        .setDescription(R.string.midi_audio_driver_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setTextChecker(midiDriverTextChecker)
+                        .setAutoNamesId(R.array.midiDriverNames)
+                        .setAutoValuesId(R.array.midiDriverValues)
                         .setDefaultSource(sourceType)
                         .create()
         );
@@ -1103,6 +1138,28 @@ public class ContainerSettingsProvider implements SettingsProvider {
         @Override
         public int getTipsId() {
             return R.string.refresh_rate_warning_description;
+        }
+    };
+
+    /**
+     * MIDI 合成器的音频驱动名校验。
+     * <p>
+     * 空串是合法的（Auto，不注入变量）。非空时必须形如驱动程序名：小写字母、数字、
+     * 下划线或连字符。这里刻意<b>不</b>限定成某一个白名单 —— rootfs 里的 libfluidsynth.so
+     * 编进了哪些驱动随构建变化（见 bionic-rootfs 的 fluidsynth/build.sh），写死白名单会在
+     * 重编后把合法值挡在外面；真正不存在的驱动由 Wine 侧一条 WARN 说明。
+     * </p>
+     */
+    private final TextChecker midiDriverTextChecker = new TextChecker() {
+
+        @Override
+        public boolean check(@NonNull String textStr) {
+            return textStr.isEmpty() || Pattern.matches("^[a-z0-9_-]+$", textStr);
+        }
+
+        @Override
+        public int getTipsId() {
+            return R.string.midi_audio_driver_description;
         }
     };
 

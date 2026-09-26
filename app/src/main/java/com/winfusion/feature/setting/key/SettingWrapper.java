@@ -11,6 +11,10 @@ import com.winfusion.feature.setting.value.ConfigPrimitive;
 import java.util.ArrayList;
 import java.util.List;
 
+// 内置音色库名在 manager 的 Constants 里；本文件不涉及另一个同名的 Constants，
+// 但保持与 SettingKeys 一致的静态导入写法，避免以后加 import 时踩到同名类。
+import static com.winfusion.feature.manager.Constants.BuiltinSoundfont;
+
 /**
  * 设置项包装类，用于为设置项提供方便的获取和设定方法并隐藏 {@link Config} 的使用细节。
  * 使用这个类的前提是设置项类型以及值是该类和 {@link SettingKeys} 约定的类型与值。
@@ -324,8 +328,12 @@ public class SettingWrapper {
     /**
      * 获取容器的 MIDI 音乐字体文件名。
      * 关联 {@link SettingKeys#ContainerAudioMIDISoundFont}
+     * <p>
+     * 存的是逗号分隔的<b>一组</b>文件名（可以只加载一个，也可以几个一起加载），
+     * 要按名字取列表用 {@link #getContainerAudioMIDISoundFonts()}。
+     * </p>
      *
-     * @return 容器的 MIDI 音乐字体文件名
+     * @return 容器的 MIDI 音乐字体文件名，逗号分隔
      */
     @NonNull
     public String getContainerAudioMIDISoundFont() {
@@ -336,10 +344,79 @@ public class SettingWrapper {
      * 设定容器的 MIDI 音乐字体文件名。
      * 关联 {@link SettingKeys#ContainerAudioMIDISoundFont}
      *
-     * @param soundfont 容器的 MIDI 音乐字体文件名
+     * @param soundfont 容器的 MIDI 音乐字体文件名，逗号分隔
      */
     public void setContainerAudioMIDISoundFont(@NonNull String soundfont) {
         setForLocalPriority(SettingKeys.ContainerAudioMIDISoundFont, new ConfigPrimitive(soundfont));
+    }
+
+    /**
+     * 获取 MIDI 合成器要加载的音色库列表。
+     * 关联 {@link SettingKeys#ContainerAudioMIDISoundFont}
+     * <p>
+     * 拆开配置里逗号分隔的文件名，去掉空项与重复项。顺序就是加载顺序：
+     * FluidSynth 后加载的库会遮住先加载的同名额。
+     * </p>
+     *
+     * @return 音色库文件名列表，可能为空（配置里什么都没有）
+     */
+    @NonNull
+    public List<String> getContainerAudioMIDISoundFonts() {
+        List<String> names = new ArrayList<>();
+        for (String item : getContainerAudioMIDISoundFont().split(",")) {
+            String name = item.trim();
+            if (!name.isEmpty() && !names.contains(name))
+                names.add(name);
+        }
+        return names;
+    }
+
+    /**
+     * 设定 MIDI 合成器要加载的音色库列表。
+     * 关联 {@link SettingKeys#ContainerAudioMIDISoundFont}
+     * <p>
+     * 至少要留一个：传进来是空列表时写入内置音色库，而不是写空值 ——
+     * 一个音色库都没有时每个通道都拿不到音色、整个 MIDI 就是静音，
+     * 这个状态在设置页上完全看不出来。
+     * </p>
+     *
+     * @param soundfonts 音色库文件名列表
+     */
+    public void setContainerAudioMIDISoundFonts(@NonNull List<String> soundfonts) {
+        List<String> names = new ArrayList<>();
+        for (String soundfont : soundfonts) {
+            String name = soundfont.trim();
+            if (!name.isEmpty() && !names.contains(name))
+                names.add(name);
+        }
+        if (names.isEmpty())
+            names.add(BuiltinSoundfont);
+        setContainerAudioMIDISoundFont(String.join(",", names));
+    }
+
+    /**
+     * 获取容器 MIDI 合成器使用的音频驱动名。
+     * 关联 {@link SettingKeys#ContainerAudioMIDIDriver}
+     * <p>
+     * 取值是 fluidsynth 的驱动名（{@code opensles} / {@code pulseaudio} 等）；
+     * 空串表示不指定，由 Wine 侧按内置候选链自己挑。
+     * </p>
+     *
+     * @return 容器 MIDI 合成器的音频驱动名，未指定时为空串
+     */
+    @NonNull
+    public String getContainerAudioMIDIDriver() {
+        return getFromLocalPriority(SettingKeys.ContainerAudioMIDIDriver).getAsString();
+    }
+
+    /**
+     * 设定容器 MIDI 合成器使用的音频驱动名。
+     * 关联 {@link SettingKeys#ContainerAudioMIDIDriver}
+     *
+     * @param driver 容器 MIDI 合成器的音频驱动名，空串表示自动选择
+     */
+    public void setContainerAudioMIDIDriver(@NonNull String driver) {
+        setForLocalPriority(SettingKeys.ContainerAudioMIDIDriver, new ConfigPrimitive(driver));
     }
 
     /**

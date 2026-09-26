@@ -53,15 +53,15 @@
     <string name="original">原始</string>
     <string name="fit">适应</string>
     <string name="stretch">拉伸</string>
-    <string name="alsa">ALSA</string>
     <string name="pulse_audio">PulseAudio</string>
 
     <string name="audio_backend">PulseAudio 后端</string>
-    <string name="audio_volume_gain">音频音量增益</string>
+    <string name="audio_volume_gain">音频音量</string>
 
     <string name="soundfont">音色库</string>
     <string name="midi_soundfont">MIDI音色库</string>
-    <string name="midi_volume_gain">MIDI音量增益</string>
+    <string name="midi_volume_gain">MIDI音量</string>
+    <string name="auto">自动</string>
 
     <string name="reset">重置</string>
     <string name="reset_setting_to_default">是否将此设置重置为默认值？</string>
@@ -287,9 +287,18 @@
     <string name="container_audio_description">音频驱动、音量、MIDI合成器</string>
     <string name="midi">MIDI</string>
     <string name="choose_soundfont">选择音色库</string>
-    <string name="audio_midi_soundfont_description">MIDI合成器的音色库。</string>
-    <string name="audio_midi_volume_gain_description">MIDI合成器的特定音量增益。</string>
-    <string name="audio_volume_gain_description">音频后端的特定音量增益。</string>
+    <string name="audio_midi_volume_gain_description">MIDI合成器的音量，0% 即静音。</string>
+    <string name="audio_volume_gain_description">音频后端的音量，0% 即静音。</string>
+    <string name="midi_audio_driver">MIDI合成器输出</string>
+    <string name="midi_audio_driver_description">MIDI合成器使用的音频驱动。选「自动」则交给 Wine 自己挑。</string>
+    <string name="midi_soundfonts">加载的音色库</string>
+    <string name="midi_soundfonts_description">合成器加载的音色库。勾一个就只听它，勾几个就叠加。两个库提供同一个 bank/program 时，靠后的那个生效。音色库文件的导入与删除在设置主页的「MIDI 音色库管理」。</string>
+    <string name="midi_soundfont_select">选择要加载的音色库</string>
+    <string name="midi_soundfont_search_hint">搜索音色库</string>
+    <string name="midi_soundfont_none">未勾选</string>
+    <string name="midi_soundfont_selected">已勾选 %1$d 个 · 加载顺序 %2$s</string>
+    <string name="midi_soundfont_manager">MIDI 音色库管理</string>
+    <string name="midi_soundfont_manager_description">导入与删除音色库文件（.sf2）。某个容器要加载哪几个，在它自己的音频设置里勾选。</string>
 
     <string name="exec_args">执行参数</string>
 
@@ -321,8 +330,11 @@
     <string name="_continue">继续</string>
     <string name="install_failed">安装失败</string>
     <string name="invalid_file_format_description">无法识别的文件格式。</string>
+    <string name="sf3_unsupported_description">当前 rootfs 的合成器不支持 SF3（Ogg 压缩的音色库），请改用 .sf2。</string>
 
     <string name="install_success_description">安装成功！</string>
+    <string name="install_soundfont_success_description">音色库已导入，并加入「加载的音色库」。</string>
+    <string name="install_soundfont_installed_description">音色库已导入。在容器的音频设置里勾选后才会加载。</string>
     <string name="switch_content">切换组件</string>
     <string name="switch_content_description">是否切换到"%1$s"？</string>
     <string name="switch_content_success">组件切换成功。</string>
@@ -472,6 +484,7 @@
 
     <string name="opensles">OpenSLES</string>
     <string name="aaudio">AAudio</string>
+    <string name="pulseaudio">PulseAudio</string>
 
     <string name="import_reg_failed_description">导入reg失败，发生错误。</string>
     <string name="id">ID</string>
@@ -541,6 +554,9 @@
     <string name="reinstall_rootfs">重装 Rootfs</string>
     <string name="reinstall_rootfs_description">重新解压内置 rootfs。容器与 Wine 前缀会保留，内置 wine 需重新解压。</string>
     <string name="reinstall_rootfs_confirm_message">将重新解压内置 rootfs。容器与 Wine 前缀会保留，但内置 wine 需重新解压，耗时较长。是否继续？</string>
+    <string name="reinstall_wine">重装 wine</string>
+    <string name="reinstall_wine_description">删除并重新解压内置 wine。容器与 Wine 前缀保留，rootfs 本体不受影响。</string>
+    <string name="reinstall_wine_confirm_message">将删除并重新解压内置 wine。容器与 Wine 前缀会保留，是否继续？</string>
     <string name="container_log">日志</string>
     <string name="log_empty_hint">暂无日志输出。容器启动后，wine 写出的标准输出与错误输出会显示在这里。</string>
     <string name="pause">暂停</string>
@@ -679,6 +695,7 @@
     <string name="midi_test_hint">直接从 rootfs 启动 FluidSynth。容器里的合成器和这里是同一个进程，测试前请先停掉容器。</string>
     <string name="midi_test_soundfont">音乐字体</string>
     <string name="midi_test_instrument">乐器</string>
+    <string name="midi_test_audio_driver">音频驱动</string>
     <string name="midi_test_octave">八度</string>
     <string name="midi_test_octave_down">降低八度</string>
     <string name="midi_test_octave_up">升高八度</string>
@@ -700,6 +717,7 @@
     <string name="midi_test_reset_sent">已发送复位。</string>
     <string name="midi_test_not_running">请先启动合成器。</string>
     <string name="midi_test_start_failed">启动 FluidSynth 失败：%1$s</string>
+    <string name="midi_test_pulse_start_failed">启动 PulseAudio 失败：%1$s</string>
     <string name="midi_test_start_failed_unknown">未知错误</string>
     <string name="midi_test_no_soundfont">没有可用的音乐字体，请先在内容管理里安装。</string>
     <string name="midi_test_soundfont_unreadable">音乐字体不可读：%1$s</string>

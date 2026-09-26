@@ -5,8 +5,6 @@ import androidx.annotation.Nullable;
 
 import com.winfusion.core.wfp.Wfp;
 import com.winfusion.core.wfp.WfpType;
-import com.winfusion.feature.content.model.BaseContentModel;
-import com.winfusion.feature.content.model.SoundfontModel;
 import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
@@ -18,8 +16,8 @@ import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -30,7 +28,6 @@ public class Profile {
 
     private final LaunchMode mode;
     private final HashMap<String, String> env = new HashMap<>();
-    private final HashSet<String> sfSet = new HashSet<>();
     private final SettingWrapper settingWrapper;
     private final Rootfs rootfs = Rootfs.INSTANCE;
     private Container container;
@@ -42,7 +39,11 @@ public class Profile {
      */
     private Boolean wineArm64EC;
     private Path box64BinaryPath;
-    private Path soundfontPath;
+    /**
+     * 本次启动要加载的音色库（可能不止一个，按设置里的顺序＝加载顺序）。
+     * 空列表表示没有可用的音色库，此时不注入 {@code WINE_MIDI_SOUNDFONT}。
+     */
+    private final List<Path> soundfontPaths = new ArrayList<>();
     private String execPath;
 
     public Profile(@NonNull LaunchMode mode, @NonNull String uuid, @NonNull Path filesDir) {
@@ -157,16 +158,6 @@ public class Profile {
     }
 
     /**
-     * 判断音乐字体文件是否可用。
-     *
-     * @param filename 音乐字体文件名
-     * @return 如果可用则返回 true，否则返回 false
-     */
-    public boolean isSoundfontAvailable(@NonNull String filename) {
-        return sfSet.contains(filename);
-    }
-
-    /**
      * 设置 Wine 可执行文件路径。
      *
      * @param path Wine 可执行文件路径
@@ -224,34 +215,27 @@ public class Profile {
     }
 
     /**
-     * 设置音乐字体文件的路径。
+     * 设置本次启动要加载的音色库。
+     * <p>
+     * 由 {@link com.winfusion.feature.launcher.configure.SoundfontConfigure} 在
+     * {@code contents/soundfont} 下逐个校验后回填，这里存的是已经解析好的绝对路径。
+     * </p>
      *
-     * @param path 音乐字体文件路径
+     * @param paths 音色库文件路径，按加载顺序
      */
-    public void setSoundfontPath(@NonNull Path path) {
-        soundfontPath = path;
+    public void setSoundfontPaths(@NonNull List<Path> paths) {
+        soundfontPaths.clear();
+        soundfontPaths.addAll(paths);
     }
 
     /**
-     * 获取音乐字体文件的路径。
+     * 获取本次启动要加载的音色库路径。
      *
-     * @return 音乐字体路径
+     * @return 音色库路径列表，可能为空（一个都不可用时）
      */
-    @Nullable
-    public Path getSoundfontPath() {
-        return soundfontPath;
-    }
-
-    /**
-     * 刷新音乐字体列表。
-     */
-    public void refreshSoundfonts() {
-        sfSet.clear();
-        List<BaseContentModel> models = ContentManager.getInstance().generateInstalledModels();
-        for (BaseContentModel model : models) {
-            if (model instanceof SoundfontModel soundfontModel)
-                sfSet.add(soundfontModel.getFileName());
-        }
+    @NonNull
+    public List<Path> getSoundfontPaths() {
+        return soundfontPaths;
     }
 
     /**

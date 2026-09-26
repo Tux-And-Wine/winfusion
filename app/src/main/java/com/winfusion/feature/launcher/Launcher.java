@@ -165,7 +165,6 @@ public class Launcher {
                 // ELF 头，见 WineBinaryUtils.ensureArchResolved），这里排在前面是为了路径。
                 WineBinaryUtils.resolve(profile);
                 SettingWrapper settingWrapper = profile.getSettingWrapper();
-                profile.refreshSoundfonts();
                 if (!profile.isArm64EC())
                     BuiltinManager.ensureBox64(context, settingWrapper.getContainerBox64Version());
                 BuiltinManager.ensureMesa(context,
@@ -483,7 +482,9 @@ public class Launcher {
     }
 
     private void startShell() throws IOException {
-        profile.getEnv().put("WINFUSION_HOME", profile.getFilesDir().toString());
+        // 不再注入 WINFUSION_HOME：容器内一律按 HOME 定位（RootfsConfigure 已把 HOME 设成
+        // 当前容器的 home，wine / libpulse / pactl 三方必须共用它）。原先注入的那个值是 App
+        // 的私有数据目录，在容器视角下本来就是无效路径，只会让"根目录在哪"有两套答案。
         EnvVars envVars = new EnvVars(
                 profile.getSettingWrapper().getContainerEnvVars());
         for (String name : envVars)

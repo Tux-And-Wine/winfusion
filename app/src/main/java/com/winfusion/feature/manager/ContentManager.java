@@ -35,11 +35,13 @@ import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
+import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.FileUtils;
 import com.winfusion.utils.StreamUtils;
 import com.winfusion.utils.UriUtils;
 
+import java.io.BufferedInputStream;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -50,7 +52,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -99,24 +103,80 @@ public final class ContentManager {
         return models;
     }
 
+    /**
+     * 确保内置音色库已解压到 {@code contents/soundfont}。
+     * <p>
+     * 音色库目录不存在时一并建好；文件已经在就只做一次 stat。
+     * 设置页默认选中的就是它，所以启动配置音色库之前要先保证它在。
+     * </p>
+     */
+    public void ensureBuiltinSoundfont() {
+        createContentDirs();
+        installBuiltinSoundfont();
+    }
+
+    /**
+     * 已安装的音色库文件名，按名字升序。
+     * <p>
+     * 只列 .sf2，且<b>不解析文件内容</b> —— 设置页只是要一份可勾选的清单，
+     * 没必要为它把 100 MB 级的音色库读一遍。.sf3 也不列：rootfs 里的 fluidsynth
+     * 没有 libsndfile，加载不了。
+     * </p>
+     *
+     * @return 音色库文件名列表，可能为空
+     */
+    @NonNull
+    public List<String> listSoundfontNames() {
+        ensureBuiltinSoundfont();
+
+        List<String> names = new ArrayList<>();
+        try (DirectoryStream<Path> paths = Files.newDirectoryStream(contentsPath.resolve(Soundfont))) {
+            for (Path path : paths) {
+                String fileName = path.getFileName().toString();
+                if (Files.isRegularFile(path) && fileName.toLowerCase(Locale.ROOT).endsWith(".sf2"))
+                    names.add(fileName);
+            }
+        } catch (IOException e) {
+            Log.d(TAG, "Failed to read soundfont dir.");
+        }
+
+        Collections.sort(names);
+        return names;
+    }
+
     @Nullable
     public SoundfontInstaller installSoundfont(@NonNull Uri source) {
+        // 解析流走 BufferedInputStream：SoundFontParser 会成块地跳过 sdta 等大块，
+        // 对一个一次性、逐字节读的 content 流来说那会慢到不可接受。
         try (InputStream stream = WinfusionApplication.getInstance().getContentResolver().openInputStream(source)) {
-            SoundFontParser parser = new SoundFontParser();
-            if (stream == null)
+            if (stream == null) {
+                Log.w(TAG, "Cannot open the SoundFont: " + source);
                 return null;
+            }
 
-            parser.load(stream);
+            SoundFontParser parser = new SoundFontParser();
+            parser.load(new BufferedInputStream(stream, 64 * 1024));
 
             SoundFontInfo info = parser.getInfo();
-            if (info == null)
+            if (info == null) {
+                Log.w(TAG, "No SoundFont info chunk found in: " + source);
                 return null;
+            }
 
             String fileName = UriUtils.getFileNameFromUri(WinfusionApplication.getInstance(), source);
+            if (fileName == null) {
+                Log.w(TAG, "Cannot resolve the file name of: " + source);
+                return null;
+            }
             Path path = contentsPath.resolve(Soundfont).resolve(fileName);
 
             return new SoundfontInstaller(info, source, path);
         } catch (IOException | SoundFontParser.SoundFont2ParserException e) {
+            // 调用方只会把这个 null 显示成「文件格式无效」，所以至少在这里留下是哪一步失败的记录
+            Log.w(TAG, "Failed to parse the SoundFont " + source + ": " + e);
+            return null;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Unexpected failure while parsing the SoundFont " + source, e);
             return null;
         }
     }
@@ -126,6 +186,33 @@ public final class ContentManager {
             Files.delete(contentsPath.resolve(Soundfont).resolve(fileName));
         } catch (IOException e) {
             Log.d(TAG, "Failed to uninstall soundfont: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 把某个音色库从所有容器的「加载的音色库」列表里摘掉。
+     * <p>
+     * 在音色库刚被删除时调用：文件都不在了，列表里还留着那个名字，设置页就会显示一个
+     * 根本加载不出来的项（{@code SoundfontConfigure} 会跳过它并记一条 WARN）。摘空了的
+     * 容器回落到内置音色库（见 {@code SettingWrapper#setContainerAudioMIDISoundFonts}）。
+     * </p>
+     *
+     * @param fileName 刚被删掉的音色库文件名
+     */
+    public void removeSoundfontFromLoadLists(@NonNull String fileName) {
+        for (Container container : ContainerManager.getInstance().getContainers()) {
+            try {
+                Config config = container.getConfig();
+                SettingWrapper wrapper = new SettingWrapper(config);
+                List<String> names = wrapper.getContainerAudioMIDISoundFonts();
+                if (!names.remove(fileName))
+                    continue;
+                wrapper.setContainerAudioMIDISoundFonts(names);
+                container.saveConfig();
+            } catch (RuntimeException e) {
+                // 某个容器的配置读不出来不该让「删音色库」这件事本身失败
+                Log.w(TAG, "Failed to update the soundfont list of a container: " + e);
+            }
         }
     }
 
@@ -286,12 +373,23 @@ public final class ContentManager {
                 getWfpHomeByType(wfp.getWfpType(), wfp.toIdentifier()).resolve(WfpProfile));
     }
 
+    /**
+     * 清空安装缓存目录（安装完成或取消后调用）。
+     * <p>
+     * 这个方法由安装确认/取消的回调触发，跑在<b>主线程</b>上，所以它必须保证不抛任何异常：
+     * 用 {@link FileUtils#deletePath} 而不是 {@code deleteDirectories}，因为后者要求目标
+     * 必须真的是个目录，否则抛 {@link IllegalArgumentException}——而
+     * {@code contents/cache} 既可能根本还没建出来（{@code contentDirs} 里没有它，只有
+     * 装过 WFP / 远程包之后才会存在），也可能里面残留普通文件（中断的 remote 下载直接在
+     * 缓存目录下生成文件）。两种情况都会让这里变成「导入完成的一瞬间闪退」。
+     * </p>
+     */
     public void clearInstallCache() {
         try {
             Path path = contentsPath.resolve(Cache);
-            FileUtils.deleteDirectories(path);
+            FileUtils.deletePath(path);
             Files.createDirectories(path);
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             Log.d(TAG, "Failed to clear install cache: " + e.getMessage());
         }
     }
@@ -328,6 +426,11 @@ public final class ContentManager {
     /**
      * 清理安装过程中残留的临时目录（如解压中断留下的 contents/cache/install-*）。
      * 仅在启动时、安装并发尚未大规模发起前调用一次。
+     * <p>
+     * 逐个删除时用 {@link FileUtils#deletePath}：缓存目录下除了临时目录，还可能躺着
+     * 一个普通文件（中断的 remote 下载），而 {@code deleteDirectories} 遇到非目录会抛
+     * {@link IllegalArgumentException}，只 catch IOException 是拦不住的。
+     * </p>
      */
     private void cleanupStaleCache() {
         Path cacheDir = contentsPath.resolve(Cache);
@@ -336,8 +439,8 @@ public final class ContentManager {
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(cacheDir)) {
             for (Path child : stream) {
                 try {
-                    FileUtils.deleteDirectories(child);
-                } catch (IOException e) {
+                    FileUtils.deletePath(child);
+                } catch (IOException | RuntimeException e) {
                     Log.w(TAG, "Failed to clean stale cache: " + child, e);
                 }
             }
@@ -391,14 +494,22 @@ public final class ContentManager {
         SoundFontParser parser = new SoundFontParser();
 
         try (FileInputStream stream = new FileInputStream(filePath.toFile())) {
-            parser.load(stream);
+            parser.load(new BufferedInputStream(stream, 64 * 1024));
         } catch (IOException | SoundFontParser.SoundFont2ParserException e) {
+            Log.w(TAG, "Skipping unreadable soundfont: " + filePath + ": " + e);
+            return null;
+        } catch (RuntimeException e) {
+            // 单个文件解析崩掉不能连累整张列表（这个方法在刷新列表时逐个文件调用），
+            // 否则一个坏文件会让新品（比如刚导入的那个）永远不出现。
+            Log.w(TAG, "Skipping soundfont that failed to parse: " + filePath, e);
             return null;
         }
 
         SoundFontInfo info = parser.getInfo();
-        if (info == null)
+        if (info == null) {
+            Log.w(TAG, "Skipping soundfont without info chunk: " + filePath);
             return null;
+        }
 
         String fileName = filePath.getFileName().toString();
         SoundfontModel model = new SoundfontModel(fileName, info);
@@ -630,6 +741,18 @@ public final class ContentManager {
         @NonNull
         public SoundFontInfo getInfo() {
             return info;
+        }
+
+        /**
+         * 安装后的文件名，即它在 {@code contents/soundfont} 下的名字。
+         * <p>
+         * 同时就是 {@code SettingKeys.ContainerAudioMIDISoundFont} 里存的值，
+         * 所以导入完成后可以直接拿它把这个音色库选中。
+         * </p>
+         */
+        @NonNull
+        public String getFileName() {
+            return path.getFileName().toString();
         }
     }
 

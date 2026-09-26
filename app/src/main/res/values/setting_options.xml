@@ -126,6 +126,21 @@
         <item>aaudio</item>
     </string-array>
 
+    <!-- MIDI Synth Audio Driver -->
+
+    <!-- alsa 不在候选里：rootfs 那份 libfluidsynth 的 ALSA 后端没做完，建不出设备 -->
+    <string-array name="midiDriverNames">
+        <item>@string/auto</item>
+        <item>@string/opensles</item>
+        <item>@string/pulseaudio</item>
+    </string-array>
+
+    <string-array name="midiDriverValues">
+        <item></item>
+        <item>opensles</item>
+        <item>pulseaudio</item>
+    </string-array>
+
     <!-- Box64 Preset -->
 
     <string-array name="box64PresetNames">

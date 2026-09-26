@@ -1,6 +1,7 @@
 package com.winfusion.feature.content;
 
 import android.net.Uri;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -33,6 +34,7 @@ import com.winfusion.utils.UriUtils;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.ExecutorService;
@@ -48,6 +50,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * </p>
  */
 public class ContentManagerViewModel extends ViewModel {
+
+    private static final String TAG = "ContentsViewModel";
 
     // 占位：远程组件仓库发布后替换为实际地址（winfusion-packages 仓库的 contents.json）
     private static final String RemoteContentsUrl =
@@ -199,10 +203,38 @@ public class ContentManagerViewModel extends ViewModel {
             case DirectX_12 -> settingWrapper.setContainerGraphicsDirectXWrapper12(value);
             case Vulkan_Driver -> settingWrapper.setContainerGraphicsDriverVulkan(value);
             case OpenGL_Driver -> settingWrapper.setContainerGraphicsDriverOpenGL(value);
-            case Soundfont -> settingWrapper.setContainerAudioMIDISoundFont(value);
+            // Soundfont 不走这里：容器加载的是<b>一组</b>音色库，单选表达不了，
+            // 管理页里音色库也没有单选圆点（见 buildContentModels）。
+            // 导入后自动加入加载列表走 addSoundfontToLoad()。
+            case Soundfont -> {
+            }
         }
         selectedContentId = value;
         saveConfig();
+    }
+
+    /**
+     * 把刚导入的音色库加入「加载的音色库」列表，追加在最后。
+     * <p>
+     * 追加而不是替换：容器里加载的是一组音色库，替换会把用户之前勾好的组合悄悄清掉。
+     * 排在最后也正好让它最优先 —— FluidSynth 把后加载的库插在最前、查音色时取第一个匹配，
+     * 所以后加载的会遮住先加载的同 bank/program 音色，而刚导入的库通常就是想立刻听到的那个。
+     * 不想要了在设置页取消勾选即可。
+     * </p>
+     *
+     * @param fileName 音色库文件名，即它在 {@code contents/soundfont} 下的名字
+     * @return {@code true} 表示已写进加载列表；{@code false} 表示这个页面没有容器上下文
+     *         （音色库管理页是 Standalone 打开的），调用方得提示用户去容器设置里勾选
+     */
+    public boolean addSoundfontToLoad(@NonNull String fileName) {
+        if (settingWrapper == null)
+            return false;
+        List<String> names = new ArrayList<>(settingWrapper.getContainerAudioMIDISoundFonts());
+        if (!names.contains(fileName))
+            names.add(fileName);
+        settingWrapper.setContainerAudioMIDISoundFonts(names);
+        saveConfig();
+        return true;
     }
 
     private void saveConfig() {
@@ -280,28 +312,44 @@ public class ContentManagerViewModel extends ViewModel {
                 String fileName = UriUtils.getFileNameFromUri(
                         WinfusionApplication.getInstance(), uri);
 
-                if (fileName == null)
-                    return;
-
-                if (fileName.endsWith(".sf2") || fileName.endsWith(".sf3")) {
-                    installable = ContentManager.getInstance().installSoundfont(uri);
-                    if (installable == null)
-                        error = string(R.string.invalid_file_format_description);
-                } else if (fileName.endsWith(".wfp") || fileName.endsWith(".tar.xz")
-                        || fileName.endsWith(".tar.zst") || fileName.endsWith("tar.gz")
-                        || fileName.endsWith(".zip")) {
-                    try {
-                        installable = ContentManager.getInstance().installWfp(uri);
-                    } catch (TarEntryNotFoundException | WfpParser.BadWfpFormatException e) {
-                        error = string(R.string.wfp_broken_description);
-                    } catch (IOException | CompressorException e) {
-                        error = e.toString();
-                    } catch (ContentManager.WfpAlreadyExistsException e) {
-                        error = string(R.string.wfp_already_exists_description);
-                    }
-                } else {
+                if (fileName == null) {
+                    Log.w(TAG, "Cannot resolve the file name of: " + uri);
                     error = string(R.string.invalid_file_format_description);
+                } else {
+                    String lowerName = fileName.toLowerCase(Locale.ROOT);
+
+                    if (lowerName.endsWith(".sf3")) {
+                        // 这份 rootfs 里的 fluidsynth 没编 ogg/vorbis（build.sh 的 deps 只有
+                        // alsa-lib 与 pulseaudio，且 -Denable-libsndfile=OFF），SF3 解不开。
+                        // 以前它照样能被导入，然后在启动时被 SoundfontConfigure 静默跳过 ——
+                        // 表现就是「导入成功了，音色却没变」，这里直接说清楚。
+                        error = string(R.string.sf3_unsupported_description);
+                    } else if (lowerName.endsWith(".sf2")) {
+                        installable = ContentManager.getInstance().installSoundfont(uri);
+                        if (installable == null)
+                            error = string(R.string.invalid_file_format_description);
+                    } else if (modeFilter != Filter.Soundfont
+                            && (lowerName.endsWith(".wfp") || lowerName.endsWith(".tar.xz")
+                            || lowerName.endsWith(".tar.zst") || lowerName.endsWith("tar.gz")
+                            || lowerName.endsWith(".zip"))) {
+                        try {
+                            installable = ContentManager.getInstance().installWfp(uri);
+                        } catch (TarEntryNotFoundException | WfpParser.BadWfpFormatException e) {
+                            error = string(R.string.wfp_broken_description);
+                        } catch (IOException | CompressorException e) {
+                            error = e.toString();
+                        } catch (ContentManager.WfpAlreadyExistsException e) {
+                            error = string(R.string.wfp_already_exists_description);
+                        }
+                    } else {
+                        error = string(R.string.invalid_file_format_description);
+                    }
                 }
+            } catch (Throwable t) {
+                // 交给线程池的任务抛了异常就再没人回话：进度条消失、确认框永远不来。
+                // 全部兜住并显示出来，「导入了却什么都没发生」才有得查。
+                Log.e(TAG, "Failed to install content from " + uri, t);
+                error = String.valueOf(t);
             } finally {
                 setLoading(false);
             }
@@ -423,17 +471,26 @@ public class ContentManagerViewModel extends ViewModel {
                                                              @NonNull List<BaseContentModel> remoteModels) {
         List<BaseContentModel> models = ContentManager.getInstance().generateModels();
         if (mode == LaunchMode.Standalone) {
-            List<BaseContentModel> wfpModels = new ArrayList<>();
+            // 「全部」那页（设置主页的「组件管理」）只列可安装的 WFP 组件：音色库不是组件，
+            // 混在里面点进去也没有「切换版本」的意义。而按 Filter.Soundfont 打开的
+            // 「MIDI 音色库管理」要的恰好相反 —— 只列音色库、一个组件都不列。
+            boolean soundfontOnly = modeFilter == Filter.Soundfont;
+            List<BaseContentModel> kept = new ArrayList<>();
             for (BaseContentModel model : models) {
-                if (model instanceof WfpModel)
-                    wfpModels.add(model);
+                if (soundfontOnly ? model instanceof SoundfontModel : model instanceof WfpModel)
+                    kept.add(model);
             }
-            models = wfpModels;
-            models.addAll(remoteModels);
+            models = kept;
+            // 远程目录里只有组件，音色库页面用不上
+            if (!soundfontOnly)
+                models.addAll(remoteModels);
         }
         if (mode == LaunchMode.Shortcut || mode == LaunchMode.Container) {
+            // 音色库不设为可选中：容器加载的是<b>一组</b>音色库（配置里存的是逗号分隔的名字），
+            // 一个单选圆点表达不了它。选哪几个由设置页的「加载的音色库」对话框负责，
+            // 管理页这边只留「导入 / 详情 / 删除」，行点击直接出菜单。
             for (BaseContentModel model : models)
-                model.setSelectable(true);
+                model.setSelectable(!(model instanceof SoundfontModel));
             addBuiltinCandidates(modeFilter, models);
         }
         models.sort((a, b) -> {

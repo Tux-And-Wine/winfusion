@@ -188,8 +188,9 @@ public class SoundFontParser {
 
     public String readString(long chunkLength) throws IOException,
             SoundFont2ParserException {
-        // sanity
-        if (chunkLength > 100000) {
+        // sanity：chunkLength 由 readIntLE() 得来（long 里装的其实是有符号 int），
+        // 高位为 1 时会变成负数 —— 负数既过不了下面那个上限检查，也不该拿去分配数组。
+        if (chunkLength < 0 || chunkLength > 100000) {
             throw new SoundFont2ParserException(
                     "corrupt soundfont: string subchunk>100000 bytes");
         }
@@ -224,12 +225,24 @@ public class SoundFontParser {
     }
 
     protected void skip(long bytes) throws IOException {
+        byte[] scratch = null;
+
         while (bytes > 0) {
             long skipped = inputStream.skip(bytes);
             if (skipped > 0) {
                 bytes -= skipped;
                 readPos += skipped;
+                continue;
             }
+            // 流不支持 seek（content:// 里那些管道型 provider，或者任何 skip() 返回 0 的实现）
+            // 时只能自己读掉。绝不能空转重试：那会变成死循环，而在导入音色库的场景里
+            // 这条路径要跳过的正是几百 MB 的 sdta 块。
+            if (scratch == null) scratch = new byte[8192];
+            int toRead = (int) Math.min(bytes, scratch.length);
+            int read = inputStream.read(scratch, 0, toRead);
+            if (read <= 0) throw new EOFException();
+            bytes -= read;
+            readPos += read;
         }
     }
 
@@ -297,6 +310,12 @@ public class SoundFontParser {
                     switch (listType) {
                         case FOURCC_INFO:
                             readChunks(chunkLength - 4, listType);
+                            // readINFO() 只在遇到「认得的」INFO 子块时才创建 infoData。
+                            // 一个 INFO 列表里若全是未知子块（有些编辑器会写 ISBJ 之类），
+                            // infoData 到这里仍然是 null —— 直接取值会 NPE，把整个导入
+                            // 变成一次没有任何提示的失败。
+                            if (infoData == null)
+                                infoData = new SoundFontInfo();
                             if (infoData.getVersionMajor() == 0
                                     && infoData.getVersionMinor() == 0) {
                                 infoData.setVersion(2, 0);

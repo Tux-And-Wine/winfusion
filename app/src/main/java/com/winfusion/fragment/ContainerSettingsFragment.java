@@ -6,11 +6,15 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.winfusion.feature.launcher.WineBinaryUtils;
+import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.setting.SettingsFragment;
+import com.winfusion.feature.setting.dialog.SoundfontSelectDialogFragment;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.feature.setting.provider.ContainerSettingsProvider;
 import com.winfusion.feature.setting.provider.SettingsProvider;
 import com.winfusion.utils.LaunchMode;
+
+import java.util.List;
 
 public class ContainerSettingsFragment extends SettingsFragment {
 
@@ -47,11 +51,34 @@ public class ContainerSettingsFragment extends SettingsFragment {
     @Override
     protected SettingsProvider getProvider() {
         if (provider == null) {
-            provider = new ContainerSettingsProvider(requireContext(), getConfig(), mode);
+            provider = new ContainerSettingsProvider(requireContext(), getConfig(), mode,
+                    this::showSoundfontSelectDialog);
             builtArm64EC = WineBinaryUtils.isArm64ECVersion(
                     new SettingWrapper(getConfig()).getContainerWineVersion());
         }
         return provider;
+    }
+
+    /**
+     * 打开「要加载的音色库」多选对话框。
+     * <p>
+     * 列表每次打开时现读 {@code contents/soundfont}（只列文件名，不解析内容），
+     * 所以刚从管理页导入的音色库立刻就能勾上。
+     * </p>
+     */
+    private void showSoundfontSelectDialog() {
+        SettingWrapper settingWrapper = new SettingWrapper(getConfig());
+        List<String> installed = ContentManager.getInstance().listSoundfontNames();
+        List<String> selected = settingWrapper.getContainerAudioMIDISoundFonts();
+
+        new SoundfontSelectDialogFragment(installed, selected,
+                settingWrapper::setContainerAudioMIDISoundFonts,
+                () -> {
+                    // 对话框关了才重绘设置项；旋转等情况下 adapter 已经没了，跳过即可
+                    if (getView() != null)
+                        getAdapter().notifyAllItemsChanged();
+                })
+                .show(getParentFragmentManager(), null);
     }
 
     /**

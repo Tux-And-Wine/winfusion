@@ -11,6 +11,11 @@ import com.winfusion.feature.setting.value.ConfigElement;
 import com.winfusion.feature.setting.value.ConfigPrimitive;
 import com.winfusion.utils.SystemUtils;
 
+// 内置音色库名在 manager 的 Constants 里，而上面已 import 了 launcher 那个同名类
+// （BUILTIN_MESA_VERSION 等在用），类型 import 只能二选一，所以按 ContentManager 的既有写法
+// 静态导入这一个字段。
+import static com.winfusion.feature.manager.Constants.BuiltinSoundfont;
+
 /**
  * 一些设置项键的枚举，以及键对应的默认值。
  */
@@ -42,10 +47,20 @@ public enum SettingKeys implements Key {
     ContainerAudio(Container, "Audio"),
     ContainerAudioBackend(ContainerAudio, "Backend",
             v(SettingOptions.AudioBackend.OpenSLES.option())),
-    ContainerAudioVolumeGain(ContainerAudio, "VolumeGain", v(0)),
+    // 音量百分比：0 = 静音，100 = 满。非 MIDI 那个作用于 PulseAudio 的 sink。
+    ContainerAudioVolumeGain(ContainerAudio, "VolumeGain", v(100)),
     ContainerAudioBackgroundPlayback(ContainerAudio, "BackgroundPlayback", v(true)),
-    ContainerAudioMIDIVolumeGain(ContainerAudio, "MIDIVolumeGain", v(0)),
-    ContainerAudioMIDISoundFont(ContainerAudio, "MIDISoundFont", v("wt_210k_G.sf2")),
+    // MIDI 音量百分比：0 = 静音，100 = 满（synth.gain = 1.00，与 MIDI 测试页的 100 一致）
+    ContainerAudioMIDIVolumeGain(ContainerAudio, "MIDIVolumeGain", v(100)),
+    // 默认选中内置音色库（ContentManager 会把它装进 contents/soundfont）。
+    // 这里得有默认值：音色库装在 <filesDir>/contents/soundfont，而容器 HOME 是
+    // <filesDir>/rootfs/home/tux —— 不在同一棵树里，Wine 侧靠 $HOME 自动查找够不到它。
+    // 写的是常量而不是字面量，用户也可以在设置页换成品库里的任何一个。
+    // 值可以是逗号分隔的<b>一组</b>文件名：设置页勾中的那几个就是加载的那几个，
+    // 只勾一个就是只加载它（Gem/GS 这类变体补充包要一起加载时，两个都勾上）。
+    ContainerAudioMIDISoundFont(ContainerAudio, "MIDISoundFont", v(BuiltinSoundfont)),
+    // 空 = 不注入 WINE_MIDI_AUDIO_DRIVER，由 Wine 侧按内置候选链自己挑音频驱动
+    ContainerAudioMIDIDriver(ContainerAudio, "MIDIDriver", v("")),
 
     // graphics
     ContainerGraphics(Container, "Graphics"),
@@ -82,6 +97,8 @@ public enum SettingKeys implements Key {
     DebugWinebootLog(Debug, "WinebootLog", v(false)),
     // 纯动作项，没有值，仅用于标识“重装 Rootfs”这一条设置
     DebugReinstallRootfs(Debug, "ReinstallRootfs"),
+    // 纯动作项，没有值，仅用于标识“重装 wine”这一条设置
+    DebugReinstallWine(Debug, "ReinstallWine"),
     // 纯动作项，没有值，仅用于标识“GStreamer 工具”这一条设置
     DebugGstTools(Debug, "GstTools"),
     // 纯动作项，没有值，仅用于标识“MIDI 测试”这一条设置
@@ -115,7 +132,10 @@ public enum SettingKeys implements Key {
     // label
     Label("Label"),
     LabelMIDI(Label, "MIDI"),
-    LabelMIDISoundfont(LabelMIDI, "Soundfont"),
+    // 纯动作项：打开「要加载哪些音色库」的多选对话框（本身没有值，
+    // 勾选结果写在 ContainerAudioMIDISoundFont 上）。
+    // 音色库文件的导入/删除不在这里 —— 那是全局的事，入口在设置主页的「MIDI 音色库管理」。
+    LabelMIDISoundfontList(LabelMIDI, "SoundfontList"),
     LabelVulkan(Label, "Vulkan"),
     LabelVulkanChoose(LabelVulkan, "Choose"),
     LabelVulkanConfig(LabelVulkan, "Config"),

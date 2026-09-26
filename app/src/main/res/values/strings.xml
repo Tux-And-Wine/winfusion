@@ -52,15 +52,15 @@
     <string name="original">Original</string>
     <string name="fit">Fit</string>
     <string name="stretch">Stretch</string>
-    <string name="alsa">ALSA</string>
     <string name="pulse_audio">PulseAudio</string>
 
     <string name="audio_backend">PulseAudio backend</string>
-    <string name="audio_volume_gain">Audio volume gain</string>
+    <string name="audio_volume_gain">Audio volume</string>
 
     <string name="soundfont">Soundfont</string>
     <string name="midi_soundfont">MIDI Soundfont</string>
-    <string name="midi_volume_gain">MIDI volume gain</string>
+    <string name="midi_volume_gain">MIDI volume</string>
+    <string name="auto">Auto</string>
 
     <string name="reset">Reset</string>
     <string name="reset_setting_to_default">Do you want to reset this setting to its default value?</string>
@@ -286,9 +286,18 @@
     <string name="container_audio_description">Audio driver, volume, midi synthesizer</string>
     <string name="midi">MIDI</string>
     <string name="choose_soundfont">Choose soundfont</string>
-    <string name="audio_midi_soundfont_description">Soundfont for MIDI synthesizer.</string>
-    <string name="audio_midi_volume_gain_description">Specific volume gain for MIDI synthesizer.</string>
-    <string name="audio_volume_gain_description">Specific volume gain for audio backend.</string>
+    <string name="audio_midi_volume_gain_description">Volume of the MIDI synthesizer. 0% is silent.</string>
+    <string name="audio_volume_gain_description">Volume of the audio backend. 0% is silent.</string>
+    <string name="midi_audio_driver">MIDI synthesizer output</string>
+    <string name="midi_audio_driver_description">Audio driver the MIDI synthesizer outputs to. Auto lets Wine pick one.</string>
+    <string name="midi_soundfonts">Soundfonts to load</string>
+    <string name="midi_soundfonts_description">Soundfonts the synthesizer loads. Check one to hear only it; check several to layer them. When two of them provide the same bank and program, the later one wins. The files themselves are imported and deleted in MIDI SoundFont manager.</string>
+    <string name="midi_soundfont_select">Select soundfonts</string>
+    <string name="midi_soundfont_search_hint">Search soundfonts</string>
+    <string name="midi_soundfont_none">Nothing checked</string>
+    <string name="midi_soundfont_selected">%1$d checked · load order %2$s</string>
+    <string name="midi_soundfont_manager">MIDI SoundFont manager</string>
+    <string name="midi_soundfont_manager_description">Import and delete SoundFont files (.sf2). Which SoundFonts a container loads is set in its own audio settings.</string>
 
     <string name="exec_args">Exec arguments</string>
 
@@ -320,8 +329,11 @@
     <string name="_continue">Continue</string>
     <string name="install_failed">Install failed</string>
     <string name="invalid_file_format_description">Unrecognized file format.</string>
+    <string name="sf3_unsupported_description">SF3 (Ogg-compressed SoundFont) is not supported by the synthesizer in this rootfs. Pick the .sf2 version instead.</string>
 
     <string name="install_success_description">Installation successful!</string>
+    <string name="install_soundfont_success_description">SoundFont installed and added to the loaded list.</string>
+    <string name="install_soundfont_installed_description">SoundFont installed. It loads once you check it in the audio settings of the container.</string>
     <string name="switch_content">Switch component</string>
     <string name="switch_content_description">Switch to "%1$s"?</string>
     <string name="switch_content_success">Component switched.</string>
@@ -470,6 +482,7 @@
 
     <string name="opensles">OpenSLES</string>
     <string name="aaudio">AAudio</string>
+    <string name="pulseaudio">PulseAudio</string>
 
     <string name="import_reg_failed_description">Import reg failed, error occurred.</string>
     <string name="id">ID</string>
@@ -540,6 +553,9 @@
     <string name="reinstall_rootfs">Reinstall rootfs</string>
     <string name="reinstall_rootfs_description">Re-extract the built-in rootfs. Containers and Wine prefixes are kept, but the built-in Wine is extracted again.</string>
     <string name="reinstall_rootfs_confirm_message">The built-in rootfs will be re-extracted. Containers and Wine prefixes are preserved, but the built-in Wine must be extracted again, which takes a while. Continue?</string>
+    <string name="reinstall_wine">Reinstall Wine</string>
+    <string name="reinstall_wine_description">Delete and re-extract the built-in Wine. Containers and their Wine prefixes are kept, and the rootfs itself is left untouched.</string>
+    <string name="reinstall_wine_confirm_message">The built-in Wine will be deleted and extracted again. Containers and their Wine prefixes are preserved. Continue?</string>
     <string name="container_log">Log</string>
     <string name="log_empty_hint">No log output yet. Content shows up after the container starts and Wine writes to stdout or stderr.</string>
     <string name="pause">Pause</string>
@@ -678,6 +694,7 @@
     <string name="midi_test_hint">Starts FluidSynth from the rootfs directly. A running container shares the same synthesizer process, so stop it before testing.</string>
     <string name="midi_test_soundfont">SoundFont</string>
     <string name="midi_test_instrument">Instrument</string>
+    <string name="midi_test_audio_driver">Audio driver</string>
     <string name="midi_test_octave">Octave</string>
     <string name="midi_test_octave_down">Octave down</string>
     <string name="midi_test_octave_up">Octave up</string>
@@ -699,6 +716,7 @@
     <string name="midi_test_reset_sent">Reset sent.</string>
     <string name="midi_test_not_running">Start the synthesizer first.</string>
     <string name="midi_test_start_failed">Failed to start FluidSynth: %1$s</string>
+    <string name="midi_test_pulse_start_failed">Failed to start PulseAudio: %1$s</string>
     <string name="midi_test_start_failed_unknown">unknown error</string>
     <string name="midi_test_no_soundfont">No SoundFont available. Install one in Contents first.</string>
     <string name="midi_test_soundfont_unreadable">SoundFont is not readable: %1$s</string>

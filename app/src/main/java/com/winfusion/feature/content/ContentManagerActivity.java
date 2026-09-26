@@ -98,7 +98,9 @@ public class ContentManagerActivity extends AppCompatActivity {
         setupButtons();
         setupObservers();
 
-        if (mode == LaunchMode.Standalone) {
+        // 带过滤条件进来的（设置主页的「MIDI 音色库管理」就是这样）不显示类型下拉：
+        // 列表已经限定成一类内容，再摆一个「全部」只会让人以为这里能管别的组件。
+        if (mode == LaunchMode.Standalone && modeFilter == Filter.All) {
             setupContentDropdownMenu();
             viewModel.applyFilter(Filter.All);
         } else {
@@ -196,7 +198,9 @@ public class ContentManagerActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (mode == LaunchMode.Standalone)
+        // 只有「全部」那页才需要远程组件目录：限定成音色库的页面拿它没用，
+        // 拉回来也会被 filterModels 丢掉。
+        if (mode == LaunchMode.Standalone && modeFilter == Filter.All)
             viewModel.fetchRemoteContents();
     }
 
@@ -299,7 +303,9 @@ public class ContentManagerActivity extends AppCompatActivity {
 
     private void setupTitle() {
         if (mode == LaunchMode.Standalone) {
-            binding.layoutAppbar.textTitle.setText(R.string.contents_manager);
+            binding.layoutAppbar.textTitle.setText(
+                    modeFilter == Filter.Soundfont ? R.string.midi_soundfont_manager
+                            : R.string.contents_manager);
             binding.layoutAppbar.textDescription.setVisibility(GONE);
         } else {
             updateTitleByMode();
@@ -314,10 +320,10 @@ public class ContentManagerActivity extends AppCompatActivity {
     private void setupButtons() {
         binding.buttonAdd.setOnClickListener(v -> {
             int msgId;
-            if (mode == LaunchMode.Standalone)
-                msgId = R.string.install_content_description;
-            else if (modeFilter == Filter.Soundfont)
+            if (modeFilter == Filter.Soundfont)
                 msgId = R.string.install_sf2_description;
+            else if (mode == LaunchMode.Standalone)
+                msgId = R.string.install_content_description;
             else
                 msgId = R.string.install_wfp_description;
 
@@ -383,7 +389,13 @@ public class ContentManagerActivity extends AppCompatActivity {
             list.add(new MenuModel(R.drawable.ic_file, R.string.details, true, () ->
                     showContentDetailsDialog(model)));
 
+            // 音色库以前只有「详情」：卸载项只对 WfpModel 加，导入的 .sf2 因此删不掉
+            // （showDeleteContentDialog 早就支持 SoundfontModel 了，只是没人能点到）。
+            // 内置那份不给删：删掉容器就没音色库可加载，而且下次启动会被重新解压回来。
             if (model instanceof WfpModel wfpModel && wfpModel.getWfp().getWfpHome() != null)
+                list.add(new MenuModel(R.drawable.ic_delete_forever, R.string.uninstall, true, () ->
+                        showDeleteContentDialog(model)));
+            else if (model instanceof SoundfontModel soundfontModel && !soundfontModel.isBuiltin())
                 list.add(new MenuModel(R.drawable.ic_delete_forever, R.string.uninstall, true, () ->
                         showDeleteContentDialog(model)));
         }
@@ -414,6 +426,9 @@ public class ContentManagerActivity extends AppCompatActivity {
                         .setPositiveButton(android.R.string.ok, (dialog, which) -> {
                             if (model instanceof SoundfontModel soundfontModel) {
                                 ContentManager.getInstance().uninstallSoundfont(soundfontModel.getFileName());
+                                // 文件已经没了，还留在某个容器的「加载的音色库」里只会显示一个不存在的名字
+                                ContentManager.getInstance().removeSoundfontFromLoadLists(
+                                        soundfontModel.getFileName());
                             } else if (model instanceof WfpModel wfpModel) {
                                 if (wfpModel.getWfp().toIdentifier() == null)
                                     return;
@@ -438,11 +453,26 @@ public class ContentManagerActivity extends AppCompatActivity {
         ContentDetailsDialogFragment dialog;
 
         Runnable onPositiveCallback = () -> {
+            boolean installed = false;
             try {
                 installable.install();
-                UiUtils.showShortToast(this, R.string.install_success_description);
+                installed = true;
             } catch (Installable.InstallFailedException e) {
                 showErrorDialog(getString(R.string.install_failed) + ": " + e, false);
+            }
+
+            if (installed) {
+                if (installable instanceof ContentManager.SoundfontInstaller soundfontInstaller) {
+                    // 音色库管理页是全局页面（Standalone），没有容器上下文，所以这里只能把文件装好；
+                    // 「这个容器加载哪几个」由容器设置里那行多选决定。以前这里是无声失败
+                    // （settingWrapper 为 null 直接返回），表现就是「装完了，设置里还是老库、删也删不掉」。
+                    boolean added = viewModel.addSoundfontToLoad(soundfontInstaller.getFileName());
+                    UiUtils.showShortToast(this, added
+                            ? R.string.install_soundfont_success_description
+                            : R.string.install_soundfont_installed_description);
+                } else {
+                    UiUtils.showShortToast(this, R.string.install_success_description);
+                }
             }
 
             viewModel.refresh(false);
