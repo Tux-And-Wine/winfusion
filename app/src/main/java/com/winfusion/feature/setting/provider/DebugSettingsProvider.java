@@ -32,7 +32,8 @@ import java.util.Map;
  * 全局调试设置项提供器。
  * <p>
  * 提供 Wine 调试频道（多选）、Box64 日志级别、是否写入日志文件、wineboot 日志，
- * 以及「GStreamer 工具」（跳转页面）与「重装 Rootfs」（就地执行）两个动作项。
+ * 以及「GStreamer 工具」「MIDI 测试」（跳转页面）与「重装 Rootfs」「重装 wine」（就地执行）
+ * 动作项。
  * </p>
  */
 public class DebugSettingsProvider implements SettingsProvider {
@@ -44,6 +45,7 @@ public class DebugSettingsProvider implements SettingsProvider {
     private final Context context;
     private final Config config;
     private final Runnable rootfsReinstallRequest;
+    private final Runnable wineReinstallRequest;
     private final HashMap<String, BaseModel> modelMap = new HashMap<>();
 
     /**
@@ -52,12 +54,15 @@ public class DebugSettingsProvider implements SettingsProvider {
      * @param context                上下文对象
      * @param rootfsReinstallRequest 点击“重装 Rootfs”时要执行的逻辑，
      *                               由界面层负责确认与进度展示
+     * @param wineReinstallRequest   点击“重装 wine”时要执行的逻辑，同样由界面层负责确认与进度展示
      */
     public DebugSettingsProvider(@NonNull Context context,
-                                 @NonNull Runnable rootfsReinstallRequest) {
+                                 @NonNull Runnable rootfsReinstallRequest,
+                                 @NonNull Runnable wineReinstallRequest) {
         this.context = context;
         this.config = DebugSettingsConfig.getInstance().getConfig();
         this.rootfsReinstallRequest = rootfsReinstallRequest;
+        this.wineReinstallRequest = wineReinstallRequest;
         build();
     }
 
@@ -83,7 +88,8 @@ public class DebugSettingsProvider implements SettingsProvider {
                         SettingKeys.DebugWinebootLog.key(),
                         SettingKeys.DebugGstTools.key(),
                         SettingKeys.DebugMidiTest.key(),
-                        SettingKeys.DebugReinstallRootfs.key()
+                        SettingKeys.DebugReinstallRootfs.key(),
+                        SettingKeys.DebugReinstallWine.key()
                 )
                 .create();
         add(root);
@@ -136,6 +142,18 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .setDescription(R.string.reinstall_rootfs_description)
                         .setFlags(FLAG_NORMAL)
                         .setActions(new ExecuteAction(rootfsReinstallRequest))
+                        .create()
+        );
+
+        // debug -> reinstall wine
+        // 与「重装 Rootfs」同类的纯动作项：只删 rootfs/opt/wine/<版本> 再解压，
+        // 不动 rootfs 本体与容器，用于「wine 改了但版本号没变」时手动换掉旧产物。
+        add(
+                new ActionModel.Builder(SettingKeys.DebugReinstallWine.key())
+                        .setTitle(R.string.reinstall_wine)
+                        .setDescription(R.string.reinstall_wine_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setActions(new ExecuteAction(wineReinstallRequest))
                         .create()
         );
 

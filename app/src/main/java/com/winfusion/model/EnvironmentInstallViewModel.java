@@ -159,6 +159,41 @@ public class EnvironmentInstallViewModel extends ViewModel {
         return true;
     }
 
+    /**
+     * 手动重装内置 wine（调试设置页的「重装 wine」）。
+     * <p>
+     * 与 {@link #reinstallRootfs} 的区别：不碰 rootfs 本体，只删
+     * {@code rootfs/opt/wine/&lt;版本&gt;} 再解压内置 wine 包，因此快得多，也不影响
+     * rootfs 里的其它内容与容器。用于「wine 补丁改了但版本号没变、设备上仍是旧产物」
+     * 这一场景 —— 按项目约定不按包内容/大小自动判定，改由用户手动触发。
+     * </p>
+     *
+     * @return 本次是否真的启动了重装；上一次（含 Rootfs 重装）尚未结束时返回 false
+     */
+    public boolean reinstallWine() {
+        if (!reinstalling.compareAndSet(false, true))
+            return false;
+
+        Context app = WinfusionApplication.getInstance();
+        WinfusionApplication.getInstance().getExecutor().execute(() -> {
+            boolean success = false;
+            try {
+                final long totalSize = Math.max(1L, BuiltinManager.getWineTotalSize(app));
+                BuiltinManager.reinstallWine(app, (source, dest, size, currentRead) ->
+                        postProgress((int) Math.min(100,
+                                Math.round(currentRead * 100.0 / totalSize))));
+                success = true;
+            } catch (IOException | CompressorException | RuntimeException ignored) {
+            } finally {
+                reinstalling.set(false);
+            }
+            if (!success)
+                errorData.postValue(true);
+            finishedData.postValue(true);
+        });
+        return true;
+    }
+
     private void postProgress(int percent) {
         progressData.postValue(percent);
     }

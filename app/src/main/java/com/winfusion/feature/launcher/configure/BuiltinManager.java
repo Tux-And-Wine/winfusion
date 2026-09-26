@@ -115,6 +115,30 @@ public final class BuiltinManager {
     }
 
     /**
+     * 重装内置 wine：删掉已解压的版本目录，然后重新解压全部内置版本。
+     * <p>
+     * wine 的版本目录名就是版本号，重新打包内置 wine 时版本号并不会变，因此设备上那份
+     * 旧产物在版本一致时永远不会被替换（表现是「补丁改了、日志却没有」）。按项目约定
+     * （见 AGENTS.md §3.1）这里不引入任何包内容/大小探测，而是把这个决定权交给用户：
+     * 调试设置页的「重装 wine」手动触发一次。
+     * </p>
+     * <p>
+     * 只动 {@code rootfs/opt/wine}（wine 专属目录）；容器与 Wine prefix 位于
+     * {@code rootfs/home}，不受影响。box64 / mesa 已装时会被
+     * {@link #installDefaults} 跳过。
+     * </p>
+     *
+     * @param callback 解压进度回调，可为空
+     */
+    public static void reinstallWine(@NonNull Context context,
+                                     @Nullable CompressCallback callback)
+            throws IOException, CompressorException {
+        for (String version : getCandidateVersions("wine"))
+            FileUtils.deletePath(getWineVersionDir(version));
+        installDefaults(context, callback);
+    }
+
+    /**
      * @return 本次实际解压的包大小；已装跳过时返回 0
      */
     private static long install(@NonNull Context context, @NonNull String key,

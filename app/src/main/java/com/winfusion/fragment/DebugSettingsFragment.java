@@ -93,7 +93,7 @@ public class DebugSettingsFragment extends Fragment {
         layoutManager.setOrientation(LinearLayoutManager.VERTICAL);
         binding.listSettings.setLayoutManager(layoutManager);
         SettingsProvider provider = new DebugSettingsProvider(requireContext(),
-                this::confirmRootfsReinstall);
+                this::confirmRootfsReinstall, this::confirmWineReinstall);
         adapter = new SettingAdapter(provider.models(), provider.root().getLabelKey(),
                 createAgent());
         binding.listSettings.setAdapter(adapter);
@@ -126,10 +126,7 @@ public class DebugSettingsFragment extends Fragment {
      * </p>
      */
     private void startRootfsReinstall() {
-        FragmentManager fragmentManager = requireActivity().getSupportFragmentManager();
-        // 首次启动的自动安装或上一次重装仍在进行时忽略重复触发（进度对话框已在展示）
-        if (fragmentManager.findFragmentByTag(
-                EnvironmentInstallViewModel.PROGRESS_DIALOG_TAG) != null)
+        if (isInstallDialogShowing())
             return;
 
         EnvironmentInstallViewModel viewModel = new ViewModelProvider(requireActivity())
@@ -137,6 +134,59 @@ public class DebugSettingsFragment extends Fragment {
         if (!viewModel.reinstallRootfs())
             return;
 
+        showInstallProgressDialog();
+    }
+
+    /**
+     * 确认后重装内置 wine。
+     * <p>
+     * 只删 {@code rootfs/opt/wine} 再解压内置 wine 包，不动 rootfs 本体与容器数据，
+     * 所以比「重装 Rootfs」快得多。仍然要先确认：重装期间容器不能正常使用。
+     * </p>
+     */
+    private void confirmWineReinstall() {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.reinstall_wine)
+                .setMessage(R.string.reinstall_wine_confirm_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> startWineReinstall())
+                .show();
+    }
+
+    /**
+     * 发起重装 wine 并弹出进度对话框。
+     */
+    private void startWineReinstall() {
+        if (isInstallDialogShowing())
+            return;
+
+        EnvironmentInstallViewModel viewModel = new ViewModelProvider(requireActivity())
+                .get(EnvironmentInstallViewModel.class);
+        if (!viewModel.reinstallWine())
+            return;
+
+        showInstallProgressDialog();
+    }
+
+    /**
+     * 首次启动的自动安装、或上一次重装仍在进行时，进度对话框已在展示 —— 忽略重复触发。
+     */
+    private boolean isInstallDialogShowing() {
+        return requireActivity().getSupportFragmentManager()
+                .findFragmentByTag(EnvironmentInstallViewModel.PROGRESS_DIALOG_TAG) != null;
+    }
+
+    /**
+     * 弹出环境安装进度对话框。
+     * <p>
+     * 进度更新与结束关闭都由 {@code MainActivity} 上同一份
+     * {@link EnvironmentInstallViewModel} 的回调统一处理：对话框刻意挂在 Activity 的
+     * FragmentManager 上并使用 {@link EnvironmentInstallViewModel#PROGRESS_DIALOG_TAG}，
+     * 正是为了让那个结束回调能关掉这里弹出的对话框。
+     * </p>
+     */
+    private void showInstallProgressDialog() {
+        FragmentManager fragmentManager = requireActivity().getSupportFragmentManager();
         EnvironmentProgressDialogFragment progressDialog = new EnvironmentProgressDialogFragment();
         progressDialog.setTitle(getString(R.string.environment_configuring));
         progressDialog.setIndeterminate();

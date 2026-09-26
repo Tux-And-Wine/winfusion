@@ -25,6 +25,23 @@
 - 仅支持 arm64-v8a；Java 17；ViewBinding 已启用
 - `androidResources.noCompress` 包含 xz/wfp/tzst，`jniLibs.useLegacyPackaging = true`——涉及资源打包方式改动时注意保持这些配置
 
+### 3.1 内置组件的安装判定（强制标准）
+
+**禁止**将内置组件（rootfs、wine、box64、mesa、drivers 等）的「是否需要安装 / 重解压」建立**根据字节大小或哈希**的更新判断上（包大小、md5/sha、时间戳一律不行）。判据只能是**版本号**：
+
+- rootfs：`Constants.BUILTIN_ROOTFS_VERSION` ↔ `KEY_BUILTIN_ROOTFS_VERSION`（`RootfsInstaller.needsInstall()`）
+- wine：版本目录是否存在（`BuiltinManager.getWineVersionDir()`，即 `rootfs/opt/wine/<版本>`）
+- box64 / mesa：`Constants.BUILTIN_BOX64_VERSION` / `BUILTIN_MESA_VERSION` ↔ 各自版本记录 key
+
+**版本一致时不要动设备上已解压的产物**，哪怕 APK 里的 `.tzst` 重新打过包。需要让新产物生效时，**宁愿由用户在设置里手动触发重装**（当前是调试设置页的「重装 Rootfs」，会连带重解压 `rootfs/opt/wine`），不要替用户自动重装。
+
+原因：
+1. 自动重解压是不可逆的大动作 —— rootfs 里住着所有容器与 Wine prefix，误判一次就是长时间等待甚至数据损失；
+2. 包大小/哈希会随重新打包（时间戳、压缩级别）天然抖动，作为判据不可靠，很容易退化成每次启动都重装；
+3. 版本号是唯一由人明确控制的信号。`RootfsInstaller.needsInstall()` 的注释已把这条约定写死（「不做任何内容探测」），新增判定必须与它一致。
+
+同理，**不要改动 `app/src/main/assets/builtin/**` 下的组件包本身**（`rootfs.tzst`、`wine/*.tzst`、`drivers/*.tzst` 等）；重新打包由用户自己完成。
+
 ## 4. 代码
 
 - 遵守代码风格，尽可能保证代码的可读性
