@@ -21,12 +21,12 @@ import java.util.concurrent.atomic.AtomicReference;
  * Starts the FluidSynth MIDI synthesizer from rootfs as a standalone process.
  * <p>
  * 合成器直接跑 rootfs 里的 {@code usr/bin/fluidsynth}（与 {@link PulseAudioServer} 一样，
- * 都是把 rootfs 里的 bionic 二进制当普通进程拉起），音频输出用 OpenSLES（SLES）后端；
- * 不再在应用进程里加载 libfluidsynth。
+ * 都是把 rootfs 里的 bionic 二进制当普通进程拉起），音频输出用哪个驱动由调用方选
+ * （{@link AudioDriver}：OpenSLES 直出，或走 PulseAudio 守护进程）；不再在应用进程里加载 libfluidsynth。
  * <p>
- * rootfs 里的 libfluidsynth.so（2.6.1）只编进了 {@code opensles} 与 {@code file} 两个音频驱动，
- * 且没有任何 MIDI 输入驱动（ALSA/OSS/WinMM 等全部没编进来），所以进程带 {@code -n} 启动，
- * MIDI 事件由 fluidsynth 自己的 shell（stdin）接收，见 {@link #sendCommand(String)}。
+ * rootfs 里的 libfluidsynth.so 没有任何 MIDI 输入驱动（ALSA/OSS/WinMM 等全部没编进来），
+ * 所以进程带 {@code -n} 启动，MIDI 事件由 fluidsynth 自己的 shell（stdin）接收，
+ * 见 {@link #sendCommand(String)}。
  * </p>
  */
 public final class FluidSynthServer {
@@ -38,10 +38,13 @@ public final class FluidSynthServer {
     private static final int RECENT_OUTPUT_LIMIT = 300;
 
     /**
-     * 合成器最近的 stdout + stderr（有上限的环形缓冲）。
+     * 调试页输出面板里的最近输出（有上限的环形缓冲）。
      * <p>
-     * 调试页（{@code MidiTestActivity}）靠它判断合成器到底说了什么：音频驱动没建起来、
-     * SoundFont 加载失败这类问题只会出现在这里，logcat 没开着就等于看不见。
+     * 写进去的有两路：合成器自己的 stdout + stderr，以及它的音频后端进程
+     * （走 PulseAudio 时由 {@link #appendExternalOutput(String)} 并进来）。
+     * 调试页（{@code MidiTestActivity}）靠它判断「到底哪一段没起来」——
+     * 音频驱动建不出来、SoundFont 加载失败、pulse 模块加载失败这类问题只会出现在这里，
+     * logcat 没开着就等于看不见。
      * 写入来自 {@link ShellExecutor} 的读取线程，读取来自界面线程，因此用缓冲自身当锁。
      * </p>
      */
@@ -51,16 +54,44 @@ public final class FluidSynthServer {
     private static final AtomicReference<String> LAST_COMMAND = new AtomicReference<>();
 
     /**
-     * 音频驱动名。
+     * 当前（最近一次启动的）合成器用的音频驱动；从未启动过或已停止为 null。
      * <p>
-     * rootfs 的 fluidsynth 是 bionic 构建，只编进了 {@code opensles}（OpenSLES / SLES）
-     * 与 {@code file} 两个音频驱动，ALSA 与 PulseAudio 都没有编进来，
-     * 因此这里只能是 opensles。
+     * 调试页据此决定停掉合成器之后要不要顺手停掉 PulseAudio 守护进程，所以放在静态字段里：
+     * 页面旋转重建后仍然读得到。
      * </p>
      */
-    private static final String AUDIO_DRIVER = "opensles";
-    /** fluidsynth 的默认主增益（synth.gain = 0.2）。 */
-    private static final double BASE_GAIN = 0.2;
+    private static final AtomicReference<AudioDriver> CURRENT_DRIVER = new AtomicReference<>();
+
+    /**
+     * fluidsynth 的音频驱动，即命令行 {@code -a} 的取值。
+     * <p>
+     * 设备上真正可用的值取决于 rootfs 里的 libfluidsynth.so 编进了哪些驱动
+     * （构建选项见 bionic-rootfs 的 {@code projects/fluidsynth/build.sh}），
+     * 可核对 {@code fluidsynth --help | grep 'Valid values'}。要的驱动没编进产物时，
+     * fluidsynth 建不出音频驱动、进程会立刻退出，调试页的输出面板里能看到它报的那一行。
+     * </p>
+     */
+    public enum AudioDriver {
+        /** 直接输出到 OpenSLES / SLES，不需要额外的音频服务。 */
+        OpenSLES("opensles"),
+        /** 走 PulseAudio：用这个驱动时<b>必须先有守护进程在跑</b>，见 {@link PulseAudioServer}。 */
+        PulseAudio("pulseaudio");
+
+        private final String name;
+
+        AudioDriver(@NonNull String name) {
+            this.name = name;
+        }
+
+        /** 传给 {@code -a} 的驱动名。 */
+        @NonNull
+        public String driverName() {
+            return name;
+        }
+    }
+
+    /** 容器主目录（相对 rootfs），给不单独指定 HOME 的调用方兜底。 */
+    private static final String CONTAINER_HOME_RELATIVE = "home/tux";
 
     private FluidSynthServer() {
     }
@@ -70,27 +101,28 @@ public final class FluidSynthServer {
      *
      * @param rootfsDir  rootfs 根目录
      * @param soundfont  音乐字体文件路径（应用数据目录内的绝对路径）
-     * @param volumeGain MIDI 音量增益，取值 -50 ~ 50
+     * @param volume     MIDI 音量百分比，取值 0 ~ 100（0 静音）
      * @throws Exception 二进制缺失、SoundFont 不可读或进程启动即退出时抛出
      */
     public static void start(@NonNull Path rootfsDir, @NonNull Path soundfont,
-                             int volumeGain) throws Exception {
-        startWithGain(rootfsDir, soundfont, gainForVolumeGain(volumeGain));
+                             int volume) throws Exception {
+        startWithGain(rootfsDir, soundfont, gainForVolumeGain(volume), AudioDriver.OpenSLES,
+                rootfsDir.resolve(CONTAINER_HOME_RELATIVE));
     }
 
     /**
-     * 把设置页的「MIDI 音量增益」百分比换算成 fluidsynth 的 {@code synth.gain}。
+     * 把设置页的「MIDI 音量」百分比换算成 fluidsynth 的 {@code synth.gain}。
      * <p>
-     * 这个映射现在有两个消费方：本类（rootfs 侧独立合成器，走 {@code -g} 参数）与
-     * {@code AudioConfigure}（容器里 Wine 本体的内置合成器，走 {@code WINE_MIDI_GAIN} 环境变量）。
-     * 放在这里是为了让两边永远是同一条曲线 —— 否则同一个滑块在容器里和调试页里响度不一致。
+     * 就是百分比除以 100：100% → 1.00，跟 MIDI 测试页滑块上显示的 1.00 是同一个数、
+     * 同一条曲线（那边是 {@code gainPercent / 100f}）。这样同一个数值在容器里和在测试页里
+     * 响度一致 —— 之前设置页走的是另一条带偏移的曲线（基准 0.2、±50%），同一个数值两边不一样响。
      * </p>
      *
-     * @param volumeGain MIDI 音量增益，取值 -50 ~ 50
+     * @param volume MIDI 音量百分比，取值 0 ~ 100（0 静音）
      * @return 合成器增益，已夹进 fluidsynth 的合法区间
      */
-    public static double gainForVolumeGain(int volumeGain) {
-        return clampGain(BASE_GAIN * (1.0 + volumeGain / 100.0));
+    public static double gainForVolumeGain(int volume) {
+        return clampGain(volume / 100.0);
     }
 
     /** fluidsynth 的合法增益区间是 0 < gain < 5，越界会被它拒绝并直接退出。 */
@@ -99,22 +131,27 @@ public final class FluidSynthServer {
     }
 
     /**
-     * 以指定的合成器增益启动（对应命令行的 {@code -g}）。
+     * 以指定的合成器增益与音频驱动启动。
      * <p>
-     * 与 {@link #start(Path, Path, int)} 的区别只在增益语义：这里要的是合成器增益本身
-     * （fluidsynth 的 {@code synth.gain}，默认 0.2，可用 {@code gain} 命令在运行中改），
-     * 而那边要的是容器设置里的「音量增益」百分比。调试页需要直接钉住一个音量值，
-     * 好把「音量为 0 附近」和「合成器根本没出声」两件事分开。
+     * 与 {@link #start(Path, Path, int)} 的区别在两点：增益语义（这里要的是合成器增益本身，
+     * fluidsynth 的 {@code synth.gain}，默认 0.2，可用 {@code gain} 命令在运行中改；
+     * 那边要的是容器设置里的「音量增益」百分比）、以及能选驱动与 HOME。
+     * 走 {@link AudioDriver#PulseAudio} 时 HOME 必须与守护进程的 HOME 一致
+     * （见 {@link PulseAudioServer}）—— libpulse 的认证 cookie 在
+     * {@code $HOME/.config/pulse/cookie}，两边不一致会直接连不上。
      * </p>
      *
      * @param synthGain 合成器增益，夹在 0.001 ~ 5（fluidsynth 的合法区间）
+     * @param driver    音频驱动
+     * @param homeDir   合成器进程的 HOME 目录
      * @throws Exception 二进制缺失、SoundFont 不可读或进程启动即退出时抛出
      */
     public static void startWithGain(@NonNull Path rootfsDir, @NonNull Path soundfont,
-                                     double synthGain) throws Exception {
+                                     double synthGain, @NonNull AudioDriver driver,
+                                     @NonNull Path homeDir) throws Exception {
         stop();
-        // 上一轮的输出（很可能是失败的现场）不留给这一轮；stop() 之后清，顺序不能反
-        clearRecentOutput();
+        // 输出缓冲刻意不在这里清：走 PulseAudio 时守护进程先起，它那几行属于这一轮的现场。
+        // 清空交给调用方在整条启动序列之前做（调试页见 MidiTestActivity.startSynth）。
 
         Path binary = rootfsDir.resolve("usr/bin/fluidsynth");
         if (!Files.isRegularFile(binary))
@@ -124,8 +161,9 @@ public final class FluidSynthServer {
 
         Path libDir = rootfsDir.resolve("usr/lib");
         Path tmpDir = rootfsDir.resolve("usr/tmp");
-        Path homeDir = rootfsDir.resolve("home/tux");
         Files.createDirectories(tmpDir);
+        // HOME 先建出来：走 pulse 驱动时它就是守护进程用的那个临时 home，libpulse 要在下面找 cookie
+        Files.createDirectories(homeDir);
 
         // fluidsynth 的合法增益区间是 0 < gain < 5，越界会被它拒绝并直接退出
         double clampedGain = clampGain(synthGain);
@@ -133,11 +171,12 @@ public final class FluidSynthServer {
 
         Log.i(TAG, "FluidSynth binary: " + binary);
         Log.i(TAG, "FluidSynth SoundFont: " + soundfont);
-        Log.i(TAG, "FluidSynth audio driver: " + AUDIO_DRIVER
+        Log.i(TAG, "FluidSynth audio driver: " + driver.driverName()
                 + ", MIDI input: shell (stdin), gain: " + gain);
+        Log.i(TAG, "FluidSynth HOME: " + homeDir);
 
         // 记下实际命令行并作为输出面板的第一行：调试页看到的就是「到底拿什么参数起的」
-        LAST_COMMAND.set(binary + " -a " + AUDIO_DRIVER + " -n -g " + gain + " " + soundfont);
+        LAST_COMMAND.set(binary + " -a " + driver.driverName() + " -n -g " + gain + " " + soundfont);
         appendOutput("$ " + LAST_COMMAND.get());
 
         // 不能加 -i：fluidsynth 在非 -i 时会一直从 stdin 读命令（shell），
@@ -149,8 +188,9 @@ public final class FluidSynthServer {
                 .setWorkingDir(rootfsDir)
                 .putEnv("HOME", homeDir.toString())
                 .putEnv("LD_LIBRARY_PATH", libDir.toString())
-                // 这版 fluidsynth 没编 pulseaudio/alsa 音频驱动，只有 opensles；
-                // 这几项先留着，以后换后端（或换成走 pulse 的合成器）时不必再补
+                // PULSE_RUNTIME_PATH / XDG_RUNTIME_DIR 与 PulseAudioServer 启动守护进程时一致
+                // （都是 rootfs 的 usr/tmp），libpulse 据此找 default socket；
+                // 只有 HOME 可能不同（在 pulse 后端下它就是那个共享临时 home，用来对 cookie）
                 .putEnv("PULSE_RUNTIME_PATH", tmpDir.toString())
                 .putEnv("PULSE_STATE_PATH", tmpDir.toString())
                 .putEnv("XDG_RUNTIME_DIR", tmpDir.toString())
@@ -158,7 +198,7 @@ public final class FluidSynthServer {
                 .putEnv("LC_ALL", "C.UTF-8")
                 .setCommand(
                         binary.toString(),
-                        "-a", AUDIO_DRIVER,
+                        "-a", driver.driverName(),
                         "-n",
                         "-g", gain,
                         soundfont.toString()
@@ -171,6 +211,7 @@ public final class FluidSynthServer {
                 });
 
         RUNNING.set(executor);
+        CURRENT_DRIVER.set(driver);
         executor.exec();
 
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
@@ -185,8 +226,12 @@ public final class FluidSynthServer {
 
     /**
      * 停止合成器。合成器没有守护进程概念，直接杀掉子进程即可。
+     * <p>
+     * 音频驱动也一并忘掉（它只用来回答「停完之后还要不要顺手停掉 PulseAudio 守护进程」）。
+     * </p>
      */
     public static void stop() {
+        CURRENT_DRIVER.set(null);
         ShellExecutor executor = RUNNING.getAndSet(null);
         if (executor == null)
             return;
@@ -205,7 +250,21 @@ public final class FluidSynthServer {
     }
 
     /**
-     * 取合成器最近的输出（stdout 与 stderr 按到达顺序合并）。
+     * 当前（最近一次启动的）合成器用的音频驱动。
+     * <p>
+     * 与 {@link #isRunning()} 无关地保留到 {@link #stop()} 为止：合成器可能自己先退出了
+     * （驱动建不出来之类），这时仍然要知道「它当初用的是 pulse，所以那个守护进程该一起收掉」。
+     * </p>
+     *
+     * @return 音频驱动；从未启动过、或已经停过的时候为 null
+     */
+    @Nullable
+    public static AudioDriver getCurrentAudioDriver() {
+        return CURRENT_DRIVER.get();
+    }
+
+    /**
+     * 取调试页输出面板里的最近输出（按到达顺序合并）。
      *
      * @return 最多 {@value RECENT_OUTPUT_LIMIT} 行；从未启动过时为空列表
      */
@@ -219,8 +278,10 @@ public final class FluidSynthServer {
     /**
      * 清空输出记录。
      * <p>
-     * 调试页在每次启动前调用，免得上一轮（可能是失败的）输出混进这一轮。
-     * {@link #stop()} 刻意不清空：进程为什么退出，答案通常就在它最后的输出里。
+     * 调用方在<b>整条启动序列开始之前</b>调用，免得上一轮（可能是失败的）输出混进这一轮。
+     * {@link #startWithGain(Path, Path, double, AudioDriver, Path)} 刻意不清：走 PulseAudio 时
+     * 守护进程先起，它那几行属于这一轮的现场，清了就再也看不到「pulse 起没起来」。
+     * {@link #stop()} 也不清：进程为什么退出，答案通常就在它最后的输出里。
      * </p>
      */
     public static void clearRecentOutput() {
@@ -238,7 +299,17 @@ public final class FluidSynthServer {
     }
 
     /**
-     * 记录一行合成器输出：进 logcat，也进 {@link #RECENT_OUTPUT}（超出上限时丢最早的行）。
+     * 把另一个进程（合成器的音频后端，如 PulseAudio 守护进程）的输出也并进同一个输出面板。
+     * <p>
+     * 共用一条缓冲，顺序就是真实的先后顺序；来源由调用方自己在行首标出（例如 {@code "[pulse] "}）。
+     * </p>
+     */
+    public static void appendExternalOutput(@NonNull String line) {
+        appendOutput(line);
+    }
+
+    /**
+     * 记录一行输出：进 logcat，也进 {@link #RECENT_OUTPUT}（超出上限时丢最早的行）。
      */
     private static void appendOutput(@NonNull String line) {
         Log.d(TAG, line);

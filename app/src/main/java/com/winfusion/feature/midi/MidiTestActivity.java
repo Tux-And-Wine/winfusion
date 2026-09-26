@@ -1,5 +1,6 @@
 package com.winfusion.feature.midi;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -11,18 +12,22 @@ import android.widget.ListAdapter;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 import com.winfusion.R;
+import com.winfusion.core.fs.ToolHome;
 import com.winfusion.core.soundfont.SoundFontPresets;
 import com.winfusion.databinding.ActivityMidiTestBinding;
 import com.winfusion.feature.content.model.BaseContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
 import com.winfusion.feature.launcher.audio.FluidSynthServer;
+import com.winfusion.feature.launcher.audio.PulseAudioServer;
 import com.winfusion.feature.manager.Constants;
 import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.manager.Rootfs;
+import com.winfusion.feature.setting.key.SettingOptions;
 import com.winfusion.utils.LifecycleUi;
 import com.winfusion.utils.NoFilterArrayAdapter;
 import com.winfusion.utils.UiUtils;
@@ -57,6 +62,14 @@ import java.util.function.Consumer;
  * 也直接摊在页面上——音频驱动起不来这类错误只会打在那里。
  * </p>
  * <p>
+ * 音频驱动还可以选（{@link FluidSynthServer.AudioDriver}）：{@code OpenSLES} 直出，
+ * 或者走 {@code PulseAudio}。选后者要先单独把守护进程拉起来，它与合成器共用同一个临时 home
+ * （{@link ToolHome}）—— libpulse 的认证 cookie 就在那个 home 里，两边不一致会直接连不上；
+ * 守护进程自己的输出也并进本页的输出面板，「pulse 为什么没起来」不必去翻 logcat。
+ * 走 pulse 时还会多出一个 sink 后端下拉（{@code OpenSLES} / {@code AAudio}），
+ * 即容器设置里「PulseAudio 后端」那一项，在这里换等价于换守护进程挂的 sink 模块。
+ * </p>
+ * <p>
  * 注意：合成器是进程级单例（{@link FluidSynthServer}）。容器运行时，它的合成器和这里的
  * 是同一个进程，所以本页启动/停止都会把容器那个一起动掉。
  * </p>
@@ -73,10 +86,28 @@ public class MidiTestActivity extends AppCompatActivity implements PianoKeyboard
     private static final int DEFAULT_OCTAVES = 2;
     /** 起始音域 C4：中间那个八度，弹什么都好听。 */
     private static final int DEFAULT_BASE_NOTE = 60;
-    /** 默认增益 0.20，也就是 fluidsynth 自己的默认值（{@code synth.gain}）。 */
-    private static final int DEFAULT_GAIN_PERCENT = 20;
+    /**
+     * 默认增益 1.00（{@code synth.gain} = 1，即界面上显示的 1.00）。
+     * <p>
+     * 不用 fluidsynth 自带的 0.2：那一档听着就像「没出声」，而这一页存在的意义恰恰是判断
+     * 「到底有没有声音」，默认值本身不该成为干扰项。
+     * </p>
+     */
+    private static final int DEFAULT_GAIN_PERCENT = 100;
     /** 弹奏用固定力度：本页不做力度感应，省得把「力度太小」也混进失声原因里。 */
     private static final int NOTE_VELOCITY = 100;
+
+    /**
+     * PulseAudio 守护进程挂哪个 sink 模块 —— 即 {@code default.pa} 里那一行
+     * {@code load-module module-*-sink}；只在音频驱动选
+     * {@link FluidSynthServer.AudioDriver#PulseAudio} 时才有意义。
+     * <p>
+     * 默认 OpenSLES，与容器设置里同一项（{@code SettingKeys.ContainerAudioBackend}）的默认值一致：
+     * 这一页最常见的用法就是复现容器里那条链路，一进来就对上才有比较价值。
+     * </p>
+     */
+    @NonNull
+    private SettingOptions.AudioBackend pulseSinkBackend = SettingOptions.AudioBackend.OpenSLES;
 
     private ActivityMidiTestBinding binding;
 
@@ -91,6 +122,9 @@ public class MidiTestActivity extends AppCompatActivity implements PianoKeyboard
     private int selectedPresetIndex = -1;
     /** 增益，百分数（10 ~ 200），界面上显示成 0.10 ~ 2.00。 */
     private int gainPercent = DEFAULT_GAIN_PERCENT;
+    /** 当前选中的音频驱动；下一次「启动合成器」生效（换驱动等于换一条输出链路）。 */
+    @NonNull
+    private FluidSynthServer.AudioDriver audioDriver = FluidSynthServer.AudioDriver.OpenSLES;
 
     /** 最近按下的音，仅用于状态行展示。 */
     @Nullable
@@ -176,11 +210,111 @@ public class MidiTestActivity extends AppCompatActivity implements PianoKeyboard
         // threshold 0 + 展开动作：点一下就看全部，而不是按输入内容过滤
         setupDropdown(binding.editSoundfont);
         setupDropdown(binding.editPreset);
+        setupDropdown(binding.editBackend);
+        setupDropdown(binding.editSink);
 
         binding.editSoundfont.setOnItemClickListener(
                 (parent, view, position, id) -> selectSoundfont(position));
         binding.editPreset.setOnItemClickListener(
                 (parent, view, position, id) -> selectPreset(position));
+        binding.editBackend.setOnItemClickListener((parent, view, position, id) -> {
+            FluidSynthServer.AudioDriver[] drivers = FluidSynthServer.AudioDriver.values();
+            if (position >= 0 && position < drivers.length)
+                selectAudioDriver(drivers[position]);
+        });
+        binding.editSink.setOnItemClickListener((parent, view, position, id) -> {
+            SettingOptions.AudioBackend[] backends = SettingOptions.AudioBackend.values();
+            if (position >= 0 && position < backends.length)
+                selectPulseSinkBackend(backends[position]);
+        });
+
+        renderAudioDrivers();
+        renderPulseSinkBackends();
+    }
+
+    /**
+     * 铺「音频驱动」下拉：条目就是 {@link FluidSynthServer.AudioDriver#values()}，顺序即取值顺序。
+     * <p>
+     * 合成器已经在跑时按它实际用的驱动回填 —— 这一页会随旋转重建，选中项不能丢，
+     * 否则「停止」时就判断不出要不要连带停掉 PulseAudio 守护进程。
+     * </p>
+     */
+    private void renderAudioDrivers() {
+        if (binding == null)
+            return;
+
+        ArrayList<String> labels = new ArrayList<>();
+        for (FluidSynthServer.AudioDriver driver : FluidSynthServer.AudioDriver.values())
+            labels.add(audioDriverLabel(driver));
+        binding.editBackend.setAdapter(dropdownAdapter(labels));
+
+        FluidSynthServer.AudioDriver running = FluidSynthServer.isRunning()
+                ? FluidSynthServer.getCurrentAudioDriver() : null;
+        selectAudioDriver(running != null ? running : audioDriver);
+    }
+
+    private void selectAudioDriver(@NonNull FluidSynthServer.AudioDriver driver) {
+        if (binding == null)
+            return;
+        audioDriver = driver;
+        binding.editBackend.setText(audioDriverLabel(driver), false);
+        // sink 后端只有走 pulse 时才存在：直出的时候把整行收起来，不占版面也不误导
+        // （藏的是整行而不是输入框：输入框外面那层还带着外边距）
+        binding.layoutSinkRow.setVisibility(
+                driver == FluidSynthServer.AudioDriver.PulseAudio ? View.VISIBLE : View.GONE);
+    }
+
+    /**
+     * 铺「PulseAudio 后端」下拉：条目就是 {@link SettingOptions.AudioBackend#values()}，顺序即取值顺序。
+     * <p>
+     * 就是容器设置里的那一项（{@code SettingKeys.ContainerAudioBackend}），只是搬到调试页上：
+     * 排查「容器没声音」时经常要在 sles / aaudio 之间来回换，从页面直接换比去设置页改再重启快得多。
+     * 守护进程已经在跑时按它实际挂的那个回填 —— 与「音频驱动」同理，页面重建后选择不能丢：
+     * 丢成默认值的话，下一次「停止 → 启动」会换成另一个 sink 而没人察觉。
+     * </p>
+     */
+    private void renderPulseSinkBackends() {
+        if (binding == null)
+            return;
+
+        ArrayList<String> labels = new ArrayList<>();
+        for (SettingOptions.AudioBackend backend : SettingOptions.AudioBackend.values())
+            labels.add(audioBackendLabel(backend));
+        binding.editSink.setAdapter(dropdownAdapter(labels));
+
+        SettingOptions.AudioBackend running = PulseAudioServer.isRunning()
+                ? PulseAudioServer.getCurrentSinkBackend() : null;
+        selectPulseSinkBackend(running != null ? running : pulseSinkBackend);
+    }
+
+    private void selectPulseSinkBackend(@NonNull SettingOptions.AudioBackend backend) {
+        if (binding == null)
+            return;
+        pulseSinkBackend = backend;
+        binding.editSink.setText(audioBackendLabel(backend), false);
+    }
+
+    /**
+     * 驱动名借用容器设置里既有的那两个字符串，免得同一个东西在设置页和这一页写成两种叫法。
+     */
+    @NonNull
+    private String audioDriverLabel(@NonNull FluidSynthServer.AudioDriver driver) {
+        return getString(switch (driver) {
+            case OpenSLES -> R.string.opensles;
+            case PulseAudio -> R.string.pulseaudio;
+        });
+    }
+
+    /**
+     * sink 后端名同样借用容器设置里那两个字符串（{@code opensles} / {@code aaudio}）。
+     * 连标题（{@code R.string.audio_backend}）也是共用的：它和容器里那一项本来就是同一样东西。
+     */
+    @NonNull
+    private String audioBackendLabel(@NonNull SettingOptions.AudioBackend backend) {
+        return getString(switch (backend) {
+            case AAudio -> R.string.aaudio;
+            case OpenSLES -> R.string.opensles;
+        });
     }
 
     /**
@@ -422,22 +556,46 @@ public class MidiTestActivity extends AppCompatActivity implements PianoKeyboard
         }
 
         setBusy(true);
+        Context appContext = getApplicationContext();
+        FluidSynthServer.AudioDriver driver = audioDriver;
+        SettingOptions.AudioBackend sinkBackend = pulseSinkBackend;
         runTask(() -> {
+            Path rootfsDir = Rootfs.INSTANCE.getRootfsDir();
+            Path homeDir = ToolHome.getDir(appContext);
+            // 整轮启动的输出都留在面板里：清空必须放在这里，而不能放进 startWithGain ——
+            // 换成 pulse 驱动时守护进程先起，它那几行同样是这一轮的现场，在那边清就被抹掉了
+            FluidSynthServer.clearRecentOutput();
+
+            // 失败要说清是「哪一段没起来」：pulse 起不来与合成器起不来，排查方向完全不同
+            @StringRes int stage = R.string.midi_test_start_failed;
             try {
-                FluidSynthServer.startWithGain(Rootfs.INSTANCE.getRootfsDir(), soundfont, gain());
-                return new StartOutcome(null);
+                if (driver == FluidSynthServer.AudioDriver.PulseAudio) {
+                    stage = R.string.midi_test_pulse_start_failed;
+                    startPulse(appContext, rootfsDir, homeDir, sinkBackend);
+                }
+                stage = R.string.midi_test_start_failed;
+                FluidSynthServer.startWithGain(rootfsDir, soundfont, gain(), driver, homeDir);
+                return new StartOutcome(0, null);
             } catch (Exception e) {
-                Log.e(TAG, "Failed to start FluidSynth.", e);
-                return new StartOutcome(e.getMessage() == null ? e.toString() : e.getMessage());
+                Log.e(TAG, "Failed to start the synthesizer with the " + driver.driverName()
+                        + " driver.", e);
+                // 失败也要收尾：可能已经起来的后端停掉、临时 home 清掉，免得影响下一次
+                FluidSynthServer.stop();
+                if (driver == FluidSynthServer.AudioDriver.PulseAudio)
+                    PulseAudioServer.stop(rootfsDir);
+                ToolHome.purge(appContext);
+                return new StartOutcome(stage,
+                        e.getMessage() == null ? e.toString() : e.getMessage());
             }
         }, outcome -> {
             if (binding == null)
                 return;
             setBusy(false);
-            String error = outcome == null ? getString(R.string.midi_test_start_failed_unknown)
-                    : outcome.error();
-            if (error != null) {
-                UiUtils.showShortToast(this, getString(R.string.midi_test_start_failed, error));
+            if (outcome == null) {
+                UiUtils.showShortToast(this, getString(R.string.midi_test_start_failed,
+                        getString(R.string.midi_test_start_failed_unknown)));
+            } else if (outcome.detail() != null) {
+                UiUtils.showShortToast(this, getString(outcome.formatRes(), outcome.detail()));
             } else {
                 UiUtils.showShortToast(this, R.string.midi_test_started);
                 applyPreset(selectedPreset());
@@ -447,10 +605,46 @@ public class MidiTestActivity extends AppCompatActivity implements PianoKeyboard
         });
     }
 
+    /**
+     * 起 PulseAudio 守护进程 —— 选 pulse 驱动时它是合成器的前置条件。
+     * <p>
+     * 与容器那份（{@code AudioConfigure}）的差别只在 HOME 与 sink：这里用共享临时 home
+     * （{@link ToolHome}），合成器随后也带着同一个 HOME 启动 —— libpulse 的认证 cookie 在
+     * {@code $HOME/.config/pulse/cookie}，守护进程与客户端不一致就会直接连不上。
+     * sink 由页面上的下拉决定（{@code sles} / {@code aaudio}），改的是 rootfs 里同一份
+     * {@code usr/etc/pulse/default.pa}：容器下次启动会按容器自己的设置把它重写一遍，
+     * 所以在这里换过之后不用手动还原。
+     * 守护进程的输出也并进本页的输出面板，「模块加载失败」这类原因才看得见。
+     * </p>
+     *
+     * @param sinkBackend 守护进程要挂的 sink 模块
+     */
+    private void startPulse(@NonNull Context context, @NonNull Path rootfsDir,
+                            @NonNull Path homeDir,
+                            @NonNull SettingOptions.AudioBackend sinkBackend) throws Exception {
+        ToolHome.ensure(context);
+        PulseAudioServer.start(rootfsDir, sinkBackend, homeDir,
+                line -> FluidSynthServer.appendExternalOutput("[pulse] " + line));
+    }
+
     private void stopSynth() {
-        FluidSynthServer.stop();
-        UiUtils.showShortToast(this, R.string.midi_test_stopped);
-        refreshStatus();
+        setBusy(true);
+        Context appContext = getApplicationContext();
+        runTask(() -> {
+            // 合成器可能已经自己退了（驱动建不出来之类），驱动名照样记着：该收的后端一个不能漏
+            FluidSynthServer.AudioDriver driver = FluidSynthServer.getCurrentAudioDriver();
+            FluidSynthServer.stop();
+            Path rootfsDir = Rootfs.INSTANCE.getRootfsDir();
+            if (driver == FluidSynthServer.AudioDriver.PulseAudio)
+                PulseAudioServer.stop(rootfsDir);
+            // 收尾：临时 home 里可能留着 pulse 的 cookie 与 socket，留着只会干扰下一次
+            ToolHome.purge(appContext);
+            return null;
+        }, ignored -> {
+            setBusy(false);
+            UiUtils.showShortToast(this, R.string.midi_test_stopped);
+            refreshOutput();
+        });
     }
 
     private void resetSynth() {
@@ -542,8 +736,11 @@ public class MidiTestActivity extends AppCompatActivity implements PianoKeyboard
 
     // ------------------------------------------------------------------ 后台任务
 
-    /** 启动结果：{@code error} 为 null 表示成功。 */
-    private record StartOutcome(@Nullable String error) {
+    /**
+     * 启动结果：{@code detail} 为 null 表示成功；失败时用 {@code formatRes} 那条文案
+     * 把原因拼出来（合成器起不来 / PulseAudio 起不来）。
+     */
+    private record StartOutcome(@StringRes int formatRes, @Nullable String detail) {
     }
 
     /**

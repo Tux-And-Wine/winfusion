@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
+  手机竖屏版（窄屏）：控件区一律单列，每行只放得下一组控件。
+  宽屏（w600dp 及以上，含横屏手机）用 layout-w600dp 那份紧凑的横排版 ——
+  那边把两个下拉、八度与键数、三个按钮都并在一行，窄屏照那样排会顶出屏幕。
+
+  两份布局的 id 必须完全一致：ViewBinding 对同名布局只生成一个类，
+  运行时按配置取其中一份 inflate。这里只改排布，不增删 id。
+
   整页可滚动：控件区、键盘、输出面板都按固定高度排，屏幕上放不下就滚动，
-  这样横屏或系统大字号下不会有内容被裁掉（键盘是触摸面，拖它不会带动页面滚动）。
+  这样系统大字号下不会有内容被裁掉（键盘自己拦触摸，拖它不会带动页面滚动）。
 -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -34,7 +41,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:textColor="?attr/colorOnSurfaceVariant"
-                tools:text="Synthesizer: stopped · gain 0.20 · last note: none" />
+                tools:text="Synthesizer: stopped · gain 1.00 · last note: none" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/text_hint"
@@ -45,41 +52,84 @@
                 android:text="@string/midi_test_hint"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
+            <!-- 两个下拉各占一整行：窄屏并排时 hint 与选中项都会被截断 -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/text_layout_soundfont"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense.ExposedDropdownMenu"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_medium"
+                android:hint="@string/midi_test_soundfont">
+
+                <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                    android:id="@+id/edit_soundfont"
+                    style="@style/Widget.Material3.AutoCompleteTextView.OutlinedBox.Dense"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="none"
+                    android:maxLines="1" />
+
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/text_layout_preset"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense.ExposedDropdownMenu"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_medium"
+                android:hint="@string/midi_test_instrument">
+
+                <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                    android:id="@+id/edit_preset"
+                    style="@style/Widget.Material3.AutoCompleteTextView.OutlinedBox.Dense"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="none"
+                    android:maxLines="1" />
+
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- 音频驱动：换它等于换一条输出链路，所以和另外两个下拉并排在同一组里 -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/text_layout_backend"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense.ExposedDropdownMenu"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_medium"
+                android:hint="@string/midi_test_audio_driver">
+
+                <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                    android:id="@+id/edit_backend"
+                    style="@style/Widget.Material3.AutoCompleteTextView.OutlinedBox.Dense"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="none"
+                    android:maxLines="1" />
+
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!--
+              PulseAudio 后端（守护进程挂哪个 sink 模块）：只在音频驱动选 PulseAudio 时出现，
+              选直出时整行收起（见 MidiTestActivity.selectAudioDriver）。
+              包一层带 id 的行是为了整行隐藏，否则藏掉的只有输入框、外边距还留在页面上。
+              标题与选项都复用容器设置里那一项（「PulseAudio 后端」）的字符串。
+            -->
             <LinearLayout
+                android:id="@+id/layout_sink_row"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/spacing_medium"
                 android:orientation="horizontal">
 
                 <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/text_layout_soundfont"
+                    android:id="@+id/text_layout_sink"
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense.ExposedDropdownMenu"
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:hint="@string/midi_test_soundfont">
+                    android:hint="@string/audio_backend">
 
                     <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                        android:id="@+id/edit_soundfont"
-                        style="@style/Widget.Material3.AutoCompleteTextView.OutlinedBox.Dense"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:inputType="none"
-                        android:maxLines="1" />
-
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/text_layout_preset"
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense.ExposedDropdownMenu"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="@dimen/spacing_medium"
-                    android:layout_weight="1"
-                    android:hint="@string/midi_test_instrument">
-
-                    <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                        android:id="@+id/edit_preset"
+                        android:id="@+id/edit_sink"
                         style="@style/Widget.Material3.AutoCompleteTextView.OutlinedBox.Dense"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -90,6 +140,7 @@
 
             </LinearLayout>
 
+            <!-- 音域：只放「八度」这一组 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -115,10 +166,10 @@
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/text_octave"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:gravity="center"
-                    android:minWidth="64dp"
                     android:textAppearance="?attr/textAppearanceLabelLarge"
                     tools:text="C4 - C6" />
 
@@ -131,15 +182,19 @@
                     app:icon="@drawable/ic_add"
                     app:iconSize="20dp" />
 
-                <Space
-                    android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_weight="1" />
+            </LinearLayout>
+
+            <!-- 跨度：单独一行 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_medium"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <com.google.android.material.textview.MaterialTextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="@dimen/spacing_small"
                     android:text="@string/midi_test_keys"
                     android:textAppearance="?attr/textAppearanceLabelLarge" />
 
@@ -147,6 +202,7 @@
                     android:id="@+id/group_octaves"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/spacing_medium"
                     app:selectionRequired="true"
                     app:singleSelection="true">
 
@@ -155,7 +211,7 @@
                         style="?attr/materialButtonOutlinedStyle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:minWidth="40dp"
+                        android:minWidth="48dp"
                         android:text="@string/midi_test_octaves_1" />
 
                     <com.google.android.material.button.MaterialButton
@@ -163,7 +219,7 @@
                         style="?attr/materialButtonOutlinedStyle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:minWidth="40dp"
+                        android:minWidth="48dp"
                         android:text="@string/midi_test_octaves_2" />
 
                     <com.google.android.material.button.MaterialButton
@@ -171,40 +227,50 @@
                         style="?attr/materialButtonOutlinedStyle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:minWidth="40dp"
+                        android:minWidth="48dp"
                         android:text="@string/midi_test_octaves_3" />
 
                 </com.google.android.material.button.MaterialButtonToggleGroup>
 
             </LinearLayout>
 
-            <LinearLayout
+            <!--
+              动作按钮：主动作整行、两个次动作平分一行。
+              「启动合成器」五个汉字在 14sp 下要约 118dp，而 360dp 的手机去掉两侧 16dp 内边距、
+              再扣掉两个按钮间距后，一行三份每份只有 ~106dp —— 排成一行只能把字号压小，同一行
+              里三个按钮的字号还不一样，更难看。分两行则外侧边缘仍然对齐，字号统一。
+              宽度一律用 weight 而不是写死值：换语言、换系统字号都不会再错位。
+            -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_start"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/spacing_medium"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:text="@string/midi_test_start" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/button_start"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/midi_test_start" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_small"
+                android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button_stop"
                     style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="@dimen/spacing_medium"
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
                     android:text="@string/midi_test_stop" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button_reset"
                     style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="@dimen/spacing_medium"
+                    android:layout_marginStart="@dimen/spacing_small"
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
                     android:text="@string/reset" />
 
             </LinearLayout>
@@ -239,7 +305,7 @@
                     android:gravity="end"
                     android:minWidth="44dp"
                     android:textAppearance="?attr/textAppearanceLabelLarge"
-                    tools:text="0.20" />
+                    tools:text="1.00" />
 
             </LinearLayout>
 
@@ -249,7 +315,7 @@
         <com.winfusion.feature.midi.PianoKeyboardView
             android:id="@+id/piano"
             android:layout_width="match_parent"
-            android:layout_height="168dp"
+            android:layout_height="150dp"
             android:layout_marginHorizontal="@dimen/spacing_large"
             android:layout_marginTop="@dimen/spacing_medium" />
 
@@ -271,7 +337,7 @@
             <ScrollView
                 android:id="@+id/scroll_output"
                 android:layout_width="match_parent"
-                android:layout_height="160dp"
+                android:layout_height="140dp"
                 android:layout_marginTop="@dimen/spacing_small"
                 android:background="?attr/colorSurfaceVariant"
                 android:fillViewport="true"

@@ -9,6 +9,7 @@ import android.util.AttributeSet;
 import android.util.SparseIntArray;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewParent;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
@@ -328,6 +329,10 @@ public class PianoKeyboardView extends View {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
+                // 拦住外层滚动容器：按住键横向滑音（或手指稍微带点竖直抖动）会被它判成翻页
+                // 手势，一旦被抢走，本 view 只会收到 CANCEL，按住的音全被掐掉。有手指落下
+                // 就拦，抬完最后一根再放开，页面照常能从其它区域滚动。
+                requestParentTouch(true);
                 pressPointer(event.getPointerId(event.getActionIndex()),
                         event.getX(event.getActionIndex()),
                         event.getY(event.getActionIndex()));
@@ -341,15 +346,26 @@ public class PianoKeyboardView extends View {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP:
                 releasePointer(event.getPointerId(event.getActionIndex()));
+                // getPointerCount() 含正在抬起的那根，故 ≤1 就是最后一根
+                if (event.getPointerCount() <= 1)
+                    requestParentTouch(false);
                 return true;
 
             case MotionEvent.ACTION_CANCEL:
                 releaseAll();
+                requestParentTouch(false);
                 return true;
 
             default:
                 return super.onTouchEvent(event);
         }
+    }
+
+    /** 让外层容器在这段时间内不要抢手势；没有 parent 时是空操作。 */
+    private void requestParentTouch(boolean disallowIntercept) {
+        ViewParent parent = getParent();
+        if (parent != null)
+            parent.requestDisallowInterceptTouchEvent(disallowIntercept);
     }
 
     @Override

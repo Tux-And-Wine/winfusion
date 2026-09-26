@@ -5,6 +5,7 @@ import android.os.Build;
 
 import androidx.annotation.NonNull;
 
+import com.winfusion.core.fs.ToolHome;
 import com.winfusion.feature.manager.Rootfs;
 
 import java.io.IOException;
@@ -20,9 +21,10 @@ import java.util.Map;
  * 与容器环境（{@code RootfsConfigure}）有四处刻意的差异：
  * </p>
  * <ul>
- *   <li>{@code HOME} 指向 App 私有目录下的 {@code files/gst}，而不是容器主目录。
+ *   <li>{@code HOME} 指向 App 私有目录下的共享临时 home（{@link ToolHome}），而不是容器主目录。
  *       GStreamer 只把这里当作注册表缓存的落脚点，用独立目录可以让工具与容器的
- *       {@code winegstreamer} 各自持有一份缓存，互不干扰、也绝不碰用户数据。</li>
+ *       {@code winegstreamer} 各自持有一份缓存，互不干扰、也绝不碰用户数据。
+ *       MIDI 测试页的 PulseAudio 后端用的是同一个目录，于是「临时文件清干净」只有一个入口。</li>
  *   <li>{@code GST_REGISTRY_1_0} 显式指定注册表文件。查 libgstreamer 源码
  *       （{@code gstregistry.c} 的 {@code ensure_current_registry()}）可知路径优先取
  *       {@code GST_REGISTRY_1_0}，其次 {@code GST_REGISTRY}，最后才回落到
@@ -38,9 +40,6 @@ import java.util.Map;
  */
 public final class GstEnvironment {
 
-    /** GStreamer 私有 HOME 目录名（位于 App 私有 files 目录下）。 */
-    private static final String GST_HOME_DIR_NAME = "gst";
-
     /** 注册表缓存文件名，供 {@code GST_REGISTRY_1_0} 使用。 */
     private static final String REGISTRY_FILE_NAME = "registry.aarch64.bin";
 
@@ -54,11 +53,14 @@ public final class GstEnvironment {
     }
 
     /**
-     * 获取 GStreamer 工具的私有 HOME 目录（不保证已存在，使用前调用 {@link #ensureHome}）。
+     * 获取 GStreamer 工具的 HOME 目录（不保证已存在，使用前调用 {@link #ensureHome}）。
+     * <p>
+     * 就是 rootfs 工具共用的那个临时 home（{@link ToolHome#getDir}），不是 gst 专属目录。
+     * </p>
      */
     @NonNull
     public static Path getHomeDir(@NonNull Context context) {
-        return context.getFilesDir().toPath().resolve(GST_HOME_DIR_NAME);
+        return ToolHome.getDir(context);
     }
 
     /**
@@ -119,7 +121,7 @@ public final class GstEnvironment {
      * @throws IOException 目录创建失败
      */
     public static void ensureHome(@NonNull Context context) throws IOException {
-        Files.createDirectories(getHomeDir(context));
+        ToolHome.ensure(context);
     }
 
     /**
