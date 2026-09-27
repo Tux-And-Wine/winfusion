@@ -52,6 +52,7 @@ import com.winfusion.feature.setting.model.LabelModel;
 import com.winfusion.feature.setting.model.SingleChoiceModel;
 import com.winfusion.feature.setting.model.SliderModel;
 import com.winfusion.feature.setting.model.SubModel;
+import com.winfusion.feature.setting.model.SwitchModel;
 import com.winfusion.feature.setting.model.action.ActivityAction;
 import com.winfusion.feature.setting.model.action.ExecuteAction;
 import com.winfusion.feature.setting.model.common.DetailsFormatter;
@@ -196,7 +197,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerDisplayRefreshRate.key(),
                         SettingKeys.ContainerDisplayScalingMode.key(),
                         SettingKeys.ContainerDisplayOrientation.key(),
-                        SettingKeys.ContainerDisplayRendererBackend.key()
+                        SettingKeys.ContainerDisplayRendererBackend.key(),
+                        SettingKeys.ContainerDisplayKeepScreenOn.key()
                 )
                 .create();
         displayModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
@@ -259,6 +261,18 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setFlags(FLAG_DETAIL)
                         .setChoiceNamesId(R.array.displayRendererBackendNames)
                         .setChoiceValuesId(R.array.displayRendererBackendValues)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> display -> keep screen on
+        // 管的是手机屏幕（窗口标志），和虚拟显示器的参数无关，所以就是个普通开关：
+        // 没有可显示的值，不挂 FLAG_SHOW_DETAILS。
+        add(
+                new SwitchModel.Builder(SettingKeys.ContainerDisplayKeepScreenOn.key(), config)
+                        .setTitle(R.string.keep_screen_on)
+                        .setDescription(R.string.keep_screen_on_description)
+                        .setFlags(FLAG_NORMAL)
                         .setDefaultSource(sourceType)
                         .create()
         );

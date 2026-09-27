@@ -282,6 +282,8 @@
     <string name="display_scaling_mode_description">Method of virtual display adapting to the screen.</string>
     <string name="display_refresh_rate_description">Refresh rate of the virtual display. (Hz)</string>
     <string name="refresh_rate_warning_description">The refresh rate must be between 30 and 1000.</string>
+    <string name="keep_screen_on">Keep screen on</string>
+    <string name="keep_screen_on_description">Keep the screen on while the container is running.</string>
 
     <string name="container_audio_description">Audio driver, volume, midi synthesizer</string>
     <string name="midi">MIDI</string>

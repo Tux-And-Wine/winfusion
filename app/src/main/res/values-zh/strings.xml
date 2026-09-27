@@ -283,6 +283,8 @@
     <string name="display_scaling_mode_description">虚拟显示器适应屏幕的方法。</string>
     <string name="display_refresh_rate_description">虚拟显示器的刷新率。（Hz）</string>
     <string name="refresh_rate_warning_description">刷新率必须在30到1000之间。</string>
+    <string name="keep_screen_on">屏幕长亮</string>
+    <string name="keep_screen_on_description">容器运行期间不让屏幕熄灭。</string>
 
     <string name="container_audio_description">音频驱动、音量、MIDI合成器</string>
     <string name="midi">MIDI</string>

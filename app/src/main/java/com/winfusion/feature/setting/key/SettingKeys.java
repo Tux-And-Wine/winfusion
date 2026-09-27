@@ -42,6 +42,10 @@ public enum SettingKeys implements Key {
             v(SettingOptions.DisplayScalingMode.Fit.option())),
     ContainerDisplayRendererBackend(ContainerDisplay, "RendererBackend",
             v(SettingOptions.DisplayRendererBackend.OpenGLESRenderer.option())),
+    // 运行容器时是否让屏幕常亮（给窗口加 FLAG_KEEP_SCREEN_ON）。
+    // 默认打开：容器里大多是在看画面而长时间不触屏，等系统按熄屏超时黑屏很反直觉；
+    // 不想要的用户在设置页关掉即可。
+    ContainerDisplayKeepScreenOn(ContainerDisplay, "KeepScreenOn", v(true)),
 
     // audio
     ContainerAudio(Container, "Audio"),

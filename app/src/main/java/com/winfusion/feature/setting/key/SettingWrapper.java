@@ -242,6 +242,27 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取容器运行时是否让屏幕常亮。
+     * 关联 {@link SettingKeys#ContainerDisplayKeepScreenOn}
+     *
+     * @return 是否让屏幕常亮
+     */
+    public boolean getContainerDisplayKeepScreenOn() {
+        return getFromLocalPriority(SettingKeys.ContainerDisplayKeepScreenOn).getAsBool();
+    }
+
+    /**
+     * 设定容器运行时是否让屏幕常亮。
+     * 关联 {@link SettingKeys#ContainerDisplayKeepScreenOn}
+     *
+     * @param keepScreenOn 是否让屏幕常亮
+     */
+    public void setContainerDisplayKeepScreenOn(boolean keepScreenOn) {
+        setForLocalPriority(SettingKeys.ContainerDisplayKeepScreenOn,
+                new ConfigPrimitive(keepScreenOn));
+    }
+
+    /**
      * 获取容器的音频后端。
      * 关联 {@link SettingKeys#ContainerAudioBackend}
      *

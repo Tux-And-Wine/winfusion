@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.WindowManager;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
@@ -37,6 +38,7 @@ import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.input.overlay.OverlayController;
 import com.winfusion.feature.input.overlay.widget.WidgetProvider;
+import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.LifecycleUi;
@@ -89,6 +91,7 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         setupTitle();
         setupDrawerLayout();
         setupBackPress();
+        setupKeepScreenOn();
     }
 
     @Override
@@ -161,6 +164,27 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             title = new SettingWrapper(container.getConfig()).getContainerInfoName();
         else if (shortcut != null)
             title = new SettingWrapper(shortcut.getConfig()).getShortcutInfoName();
+    }
+
+    /**
+     * 按设置决定是否让屏幕常亮。
+     * <p>
+     * 容器里多数时间是在看画面而不触屏，等系统按熄屏超时把屏幕关掉很反直觉，
+     * 所以「屏幕长亮」打开时给窗口加上 {@link WindowManager.LayoutParams#FLAG_KEEP_SCREEN_ON}。
+     * 该标志随本 Activity 的窗口存在，退出容器页自动失效，不会影响其它页面。
+     * </p>
+     */
+    private void setupKeepScreenOn() {
+        Config config;
+        if (container != null)
+            config = container.getConfig();
+        else if (shortcut != null)
+            config = shortcut.getConfig();
+        else
+            return;
+
+        if (new SettingWrapper(config).getContainerDisplayKeepScreenOn())
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     private void setupDrawerLayout() {
