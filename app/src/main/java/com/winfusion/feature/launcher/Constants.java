@@ -53,7 +53,21 @@ public final class Constants {
     public static final String ROOTFS_PACKAGE_NAME = "builtin/rootfs.tzst";
     public static final String WFM_PACKAGE_NAME = "builtin/wineprefix/wfm.exe";
     public static final String WINE_DLL_OVERRIDES_ASSET = "builtin/wineprefix/wine_dll_overrides.json";
-    public static final String DIRECT3D_COMPONENT_ASSET = "builtin/wineprefix/wincomponents/direct3d.tzst";
+
+    /** Wine 函数库包所在目录，每个组件一个同名的 {@code .tzst}。 */
+    public static final String WINCOMPONENTS_ASSET_DIR = "builtin/wineprefix/wincomponents/";
+    /** Wine 函数库清单（库名单与内建还原方式）。 */
+    public static final String WINCOMPONENTS_CONFIG_ASSET = WINCOMPONENTS_ASSET_DIR + "wincomponents.json";
+
+    /**
+     * Wine 函数库默认选择：组件标识与取值以逗号分隔（取值定义见
+     * {@link com.winfusion.core.env.WinComponentsSelection.Mode}）。顺序与清单一致
+     * （见 {@link #WINCOMPONENTS_CONFIG_ASSET}）。
+     */
+    public static final String DEFAULT_WIN_COMPONENTS =
+            "direct3d=1,directsound=1,directmusic=1,directshow=0,directplay=0," +
+                    "xaudio=1,vcrun2005=0,vcrun2010=1,wmdecoder=1";
+
     public static final String FONTS_COMPONENT_ASSET = "builtin/wineprefix/fonts.tzst";
 
     public static final String USER_NAME = "tux";

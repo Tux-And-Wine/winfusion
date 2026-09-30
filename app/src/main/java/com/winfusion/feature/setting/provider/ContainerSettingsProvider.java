@@ -42,6 +42,7 @@ import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.DrivesActivity;
 import com.winfusion.feature.setting.WallpaperActivity;
 import com.winfusion.feature.setting.EnvVarsActivity;
+import com.winfusion.feature.setting.WinComponentsActivity;
 import com.winfusion.feature.setting.key.SettingKeys;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.feature.setting.model.ActionModel;
@@ -178,6 +179,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerGraphics.key(),
                         SettingKeys.ContainerWine.key(),
                         arm64ec ? SettingKeys.ContainerFEX.key() : SettingKeys.ContainerBox64.key(),
+                        SettingKeys.LabelWinComponents.key(),
                         SettingKeys.LabelDrives.key(),
                         SettingKeys.LabelWallpaper.key(),
                         SettingKeys.LabelEnvVars.key()
@@ -618,6 +620,22 @@ public class ContainerSettingsProvider implements SettingsProvider {
                             .create()
             );
         }
+
+        // container -> wine libraries
+        Bundle winComponentsArgs = new Bundle();
+        winComponentsArgs.putString(WinComponentsActivity.EXTRA_MODE, buildType.name());
+        winComponentsArgs.putString(WinComponentsActivity.EXTRA_UUID, uuid);
+        ActionModel winComponentsModel = new ActionModel.Builder(SettingKeys.LabelWinComponents.key())
+                .setIcon(R.drawable.ic_widgets)
+                .setTitle(R.string.win_components)
+                .setDescription(R.string.container_win_components_description)
+                .setFlags(FLAG_NORMAL)
+                .setActions(
+                        new ActivityAction(winComponentsArgs, WinComponentsActivity.class)
+                )
+                .create();
+        winComponentsModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(winComponentsModel);
 
         // container -> drives
         Bundle drivesArgs = new Bundle();

@@ -21,7 +21,7 @@
     <string name="vulkan">Vulkan</string>
     <string name="opengl">OpenGL</string>
     <string name="directx_wrapper">DirectX 封装</string>
-    <string name="direct3d_component">Direct3D 组件</string>
+    <string name="win_components">Wine 函数库</string>
     <string name="yes">是</string>
     <string name="no">否</string>
 
@@ -156,6 +156,15 @@
     <string name="drive_letter_duplicate">该盘符已被占用。</string>
     <string name="drives_need_save_description">挂载盘已修改，是否保存更改？</string>
     <string name="env_vars_need_save_description">环境变量已修改，是否保存更改？</string>
+
+    <string name="container_win_components_description">设置 Wine 的函数库实现。</string>
+    <string name="win_components_need_save_description">Wine 函数库已修改，是否保存更改？</string>
+    <string name="win_components_load_failed">加载 Wine 函数库列表失败。</string>
+    <string name="builtin_only">内建(Wine)</string>
+    <string name="native_only">原装(Windows)</string>
+    <string name="builtin_native">内建先于原装</string>
+    <string name="native_builtin">原装先于内建</string>
+    <string name="general">常规</string>
 
     <string name="empty_container_list_description">未找到容器，请先创建一个。</string>
     <string name="empty_shortcut_list_description">未找到快捷方式，请先在容器中创建一个。</string>

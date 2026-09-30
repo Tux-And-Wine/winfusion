@@ -46,7 +46,6 @@ import com.winfusion.feature.launcher.configure.AudioConfigure;
 import com.winfusion.feature.launcher.configure.Box64Configure;
 import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.feature.launcher.configure.Configure;
-import com.winfusion.feature.launcher.configure.Direct3DComponentConfigure;
 import com.winfusion.feature.launcher.configure.DirectXWrapperConfigure;
 import com.winfusion.feature.launcher.configure.DriveConfigure;
 import com.winfusion.feature.launcher.configure.GraphicsDriverConfigure;
@@ -54,6 +53,7 @@ import com.winfusion.feature.launcher.configure.GstPluginsConfigure;
 import com.winfusion.feature.launcher.configure.RootfsConfigure;
 import com.winfusion.feature.launcher.configure.SoundfontConfigure;
 import com.winfusion.feature.launcher.configure.WallpaperConfigure;
+import com.winfusion.feature.launcher.configure.WinComponentsConfigure;
 import com.winfusion.feature.launcher.configure.WineConfigure;
 import com.winfusion.feature.launcher.configure.XkbConfigure;
 import com.winfusion.feature.launcher.log.WineLog;
@@ -238,7 +238,7 @@ public class Launcher {
                     new AudioConfigure(),
                     new WallpaperConfigure(),
                     new GraphicsDriverConfigure(),
-                    new Direct3DComponentConfigure(),
+                    new WinComponentsConfigure(),
                     new DirectXWrapperConfigure()
             };
 

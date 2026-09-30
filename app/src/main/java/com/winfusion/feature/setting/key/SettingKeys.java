@@ -110,6 +110,9 @@ public enum SettingKeys implements Key {
     // drives
     ContainerDrives(Container, "Drives", v(Constants.DEFAULT_DRIVES)),
 
+    // wine libraries
+    ContainerWinComponents(Container, "WinComponents", v(Constants.DEFAULT_WIN_COMPONENTS)),
+
     // desktop wallpaper
     ContainerWallpaper(Container, "Wallpaper", v(WineThemeManager.DEFAULT_DESKTOP_THEME)),
 
@@ -157,6 +160,8 @@ public enum SettingKeys implements Key {
     LabelFEXManagePresets(LabelFEX, "ManagePresets"),
     LabelEnvVars(Label, "EnvVars"),
     LabelDrives(Label, "Drives"),
+    // 纯动作项：打开「Wine 函数库」页（选择结果写在 ContainerWinComponents 上）
+    LabelWinComponents(Label, "WinComponents"),
     LabelWallpaper(Label, "Wallpaper");
 
     private final String key;

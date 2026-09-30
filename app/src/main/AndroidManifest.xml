@@ -74,6 +74,11 @@
             android:exported="true" />
 
         <activity
+            android:name=".feature.setting.WinComponentsActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="true" />
+
+        <activity
             android:name=".feature.setting.WallpaperActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:exported="true" />
