@@ -77,6 +77,69 @@ public class RegistryItemContext {
     }
 
     /**
+     * 判断该项是否为符号链接。
+     * <p>
+     * 对应 Wine {@code .reg} 格式里键头之后的 {@code #link} 行。重写注册表时必须把它
+     * 原样写回，否则链接会退化成普通键。
+     * </p>
+     *
+     * @return 是符号链接则返回 true
+     */
+    public boolean isLink() {
+        return node.isLink;
+    }
+
+    /**
+     * 设置该项是否为符号链接。
+     *
+     * @param isLink 是否为符号链接
+     */
+    public void setLink(boolean isLink) {
+        node.isLink = isLink;
+    }
+
+    /**
+     * 获取该项的修改时间原文字符串。
+     * <p>
+     * 对应 {@code .reg} 里 {@code #time=} 行等号之后的内容，原样保存以便回写。
+     * </p>
+     *
+     * @return 时间原文字符串；未设置时为 null
+     */
+    @Nullable
+    public String getTimeHex() {
+        return node.timeHex;
+    }
+
+    /**
+     * 设置该项的修改时间原文字符串。
+     *
+     * @param timeHex {@code #time=} 行等号之后的内容
+     */
+    public void setTimeHex(@Nullable String timeHex) {
+        node.timeHex = timeHex;
+    }
+
+    /**
+     * 获取该项的 class 原始内容（不含外层引号）。
+     *
+     * @return class 原始内容；未设置时为 null
+     */
+    @Nullable
+    public String getClassData() {
+        return node.classData;
+    }
+
+    /**
+     * 设置该项的 class 原始内容（不含外层引号）。
+     *
+     * @param classData class 原始内容
+     */
+    public void setClassData(@Nullable String classData) {
+        node.classData = classData;
+    }
+
+    /**
      * 判断值是否存在。
      *
      * @param name 值名

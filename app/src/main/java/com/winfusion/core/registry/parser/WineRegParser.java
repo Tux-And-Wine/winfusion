@@ -43,6 +43,12 @@ public class WineRegParser extends BaseRegParser {
     private final Pattern userdefPattern = Pattern.compile("^User\\\\.Default$");
     private final Pattern keyPattern = Pattern.compile("^\\[(.*)](?: \\d+)?$");
     private final Pattern archPattern = Pattern.compile("^#arch=(.+)$");
+    /** Wine {@code .reg} 里标记符号链接键的行，见 wine 源码 {@code server/registry.c}。 */
+    private final Pattern linkPattern = Pattern.compile("^#link$");
+    /** 键的修改时间行，见 {@code server/registry.c} 的 {@code #time=%x%08x}。 */
+    private final Pattern timePattern = Pattern.compile("^#time=(.+)$");
+    /** 键的 class 行，见 {@code server/registry.c} 的 {@code #class="..."}。 */
+    private final Pattern classPattern = Pattern.compile("^#class=\"(.*)\"$");
     private final Pattern valuePattern = Pattern.compile("^(?:\"(.+)\"|@)=(?:\"(.*)\"|(.+?):(.*))$");
     private final Pattern typePattern = Pattern.compile("^(hex|str)\\(([0-9A-Fa-f]+)\\)$");
     private RegistryKey rootKey;
@@ -85,8 +91,32 @@ public class WineRegParser extends BaseRegParser {
         } else if (line.startsWith("#")) {
             if (arch == null) {
                 Matcher matcher = archPattern.matcher(line);
-                if (matcher.matches())
+                if (matcher.matches()) {
                     arch = matcher.group(1);
+                    return;
+                }
+            }
+            // Wine 用键头之后的 #link 行标记符号链接（server/registry.c 的 KEY_SYMLINK）。
+            // 必须记住这个标记并在回写时原样输出，否则链接键会退化成普通键：
+            // 例如 System\CurrentControlSet 不再指向 ControlSet001，服务表随即只剩 Tcpip 一项，
+            // mountmgr 不会被自动启动，Windows 侧也就没有盘符可枚举。
+            if (linkPattern.matcher(line).matches()) {
+                if (context.currentItemContext == null)
+                    throw newSyntaxException("Expect item key before #link: " + line);
+                context.currentItemContext.setLink(true);
+                return;
+            }
+            // #time= / #class= 是 wine 写在键头上的键属性，原样保留以便回写。
+            if (context.currentItemContext == null)
+                throw newSyntaxException("Expect item key before key option: " + line);
+            Matcher timeMatcher = timePattern.matcher(line);
+            if (timeMatcher.matches()) {
+                context.currentItemContext.setTimeHex(timeMatcher.group(1));
+                return;
+            }
+            Matcher classMatcher = classPattern.matcher(line);
+            if (classMatcher.matches()) {
+                context.currentItemContext.setClassData(classMatcher.group(1));
             }
         } else if (!line.startsWith(";") && !line.isEmpty()) {
             throw newSyntaxException("Unrecognized syntax: " + line);
