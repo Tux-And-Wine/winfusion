@@ -13,8 +13,9 @@ import java.io.IOException;
 /**
  * 进程清理工具。
  * <p>
- * 用于在 app 启动时杀死上次崩溃遗留的孤儿 wine/wineserver/box64 进程，
- * 以及清理残留的 IPC socket 文件，防止后续启动失败。
+ * 用于在 app 启动时杀死上次崩溃遗留的孤儿 wine/wineserver/box64/weston/pulseaudio 进程，
+ * 防止后续启动失败。残留的 pid 文件与 socket 不归这里管 —— 那是
+ * {@code PulseAudioServer} 每次启动前自己做的事（见该类注释里「陈旧的 pid 文件必须由我们删」）。
  * </p>
  */
 public final class ProcessCleanup {
@@ -25,7 +26,7 @@ public final class ProcessCleanup {
     }
 
     /**
-     * 杀死所有孤儿 wine 相关进程并清理残留 socket。
+     * 杀死所有孤儿 wine 相关进程（含 rootfs 侧的 weston 与 PulseAudio 守护进程）。
      * 应在 app 启动时（Application.onCreate 或首次 launch）调用。
      */
     public static void cleanup() {
@@ -33,7 +34,7 @@ public final class ProcessCleanup {
     }
 
     /**
-     * 通过扫描 /proc 查找并杀死 wine/wineserver/box64 相关孤儿进程。
+     * 通过扫描 /proc 查找并杀死 wine/wineserver/box64/weston/pulseaudio 相关孤儿进程。
      * 只杀死同一 app uid 下的进程，避免误杀系统进程。
      */
     private static void killOrphanProcesses() {
@@ -71,7 +72,7 @@ public final class ProcessCleanup {
                 if (cmdline == null || cmdline.isEmpty())
                     continue;
 
-                if (isWineRelatedProcess(cmdline)) {
+                if (isManagedProcess(cmdline)) {
                     Log.w(TAG, "Killing orphan process: pid=" + pid + " cmd=" + cmdline);
                     android.os.Process.killProcess(pidInt);
                 }
@@ -115,11 +116,27 @@ public final class ProcessCleanup {
         }
     }
 
-    private static boolean isWineRelatedProcess(@NonNull String cmdline) {
+    /**
+     * 这个进程是不是本项目自己拉起的常驻进程。
+     * <p>
+     * <b>PulseAudio 必须在列</b>：它是按 pid 文件决定"要不要另起一份"的（{@code pa_pid_file_create()}），
+     * 主进程被杀之后留下的孤儿会让下一次启动的守护进程读到「Daemon already running.」然后秒退，
+     * 表现为随机的「Failed to start PulseAudio.」、容器进不去（详见
+     * {@code PulseAudioServer.killDaemon} 的注释）。在这里按 uid 收掉它最省事。
+     * </p>
+     * <p>
+     * 但<b>光杀掉进程不够</b>：进程死了，它那份 pid 文件还躺在那儿，而 pulseaudio 自己并不总能认出
+     * 它是陈旧的（pid 被内核回收给别人之后，它会一直以为「守护进程已在运行」）。残留的 pid 文件与
+     * socket 统一由 {@code PulseAudioServer} 在每次启动前清（{@code discardStaleRuntime()}），
+     * 所以这里不需要重复一遍。
+     * </p>
+     */
+    private static boolean isManagedProcess(@NonNull String cmdline) {
         String lower = cmdline.toLowerCase();
         return lower.contains("wineserver")
                 || lower.contains("wineboot")
                 || (lower.contains("wine") && (lower.contains("explorer") || lower.contains("wfm") || lower.contains("wftm")))
-                || lower.contains("weston");
+                || lower.contains("weston")
+                || lower.contains("pulseaudio");
     }
 }
