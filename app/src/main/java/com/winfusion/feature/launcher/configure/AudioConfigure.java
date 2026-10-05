@@ -63,7 +63,12 @@ public class AudioConfigure extends Configure {
             PulseAudioServer.start(rootfsDir, backend);
         } catch (Exception e) {
             Log.e(TAG, "Failed to start PulseAudio.", e);
-            throw new LauncherException("Failed to start PulseAudio.", e);
+            // 原因必须一起带进消息：错误弹窗只显示 message，而「为什么起不来」——守护进程自己最后
+            // 几行输出（Daemon already running. / 模块加载失败 / 链接器报错）——全在 cause 里。
+            String reason = e.getMessage();
+            throw new LauncherException(reason == null || reason.isEmpty()
+                    ? "Failed to start PulseAudio."
+                    : "Failed to start PulseAudio: " + reason, e);
         }
 
         // 让容器里的 libpulse 客户端（winepulse.drv 走的是 pa_context_connect(NULL) 默认解析）

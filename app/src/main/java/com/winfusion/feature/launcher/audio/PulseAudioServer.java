@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -42,6 +43,26 @@ import java.util.function.Consumer;
  * 就是这个意思）。反过来，{@link #stop(Path)} 也会照着同一个 pid 文件动手，
  * 所以在调试页点「停止」会把<b>容器</b>的音频一起停掉。要让两边并存，得把调试页的
  * runtime 目录挪进它自己的临时 home（{@code <临时 home>/run}），与容器的 {@code usr/tmp} 分开。
+ * </p>
+ * <p>
+ * <b>收和起之间必须等</b>：{@code pulseaudio -k} 发完 SIGTERM 就返回，守护进程还要一段时间才真正
+ * 退场（期间 pid 文件里的 pid 仍然活着）。这段窗口里把新守护进程拉起来，它会读到「守护进程已在运行」
+ * 然后立刻退出——表现为随机的「Failed to start PulseAudio.」。所以 {@link #killDaemon} 会一直等到
+ * pid 真的消失（{@link #KILL_WAIT_MS} 上限），{@link #start} 再兜一次重试。
+ * </p>
+ * <p>
+ * <b>陈旧的 pid 文件必须由我们删，pulseaudio 自己修不好</b>：{@code pa_pid_file_create()}
+ * （pulsecore/pid.c）只在 {@code kill(pid, 0)} 返回 {@code ESRCH}（那个 pid 已经不存在了）时才走
+ * 「Stale PID file, overwriting.」这条自愈路径。可 pid 号是会被内核回收的：上一份守护进程留下的
+ * pid 一旦落到了<b>别的应用</b>头上，{@code kill()} 得到的就是 {@code EPERM}（不是 ESRCH），
+ * pulseaudio 于是转去读 {@code /proc/<pid>/stat}，而 Android 的 /proc 挂载带 hidepid=2，别的 uid
+ * 的条目在它看来就是不存在（{@code ENOENT}，日志里写作「Unknown error 2」）⇒
+ * {@code proc_name_ours()} 返回 -1 ⇒ 它认定「守护进程已在运行」、{@code pa_pid_file_create()} 直接
+ * 失败——<b>而且此后每一次启动都会失败</b>，因为没有任何一方会去动那个 pid 文件。
+ * 所以 {@link #killDaemon} 收尾会把没人认领的 {@code usr/tmp/pid} 删掉
+ * （{@link #discardStaleRuntime}）。同一目录下的 {@code native} socket 则不用管：protocol 模块在
+ * 建 server 之前自己会删陈旧 socket（{@code pa_unix_socket_remove_stale()}，{@code module-protocol-stub.c}），
+ * 它是会自愈的那一个。
  * </p>
  */
 public final class PulseAudioServer {
@@ -76,8 +97,34 @@ public final class PulseAudioServer {
     /** 容器主目录（相对 rootfs）：不另外指定 HOME 的调用方（容器）用它兜底。 */
     private static final String CONTAINER_HOME_RELATIVE = "home/tux";
 
+    /** 守护进程的 pid 文件名，落在 {@code $PULSE_RUNTIME_PATH}（{@code usr/tmp}）下。 */
+    private static final String PID_FILE_NAME = "pid";
+
     public static final String SINK_NAME_AAUDIO = "aaudio_output";
     public static final String SINK_NAME_SLES = "sles_output";
+
+    /** 守护进程的进程名（{@code /proc/<pid>/comm}），与 pulseaudio 自身 proc_name_ours() 同一条判据。 */
+    private static final String DAEMON_PROC_NAME = "pulseaudio";
+
+    /**
+     * {@code pulseaudio -k} 之后，等旧守护进程真正退场的最长时间。
+     * <p>
+     * {@code -k} 只是把 SIGTERM 发出去就返回，守护进程是<b>异步</b>收尾的（要 join 各线程、
+     * 卸模块、删 socket 与 pid 文件）。不在这里等它，新守护进程就会在毫秒级之后撞上还没退场的
+     * 那一份：{@code pa_pid_file_create()} 看到 pid 文件里那个进程还活着，直接
+     * 「Daemon already running.」+ 退出。
+     * </p>
+     */
+    private static final long KILL_WAIT_MS = 3000;
+
+    /** 启动后观察窗口：进程在这段时间内退出，就当作启动失败。 */
+    private static final long START_VERIFY_MS = 3000;
+
+    /** 启动尝试次数：第一次失败最常见的原因就是上一份守护进程还没退干净。 */
+    private static final int START_ATTEMPTS = 2;
+
+    /** 失败时带进异常消息的守护进程输出行数（这些行只打在 D 级，翻 logcat 最容易漏）。 */
+    private static final int RECENT_OUTPUT_LINES = 5;
 
     private PulseAudioServer() {
     }
@@ -100,6 +147,43 @@ public final class PulseAudioServer {
                              @NonNull SettingOptions.AudioBackend backend,
                              @Nullable Path homeDir,
                              @Nullable Consumer<String> onOutput) throws Exception {
+        // 守护进程最近几行输出：启动失败时把它们带进异常消息。它们本来也会进 logcat，但都是 D 级
+        // ——"Daemon already running." 恰好就是这种最容易漏掉的行。
+        List<String> recent = new ArrayList<>();
+        Exception failure = null;
+
+        for (int attempt = 1; attempt <= START_ATTEMPTS; attempt++) {
+            synchronized (recent) {
+                recent.clear();
+            }
+            try {
+                startOnce(rootfsDir, backend, homeDir, onOutput, recent);
+                return;
+            } catch (Exception e) {
+                failure = e;
+                if (attempt < START_ATTEMPTS)
+                    Log.w(TAG, "PulseAudio start attempt " + attempt + " of " + START_ATTEMPTS
+                            + " failed, retrying.", e);
+            }
+        }
+
+        throw describeFailure(failure, recent);
+    }
+
+    /**
+     * 启动一次守护进程：先把旧的收干净，再 exec 新的，然后观察 {@link #START_VERIFY_MS} 毫秒。
+     * <p>
+     * 「观察窗口内进程还活着」是这里唯一的成功判据：pulseaudio 没有就绪通知可等，而它配置有问题、
+     * 或 pid 文件里那一份还活着时都是<b>立刻退出</b>（几百毫秒内），这个窗口足够把两种情况分出来。
+     * </p>
+     *
+     * @param recent 守护进程输出的滚动缓冲，调用方在失败时用它解释原因
+     */
+    private static void startOnce(@NonNull Path rootfsDir,
+                                  @NonNull SettingOptions.AudioBackend backend,
+                                  @Nullable Path homeDir,
+                                  @Nullable Consumer<String> onOutput,
+                                  @NonNull List<String> recent) throws Exception {
         stop(rootfsDir);
 
         Path pulseaudioBin = rootfsDir.resolve("usr/bin/pulseaudio");
@@ -125,6 +209,12 @@ public final class PulseAudioServer {
         Log.i(TAG, "PulseAudio default.pa: " + defaultPa);
         Log.i(TAG, "PulseAudio HOME: " + home);
         Log.i(TAG, "PulseAudio backend: " + backend);
+
+        // 输出同时进三个地方：logcat（D 级）、调用方回调、以及失败时用来解释原因的滚动缓冲
+        Consumer<String> lineConsumer = line -> {
+            remember(recent, line);
+            logLine(onOutput, line);
+        };
 
         ShellExecutor executor = new ShellExecutor()
                 .setWorkingDir(rootfsDir)
@@ -154,9 +244,10 @@ public final class PulseAudioServer {
                         "--log-target=stderr",
                         "--log-level=info"
                 )
-                .onStdOut(line -> logLine(onOutput, line))
-                .onStdErr(line -> logLine(onOutput, line))
+                .onStdOut(lineConsumer)
+                .onStdErr(lineConsumer)
                 .onExit(code -> {
+                    remember(recent, "PulseAudio exited: " + code);
                     Log.i(TAG, "PulseAudio exited: " + code);
                     if (onOutput != null)
                         onOutput.accept("PulseAudio exited: " + code);
@@ -167,10 +258,10 @@ public final class PulseAudioServer {
         CURRENT_HOME.set(home);
         executor.exec();
 
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(START_VERIFY_MS);
         while (System.nanoTime() < deadline) {
             if (!executor.isRunning())
-                throw new Exception("PulseAudio failed to start, check logcat for details.");
+                throw new Exception("exited within " + START_VERIFY_MS + " ms of start.");
             Thread.sleep(100);
         }
 
@@ -185,6 +276,45 @@ public final class PulseAudioServer {
         Log.d(TAG, line);
         if (onOutput != null)
             onOutput.accept(line);
+    }
+
+    /**
+     * 往滚动缓冲里记一行守护进程的输出，只保留最后 {@link #RECENT_OUTPUT_LINES} 行。
+     * <p>
+     * 调用方是 ShellExecutor 的输出读取线程，所以这里必须自己同步。
+     * </p>
+     */
+    private static void remember(@NonNull List<String> recent, @NonNull String line) {
+        synchronized (recent) {
+            recent.add(line);
+            while (recent.size() > RECENT_OUTPUT_LINES)
+                recent.remove(0);
+        }
+    }
+
+    /**
+     * 把「失败原因 + 守护进程最后几行输出」拼成一条能直接看懂的消息。
+     * <p>
+     * 这条消息会一路冒到 {@code AudioConfigure}（或 MIDI 测试页），最后由错误弹窗显示给用户。
+     * 只写一句 "PulseAudio failed to start" 的话，用户手里就只剩「logcat 里没有 pulseaudio 的异常」
+     * 这一条线索 —— 而真正的原因（{@code Daemon already running.} / 模块加载失败 / 链接器报错）
+     * 恰恰是只打在 D 级的那几行。调用方会在前面加上自己的前缀（"Failed to start PulseAudio: "），
+     * 所以这里不要把「启动失败」再写一遍。
+     * </p>
+     */
+    @NonNull
+    private static Exception describeFailure(@Nullable Exception cause, @NonNull List<String> recent) {
+        String detail;
+        synchronized (recent) {
+            detail = String.join("\n", recent);
+        }
+
+        String message = cause == null || cause.getMessage() == null
+                ? "the daemon produced no output."
+                : cause.getMessage();
+        if (!detail.isEmpty())
+            message = message + "\n" + detail;
+        return new Exception(message, cause);
     }
 
     /**
@@ -248,7 +378,8 @@ public final class PulseAudioServer {
     }
 
     /**
-     * 停止 PulseAudio：先执行 {@code pulseaudio -k} 让守护进程自己退出，再回收子进程。
+     * 停止 PulseAudio：先执行 {@code pulseaudio -k} 让守护进程自己退出（并等它真的退场，见
+     * {@link #killDaemon}），再回收由本进程拉起的那个子进程。
      *
      * @param rootfsDir rootfs 根目录
      */
@@ -284,17 +415,16 @@ public final class PulseAudioServer {
     }
 
     /**
-     * 执行 {@code pulseaudio -k}，让正在运行的守护进程退出。
+     * 把上一份守护进程收掉，并清掉它留下的、已经没人认领的运行时残留。
+     * <p>
+     * 两件事缺一不可：{@code pulseaudio -k} 只让还<b>活着</b>的守护进程退出，它不管 pid 文件；
+     * 而一个指向「已经被内核回收给别人」的 pid 的 pid 文件会让 pulseaudio 自己永远起不来
+     * （见类注释里那段），所以收尾必须再走一遍 {@link #discardStaleRuntime}。
+     * </p>
      * <p>
      * 环境要与守护进程一致，否则 {@code -k} 会一路走偏：
      * {@code PULSE_RUNTIME_PATH} 决定它去哪个目录找 pid 文件，
      * {@code PULSE_CONFIG_PATH}（或 HOME）决定它去读哪份 client.conf。
-     * </p>
-     * <p>
-     * <b>它报错不等于出问题</b>：pid 文件不存在时 {@code pa_pid_file_kill()} 把 ENOENT 映射成
-     * ESRCH（pulsecore/pid.c:333-347），日志里就是
-     * 「Failed to kill daemon: Unknown error 3」——含义是「没有守护进程可杀」，
-     * 也就是上一轮已经收干净了，属于正常情况。
      * </p>
      *
      * @param rootfsDir rootfs 根目录
@@ -309,23 +439,153 @@ public final class PulseAudioServer {
         if (home == null)
             home = rootfsDir.resolve(CONTAINER_HOME_RELATIVE);
 
-        ShellExecutor killExecutor = new ShellExecutor()
-                .setWorkingDir(rootfsDir)
-                .putEnv("HOME", home.toString())
-                .putEnv("LD_LIBRARY_PATH", rootfsDir.resolve("usr/lib").toString())
-                .putEnv("PULSE_CONFIG_PATH", rootfsDir.resolve("usr/etc/pulse").toString())
-                .putEnv("PULSE_RUNTIME_PATH", tmpDir.toString())
-                .putEnv("PULSE_STATE_PATH", tmpDir.toString())
-                .putEnv("XDG_RUNTIME_DIR", tmpDir.toString())
-                // 同上：别让 -k 自己再 exec 一次自己（那条 W 只是噪声）
-                .putEnv("LD_BIND_NOW", "1")
-                .setCommand(pulseaudioBin.toString(), "-k")
-                .onStdOut(line -> Log.d(TAG, "kill: " + line))
-                .onStdErr(line -> Log.d(TAG, "kill: " + line));
-        try {
-            killExecutor.exec();
-            killExecutor.waitFor(2, TimeUnit.SECONDS);
-        } catch (Exception ignored) {
+        Path pidFile = tmpDir.resolve(PID_FILE_NAME);
+
+        // 「pid 文件里那个 pid 现在确实还是我们的守护进程」是动 -k 的唯一前提，两个理由：
+        //   * 反过来时（文件不在、或里面那个 pid 已经不是 pulseaudio），-k 只会白跑一趟，多一条
+        //     「Failed to kill daemon: Unknown error 3」的噪声——那是 ESRCH，含义正是「没有守护
+        //     进程可杀」，属于上一轮已经收干净了；
+        //   * 更要紧的是 **pulseaudio -k 是照着 pid 文件盲发 SIGTERM 的**（daemon/main.c 给它传的
+        //     procname 是 NULL，它自己不校验里面那个 pid 是不是 pulseaudio）。pid 文件里躺着一个
+        //     被回收的、属于容器里别的进程的 pid 时，盲发就会把无辜进程打死。
+        int pid = readDaemonPid(pidFile);
+        if (pid > 0) {
+            ShellExecutor killExecutor = new ShellExecutor()
+                    .setWorkingDir(rootfsDir)
+                    .putEnv("HOME", home.toString())
+                    .putEnv("LD_LIBRARY_PATH", rootfsDir.resolve("usr/lib").toString())
+                    .putEnv("PULSE_CONFIG_PATH", rootfsDir.resolve("usr/etc/pulse").toString())
+                    .putEnv("PULSE_RUNTIME_PATH", tmpDir.toString())
+                    .putEnv("PULSE_STATE_PATH", tmpDir.toString())
+                    .putEnv("XDG_RUNTIME_DIR", tmpDir.toString())
+                    // 同上：别让 -k 自己再 exec 一次自己（那条 W 只是噪声）
+                    .putEnv("LD_BIND_NOW", "1")
+                    .setCommand(pulseaudioBin.toString(), "-k")
+                    .onStdOut(line -> Log.d(TAG, "kill: " + line))
+                    .onStdErr(line -> Log.d(TAG, "kill: " + line));
+            try {
+                killExecutor.exec();
+                killExecutor.waitFor(2, TimeUnit.SECONDS);
+            } catch (Exception ignored) {
+            }
+
+            // -k 只负责把 SIGTERM 发出去，它自己立刻就退出了；守护进程还在异步收尾。
+            // 不等它，新守护进程几毫秒后就会撞上它，换来一个「Daemon already running.」+ 立刻退出。
+            awaitDaemonExit(pid);
+        } else {
+            Log.i(TAG, Files.isRegularFile(pidFile)
+                    ? "PID file " + pidFile + " does not name a running PulseAudio daemon, skipping kill."
+                    : "No PulseAudio daemon to stop.");
         }
+
+        // 收完再清残留：这一步才是「上一份守护进程留下的 pid 文件让后面的启动永远失败」的解药。
+        discardStaleRuntime(tmpDir);
+    }
+
+    /**
+     * 清掉 runtime 目录里已经没人认领的残留：{@code pid} 文件。
+     * <p>
+     * 判据只有一条：<b>pid 文件里写的那个进程，现在还是不是我们的守护进程</b>
+     * （{@link #readDaemonPid} 会拿 {@code /proc/<pid>/comm} 认一遍）。是（多半是上面等它退场等超时了）
+     * 就什么都不动 —— 这份运行时状态归它；不是就说明这份 pid 文件只是上一个进程留下的垃圾，删掉。
+     * </p>
+     * <p>
+     * <b>为什么这个清理不能让 pulseaudio 自己做</b>：它只有在 {@code kill(pid, 0)} 返回 ESRCH 时
+     * 才知道那个 pid 是陈旧的；pid 被内核回收给别的应用之后这个前提就不成立，它会一直以为
+     * 「守护进程已在运行」，于是每次启动都失败。详见类注释。
+     * </p>
+     * <p>
+     * 同目录下的 {@code native} socket <b>这里不删</b>：protocol 模块在建 server 之前自己会删陈旧
+     * socket（{@code pa_unix_socket_remove_stale()}，{@code module-protocol-stub.c}），它不卡启动。
+     * </p>
+     */
+    private static void discardStaleRuntime(@NonNull Path tmpDir) {
+        Path pidFile = tmpDir.resolve(PID_FILE_NAME);
+        if (readDaemonPid(pidFile) > 0) {
+            Log.w(TAG, "PulseAudio daemon is still alive, leaving the runtime state alone.");
+            return;
+        }
+
+        deleteIfExists(pidFile);
+    }
+
+    /**
+     * 删一个残留文件；删不掉只记一条 W。
+     * <p>
+     * 清残留失败不该把整轮启动打掉：真起不来时守护进程会在自己的输出里说得更清楚，比在这里抛异常
+     * 好定位得多（那几行会随失败消息一起出现在弹窗里）。
+     * </p>
+     */
+    private static void deleteIfExists(@NonNull Path path) {
+        try {
+            if (Files.deleteIfExists(path))
+                Log.i(TAG, "Removed stale " + path + ".");
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to remove " + path + ".", e);
+        }
+    }
+
+    /**
+     * 从 pid 文件里读出守护进程的 pid，并确认那个 pid 现在真的是个 pulseaudio。
+     * <p>
+     * 它同时是「这个 runtime 目录现在到底有没有活着的守护进程」的唯一判据（{@link #killDaemon} 用它
+     * 决定要不要动 {@code -k}，{@link #discardStaleRuntime} 用它决定能不能清残留）。
+     * </p>
+     *
+     * @return 确认活着的守护进程 pid；文件不在、内容坏了、或那个 pid 已经被内核回收给了别的进程时
+     *         返回 -1
+     */
+    private static int readDaemonPid(@NonNull Path pidFile) {
+        try {
+            String text = new String(Files.readAllBytes(pidFile), StandardCharsets.UTF_8).trim();
+            int pid = Integer.parseInt(text.split("\\s+")[0]);
+            return isDaemonAlive(pid) ? pid : -1;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /**
+     * pid 现在是不是一个活着的 pulseaudio 进程。
+     * <p>
+     * 判据与 pulseaudio 自己的 {@code proc_name_ours()}（pulsecore/pid.c）一致：光看
+     * {@code /proc/<pid>} 在不在不够 —— pid 会被内核回收，凭空等一个陌生进程只会白等。
+     * </p>
+     */
+    private static boolean isDaemonAlive(int pid) {
+        if (pid <= 0)
+            return false;
+        Path proc = Paths.get("/proc", Integer.toString(pid));
+        if (!Files.isDirectory(proc))
+            return false;
+        try {
+            String comm = new String(Files.readAllBytes(proc.resolve("comm")),
+                    StandardCharsets.UTF_8).trim();
+            return DAEMON_PROC_NAME.equals(comm);
+        } catch (IOException e) {
+            // 读不到 comm（权限、或进程正好在这两句之间退出）时保守地当作它还活着。两个调用方都
+            // 只吃这个方向的好处：awaitDaemonExit 最多多等 KILL_WAIT_MS，discardStaleRuntime 则
+            // 宁可不删 —— 绝不会把一份还活着的守护进程的运行时状态当垃圾清掉。
+            return true;
+        }
+    }
+
+    /** 等守护进程真正退场，最多 {@link #KILL_WAIT_MS}；超时只记一条 W，不往上抛。 */
+    private static void awaitDaemonExit(int pid) {
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(KILL_WAIT_MS);
+        while (System.nanoTime() < deadline) {
+            if (!isDaemonAlive(pid)) {
+                Log.i(TAG, "Previous PulseAudio daemon " + pid + " has exited.");
+                return;
+            }
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+        Log.w(TAG, "PulseAudio daemon " + pid + " is still alive after "
+                + KILL_WAIT_MS + " ms, starting anyway.");
     }
 }
