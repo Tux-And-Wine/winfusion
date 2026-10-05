@@ -253,6 +253,10 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
     // FIXME: log_continue not implemented, fallback to log
     weston_log_set_handler(weston_log_handler, weston_log_handler);
 
+    // the compositor's own log lines, in a file next to the container's log,
+    // so that a run can be reported by sending one file
+    winfusion_log_file_open();
+
     // create compositor for display
     if (!(compositor = weston_compositor_create(display, log_context,
                                                 &weston_handle->backend_api, NULL))) {

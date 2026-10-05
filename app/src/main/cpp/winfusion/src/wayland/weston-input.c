@@ -1,10 +1,21 @@
 #include <jni.h>
 #include <errno.h>
+#include <stdbool.h>
 #include <wayland/weston.h>
 #include <wayland/weston-text-input.h>
 #include <sys/eventfd.h>
 #include <stdlib.h>
 #include <unistd.h>
+
+#include <common/log.h>
+
+#define TAG "WinfusionWestonInput"
+
+/* Counts events the compositor's queue refused, so that a client that has
+ * stopped draining it is visible in the log instead of being reported as a
+ * dead mouse. Only ever read to decide whether this one is worth printing, so
+ * it is advanced outside the input lock and a lost increment costs nothing. */
+static unsigned int dropped_input_events;
 
 static inline weston_handle_t *get_weston_handle(jlong);
 static inline void push_input_event(weston_handle_t *handle, input_event_t *event);
@@ -202,13 +213,26 @@ int input_event_handler(int fd, uint32_t mask, void *data) {
 }
 
 static inline void push_input_event(weston_handle_t *handle, input_event_t *event) {
+    bool accepting;
+
     pthread_mutex_lock(&handle->input_event_mutex);
-    if (!handle->input_events_accepting || !rb_Push(&handle->input_rb, event)) {
+    accepting = handle->input_events_accepting;
+    if (!accepting || !rb_Push(&handle->input_rb, event)) {
         pthread_mutex_unlock(&handle->input_event_mutex);
         if (event->type == WINFUSION_EVENT_TEXT) {
             free(event->data.text.preedit);
             free(event->data.text.commit);
         }
+        /* A dropped event leaves no trace, and it is the difference between
+         * "the app never sent it" and "the compositor never took it": a main
+         * loop that has stopped draining the queue takes the input away with
+         * it, and the report that comes back is "the mouse does nothing at
+         * all". One line per 256 drops says how long it has been going on
+         * without drowning the log. */
+        if ((dropped_input_events++ & 0xff) == 0)
+            LOGW(TAG, "input event dropped (%s, queue %d): %u dropped so far",
+                 accepting ? "queue full" : "not accepting",
+                 INPUT_EVENT_QUEUE_SIZE, dropped_input_events);
         return;
     }
     pthread_mutex_unlock(&handle->input_event_mutex);

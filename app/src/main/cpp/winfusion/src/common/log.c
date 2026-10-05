@@ -1,10 +1,15 @@
 #include <jni.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include <errno.h>
+#include <pthread.h>
 #include <common/log.h>
 
-#define LOG_BUFFER_SIZE 512
+/* Long enough for the compositor's own diagnostic lines, which are the
+ * longest anything here writes: a truncated line is a debug session spent on
+ * a message that looks complete and is not. */
+#define LOG_BUFFER_SIZE 1024
 
 static void internalFormatMsg(char [LOG_BUFFER_SIZE], const char *, va_list);
 static void internalFormatMsgWithErrno(char [LOG_BUFFER_SIZE], const char *, va_list);
@@ -13,6 +18,103 @@ static void internalThrowJavaException(JNIEnv *, const char *, const char *);
 
 static int internalLogAp(int, const char *, const char *, va_list);
 static int internalLogErrno(int, const char *,const char *, va_list);
+
+static void logFileLine(const char *tag, const char *msg);
+
+/*
+ * A copy of every log line, in a file.
+ *
+ * These lines go to logcat, and logcat is not a record of a run: the tag they
+ * are written under is a debug tag, which the default log buffer filters out,
+ * and what is collected from a device is a window on a running system rather
+ * than the run that is being reported. The compositor's own decisions -- where
+ * a window was placed and what the desktop was enlarged by, which focus was
+ * given and why -- are only in these lines, so they are written next to the
+ * container's log as well, in the directory logs are collected from already.
+ *
+ * The file is opened when the compositor is created and every line after that
+ * is appended to it, so one run of the container is one file. A line is
+ * flushed as it is written: the process is killed rather than shut down when
+ * the container is stopped, and a buffer that is never flushed is a run whose
+ * last lines -- the interesting ones -- are missing.
+ *
+ * The paths are tried in order, and the last two are the app's own files
+ * directory rather than shared storage: whether the process may create a file
+ * under /sdcard/Download depends on the platform's storage rules and on the
+ * app holding the permission, and neither is a thing this code can find out by
+ * opening a file. The files directory always works, and a report that says
+ * where the file is (see below) is better than a report that cannot be made.
+ */
+static const char *log_file_paths[] = {
+    "/sdcard/Download/WinFusion/weston_logs.txt",
+    "/storage/emulated/0/Download/WinFusion/weston_logs.txt",
+    "/data/user/0/com.winfusion/files/weston_logs.txt",
+    "/data/data/com.winfusion/files/weston_logs.txt",
+};
+
+static pthread_mutex_t log_file_mutex = PTHREAD_MUTEX_INITIALIZER;
+static FILE *log_file = NULL;
+
+void winfusion_log_file_open(void) {
+    size_t i;
+    const char *opened = NULL;
+
+    pthread_mutex_lock(&log_file_mutex);
+
+    if (log_file) {
+        fclose(log_file);
+        log_file = NULL;
+    }
+
+    for (i = 0; i < sizeof(log_file_paths) / sizeof(log_file_paths[0]); i++) {
+        if ((log_file = fopen(log_file_paths[i], "w")))
+            break;
+    }
+
+    if (log_file) {
+        time_t now = time(NULL);
+        struct tm tm;
+
+        opened = log_file_paths[i];
+        localtime_r(&now, &tm);
+        fprintf(log_file,
+                "=== winfusion native log, opened %04d-%02d-%02d %02d:%02d:%02d ===\n",
+                tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+                tm.tm_hour, tm.tm_min, tm.tm_sec);
+        fflush(log_file);
+    }
+
+    pthread_mutex_unlock(&log_file_mutex);
+
+    /* Where the file ended up, or that there is none -- said at WARN because
+     * the compositor's own lines are DEBUG and the default logcat filter
+     * drops those, so a run whose log file could not be created would
+     * otherwise be reported as a run with no diagnostics at all. Not logged
+     * under the lock above: this goes through the same lock. */
+    if (opened)
+        LOGW("WinfusionLog", "compositor log file: %s", opened);
+    else
+        LOGW("WinfusionLog", "no compositor log file could be opened; tried "
+                             "%zu paths, the compositor's lines are in logcat "
+                             "only (adb logcat -s WinfusionWeston:D "
+                             "WinfusionWestonInput:D WinfusionLog:D *:S)",
+             sizeof(log_file_paths) / sizeof(log_file_paths[0]));
+}
+
+static void logFileLine(const char *tag, const char *msg) {
+    time_t now;
+    struct tm tm;
+
+    pthread_mutex_lock(&log_file_mutex);
+    if (log_file) {
+        now = time(NULL);
+        localtime_r(&now, &tm);
+        fprintf(log_file, "[%02d:%02d:%02d] %s: %s\n",
+                tm.tm_hour, tm.tm_min, tm.tm_sec, tag, msg);
+        fflush(log_file);
+    }
+    pthread_mutex_unlock(&log_file_mutex);
+}
 
 void throwJavaException(JNIEnv *env, const char *className, const char *msg, ...) {
     char buf[LOG_BUFFER_SIZE];
@@ -158,11 +260,16 @@ static void internalThrowJavaException(JNIEnv *env, const char *className, const
 static int internalLogAp(int logLevel, const char *tag, const char *msg, va_list args) {
     char buf[LOG_BUFFER_SIZE];
     internalFormatMsg(buf, msg, args);
-    return __android_log_print(logLevel, tag, buf, NULL);
+    logFileLine(tag, buf);
+    /* The message is passed as an argument rather than as the format: it has
+     * already been formatted, and a window title or any other text with a '%'
+     * in it would otherwise be read as a conversion with no argument behind it. */
+    return __android_log_print(logLevel, tag, "%s", buf);
 }
 
 static int internalLogErrno(int logLevel, const char *tag, const char *msg, va_list args) {
     char buf[LOG_BUFFER_SIZE];
     internalFormatMsgWithErrno(buf, msg, args);
-    return __android_log_print(logLevel, tag, buf, NULL);
+    logFileLine(tag, buf);
+    return __android_log_print(logLevel, tag, "%s", buf);
 }
