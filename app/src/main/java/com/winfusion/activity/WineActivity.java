@@ -471,8 +471,12 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             public void onLaunchFailed(@Nullable String reason) {
                 if (launcher != null)
                     launcher.terminator();
-                LifecycleUi.post(WineActivity.this, () ->
-                        showErrorDialog(reason == null ? getString(R.string.unknown_error) : reason));
+                LifecycleUi.post(WineActivity.this, () -> {
+                    // 启动进度弹窗得先收掉：它只在下一个阶段开始时才会被更新，启动已经失败了，
+                    // 屏幕上再没有下一个阶段——它就会永远停在最后那个阶段（「正在配置 音频…」）。
+                    dismissLaunchProgressDialog();
+                    showErrorDialog(reason == null ? getString(R.string.unknown_error) : reason);
+                });
                 Log.e(TAG, reason == null ? "" : reason);
             }
 
@@ -480,7 +484,10 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             public void onRunningFatal(@NonNull String reason) {
                 if (launcher != null)
                     launcher.terminator();
-                LifecycleUi.post(WineActivity.this, () -> showErrorDialog(reason));
+                LifecycleUi.post(WineActivity.this, () -> {
+                    dismissLaunchProgressDialog();
+                    showErrorDialog(reason);
+                });
                 Log.e(TAG, reason);
             }
 
@@ -506,14 +513,20 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     }
 
     private void showErrorDialog(@NonNull String errorMsg) {
-        new WrappedDialogFragment(
+        WrappedDialogFragment fragment = new WrappedDialogFragment(
                 new MaterialAlertDialogBuilder(this)
                         .setTitle(R.string.error)
                         .setMessage(errorMsg)
                         .setPositiveButton(android.R.string.ok, (dialog, which) -> finish())
                         .setCancelable(false)
                         .create()
-        ).show(getSupportFragmentManager(), null);
+        );
+        // Dialog 上的 setCancelable(false) 管不住返回键：DialogFragment.prepareDialog() 会用**自己**
+        // 的 mCancelable（默认 true）回头覆盖 Dialog 上那个值（fragment 1.6.2，DialogFragment.java:939）。
+        // 只设 Dialog 的话，返回键会把弹窗取消掉——Activity 既没 finish 也没人接着走，
+        // 屏幕上只剩一个卡在最后阶段的进度弹窗。
+        fragment.setCancelable(false);
+        fragment.show(getSupportFragmentManager(), null);
     }
 
     @NonNull
