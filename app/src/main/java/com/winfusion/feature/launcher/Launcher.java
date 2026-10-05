@@ -322,7 +322,49 @@ public class Launcher {
     }
 
     public boolean dispatchGenericMotionEvent(@NonNull MotionEvent event) {
+        if (forwardMouseMotion(event))
+            return true;
         return controllerRouter.dispatchGenericMotionEvent(event);
+    }
+
+    /**
+     * 把鼠标的移动与滚动转成容器的指针事件。
+     *
+     * <p>屏幕上的触摸板控件只发按钮和相对位移，而实体鼠标根本不发触摸事件：它移动时 Android 报的是
+     * {@link MotionEvent#ACTION_HOVER_MOVE}，滚动时是 {@link MotionEvent#ACTION_SCROLL}，两者都走
+     * {@code dispatchGenericMotionEvent}，而这里原来只把摇杆事件转给手柄路由。
+     *
+     * <p>后果是指针从来没有过位置：一次点击是"按下 + 抬起"、前面没有任何移动，而 Weston 会把
+     * **没有焦点的指针的按钮事件整个丢掉**（{@code weston_pointer_send_button()}，
+     * {@code libweston/input.c:730}），焦点只由移动建立。客户端连一次 {@code wl_pointer.enter}
+     * 都收不到，容器里的点击就全部落空——任务栏点不动、标题栏的按钮和右键菜单打不开、拖不动。
+     *
+     * <p>移动按绝对坐标转发，因为鼠标报的就是绝对坐标；放在手柄路由之前，手柄不受影响。
+     */
+    private boolean forwardMouseMotion(@NonNull MotionEvent event) {
+        if (westonInput == null || !isMouse(event))
+            return false;
+
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_HOVER_MOVE -> {
+                westonInput.performPointer(WESTON_POINTER_MOTION_ABS, event.getX(), event.getY());
+                return true;
+            }
+            case MotionEvent.ACTION_SCROLL -> {
+                westonInput.performAxis(WL_POINTER_AXIS_VERTICAL_SCROLL,
+                        -event.getAxisValue(MotionEvent.AXIS_VSCROLL), false, 0);
+                westonInput.performPointer(WESTON_POINTER_MOTION_ABS, event.getX(), event.getY());
+                return true;
+            }
+            default -> {
+                return false;
+            }
+        }
+    }
+
+    private static boolean isMouse(@NonNull MotionEvent event) {
+        return event.getPointerCount() > 0 &&
+                event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE;
     }
 
     public void updateText(@Nullable byte[] preedit, int cursorBegin, int cursorEnd,
