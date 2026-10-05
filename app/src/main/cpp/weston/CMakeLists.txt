@@ -452,6 +452,7 @@ add_library(
         desktop-shell SHARED
         ${WESTON_DIR}/repo/desktop-shell/shell.c
         ${WESTON_DIR}/repo/desktop-shell/input-panel.c
+        ${WESTON_DIR}/repo/desktop-shell/winfusion-desktop.c
 )
 
 target_link_libraries(
@@ -459,6 +460,7 @@ target_link_libraries(
         weston
         winfusion-frontend
         weston-weston-desktop-shell
+        weston-winfusion-desktop-v1
         wayland-protocols-input-method-unstable-v1
 )
 
