@@ -1,0 +1,314 @@
+package com.winfusion.feature.launcher.configure;
+
+import android.content.Context;
+
+import androidx.annotation.NonNull;
+
+import com.winfusion.R;
+import com.winfusion.core.compression.ArchiveType;
+import com.winfusion.core.compression.TarCompressor;
+import com.winfusion.core.compression.exception.CompressorException;
+import com.winfusion.core.env.WinComponentsSelection;
+import com.winfusion.core.registry.WinComponents;
+import com.winfusion.core.registry.WinComponentsParser;
+import com.winfusion.core.registry.WineRegistryConfigurator;
+import com.winfusion.core.registry.exception.RegistryException;
+import com.winfusion.core.registry.exporter.WineRegExporter;
+import com.winfusion.feature.launcher.Constants;
+import com.winfusion.feature.launcher.LauncherException;
+import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.launcher.WinePrefixUtils;
+import com.winfusion.feature.launcher.WineServerUtils;
+import com.winfusion.feature.manager.Container;
+import com.winfusion.utils.FileUtils;
+
+import org.apache.commons.compress.archivers.ArchiveInputStream;
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
+import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Wine 函数库配置。
+ * <p>
+ * 按容器的选择逐组件切换实现：
+ * <ul>
+ *     <li><b>原生</b>：解压 {@code wincomponents/<标识>.tzst} 覆盖到前缀的
+ *     {@code drive_c/windows}，并在 {@code Software\Wine\DllOverrides} 中把这些库标为
+ *     {@code native,builtin}；</li>
+ *     <li><b>内建</b>：清单里 {@code restoreBuiltinDlls} 为真时从 Wine 本体复制内置库回来
+ *     （见 {@link WinePrefixUtils#restoreBuiltinDlls}），为假时把此前装入的文件删掉；
+ *     同时从 DllOverrides 中删去对应项，让 Wine 按默认加载（内建优先）。</li>
+ *     <li><b>仅内建</b>：文件处理与内建相同，但把 DllOverrides 标为 {@code builtin}，
+ *     只认 Wine 内建实现，不回落到磁盘上的原生库。</li>
+ *     <li><b>游戏自带</b>：不替换任何文件（既不装入也不还原），只把这些库在 DllOverrides
+ *     中标为 {@code native}，让游戏目录里自带的动态库优先被加载。</li>
+ * </ul>
+ * DirectSound 与 Windows Media 解码器另有 CLSID / InprocServer32 注册表项，随组件切换
+ * 同步写入（见 {@link WineRegistryConfigurator#applyWinComponentKeys}）。
+ * </p>
+ * <p>
+ * 已生效的选择记录在前缀根目录的 {@code .wincomponents} 文件里，而不是容器配置：
+ * 前缀被删除重建（切换 wine 版本、重装 rootfs 等）时记录随之消失，
+ * 下次启动会按当前选择重新应用，不会出现「记录说装过、前缀里其实没有」的漂移。
+ * 只有在选择与记录不一致时才动文件与注册表。
+ * </p>
+ */
+public class WinComponentsConfigure extends Configure {
+
+    /** 原生库在 DllOverrides 中的覆盖值。 */
+    private static final String NATIVE_OVERRIDE = "native,builtin";
+
+    /** 游戏自带库在 DllOverrides 中的覆盖值：只认原生库，不做任何文件替换。 */
+    private static final String GAME_OVERRIDE = "native";
+
+    /** 仅内建模式在 DllOverrides 中的覆盖值：只认 Wine 内建实现，不回落到原生库。 */
+    private static final String BUILTIN_ONLY_OVERRIDE = "builtin";
+
+    /** 已生效选择的记录文件，位于 wine 前缀根目录（随前缀一起被删除重建）。 */
+    private static final String APPLIED_RECORD_FILE = ".wincomponents";
+
+    @Override
+    public void configure(@NonNull Profile profile, @NonNull Context context)
+            throws LauncherException {
+        AppliedState state = readState(profile, context);
+
+        Container container = profile.getContainer();
+        Path windowsDir = container.getWinePrefixDir().resolve("drive_c/windows");
+        if (!Files.isDirectory(windowsDir.resolve("system32"))
+                || !Files.isDirectory(windowsDir.resolve("syswow64")))
+            return;
+
+        List<ComponentChange> changes = collectChanges(state);
+        if (changes.isEmpty())
+            return;
+
+        // 逐组件同步文件。删除/还原是幂等的：内建组件无论此前装没装过都可以直接执行。
+        Map<String, String> overrideChanges = new LinkedHashMap<>();
+        List<String> specialKeyComponents = new ArrayList<>();
+        for (ComponentChange change : changes) {
+            try {
+                switch (change.mode()) {
+                    case NATIVE -> extractComponent(context, change.identifier(), windowsDir);
+                    case BUILTIN, BUILTIN_ONLY -> {
+                        if (change.component().isRestoreBuiltinDlls())
+                            WinePrefixUtils.restoreBuiltinDlls(profile, windowsDir,
+                                    change.component().getDllNames());
+                        else
+                            removeExtractedFiles(context, change.identifier(), windowsDir);
+                    }
+                    // 游戏自带：文件一概不碰，只改注册表（见下方 overrideChanges）
+                    case GAME -> {
+                    }
+                }
+            } catch (IOException | CompressorException e) {
+                throw new LauncherException("Failed to apply win component: "
+                        + change.identifier(), e);
+            }
+
+            for (String lib : change.component().getDllNames())
+                overrideChanges.put(lib, switch (change.mode()) {
+                    case NATIVE -> NATIVE_OVERRIDE;
+                    case GAME -> GAME_OVERRIDE;
+                    case BUILTIN_ONLY -> BUILTIN_ONLY_OVERRIDE;
+                    case BUILTIN -> null;
+                });
+            if (change.identifier().equals("directsound")
+                    || change.identifier().equals("wmdecoder"))
+                specialKeyComponents.add(change.identifier());
+        }
+
+        applyRegistry(profile, overrideChanges, specialKeyComponents, state.selection());
+
+        try {
+            // writeBytesToFile 拒绝覆盖已存在的文件，记录文件是「重写」语义，直接用 Files.write
+            Files.write(container.getWinePrefixDir().resolve(APPLIED_RECORD_FILE),
+                    state.selection().toString().getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new LauncherException("Failed to write wine libraries record.", e);
+        }
+    }
+
+    @Override
+    public long getArchiveSize(@NonNull Profile profile, @NonNull Context context)
+            throws LauncherException {
+        long total = 0;
+        for (ComponentChange change : collectChanges(readState(profile, context))) {
+            if (change.mode() != WinComponentsSelection.Mode.NATIVE)
+                continue;
+            try {
+                total += FileUtils.getAssetFileSize(context, assetPathOf(change.identifier()));
+            } catch (IOException e) {
+                throw new LauncherException(e);
+            }
+        }
+        return total;
+    }
+
+    @Override
+    public int stageResId() {
+        return R.string.win_components;
+    }
+
+    /**
+     * 读取本次启动所需的全部状态：清单、当前选择、前缀中的已生效记录。
+     */
+    @NonNull
+    private AppliedState readState(@NonNull Profile profile, @NonNull Context context)
+            throws LauncherException {
+        WinComponents winComponents;
+        try {
+            winComponents = WinComponentsParser.parseFromAssets(
+                    Constants.WINCOMPONENTS_CONFIG_ASSET, context);
+        } catch (IOException | RegistryException e) {
+            throw new LauncherException(e);
+        }
+
+        WinComponentsSelection selection =
+                profile.getSettingWrapper().getContainerWinComponentsSelection();
+        WinComponentsSelection applied = readAppliedSelection(
+                profile.getContainer().getWinePrefixDir());
+        return new AppliedState(winComponents, selection, applied);
+    }
+
+    /**
+     * 找出选择与已生效记录不一致的组件。
+     * <p>
+     * 清单里有、但选择字符串里没写的组件，按内建（{@code 0}）论处。
+     * 记录里没有的组件一律视为需要应用。
+     * </p>
+     */
+    @NonNull
+    private List<ComponentChange> collectChanges(@NonNull AppliedState state) {
+        List<ComponentChange> changes = new ArrayList<>();
+        for (String identifier : state.winComponents().getIdentifiers()) {
+            WinComponents.Component component = state.winComponents().getComponent(identifier);
+            if (component == null)
+                continue;
+            WinComponentsSelection.Mode mode = state.selection().getMode(identifier);
+            if (state.applied().contains(identifier)
+                    && state.applied().getMode(identifier) == mode)
+                continue;
+            changes.add(new ComponentChange(identifier, component, mode));
+        }
+        return changes;
+    }
+
+    /**
+     * 把 DllOverrides 与 DirectSound / WMA 解码器的特殊键写进注册表。
+     * <p>
+     * 写之前先结束 wineserver：它会把注册表缓存在内存中并异步回写，
+     * 在它存活期间直接改文件会被无视甚至覆盖（与 DirectX 包装器的处理一致）。
+     * </p>
+     */
+    private void applyRegistry(@NonNull Profile profile,
+                               @NonNull Map<String, String> overrideChanges,
+                               @NonNull List<String> specialKeyComponents,
+                               @NonNull WinComponentsSelection selection)
+            throws LauncherException {
+        WineServerUtils.stop(profile);
+
+        try {
+            WineRegistryConfigurator.applyDllOverrides(
+                    profile.getContainer().getRegistryPath(WineRegExporter.RegType.User),
+                    overrideChanges);
+            Path systemReg = profile.getContainer().getRegistryPath(WineRegExporter.RegType.System);
+            for (String identifier : specialKeyComponents)
+                WineRegistryConfigurator.applyWinComponentKeys(
+                        systemReg, identifier,
+                        selection.getMode(identifier) == WinComponentsSelection.Mode.NATIVE);
+        } catch (IOException | RegistryException e) {
+            throw new LauncherException(e);
+        }
+    }
+
+    /**
+     * 读取前缀中记录的已生效选择。记录不存在或内容为空时返回空集合（即所有组件都视为要应用）。
+     */
+    @NonNull
+    private static WinComponentsSelection readAppliedSelection(@NonNull Path prefixDir)
+            throws LauncherException {
+        Path record = prefixDir.resolve(APPLIED_RECORD_FILE);
+        if (!Files.isRegularFile(record))
+            return new WinComponentsSelection();
+        try (InputStream in = Files.newInputStream(record)) {
+            return new WinComponentsSelection(new String(FileUtils.readAllBytes(in),
+                    StandardCharsets.UTF_8).trim());
+        } catch (IOException e) {
+            throw new LauncherException("Failed to read wine libraries record.", e);
+        }
+    }
+
+    /**
+     * 解压原生组件包到前缀。
+     */
+    private void extractComponent(@NonNull Context context, @NonNull String identifier,
+                                  @NonNull Path windowsDir)
+            throws IOException, CompressorException {
+        String assetPath = assetPathOf(identifier);
+        try (InputStream in = context.getAssets().open(assetPath)) {
+            TarCompressor.extract(ArchiveType.TAR_ZST, in, windowsDir,
+                    FileUtils.getAssetFileSize(context, assetPath), getProgressCallback());
+        }
+    }
+
+    /**
+     * 移除此前装入的原生文件。
+     * <p>
+     * 用于没有内置实现可还原的组件（{@code restoreBuiltinDlls} 为假）：只按包里的条目清理
+     * {@code .dll} / {@code .manifest} / {@code *_deadbeef}，不写入任何文件 ——
+     * 与「解开包、遇到这些文件就删掉、其余跳过」等效，但不产生任何中间文件。
+     * </p>
+     */
+    private void removeExtractedFiles(@NonNull Context context, @NonNull String identifier,
+                                      @NonNull Path windowsDir) throws IOException {
+        String assetPath = assetPathOf(identifier);
+        try (InputStream in = context.getAssets().open(assetPath);
+             ArchiveInputStream<TarArchiveEntry> ais = new TarArchiveInputStream(
+                     new ZstdCompressorInputStream(in))) {
+            TarArchiveEntry entry;
+            while ((entry = ais.getNextEntry()) != null) {
+                if (!ais.canReadEntryData(entry))
+                    continue;
+                // 目录条目的名字带结尾斜杠，按解析后的最后一段判断
+                Path path = windowsDir.resolve(entry.getName());
+                Path fileName = path.getFileName();
+                String name = fileName == null ? "" : fileName.toString();
+                if (!name.endsWith(".dll") && !name.endsWith(".manifest")
+                        && !name.endsWith("_deadbeef"))
+                    continue;
+                FileUtils.deletePath(path);
+            }
+        }
+    }
+
+    @NonNull
+    private static String assetPathOf(@NonNull String identifier) {
+        return Constants.WINCOMPONENTS_ASSET_DIR + identifier + ".tzst";
+    }
+
+    /**
+     * 一次启动的输入状态。
+     */
+    private record AppliedState(@NonNull WinComponents winComponents,
+                                @NonNull WinComponentsSelection selection,
+                                @NonNull WinComponentsSelection applied) {
+    }
+
+    /**
+     * 一个需要应用的组件变更。
+     */
+    private record ComponentChange(@NonNull String identifier,
+                                   @NonNull WinComponents.Component component,
+                                   @NonNull WinComponentsSelection.Mode mode) {
+    }
+}

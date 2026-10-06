@@ -3,6 +3,7 @@ package com.winfusion.feature.setting.key;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.winfusion.core.env.WinComponentsSelection;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.Key;
 import com.winfusion.feature.setting.value.ConfigElement;
@@ -712,6 +713,44 @@ public class SettingWrapper {
      */
     public void setContainerDrives(@NonNull String drives) {
         setForLocalPriority(SettingKeys.ContainerDrives, new ConfigPrimitive(drives));
+    }
+
+    /**
+     * 获取容器的 Wine 函数库选择。
+     * 关联 {@link SettingKeys#ContainerWinComponents}
+     * <p>
+     * 存的是逗号分隔的「组件标识=取值」串（{@code direct3d=1,directsound=0,...}），
+     * 取值见 {@link WinComponentsSelection.Mode}（{@code 0} 内建优先、{@code 1} 原生优先、
+     * {@code 2} 仅原生、{@code 3} 仅内建）。
+     * 要按组件取值请用 {@link #getContainerWinComponentsSelection()}。
+     * </p>
+     *
+     * @return 容器的 Wine 函数库选择字符串
+     */
+    @NonNull
+    public String getContainerWinComponents() {
+        return getFromLocalPriority(SettingKeys.ContainerWinComponents).getAsString();
+    }
+
+    /**
+     * 设定容器的 Wine 函数库选择。
+     * 关联 {@link SettingKeys#ContainerWinComponents}
+     *
+     * @param winComponents 容器的 Wine 函数库选择字符串
+     */
+    public void setContainerWinComponents(@NonNull String winComponents) {
+        setForLocalPriority(SettingKeys.ContainerWinComponents, new ConfigPrimitive(winComponents));
+    }
+
+    /**
+     * 获取容器的 Wine 函数库选择集合。
+     * 关联 {@link SettingKeys#ContainerWinComponents}
+     *
+     * @return 解析后的选择集合
+     */
+    @NonNull
+    public WinComponentsSelection getContainerWinComponentsSelection() {
+        return new WinComponentsSelection(getContainerWinComponents());
     }
 
     /**

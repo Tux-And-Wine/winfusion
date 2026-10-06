@@ -135,6 +135,26 @@ public class WineRegExporter extends RegistryExporter {
             writeEscapedString(key.toString(), w);
             w.write(']');
 
+            // 键属性行，顺序与 wine 的 save_subkeys 一致：先 #time，再 #class，最后 #link。
+            // Wine 的 .reg 格式用键头之后的 #link 行表示 KEY_SYMLINK；漏写这一行会让链接
+            // 退化成普通键（System\CurrentControlSet 不再指向 ControlSet001），
+            // 后果是 services.exe 读不到服务表、mountmgr 不加载、没有盘符。
+            if (node.timeHex != null) {
+                w.newLine();
+                w.write("#time=");
+                w.write(node.timeHex);
+            }
+            if (node.classData != null) {
+                w.newLine();
+                w.write("#class=\"");
+                writeEscapedString(node.classData, w);
+                w.write('"');
+            }
+            if (node.isLink) {
+                w.newLine();
+                w.write("#link");
+            }
+
             // write default value if exists
             if (node.defaultValue != null) {
                 w.newLine();

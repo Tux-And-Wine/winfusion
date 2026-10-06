@@ -39,7 +39,12 @@ public abstract class RegistryExporter {
      * @param nodeKey 注册表项的键
      */
     private void findAllNodes(@NonNull Registry.RegistryNode node, @NonNull RegistryKey nodeKey) {
-        if (!node.namedValues.isEmpty() || node.defaultValue != null || node.children.isEmpty())
+        // 与 wine 的保存条件对齐（server/registry.c 的 save_subkeys）：
+        // 有值的键、没有子键的键、带 class 的键、以及符号链接键都要写出。
+        // 其中「符号链接键」这一条不能漏——无值但有子键的链接键若被跳过，
+        // 写回后链接语义就没了（例如 System\CurrentControlSet 不再指向 ControlSet001）。
+        if (!node.namedValues.isEmpty() || node.defaultValue != null || node.children.isEmpty()
+                || node.isLink || node.classData != null)
             nodes.put(nodeKey, node);
         for (Map.Entry<RegistryKey, Registry.RegistryNode> entry : node.children.entrySet()) {
             RegistryKey newKey = nodeKey.resolve(entry.getKey());

@@ -157,6 +157,12 @@ public class Registry {
     private void mergeNode(@NonNull RegistryNode source, @NonNull RegistryNode target) {
         if (source.defaultValue != null)
             target.defaultValue = source.defaultValue;
+        if (source.isLink)
+            target.isLink = true;
+        if (source.timeHex != null)
+            target.timeHex = source.timeHex;
+        if (source.classData != null)
+            target.classData = source.classData;
         target.namedValues.putAll(source.namedValues);
         for (Map.Entry<RegistryKey, RegistryNode> entry : source.children.entrySet()) {
             RegistryNode node = target.children.get(entry.getKey());
@@ -183,6 +189,33 @@ public class Registry {
 
         public RegistryKey selfKey;
         public RegistryData defaultValue;
+        /**
+         * 该键是否为符号链接。
+         * <p>
+         * Wine 的 {@code .reg} 导出格式里，符号链接键在 {@code [key]}、{@code #time=} 之后
+         * 多写一行 {@code #link}（见 wine 源码 {@code server/registry.c}，导出/导入分别读写
+         * {@code KEY_SYMLINK} 标志）。丢掉这一行，Wine 就会把这个键当成普通键，
+         * 链接语义随之消失——例如 {@code System\CurrentControlSet} 不再指向
+         * {@code ControlSet001}，服务数据库随即变空。
+         * </p>
+         */
+        public boolean isLink;
+        /**
+         * 键的修改时间，取自 {@code .reg} 里的 {@code #time=} 行，原样保存待回写。
+         * <p>
+         * wine 每个键都写这一行（{@code server/registry.c} 的 {@code save_subkeys}），
+         * 读取时用它恢复 {@code key->modif}。这里按字符串原样保留，回写时不重新格式化，
+         * 以免版本差异导致往返不精确。
+         * </p>
+         */
+        public String timeHex;
+        /**
+         * 键的 class 原始内容，取自 {@code .reg} 里的 {@code #class="..."} 行（不含外层引号）。
+         * <p>
+         * 同样是原样保留、原样回写，避免与 wine 的转义规则产生往返差异。
+         * </p>
+         */
+        public String classData;
         public final TreeMap<String, RegistryData> namedValues = new TreeMap<>();
         public final TreeMap<RegistryKey, RegistryNode> children = new TreeMap<>();
 
@@ -193,6 +226,9 @@ public class Registry {
         private RegistryNode(@NonNull RegistryNode node) {
             selfKey = node.selfKey;
             defaultValue = node.defaultValue;
+            isLink = node.isLink;
+            timeHex = node.timeHex;
+            classData = node.classData;
             namedValues.putAll(node.namedValues);
 
             for (Map.Entry<RegistryKey, RegistryNode> entry : node.children.entrySet())

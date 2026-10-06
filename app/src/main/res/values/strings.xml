@@ -20,7 +20,7 @@
     <string name="vulkan">Vulkan</string>
     <string name="opengl">OpenGL</string>
     <string name="directx_wrapper">DirectX Wrapper</string>
-    <string name="direct3d_component">Direct3D Component</string>
+    <string name="win_components">Wine Libraries</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
 
@@ -155,6 +155,25 @@
     <string name="drive_letter_duplicate">This drive letter is already in use.</string>
     <string name="drives_need_save_description">Drives have been modified. Save changes?</string>
     <string name="env_vars_need_save_description">Environment variables have been modified. Save changes?</string>
+
+    <string name="container_win_components_description">Set Wine\'s library implementation.</string>
+    <string name="win_components_need_save_description">Wine libraries have been modified. Save changes?</string>
+    <string name="win_components_load_failed">Failed to load the Wine libraries list.</string>
+    <string name="builtin_only">builtin</string>
+    <string name="native_only">native</string>
+    <string name="builtin_native">builtin,native</string>
+    <string name="native_builtin">native,builtin</string>
+    <string name="direct3d" translatable="false">Direct3D</string>
+    <string name="directsound" translatable="false">DirectSound</string>
+    <string name="directmusic" translatable="false">DirectMusic</string>
+    <string name="directshow" translatable="false">DirectShow</string>
+    <string name="directplay" translatable="false">DirectPlay</string>
+    <string name="xaudio" translatable="false">XAudio</string>
+    <string name="vcrun2005" translatable="false">Visual C++ 2005</string>
+    <string name="vcrun2010" translatable="false">Visual C++ 2010</string>
+    <string name="wmdecoder" translatable="false">Windows Media Decoder</string>
+    <string name="directx" translatable="false">DirectX</string>
+    <string name="general">General</string>
 
     <string name="empty_container_list_description">No containers found. Please create one first.</string>
     <string name="empty_shortcut_list_description">No shortcuts found. Please create one in a container first.</string>
