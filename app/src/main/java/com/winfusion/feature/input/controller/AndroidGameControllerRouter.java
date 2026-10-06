@@ -234,6 +234,14 @@ public class AndroidGameControllerRouter implements InputManager.InputDeviceList
 
     @Override
     public void onInputDeviceAdded(int deviceId) {
+        // 手柄之外的输入设备（外接键盘、鼠标）不归这里管，但它们的接入要在日志里留一行。
+        // 「接上键盘没反应」第一件要回答的事就是 Android 到底有没有把这个设备报给应用，
+        // 而这里已经注册了 InputDeviceListener，是唯一能看到全部设备的地方。
+        InputDevice added = InputDevice.getDevice(deviceId);
+        if (added != null && !added.isVirtual() && !isGameController(added))
+            Log.i(TAG, "Input device added: id=" + deviceId + " name=" + added.getName()
+                    + " sources=0x" + Integer.toHexString(added.getSources()));
+
         synchronized (stateLock) {
             if (started)
                 addDeviceLocked(deviceId);

@@ -33,7 +33,7 @@
 
         <activity
             android:name=".activity.WineActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:exported="true"
             android:screenOrientation="landscape"
             android:windowSoftInputMode="adjustNothing" />
@@ -90,7 +90,7 @@
 
         <activity
             android:name=".core.wayland.WestonActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode" />
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode" />
 
         <provider
             android:name=".MTDataFilesProvider"

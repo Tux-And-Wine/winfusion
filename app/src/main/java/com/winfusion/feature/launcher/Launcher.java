@@ -4,6 +4,7 @@ import static com.winfusion.core.wayland.Constants.*;
 
 import android.content.Context;
 import android.util.Log;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 
@@ -29,12 +30,15 @@ import com.winfusion.core.wayland.exception.WaylandException;
 import com.winfusion.feature.input.event.ControllerAxisEvent;
 import com.winfusion.feature.input.event.ControllerButtonEvent;
 import com.winfusion.feature.input.event.KeyboardEvent;
+import com.winfusion.feature.input.event.KeyState;
 import com.winfusion.feature.input.event.MouseButtonEvent;
 import com.winfusion.feature.input.event.MousePointerEvent;
 import com.winfusion.feature.input.event.MouseScrollEvent;
 import com.winfusion.feature.input.controller.AndroidGameControllerRouter;
 import com.winfusion.feature.input.interfaces.InputInterface;
 import com.winfusion.feature.input.key.AndroidKeymap;
+import com.winfusion.feature.input.key.StandardButton;
+import com.winfusion.feature.input.key.StandardKey;
 import com.winfusion.feature.input.key.WaylandButtonKeymap;
 import com.winfusion.feature.input.key.WaylandKeymap;
 import com.winfusion.feature.input.overlay.OverlayController;
@@ -72,6 +76,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -90,6 +95,13 @@ public class Launcher {
     private static final String WFM_FILE_NAME = "wfm.exe";
     private static final String WFM_WINDOWS_PATH = "C:\\winfusion\\wfm.exe";
     private static final Object INSTALL_LOCK = new Object();
+    /**
+     * 鼠标按键的 evdev 扫描码区间（{@code BTN_LEFT}=0x110 … {@code BTN_TASK}=0x117）。
+     * 有的 ROM 把鼠标右键合成成返回键时会把 source / device 抹掉，只剩扫描码能认出它
+     * （见 {@link #isMouseKeyEvent}）。
+     */
+    private static final int BTN_MOUSE_SCANCODE_FIRST = 0x110;
+    private static final int BTN_MOUSE_SCANCODE_LAST = 0x117;
 
     private final Profile profile;
     private final WaylandKeymap waylandKeymap;
@@ -101,9 +113,69 @@ public class Launcher {
     private ThreadPoolExecutor executor;
     private Callback callback;
     private SHMServer shmServer;
-    private Weston weston;
-    private WestonInput westonInput;
-    private WestonSurfaceView westonSurfaceView;
+    /**
+     * 下面这几个引用都由启动线程写、由主线程（输入派发）读，所以必须是 volatile：
+     * 不加的话主线程可能一直看不到 {@code westonInput} 已经建好（输入静默失效），
+     * 或者看到的是 {@code westonSurfaceView} 被 {@link #clean()} 清空之前的旧值。
+     */
+    private volatile Weston weston;
+    private volatile WestonInput westonInput;
+    private volatile WestonSurfaceView westonSurfaceView;
+    /**
+     * 容器当前按下的鼠标按键，位掩码见 {@link #buttonBit}。
+     *
+     * <p>Android 对鼠标主键的报法不统一：多数是"提升"成触摸的 {@code ACTION_DOWN}，也有系统
+     * 再补一个 {@code BUTTON_PRIMARY} 的 {@code ACTION_BUTTON_PRESS}。两条路都收就会一次点击
+     * 按下两次（双击、拖拽中断），所以记着每个键的状态、只发真的变化（见
+     * {@link #sendMouseButton}）。
+     */
+    private int pointerButtonsDown;
+    /**
+     * 滚轮的累计量，单位是"格"（正数＝向下 / 向右滚），不满一格先攒着。两个轴各一份。
+     *
+     * <p>只发连续值是滚不动的：客户端那边的 {@code wl_pointer.axis} 处理是空的——Wine 的
+     * {@code wayland_pointer.c} 里 {@code pointer_handle_axis()} 是个空函数，它只认
+     * {@code axis_value120} / {@code axis_discrete}，也就是"滚了几格"这个整数。所以连续量要
+     * 攒够一格才发一次离散量（见 {@code onMouseScrollEvent}）；鼠标滚轮一格一格地报，攒的
+     * 作用主要是把高分辨率滚轮的小数攒成整格。
+     */
+    private float scrollAccumulatorY;
+    private float scrollAccumulatorX;
+    /**
+     * 已经向系统请求过指针捕获（见 {@link #ensurePointerCapture}）。
+     *
+     * <p>捕获的真实状态由 {@link #onPointerCaptureChanged} 回填：窗口丢焦点时系统会把捕获
+     * 收走并回调一次 false，所以下次鼠标一动会重新请求，不会卡在"以为还拿着"。
+     */
+    private boolean pointerCaptureRequested;
+    /**
+     * 已经送进容器、还没有松开的那些外接键盘按键。
+     *
+     * <p>抬起事件靠不住：窗口失去焦点、容器收尾时，按着的那几个键的 {@code ACTION_UP}
+     * 不会再来。不补上的话容器里就一直"按着"——最典型的是 Ctrl 或 Shift 卡住，之后按什么
+     * 键都带着那个修饰键，组合键全跟着变形，看起来像"组合键坏了"。
+     * 要松开的时候走 {@link #releasePhysicalKeys()}。
+     */
+    private final EnumSet<StandardKey> physicalKeysDown = EnumSet.noneOf(StandardKey.class);
+    /**
+     * 当前这一串鼠标触摸（{@code ACTION_DOWN} 起、{@code ACTION_UP} 止）按下的是哪个键。
+     * 抬起时问不出是哪个键松了，只能靠按下时记下来的这个（见 {@link #touchButtonOf}）。
+     */
+    private StandardButton touchMouseButton = StandardButton.BtnLeft;
+    /**
+     * {@link WestonSurfaceView} 在屏幕上的位置，用来把鼠标的屏幕坐标换算成容器坐标
+     * （见 {@link #outputX}）。只在主线程（输入派发）读写。
+     */
+    private final int[] surfaceViewLocation = new int[2];
+    /**
+     * 容器是否已经起到"能收输入"的程度，见 {@link #inputReady()}。
+     *
+     * <p>外接键鼠的事件随时会来：鼠标一直在发悬停与移动，键盘插上后也随时可能有按键，
+     * 而它们现在会一路走到合成器里。合成器与其上运行的 wine 在容器刚起来的这几秒里
+     * 还在建自己的桌面，此时把输入送进去就是在往一个半成品里塞事件——这也正是
+     * "一进容器就崩"与"进容器之前插着反而没事"的区别。等 shell 真的跑起来再放行。
+     */
+    private volatile boolean containerRunning;
     private OverlayController overlayController;
     private OverlayView overlayView;
     private ShellExecutor shellExecutor;
@@ -156,6 +228,9 @@ public class Launcher {
         this.westonSurfaceView = westonSurfaceView;
         this.overlayView = overlayView;
         overlayView.getController().setInputInterface(getInputInterface());
+        // 覆盖层（虚拟按键 / 触摸板）的诊断日志接到容器日志上：写 logcat 在很多设备上会被整级
+        // 过滤掉，而日志弹窗里的这些行用户一定看得到（触摸板判定"滚动 / 长按"就看它）。
+        overlayView.getController().setLogSink(this::writeOverlayLog);
 
         executor.submit(() -> {
             try {
@@ -202,6 +277,9 @@ public class Launcher {
                 if (!launched)
                     return;
                 startShell();
+                // 到这一步容器才算"起来了"：合成器在跑、wine 的桌面 shell 已经拉起。在这之前
+                // （以及收尾时，见 clean()）外接键鼠一律不往容器里送，见 inputReady()。
+                containerRunning = true;
             } catch (Exception e) {
                 emit(cb -> cb.onLaunchFailed(e.getMessage()));
                 clean();
@@ -317,14 +395,243 @@ public class Launcher {
         return wineLog;
     }
 
+    /**
+     * 覆盖层控件的诊断日志出口（见 {@code OverlayController#setLogSink}）。
+     *
+     * <p>每次现取 {@link #wineLog} 而不是把它的方法引用交给出去：容器收尾时这个字段会被换成新的
+     * 实例，方法引用会一直指着那个已经关掉的旧实例，之后写进去的日志都被静默丢掉。
+     *
+     * @param message 日志内容
+     */
+    private void writeOverlayLog(@NonNull String message) {
+        WineLog log = wineLog;
+        if (log != null)
+            log.write(message);
+    }
+
+    /**
+     * 外接键鼠能不能往容器里送。
+     *
+     * <p>两个条件都要：容器已经起到 shell 跑起来（{@link #containerRunning}），以及合成器
+     * 实例还在（{@link #westonInput} 由 {@link #clean()} 置空）。
+     */
+    private boolean inputReady() {
+        return containerRunning && westonInput != null;
+    }
+
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
-        return controllerRouter.dispatchKeyEvent(event);
+        // 物理设备的返回键（鼠标右键被系统翻出来的那个、以及键盘上那个）必须在最前面摘出来，
+        // 否则它一路走到 Android 的返回逻辑里：在容器里点一下右键就开抽屉/退出容器，而抽屉
+        // 一开，WineActivity 那条"抽屉开着就不进容器"的守卫会把整条键鼠通道关掉（见
+        // isPhysicalBackKey 的注释）。
+        if (isPhysicalBackKey(event))
+            return forwardPhysicalBackKey(event);
+        // 手柄按键先试：它按 deviceId 认自己的设备，键盘的 deviceId 不在其中，会返回 false。
+        if (controllerRouter.dispatchKeyEvent(event))
+            return true;
+        return forwardPhysicalKeyEvent(event);
     }
 
     public boolean dispatchGenericMotionEvent(@NonNull MotionEvent event) {
         if (forwardMouseMotion(event))
             return true;
+        if (forwardMouseButton(event))
+            return true;
         return controllerRouter.dispatchGenericMotionEvent(event);
+    }
+
+    /**
+     * 这个返回键是不是鼠标 / 键盘这类外接设备发出来的。
+     *
+     * <p>Android 把鼠标右键翻成返回发生在 framework 的输入子系统里（ROM 改的是
+     * {@code CursorButtonAccumulator::getButtonState()} / {@code MouseInputMapper}，让右键直接产出
+     * 一个 {@code KEYCODE_BACK}）。事件到应用时"生成"已经完成，应用拦不到它，能做的只有消费它、
+     * 把它还原成容器里的输入——这就是应用层能做的"屏蔽返回"。
+     *
+     * <p>判据顺序很要紧，**先看 {@code event.getSource()}**：
+     *
+     * <ol>
+     * <li><b>source 带 mouse</b> ⇒ 就是那个右键返回。ROM 的
+     * {@code PhoneWindowManager.interceptKeyBeforeQueueing()} 里判断"鼠标右键被映射为返回"用的
+     * 正是 `event.getSource() == SOURCE_MOUSE`，跟着框架自己的判据走最稳。</li>
+     * <li>只看<b>设备</b>是不够的：这类返回可能是策略层合成/注入的，那时
+     * {@code getDevice()} 返回 <b>null</b>，按"设备非空且非虚拟"去认会整个漏掉。</li>
+     * <li>键盘上那个返回键也归容器（＝Esc）：设备非虚拟、不是手柄。</li>
+     * </ol>
+     *
+     * <p>⚠ 判据**不是**扫描码：合成出来的返回带着鼠标的扫描码（{@code BTN_RIGHT} = 0x110），
+     * "扫描码为 0 才算合成"认不出它。
+     *
+     * <p>系统自己注入的返回（手势导航、软键盘、SystemUI）走虚拟设备、source 不带 mouse，
+     * 照旧留给界面开抽屉；手柄的返回也不摘——那是手柄用户打开抽屉（任务管理器 / 退出）的入口。
+     */
+    private static boolean isPhysicalBackKey(@NonNull KeyEvent event) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_BACK)
+            return false;
+
+        // ① 框架自己就是这么认的：source 带 mouse ⇒ 这是右键翻出来的返回。
+        if (isMouseKeyEvent(event))
+            return true;
+
+        // ② 设备侧：键盘的返回键（设备非虚拟、非手柄）也给容器。
+        InputDevice device = event.getDevice();
+        if (device == null || device.isVirtual())
+            return false;
+
+        return !AndroidGameControllerRouter.isGameController(device);
+    }
+
+    /**
+     * 这个按键事件来自鼠标。
+     *
+     * <p>三个信号，从强到弱，命中一个就算（有的 ROM 只留其中一个）：
+     * <ol>
+     * <li>事件自带的 {@code getSource()} 带 mouse——策略层合成的返回设备可能为 null，但 source 还在；</li>
+     * <li>设备的 source 带 mouse；</li>
+     * <li>扫描码落在鼠标按键区间：{@code BTN_LEFT}=0x110 … {@code BTN_TASK}=0x117。ROM 合成返回时
+     * 可能把 source / device 一起抹掉，但原始扫描码常常留着。键盘的键码（{@code KEY_*}）都小于
+     * 0x100，不会误命中。</li>
+     * </ol>
+     */
+    private static boolean isMouseKeyEvent(@NonNull KeyEvent event) {
+        if (isMouseSource(event.getSource()))
+            return true;
+
+        InputDevice device = event.getDevice();
+        if (device != null && isMouseSource(device.getSources()))
+            return true;
+
+        int scanCode = event.getScanCode();
+        return scanCode >= BTN_MOUSE_SCANCODE_FIRST && scanCode <= BTN_MOUSE_SCANCODE_LAST;
+    }
+
+    private static boolean isMouseSource(int sources) {
+        return (sources & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE ||
+                (sources & InputDevice.SOURCE_MOUSE_RELATIVE) == InputDevice.SOURCE_MOUSE_RELATIVE;
+    }
+
+    /**
+     * 把物理设备的返回键还原成容器里的输入：鼠标右键还原成右键，键盘的返回还原成 Esc。
+     *
+     * <p>两种都要在这里消费掉（返回 true）。放过去它就会变成 Android 的返回：开抽屉；而抽屉
+     * 一打开，Activity 那条守卫就把整条键鼠通道关掉（{@code inputGoesToContainer()}），外面看到
+     * 的就是"键盘完全进不去容器、长按和组合键也全都没反应"——一个右键，连带整块键盘失灵。
+     *
+     * <p>键盘的返回映射成 {@code Esc} 而不是放走：容器里那个键就是 Windows 的 Esc。抽屉改用
+     * 触屏开（用户明确要求不再做宿主键）。
+     *
+     * <p>容器没起来之前不还原（返回 false）：那时候返回键该照旧开抽屉，否则容器半启动时
+     * 点一下右键什么也做不了、还退不出去。
+     */
+    private boolean forwardPhysicalBackKey(@NonNull KeyEvent event) {
+        if (!inputReady())
+            return false;
+
+        int action = event.getAction();
+        boolean pressed;
+        if (action == KeyEvent.ACTION_DOWN)
+            pressed = true;
+        else if (action == KeyEvent.ACTION_UP)
+            pressed = false;
+        else
+            return false;
+
+        // 长按产生的重复按下不再往下发：右键由 sendMouseButton 自己去重，Esc 没有重复的意义。
+        if (pressed && event.getRepeatCount() != 0)
+            return true;
+
+        if (isMouseKeyEvent(event)) {
+            sendMouseButton(StandardButton.BtnRight, pressed);
+            return true;
+        }
+
+        // 和别的键盘键一样登记在按住名单里：窗口失焦时也要把它松开（见 releasePhysicalKeys）。
+        if (pressed)
+            physicalKeysDown.add(StandardKey.Esc);
+        else
+            physicalKeysDown.remove(StandardKey.Esc);
+
+        inputInterface.onKeyboardEvent(new KeyboardEvent(
+                pressed ? KeyState.Pressed : KeyState.Released, StandardKey.Esc));
+        return true;
+    }
+
+    /**
+     * 把外接键盘的按键转成容器的键盘事件。
+     *
+     * <p>Android 把外接（USB / 蓝牙 / 无线）键盘的按下与抬起送到 Activity 的
+     * {@code dispatchKeyEvent}，而这里原来只把它转给手柄路由——手柄路由按 deviceId 认自己的
+     * 设备，键盘的 deviceId 不在其中，于是每个按键都被原样退回给系统：容器里既没有
+     * {@code wl_keyboard.key}，也没有任何地方留下痕迹，接上键盘按什么都没反应。
+     *
+     * <p>项目里已经有一条把 Android 键码转成容器键码的路（{@link #dispatchImeKeyEvent}，软键盘
+     * 在用），这里复用它，并复用虚拟按键走的那条 {@link InputInterface#onKeyboardEvent} 通道，
+     * 于是外接键盘与屏幕上的虚拟按键在容器看来完全一样。
+     *
+     * <p>只转发映射表里认得的键：音量、返回这一级的按键会落到 {@link StandardKey#None}，
+     * 直接交回系统，否则键盘一接上就没法调音量。返回键本身不在这里——它在外层被
+     * {@link #forwardPhysicalBackKey} 摘走了。
+     *
+     * <p>容器没起来之前一律不转发（见 {@link #inputReady()}）：返回 false 会让按键交回
+     * 系统，半启动状态的容器不会再收到键盘事件。
+     */
+    private boolean forwardPhysicalKeyEvent(@NonNull KeyEvent event) {
+        if (!inputReady())
+            return false;
+
+        int action = event.getAction();
+        if (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP)
+            return false;
+
+        StandardKey key = androidKeymap.toKey(event.getKeyCode());
+        if (key == StandardKey.None)
+            return false;
+
+        boolean pressed = action == KeyEvent.ACTION_DOWN;
+        // 长按产生的重复按下（getRepeatCount() > 0）一律**不转发、也不记账**。
+        //
+        // 不转发：容器里的重复来源是合成器给出的 wl_keyboard.repeat_info —— winfusion 后端把
+        // kb_repeat_rate/kb_repeat_delay 设成 40/400（见 backend-winfusion/winfusion.c），Wine
+        // 收到正的 rate 会用服务器端定时器按 Windows 原生方式自己重复（server/queue.c 的
+        // key_repeat_timeout）。而从 Android 转发过来的重复按压到不了客户端：weston 的
+        // notify_key() 对"已经在按下的键"会把再来的 PRESSED 直接丢掉（libweston/input.c 里那句
+        // "Ignore server-generated repeats."）。
+        //
+        // 不记账更要紧：把它记进 physicalKeysDown，releasePhysicalKeys() 就会在失焦 / 抽屉 /
+        // 编辑态时为一个"容器其实没按下过"的键补发松开，同一次按键在容器里于是变成"松开远多于
+        // 按下"。设备日志正是这样：回车 75 次按下对 150 次松开，Z / X 更是 0 次按下却有 60 多次
+        // 松开——按了没反应就是这么来的。
+        if (pressed && event.getRepeatCount() != 0)
+            return true;
+
+        // 记下按住的键：抬起事件在窗口失焦/收尾时不会再来，要靠这份名单补松开（见
+        // releasePhysicalKeys），否则 Ctrl 之类的修饰键会一直"按着"，组合键全跟着变形。
+        if (pressed)
+            physicalKeysDown.add(key);
+        else
+            physicalKeysDown.remove(key);
+
+        inputInterface.onKeyboardEvent(new KeyboardEvent(
+                pressed ? KeyState.Pressed : KeyState.Released, key));
+        return true;
+    }
+
+    /**
+     * 把还没松开的外接键盘按键全部补一个松开。
+     *
+     * <p>窗口失去焦点、容器收尾时，按着的那些键的抬起事件不会再来。容器里于是留着"Ctrl 还按着"
+     * 这样的状态，之后每个键都带着它，组合键看起来就全坏了（这个状态还会跨窗口带过去）。
+     *
+     * <p>在容器起来之前调用无副作用（{@code onKeyboardEvent} 自己判空）。
+     */
+    public void releasePhysicalKeys() {
+        if (physicalKeysDown.isEmpty())
+            return;
+
+        EnumSet<StandardKey> held = EnumSet.copyOf(physicalKeysDown);
+        physicalKeysDown.clear();
+        for (StandardKey key : held)
+            inputInterface.onKeyboardEvent(new KeyboardEvent(KeyState.Released, key));
     }
 
     /**
@@ -340,20 +647,20 @@ public class Launcher {
      * 都收不到，容器里的点击就全部落空——任务栏点不动、标题栏的按钮和右键菜单打不开、拖不动。
      *
      * <p>移动按绝对坐标转发，因为鼠标报的就是绝对坐标；放在手柄路由之前，手柄不受影响。
+     * 容器没起来之前不转发（见 {@link #inputReady()}），事件照旧往下走。
      */
     private boolean forwardMouseMotion(@NonNull MotionEvent event) {
-        if (westonInput == null || !isMouse(event))
+        if (!isMouse(event) || !inputReady())
             return false;
 
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_HOVER_MOVE -> {
-                westonInput.performPointer(WESTON_POINTER_MOTION_ABS, event.getX(), event.getY());
+                sendPointerAt(event);
                 return true;
             }
             case MotionEvent.ACTION_SCROLL -> {
-                westonInput.performAxis(WL_POINTER_AXIS_VERTICAL_SCROLL,
-                        -event.getAxisValue(MotionEvent.AXIS_VSCROLL), false, 0);
-                westonInput.performPointer(WESTON_POINTER_MOTION_ABS, event.getX(), event.getY());
+                sendWheelScroll(event);
+                sendPointerAt(event);
                 return true;
             }
             default -> {
@@ -362,9 +669,397 @@ public class Launcher {
         }
     }
 
+    /**
+     * 滚轮（竖轴 + 横轴）。
+     *
+     * <p>Android 与容器对方向的约定不一样，而且两个轴还不同：
+     * {@link MotionEvent#AXIS_VSCROLL} 正值是"向上滚"（把内容往下带），容器侧的
+     * {@code wl_pointer.axis} 正值是"向下滚"——Wine 收到后要取负才写成
+     * {@code MOUSEEVENTF_WHEEL} 的 {@code mouseData}，所以竖轴取负；
+     * {@link MotionEvent#AXIS_HSCROLL} 正值向右，容器侧也是正值向右（Wine 横轴不取负），
+     * 所以横轴照发。
+     *
+     * <p>值按"格"给（一格＝鼠标滚轮的一响），这既是 {@code wl_pointer.axis} 的单位，也是
+     * {@code onMouseScrollEvent} 折算离散量的依据；屏幕上那个触摸板也走这里，它在
+     * {@code TouchpadWidget} 里已经把像素换成了格。
+     *
+     * <p>以前只转竖轴、而且只发连续值，于是"滚轮完全没反应"：连续值到了 Wine 手里被那个空
+     * 的 {@code pointer_handle_axis()} 丢掉，横轴连发都没发。
+     */
+    private void sendWheelScroll(@NonNull MotionEvent event) {
+        float vertical = -event.getAxisValue(MotionEvent.AXIS_VSCROLL);
+        if (vertical != 0)
+            inputInterface.onMouseScrollEvent(
+                    new MouseScrollEvent(MouseScrollEvent.Dir.Vertical, vertical));
+
+        float horizontal = event.getAxisValue(MotionEvent.AXIS_HSCROLL);
+        if (horizontal != 0)
+            inputInterface.onMouseScrollEvent(
+                    new MouseScrollEvent(MouseScrollEvent.Dir.Horizontal, horizontal));
+    }
+
+    /**
+     * 把鼠标的按键（非主键）转成容器的指针按钮事件。
+     *
+     * <p>外接鼠标的**非主键**（右键、中键、侧键）在 Android 上是
+     * {@link MotionEvent#ACTION_BUTTON_PRESS} / {@link MotionEvent#ACTION_BUTTON_RELEASE}，
+     * 同样走 {@code dispatchGenericMotionEvent}；主键（左键）会被 Android 合成为触摸的
+     * {@code ACTION_DOWN} / {@code ACTION_UP}，在 {@link #dispatchMouseTouchEvent} 里处理。
+     * 这里原来只认 {@code ACTION_HOVER_MOVE} 与 {@code ACTION_SCROLL}，右键与中键于是落到
+     * 手柄路由——那里同样按 deviceId 认设备——最后什么都没发生：右键菜单打不开。
+     * 容器没起来之前不转发（见 {@link #inputReady()}），事件照旧往下走。
+     */
+    private boolean forwardMouseButton(@NonNull MotionEvent event) {
+        if (!isMouse(event) || !inputReady())
+            return false;
+
+        int action = event.getActionMasked();
+        if (action != MotionEvent.ACTION_BUTTON_PRESS && action != MotionEvent.ACTION_BUTTON_RELEASE)
+            return false;
+
+        StandardButton button = mouseButton(event.getActionButton());
+        if (button == StandardButton.None)
+            return false;
+
+        // 主键（左键）正常走触摸那条路，但有的系统会为它再补一个 BUTTON_PRIMARY 的
+        // ACTION_BUTTON_PRESS：不去重就是一次点击按下两次，"左键点起来怪怪的"。
+        sendMouseButton(button, action == MotionEvent.ACTION_BUTTON_PRESS);
+        return true;
+    }
+
+    /**
+     * 鼠标主键（左键）走的是触摸路径，这里把它还原成鼠标按键。
+     *
+     * <p>Android 会把鼠标主键「提升」成触摸的主动作再发出去，所以左键的按下与抬起是
+     * {@code ACTION_DOWN} / {@code ACTION_UP}，而不是 {@code ACTION_BUTTON_*}。这些事件在
+     * Activity 的 {@code dispatchTouchEvent} 里最先到达，不拦下来的话会落进铺在画面上的
+     * overlay 控件、被当成一根手指：接上鼠标点下去，要么什么都不发生，要么触发某个虚拟按键，
+     * 而容器里既没有指针按下、也没有 {@code wl_pointer.enter}。
+     *
+     * <p>所以只要是鼠标的事件就一律拦下（返回 true，不再往下传）：容器起来了就转发成指针
+     * 移动与按键，没起来（见 {@link #inputReady()}）就只是吞掉——放下去只会被 overlay 当成
+     * 手指、按下一次虚拟按键，而那不是用户按下的东西。
+     *
+     * <p>转发时指针先落到鼠标所在的位置（容器里 pointer 的坐标来自绝对坐标转发，见
+     * {@link #forwardMouseMotion}），再发按键。
+     *
+     * @return 事件是鼠标的、已被处理，不要再往下传
+     */
+    public boolean dispatchMouseTouchEvent(@NonNull MotionEvent event) {
+        if (!isMouse(event))
+            return false;
+
+        int action = event.getActionMasked();
+        if (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_MOVE &&
+                action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL)
+            return false;
+
+        if (!inputReady())
+            return true;
+
+        switch (action) {
+            case MotionEvent.ACTION_DOWN -> {
+                // 指针先落到位再按下：Weston 会把"没有焦点的指针"的按钮事件整个丢掉，而焦点只由
+                // 移动建立（见 forwardMouseMotion 的注释）。
+                sendPointerAt(event);
+                // 一般这里是左键，但有的系统会把右键 / 中键也合成成触摸发过来——这时
+                // getButtonState() 里带着 BUTTON_SECONDARY / BUTTON_TERTIARY。一律当左键发
+                // 就成了"右键变左键"，所以按它报的键来。
+                touchMouseButton = touchButtonOf(event);
+                sendMouseButton(touchMouseButton, true);
+            }
+            case MotionEvent.ACTION_MOVE ->
+                    sendPointerAt(event);
+            case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                // 抬起时 getButtonState() 报的是"抬起之后"的状态，问不出是哪个键松了，
+                // 所以松掉这一串触摸按下的那个（按下的那一刻记着，见上）。
+                sendMouseButton(touchMouseButton, false);
+            }
+            default -> {
+                return true;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * 一次触摸串里按下的是哪个键。
+     *
+     * <p>鼠标主键被"提升"成触摸之后 {@code getButtonState()} 一般是 {@code BUTTON_PRIMARY}，
+     * 但少数系统连右键 / 中键也这么发（{@code BUTTON_SECONDARY} / {@code BUTTON_TERTIARY}），
+     * 还有一些报 0。默认左键，认得出别的就按别的来。
+     */
+    private static StandardButton touchButtonOf(@NonNull MotionEvent event) {
+        StandardButton button = mouseButtonOfState(event.getButtonState());
+        // 触摸串多数是主键，但也有系统报 0：认不出就按左键，别把点击整个丢掉（认成 None 会被
+        // sendMouseButton 直接丢掉，左键就彻底没反应了）。
+        return button == StandardButton.None ? StandardButton.BtnLeft : button;
+    }
+
+    /**
+     * 从 {@code MotionEvent} 的按钮位掩码里认出按的是哪个键。
+     *
+     * <p>⚠ 有的 ROM 把鼠标右键直接做成 {@code AMOTION_EVENT_BUTTON_BACK}（改的是
+     * {@code CursorButtonAccumulator::getButtonState()}），既不是 `BUTTON_SECONDARY`、也不一定
+     * 会另发一个 `KEYCODE_BACK`。这条必须一起认，否则那条路上的右键在应用侧完全看不见。
+     */
+    private static StandardButton mouseButtonOfState(int buttonState) {
+        if ((buttonState & MotionEvent.BUTTON_BACK) != 0)
+            return StandardButton.BtnRight;
+        if ((buttonState & MotionEvent.BUTTON_SECONDARY) != 0)
+            return StandardButton.BtnRight;
+        if ((buttonState & MotionEvent.BUTTON_TERTIARY) != 0)
+            return StandardButton.BtnMiddle;
+        if ((buttonState & MotionEvent.BUTTON_PRIMARY) != 0)
+            return StandardButton.BtnLeft;
+        return StandardButton.None;
+    }
+
+    private static StandardButton mouseButton(int androidButton) {
+        return switch (androidButton) {
+            case MotionEvent.BUTTON_PRIMARY -> StandardButton.BtnLeft;
+            case MotionEvent.BUTTON_SECONDARY, MotionEvent.BUTTON_BACK -> StandardButton.BtnRight;
+            case MotionEvent.BUTTON_TERTIARY -> StandardButton.BtnMiddle;
+            default -> StandardButton.None;
+        };
+    }
+
+    /**
+     * 把一个鼠标键的按下 / 抬起送进容器，同一个键的重复状态直接丢掉。
+     *
+     * <p>Android 对鼠标主键的报法不统一：多数是"提升"成触摸的 {@code ACTION_DOWN}，也有系统
+     * 再补一个 {@code BUTTON_PRIMARY} 的 {@code ACTION_BUTTON_PRESS}。两条路都收就会一次点击
+     * 按下两次——现象是"左键点起来怪怪的"（双击、拖拽中断）。这里记着每个键当前的状态，只有
+     * 真的变了才发事件。
+     */
+    private void sendMouseButton(@NonNull StandardButton button, boolean pressed) {
+        int bit = buttonBit(button);
+        if (bit == 0)
+            return;
+
+        boolean down = (pointerButtonsDown & bit) != 0;
+        if (down == pressed)
+            return;
+
+        pointerButtonsDown = pressed ? pointerButtonsDown | bit : pointerButtonsDown & ~bit;
+        inputInterface.onMouseButtonEvent(new MouseButtonEvent(
+                pressed ? KeyState.Pressed : KeyState.Released, button));
+    }
+
+    private static int buttonBit(@NonNull StandardButton button) {
+        return switch (button) {
+            case BtnLeft -> 1;
+            case BtnRight -> 2;
+            case BtnMiddle -> 4;
+            default -> 0;
+        };
+    }
+
+    /**
+     * 把鼠标当前位置按绝对坐标送进容器。
+     *
+     * <p>用屏幕坐标（{@code getRawX/getRawY}）而不是事件当前的 View 坐标：事件走到这里时坐标
+     * 是相对窗口的，而画面 View 未必从窗口左上角开始，两者换算起来还要多一层，屏幕坐标配上
+     * {@link #outputX} 里的 View 位置才是干净的。
+     */
+    private void sendPointerAt(@NonNull MotionEvent event) {
+        // 指针一动就把捕获要过来：接下来这个窗口就独占鼠标——系统不再画它自己那个光标
+        // （屏幕上"底部冒出第二个指针"就是这么来的），鼠标走到屏幕边缘也不再被系统窗口
+        // 截走（容器里那个指针一到屏幕底部就卡住、要点一下才跟过来，就是被截走了）。
+        ensurePointerCapture();
+
+        // 引用先读进局部变量：收尾线程（clean）会把字段置空，直接读字段解引用可能撞上那一下。
+        WestonInput input = westonInput;
+        if (input == null)
+            return;
+        input.performPointer(WESTON_POINTER_MOTION_ABS,
+                outputX(event.getRawX()), outputY(event.getRawY()));
+    }
+
+    /**
+     * 事件来自鼠标才认。
+     *
+     * <p>先看工具类型（悬停事件用得上），不成立再看 source：鼠标主键被"提升"成触摸之后，
+     * 工具类型有时是 {@code TOOL_TYPE_UNKNOWN}，只看工具类型会把左键整个漏掉。
+     */
     private static boolean isMouse(@NonNull MotionEvent event) {
-        return event.getPointerCount() > 0 &&
-                event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE;
+        if (event.getPointerCount() > 0 &&
+                event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE)
+            return true;
+
+        return isMouseSource(event.getSource());
+    }
+
+    /**
+     * 把鼠标的屏幕坐标换算成容器输出坐标。
+     *
+     * <p>两件事都要做，少一件指针就是偏的：
+     *
+     * <ol>
+     * <li><b>减掉画面 View 的位置。</b>容器输出有自己的宽高比，画面 View 由 ConstraintLayout
+     * 按 {@code dimensionRatio} 缩放并居中（见
+     * {@link WestonSurfaceView#configureForRenderer}），屏幕比容器宽就在两侧留黑边、比容器窄
+     * 就在上下留。<em>事件里的坐标是相对窗口的</em>，View 的左上角并不在窗口左上角——不刨掉
+     * 这段偏移，指针整体偏一块，和容器自己画的指针（以及系统光标）对不上。</li>
+     * <li><b>按尺寸比例缩放。</b>{@code setFixedSize()} 把 Surface 固定成输出尺寸，而 View 的
+     * 大小是另一套（例如输出 1280x720、View 摆成 1920x1080）。不缩放的话指针只覆盖容器左上角
+     * 一块，右侧和下方永远够不到。</li>
+     * </ol>
+     *
+     * <p>两个引用先读进局部变量再判空调用：它们由启动线程在收尾时（{@link #clean()}）置空，
+     * 主线程这里若是"先判非空、再解引用"，中间那一下就可能已经变成 null——判空通过、调用时
+     * NPE。读一次之后这一帧用的就是同一对视图与容器尺寸。
+     */
+    private float outputX(float screenX) {
+        Weston w = weston;
+        WestonSurfaceView view = westonSurfaceView;
+        if (view == null || w == null)
+            return screenX;
+
+        view.getLocationOnScreen(surfaceViewLocation);
+        return toOutput(screenX - surfaceViewLocation[0], view.getWidth(),
+                w.getConfig().getScreenWidth());
+    }
+
+    private float outputY(float screenY) {
+        Weston w = weston;
+        WestonSurfaceView view = westonSurfaceView;
+        if (view == null || w == null)
+            return screenY;
+
+        view.getLocationOnScreen(surfaceViewLocation);
+        return toOutput(screenY - surfaceViewLocation[1], view.getHeight(),
+                w.getConfig().getScreenHeight());
+    }
+
+    private static float toOutput(float viewCoord, int viewSize, int outputSize) {
+        // 还没布局或还没启动时按原值走，宁可偏差也不要凭空放大。
+        if (viewSize <= 0 || outputSize <= 0)
+            return viewCoord;
+        return (float) viewCoord * outputSize / viewSize;
+    }
+
+    /**
+     * 把鼠标从系统那里"要过来"（指针捕获）。
+     *
+     * <p>捕获之后 Android 会做两件事，正好都是这里要的：
+     * <ol>
+     * <li><b>不再画它自己那个系统指针</b>（文档原话："the mouse pointer icon will disappear and
+     * not change position"）。容器里画指针的是容器自己，系统再画一个就是两个——而系统那个只
+     * 在它自己的窗口上才会被我们的 {@code setPointerIcon(TYPE_NULL)} 收掉，指针一进状态栏 /
+     * 导航栏那一片，就又冒出来了。</li>
+     * <li><b>所有鼠标事件都只给本窗口</b>（"Other apps stop receiving mouse events until the
+     * capture is released, including ACTION_OUTSIDE events"）。屏幕底部那条是系统手势区
+     * （主屏 / 最近任务），应用**没法**用 {@code setSystemGestureExclusionRects} 排除它
+     * （官方文档明确只有边缘的返回手势能被排除），于是鼠标进到那一片就被系统窗口截走：容器里
+     * 的指针卡住不动、要点一下才跟过来，底部还会多出一个系统指针。捕获之后这一片也归我们。</li>
+     * </ol>
+     *
+     * <p>只能在窗口有焦点时请求，没焦点会被系统直接忽略；丢焦点时捕获也会被系统收走（那时
+     * {@link #onPointerCaptureChanged} 会把标记清掉，下次鼠标一动重新请求）。
+     *
+     * <p>每次鼠标移动都会走到这里，所以用标记挡住重复请求：窗口已经拿着捕获时再请求虽然是空
+     * 操作，但那是一次跨进程调用，每个 move 都来一次不值当。
+     */
+    private void ensurePointerCapture() {
+        if (pointerCaptureRequested || !inputReady())
+            return;
+
+        WestonSurfaceView view = westonSurfaceView;
+        if (view == null)
+            return;
+        // 窗口没有焦点时请求会被系统**静默忽略**，而我们就会以为"已经要过了"、再也不请求。
+        // 先挡一道：等真有焦点时（下一次鼠标事件）自然会再走到这里。
+        if (!view.hasWindowFocus())
+            return;
+
+        pointerCaptureRequested = true;
+        view.requestPointerCapture();
+    }
+
+    /**
+     * 画面 View 报回来的捕获状态（见 {@link WestonSurfaceView#setPointerCaptureListener}）。
+     *
+     * <p>它是权威：系统自己收走捕获（窗口失焦、容器退出）时这里会收到 false，于是标记复位，
+     * 下次鼠标一动会重新请求，不会停在"以为还拿着"的状态上。日志页里能看到这两行，正好用来
+     * 判断设备上捕获到底有没有生效。
+     */
+    public void onPointerCaptureChanged(boolean hasCapture) {
+        pointerCaptureRequested = hasCapture;
+        wineLog.write(hasCapture
+                ? "winfusion-input: 鼠标已交给容器（指针捕获），系统指针不再显示"
+                : "winfusion-input: 指针捕获已释放（开抽屉 / 进编辑 / 失焦 / 容器退出）");
+    }
+
+    /**
+     * 容器的键鼠通道开了没有（见 {@link #inputReady()}）。界面侧要用它决定鼠标该归谁。
+     */
+    public boolean isInputReady() {
+        return inputReady();
+    }
+
+    /**
+     * 指针捕获到手之后的鼠标事件。
+     *
+     * <p>捕获之后 Android 给的是**相对位移**：{@code getX() / getY()} 是这一帧挪了多少像素，
+     * 而不是屏幕坐标——系统指针就地不动，本来也没有绝对位置可给。所以这里按相对量转发，和
+     * 屏幕上那个触摸板走同一条路（{@code WESTON_POINTER_MOTION_REL}，加速与边界收拢交给
+     * 合成器），绝对坐标那条路（{@link #forwardMouseMotion}）照旧留着，捕获没拿到时用它。
+     *
+     * <p>按键与滚轮照旧：捕获流里按键是 {@code ACTION_BUTTON_PRESS} / {@code ACTION_BUTTON_RELEASE}，
+     * 个别系统仍会把主键报成 {@code ACTION_DOWN} / {@code ACTION_UP}，两条都收。
+     *
+     * <p>⚠ 不要顺手拿 {@code getButtonState()} 在每次移动上同步按键：有的系统在移动事件里根本
+     * 不带按钮状态（一直报 0），那样做会在拖拽中途给正在按着的键补一个"松开"，把选择和拖拽打断。
+     * 只认动作本身带来的信息。
+     *
+     * @return 事件已按容器输入处理（捕获流没有"再往下传"这一说，认了就要认全）
+     */
+    public boolean dispatchCapturedPointerEvent(@NonNull MotionEvent event) {
+        if (!inputReady())
+            return false;
+
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_MOVE, MotionEvent.ACTION_HOVER_MOVE ->
+                    sendCapturedMotion(event);
+            case MotionEvent.ACTION_SCROLL -> sendWheelScroll(event);
+            case MotionEvent.ACTION_DOWN -> sendMouseButton(StandardButton.BtnLeft, true);
+            case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    sendMouseButton(StandardButton.BtnLeft, false);
+            case MotionEvent.ACTION_BUTTON_PRESS ->
+                    sendMouseButton(mouseButton(event.getActionButton()), true);
+            case MotionEvent.ACTION_BUTTON_RELEASE ->
+                    sendMouseButton(mouseButton(event.getActionButton()), false);
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 捕获流里的相对位移送进容器。
+     *
+     * <p>位移是**屏幕**像素，容器里是它自己的像素：按画面 View 与输出的比例换算，和绝对坐标
+     * 那条路用同一套比例（见 {@link #outputX}），只是这里作用在增量上。
+     */
+    private void sendCapturedMotion(@NonNull MotionEvent event) {
+        // 三个引用都先读进局部变量：收尾线程（clean）会把它们置空，先判空再解引用会撞上那一下。
+        WestonInput input = westonInput;
+        WestonSurfaceView view = westonSurfaceView;
+        Weston w = weston;
+        if (input == null || view == null || w == null)
+            return;
+
+        float deltaX = event.getX();
+        float deltaY = event.getY();
+        if (deltaX == 0 && deltaY == 0)
+            return;
+
+        input.performPointer(WESTON_POINTER_MOTION_REL,
+                toOutput(deltaX, view.getWidth(), w.getConfig().getScreenWidth()),
+                toOutput(deltaY, view.getHeight(), w.getConfig().getScreenHeight()));
     }
 
     public void updateText(@Nullable byte[] preedit, int cursorBegin, int cursorEnd,
@@ -733,17 +1428,39 @@ public class Launcher {
 
         @Override
         public void onMouseScrollEvent(@NonNull MouseScrollEvent event) {
-            if (westonInput == null)
+            WestonInput input = westonInput;
+            if (input == null)
                 return;
 
             Log.d(TAG, event.toString());
 
-            switch (event.getDir()) {
-                case Horizontal -> westonInput.performAxis(WL_POINTER_AXIS_HORIZONTAL_SCROLL,
-                        event.getValue(), false, 0);
-                case Vertical -> westonInput.performAxis(WL_POINTER_AXIS_VERTICAL_SCROLL,
-                        event.getValue(), false, 0);
-            }
+            float value = event.getValue();
+            if (value == 0 || !Float.isFinite(value))
+                return;
+
+            int axis = event.getDir() == MouseScrollEvent.Dir.Horizontal
+                    ? WL_POINTER_AXIS_HORIZONTAL_SCROLL
+                    : WL_POINTER_AXIS_VERTICAL_SCROLL;
+
+            // 连续值和离散量都要发，缺一不可：
+            // * 连续值（带小数）是 wl_pointer.axis 的正规用法，别的客户端要看它；
+            // * 离散量（"滚了几格"）是**这个**客户端唯一认的东西——Wine 的
+            //   wayland_pointer.c 里 pointer_handle_axis() 是个空函数，它只实现了
+            //   axis_value120 / axis_discrete。以前只发连续值，所以滚轮在容器里
+            //   完全没反应。
+            // 一格 = 一个滚轮响；不满一格的先攒着（鼠标滚轮本来就一格一格地报，攒的主要是
+            // 高分辨率滚轮的小数），攒够才发，免得把一格拆成一串小碎滚。
+            boolean vertical = axis == WL_POINTER_AXIS_VERTICAL_SCROLL;
+            float accumulated = (vertical ? scrollAccumulatorY : scrollAccumulatorX) + value;
+            int discrete = (int) accumulated;   // 截断取整：正负都朝零
+            if (discrete != 0)
+                accumulated -= discrete;
+            if (vertical)
+                scrollAccumulatorY = accumulated;
+            else
+                scrollAccumulatorX = accumulated;
+
+            input.performAxis(axis, value, discrete != 0, discrete);
         }
     };
 
@@ -755,6 +1472,16 @@ public class Launcher {
         if (!cleaning.compareAndSet(false, true))
             return;
         launched = false;
+        // 收尾一开始就不再接外接键鼠：合成器马上要 stop/destroy，而鼠标还在不停发事件。
+        containerRunning = false;
+        // 按键状态跟着容器一起作废，否则下一次进容器时"这个键还按着"会让第一次点击被吞掉。
+        // 键盘的按住名单同理：合成器马上就没了，这里不用补松开事件，清掉即可。
+        pointerButtonsDown = 0;
+        physicalKeysDown.clear();
+        // 滚轮的"攒了几格"和捕获标记也跟着作废：新容器起来后一切从头算，避免上一次残留的
+        // 半格在第一次滚动时就吐出去。
+        scrollAccumulatorX = 0;
+        scrollAccumulatorY = 0;
         if (taskManagerExecutor != null) {
             try {
                 if (!taskManagerExecutor.stopAndWait(true, 1, TimeUnit.SECONDS))

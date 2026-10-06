@@ -84,4 +84,14 @@ public interface WidgetProvider extends WidgetStateProvider {
      * 设定控件发生了变更。
      */
     void setWidgetChanged();
+
+    /**
+     * 写一行诊断日志。
+     *
+     * <p>实现方要把内容送到**用户能看到的地方**（覆盖层所在容器的日志缓冲器 / 日志弹窗），而不只是
+     * logcat：不少设备会把 DEBUG 级别的 logcat 输出整个丢掉，"查日志"时一条都看不到。
+     *
+     * @param message 日志内容
+     */
+    void log(@NonNull String message);
 }

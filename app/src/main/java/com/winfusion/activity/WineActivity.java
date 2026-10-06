@@ -4,10 +4,13 @@ import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
 import android.content.res.Configuration;
+import android.graphics.Rect;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.PointerIcon;
 import android.view.WindowManager;
 
 import androidx.activity.OnBackPressedCallback;
@@ -45,6 +48,7 @@ import com.winfusion.utils.LifecycleUi;
 import com.winfusion.utils.UiUtils;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import java.util.Objects;
 
@@ -54,6 +58,11 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     private static final String LAUNCH_PROGRESS_DIALOG_TAG = "LaunchProgressDialog";
     private static final String TASK_MANAGER_DIALOG_TAG = "TaskManagerDialog";
     private static final String LOG_DIALOG_TAG = "LogDialog";
+    /**
+     * 上下各把多宽的一条边缘还给容器（见 {@link #applySystemGestureExclusion}）。
+     * 两条带加起来必须留在系统的"手势排除"总量之内：报整屏会被系统整个忽略。
+     */
+    private static final float GESTURE_EXCLUSION_BAND_DP = 64f;
 
     private ActivityWineBinding binding;
     private Launcher launcher;
@@ -65,6 +74,13 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     private Shortcut shortcut;
     private int launchProgress = -1;
     private Overlay editingOverlay;
+    /**
+     * 宿主键的那次按下是不是已经被本 Activity 吃掉了。用来把配对的抬起一并吃掉，
+     * 否则抬起会漏进容器（见 {@link #handleHostKey}）。
+     *
+     * <p>{@link #handleHostKey} 目前**没有接线**（用户要求不要宿主键），这个字段跟着一并留着备用。
+     */
+    private boolean hostKeyHeld;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -92,6 +108,120 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         setupDrawerLayout();
         setupBackPress();
         setupKeepScreenOn();
+        // 默认把系统指针收掉：容器里画指针的是容器自己，Android 这一层再画一个就会有两个鼠标。
+        updateSystemPointer(true);
+        // 把上下边缘从系统手势手里要回来，否则鼠标一到屏幕边缘就被 SystemUI 截走。
+        applySystemGestureExclusion();
+    }
+
+    /**
+     * 显示 / 隐藏 Android 自己画的那个鼠标指针。
+     *
+     * <p>容器里画指针的是容器自己（合成器 + Wine），Android 这一层按原始设备坐标另画一个，
+     * 两个指针各走各的坐标，屏幕上就同时出现两个鼠标。容器接管输入时把系统指针收掉，只留容器
+     * 那一个；抽屉打开、编辑 overlay 时要还回来，否则菜单上没有指针可用。
+     *
+     * <p>用 {@link android.view.View#setPointerIcon} 而不是别的办法：指针图标就是按指针位置
+     * 在视图树上问出来的（{@code ViewGroup.onResolvePointerIcon}），把根视图和铺满画面的
+     * overlay 都设成 {@link PointerIcon#TYPE_NULL}（"不画"），系统就不再画它。这里在输入事件
+     * 之外调用，图标会立刻推给系统；在事件派发中间调用会被 framework 跳过，不生效。
+     */
+    private void updateSystemPointer(boolean hidden) {
+        if (binding == null)
+            return;
+        PointerIcon icon = PointerIcon.getSystemIcon(this,
+                hidden ? PointerIcon.TYPE_NULL : PointerIcon.TYPE_DEFAULT);
+        binding.getRoot().setPointerIcon(icon);
+        binding.overlay.setPointerIcon(icon);
+    }
+
+    /**
+     * 把窗口的上下两条边缘带声明成"别在这里做系统手势"。
+     *
+     * <p>屏幕边缘归 SystemUI 的手势：底部上滑是"回桌面 / 最近任务"，顶部下拉是状态栏。鼠标
+     * （主键会被系统提升成触摸）一进这些区域就可能被它截走。
+     *
+     * <p>系统允许应用声明 exclusion rect（{@code View#setSystemGestureExclusionRects}，API 29+），
+     * 这份矩形由输入分发器从手势区域里减掉。
+     *
+     * <p>⚠ <b>这份声明拦不住底部那两条手势。</b>官方文档写得很明确：返回手势（左右边缘）可以
+     * 逐块排除，"主屏 / 最近任务"（底部上滑）**应用无法退出**。真正把底部要回来的手段是指针
+     * 捕获（见 {@link #updatePointerCapture}）——鼠标整个归本窗口之后，系统根本收不到那一片的
+     * 指针事件。这里保留这两条带，是因为它在部分 ROM 上对顶部状态栏与边缘手势仍有效，且成本为零。
+     *
+     * <p>⚠ 还有总量上限：系统只考虑纵向合计约 200dp 的排除区
+     * （{@code View#getSystemGestureExclusionLimit()}），**报整屏会被整个忽略**，所以只报上下
+     * 两条带、各 {@link #GESTURE_EXCLUSION_BAND_DP}。也必须在布局完成之后再报：拿不到宽高就
+     * 先 post 等一帧。
+     */
+    private void applySystemGestureExclusion() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q)
+            return;
+        binding.getRoot().post(() -> {
+            if (binding == null)
+                return;
+            int width = binding.getRoot().getWidth();
+            int height = binding.getRoot().getHeight();
+            if (width <= 0 || height <= 0)
+                return;
+            int band = Math.min((int) UiUtils.dpToPx(this, GESTURE_EXCLUSION_BAND_DP),
+                    height / 2);
+            binding.getRoot().setSystemGestureExclusionRects(List.of(
+                    new Rect(0, 0, width, band),
+                    new Rect(0, height - band, width, height)));
+        });
+    }
+
+    /**
+     * 把鼠标彻底交给容器：请求指针捕获，并让整棵视图树都能接住捕获后的鼠标事件。
+     *
+     * <p>捕获之后 Android 交给应用的是**相对位移**（系统指针就地不动，本来也没有绝对位置可
+     * 给），而且**不经过** {@code dispatchTouchEvent} / {@code dispatchGenericMotionEvent}，
+     * 走的是 {@code OnCapturedPointerListener}（或自定义 View 的 {@code onCapturedPointerEvent}）。
+     * framework 把它送给"焦点所在的那个 View"，只要求那个 View 与请求捕获的 View 在同一棵视图
+     * 树里——具体落到哪个不好保证（这棵树里还压着一个 1dp 的输入法 View），所以干脆整棵树都挂上
+     * 同一个 listener：落到谁身上都进得了容器。
+     *
+     * <p>同时把捕获状态回调挂到画面 View 上：状态以系统为准（窗口失焦它会自己收走捕获），界面
+     * 只负责在"该给容器"时请求、"该给界面"时还回去。
+     */
+    private void setupPointerCapture() {
+        // launcher 可能没建起来（启动器构造失败时 startLauncher 会把它留成 null）。
+        if (launcher != null)
+            binding.surface.setPointerCaptureListener(launcher::onPointerCaptureChanged);
+        installCapturedPointerListener(getWindow().getDecorView());
+    }
+
+    private void installCapturedPointerListener(@NonNull android.view.View view) {
+        // 抽屉/编辑态下不该再往容器送（与 dispatchTouchEvent / dispatchGenericMotionEvent 同一判据）：
+        // 那种时候 capture 已经还回去了，这里再挡一道，免得状态切换的空档把鼠标喂进容器。
+        view.setOnCapturedPointerListener((v, event) -> launcher != null && inputGoesToContainer()
+                && launcher.dispatchCapturedPointerEvent(event));
+        if (view instanceof android.view.ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++)
+                installCapturedPointerListener(group.getChildAt(i));
+        }
+    }
+
+    /**
+     * 鼠标归容器还是归界面。
+     *
+     * <p>给容器时请求指针捕获，好处有两个：系统不再画它自己那个指针（容器里画指针的是容器
+     * 自己，屏幕上不会再多出一个），而且鼠标走到屏幕边缘也不再被 SystemUI 的手势区截走——
+     * **底部那条是"主屏 / 最近任务"手势区，应用无法用 {@code setSystemGestureExclusionRects}
+     * 排除它**（官方文档写明只有左右边缘的返回手势能被排除），指一进到那一片，容器里那个指针就
+     * 卡住不动、要点一下才跟过来。要把这一片也要回来，只有把鼠标整个要过来这一条路。
+     *
+     * <p>开抽屉、编辑 overlay 时要还回去，那两个界面得用鼠标点。容器刚起来那一下不在这里请求
+     * （那时可能还没起到能收输入的程度），由 {@code Launcher} 在鼠标事件里自己请求。
+     */
+    private void updatePointerCapture(boolean containerOwnsMouse) {
+        if (binding == null)
+            return;
+        if (containerOwnsMouse && launcher != null && launcher.isInputReady())
+            binding.surface.requestPointerCapture();
+        else
+            binding.surface.releasePointerCapture();
     }
 
     @Override
@@ -101,6 +231,8 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             startLauncher();
         if (launcher != null)
             launcher.startControllerRouter();
+        // launcher 到这一步才建好（见上），捕获状态回调要挂在它上面。
+        setupPointerCapture();
     }
 
     @Override
@@ -119,27 +251,116 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
 
     @Override
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
-        if (launcher != null && launcher.dispatchKeyEvent(event))
+        if (launcher != null && inputGoesToContainer() && launcher.dispatchKeyEvent(event))
             return true;
         return super.dispatchKeyEvent(event);
     }
 
+    /**
+     * 宿主键：{@code Ctrl + Alt + Esc}（键盘把 Esc 报成返回时就是 {@code Ctrl + Alt + 返回}）
+     * —— 开着抽屉来回切，这是键鼠用户进出容器的通道。
+     *
+     * <p>说明：这条按用户要求**不保留**（用户原话「Ctrl+Alt+Esc 就算了，就让用户手动点屏幕」）。
+     * 代价是抽屉只能靠触屏开：返回键被还原成容器里的 Esc / 右键，鼠标点击也被整条拦走，
+     * 而抽屉是 {@code LOCK_MODE_LOCKED_CLOSED}（边缘滑不开）。要恢复的话把下面这段接回
+     * {@link #dispatchKeyEvent} 即可。
+     */
+    @SuppressWarnings("unused")
+    private boolean handleHostKey(@NonNull KeyEvent event) {
+        int keyCode = event.getKeyCode();
+        if (keyCode != KeyEvent.KEYCODE_ESCAPE && keyCode != KeyEvent.KEYCODE_BACK)
+            return false;
+        // binding 在 onDestroy 里置空，而窗口要等退场动画走完才消失，这段时间按键仍会派发到这里。
+        if (binding == null)
+            return false;
+
+        if (event.getAction() == KeyEvent.ACTION_UP) {
+            // 按下时被当成宿主键吃掉了，抬起也一并吃掉：放下去它会变成容器里的一个 Esc 抬起，
+            // 或者被系统当成返回。没吃过的那次（标记为假）照旧放行。
+            if (!hostKeyHeld)
+                return false;
+            hostKeyHeld = false;
+            return true;
+        }
+
+        if (event.getAction() != KeyEvent.ACTION_DOWN)
+            return false;
+        if (!event.isCtrlPressed() || !event.isAltPressed())
+            return false;
+
+        hostKeyHeld = true;
+        // 按住不放会不断送来重复按下：抽屉已经开/关过了，这里只吃掉、不再切换，否则它会被
+        // 反复开合。
+        if (event.getRepeatCount() != 0)
+            return true;
+
+        DrawerLayout drawerLayout = binding.getRoot();
+        if (drawerLayout.isDrawerOpen(GravityCompat.START))
+            drawerLayout.closeDrawer(GravityCompat.START);
+        else
+            drawerLayout.openDrawer(GravityCompat.START);
+        return true;
+    }
+
     @Override
     public boolean dispatchGenericMotionEvent(@NonNull MotionEvent event) {
-        if (launcher != null && launcher.dispatchGenericMotionEvent(event))
+        if (launcher != null && inputGoesToContainer()
+                && launcher.dispatchGenericMotionEvent(event))
             return true;
         return super.dispatchGenericMotionEvent(event);
     }
 
     @Override
+    public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
+        // 外接鼠标的主键被 Android 合成为触摸事件，必须在这里拦下来，否则它会落进铺在画面上的
+        // overlay 控件、被当成一根手指（见 Launcher#dispatchMouseTouchEvent）。
+        if (launcher != null && inputGoesToContainer() && launcher.dispatchMouseTouchEvent(event))
+            return true;
+        return super.dispatchTouchEvent(event);
+    }
+
+    /**
+     * 这一刻的键鼠事件该不该按"容器的输入"处理。
+     *
+     * <p>{@code binding} 在 {@link #onDestroy()} 里被置空，而窗口要等退场动画走完才消失：
+     * 这段时间里键盘的按键、鼠标的点击仍会派发到这里。本文件其余地方
+     * （{@code onPause} / {@code onWindowFocusChanged} / {@code onDestroy}）都判了
+     * {@code binding != null}，而这三处输入派发最初漏了这一条——于是容器退出、或被系统
+     * 重建的那一瞬间来一次点击，就是一个空指针，直接把进程带走。
+     *
+     * <p>抽屉开着或正在编辑 overlay 时不按容器输入处理：方向键要能选菜单，鼠标要能点菜单
+     * 与拖动控件（放行给界面，见调用点）。
+     */
+    private boolean inputGoesToContainer() {
+        if (binding == null || editingOverlay != null)
+            return false;
+        return !binding.getRoot().isDrawerOpen(GravityCompat.START);
+    }
+
+    @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (!hasFocus && binding != null)
+        if (hasFocus) {
+            // 窗口重新拿到焦点：系统在失焦时已经把指针捕获收走了（它自己收的，不留给我们选），
+            // 该给容器的话在这里重新要一次。容器还没起到能收输入时这一步只会"还回去"，无副作用。
+            updatePointerCapture(true);
+            return;
+        }
+        // 失焦之后按着的键不会再有抬起事件。不在这里补松开，容器里就一直留着"Ctrl / Shift
+        // 还按着"，之后每个键都带着它——组合键全跟着变形，而且这个状态还会跨窗口带过去。
+        if (launcher != null)
+            launcher.releasePhysicalKeys();
+        if (binding != null)
             binding.overlay.resetInputState();
+        // 焦点没了，鼠标不能再算我们的（弹窗、分屏、回桌面都会走到这里）。
+        updatePointerCapture(false);
     }
 
     @Override
     protected void onDestroy() {
+        // 退出容器时把捕获还回去：窗口销毁系统也会自己收走，但显式还一次能让状态立刻一致，
+        // 免得重进容器前有一段时间鼠标还被"框"着。
+        updatePointerCapture(false);
         if (launcher != null) {
             launcher.terminator();
             launcher = null;
@@ -198,12 +419,25 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                 // Stay open without re-enabling edge gestures.
                 drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_OPEN,
                         GravityCompat.START);
+                // 菜单要能用鼠标点，把系统指针还回来。
+                updateSystemPointer(false);
+                // 捕获也要还回去：捕获期间鼠标事件只会送到容器那条路上，抽屉里的条目点不动。
+                updatePointerCapture(false);
+                // 抽屉一开，键鼠就不往容器里送了（见 inputGoesToContainer），按着的键再也收不到
+                // 抬起——比如开抽屉的那个 Ctrl+Alt，以及之前按着不放的 Shift。不补松开，容器里
+                // 就一直留着它们，之后每个键都带着，组合键全跟着变形。
+                if (launcher != null)
+                    launcher.releasePhysicalKeys();
             }
 
             @Override
             public void onDrawerClosed(@NonNull android.view.View drawerView) {
                 drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED,
                         GravityCompat.START);
+                updateSystemPointer(true);
+                // 抽屉关掉，鼠标重新归容器（容器没跑起来时这一步是"还回去"，见
+                // updatePointerCapture 的判据）。
+                updatePointerCapture(true);
             }
         });
         binding.drawer.navView.setNavigationItemSelectedListener(item -> {
@@ -314,11 +548,19 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     private void enterEditMode(@NonNull Overlay overlay) {
         OverlayController controller = binding.overlay.getController();
         editingOverlay = overlay;
+        // 进编辑态之后键鼠就不往容器里送了（见 inputGoesToContainer），按着的键收不到抬起，
+        // 在这里补一次松开，否则容器里留着卡住的修饰键。
+        if (launcher != null)
+            launcher.releasePhysicalKeys();
         controller.setProfile(overlay.getProfile());
         controller.resetWidgetChanged();
         controller.setFinishEditListener(this::finishEditing);
         controller.updateStatus(WidgetProvider.Status.Edit);
         binding.overlay.setVisibility(VISIBLE);
+        // 编辑要把控件拖来拖去，系统指针得在。
+        updateSystemPointer(false);
+        // 同理，编辑态下鼠标要归界面，否则拖不动控件、点不到编辑栏。
+        updatePointerCapture(false);
     }
 
     private void finishEditing() {
@@ -354,6 +596,9 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         }
         controller.updateStatus(WidgetProvider.Status.Control);
         editingOverlay = null;
+        updateSystemPointer(true);
+        // 编辑结束，鼠标重新归容器。
+        updatePointerCapture(true);
     }
 
     private void showTaskManagerDialog() {
@@ -424,6 +669,16 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             @Override
             public boolean onKeyEvent(@NonNull KeyEvent event) {
                 return launcher != null && launcher.dispatchImeKeyEvent(event);
+            }
+
+            @Override
+            public boolean onPreImeKeyEvent(@NonNull KeyEvent event) {
+                // 输入法之前的那一级：字符键的按下会被输入法抢先吃掉（见 WestonInputConnection
+                // #dispatchKeyEventPreIme），所以外接键盘的按键必须在这里截住转发给容器，否则
+                // 容器只收得到抬起、游戏里按了没反应。容器没起来 / 抽屉开着 / 正在编辑 overlay
+                // 时照放行，让输入法与界面按原样工作。
+                return launcher != null && inputGoesToContainer()
+                        && launcher.dispatchKeyEvent(event);
             }
         });
         getLaunchProgressDialog().setTitle(title);

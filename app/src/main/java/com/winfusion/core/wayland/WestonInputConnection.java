@@ -22,6 +22,13 @@ public final class WestonInputConnection extends View {
         void onTextUpdate(@Nullable byte[] preedit, int cursorBegin, int cursorEnd,
                           @Nullable byte[] commit);
         boolean onKeyEvent(@NonNull KeyEvent event);
+
+        /**
+         * 抢在输入法之前接住物理键盘的按键（见 {@link #dispatchKeyEventPreIme}）。
+         *
+         * @return true 表示已转发给容器，事件到此为止，不再交给输入法
+         */
+        boolean onPreImeKeyEvent(@NonNull KeyEvent event);
     }
 
     private Callback callback;
@@ -54,6 +61,29 @@ public final class WestonInputConnection extends View {
                 getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         manager.hideSoftInputFromWindow(getWindowToken(), 0);
         clearFocus();
+    }
+
+    /**
+     * 抢在输入法之前接住物理键盘的按键，转发给容器。
+     *
+     * <p>Android 的按键派发链是 {@code nativePreIme → viewPreIme → 输入法 → … → viewPostIme}，
+     * 而 {@code Activity.dispatchKeyEvent} 在**最后**那一级。只要输入法处于活动状态，**字符键的
+     * 按下就会被输入法这一级消费掉**（它拿去产生文本），Activity 只收得到抬起——容器里看到的
+     * 就是"这个键从没被按下，却时不时松开一次"，游戏里按了完全没反应。
+     *
+     * <p>为什么症状看起来是"只有一部分键失灵"：输入法只碰字符键。回车、退格、方向键、Delete
+     * 这些它不管的键照旧走 {@code dispatchKeyEvent}，一直是好的。
+     *
+     * <p>这个 View 本身就是让输入法常驻的那一个（{@link #onCheckIsTextEditor()} 为真 + 提供
+     * {@link InputConnection}），所以焦点在它身上时，{@code viewPreIme} 那一级必然经过它——这是
+     * 整条链里唯一比输入法更早的位置，也是最可靠的一个。
+     */
+    @Override
+    public boolean dispatchKeyEventPreIme(KeyEvent event) {
+        Callback current = callback;
+        if (current != null && current.onPreImeKeyEvent(event))
+            return true;
+        return super.dispatchKeyEventPreIme(event);
     }
 
     @Override

@@ -2,6 +2,7 @@ package com.winfusion.feature.input.overlay;
 
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.util.Log;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -31,12 +32,14 @@ import com.winfusion.utils.UiUtils;
 import java.lang.ref.WeakReference;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.function.Consumer;
 
 /**
  * 覆盖层控制器，提供从外部控制覆盖层的功能。
  */
 public class OverlayController implements WidgetProvider {
 
+    private static final String TAG = "WinFusionOverlay";
     private static final InputInterface DEFAULT_INPUT_INTERFACE = new EmptyInputInterface();
     private static final float DEFAULT_GRID_SIZE_DP = 48f;
     public static final int DEFAULT_MASK_ALPHA = 96;
@@ -60,6 +63,11 @@ public class OverlayController implements WidgetProvider {
     private boolean snapEnabled = true;
     private int editMaskAlpha = DEFAULT_MASK_ALPHA;
     private FinishEditListener finishEditListener;
+    /**
+     * 控件诊断日志的出口（由容器侧接上，见 {@link #setLogSink}），可为 null。
+     */
+    @Nullable
+    private Consumer<String> logSink;
 
     public OverlayController(@NonNull View overlayView) {
         this.overlayView = overlayView;
@@ -255,6 +263,26 @@ public class OverlayController implements WidgetProvider {
         for (BaseWidget<?> widget : widgets)
             widget.notifyInputInterfaceUpdated();
         touchpadWidget.notifyInputInterfaceUpdated();
+    }
+
+    /**
+     * 设定控件诊断日志的出口。
+     *
+     * <p>容器侧应该把日志缓冲器接在这里（见 {@code Launcher}）：控件只知道"要记一行日志"，
+     * 不知道该记到哪儿；而写 logcat 在很多设备上会被整级过滤掉，用户根本看不到。
+     *
+     * @param logSink 日志出口，传 null 表示只写 logcat
+     */
+    public void setLogSink(@Nullable Consumer<String> logSink) {
+        this.logSink = logSink;
+    }
+
+    @Override
+    public void log(@NonNull String message) {
+        Log.d(TAG, message);
+        Consumer<String> sink = logSink;
+        if (sink != null)
+            sink.accept(message);
     }
 
     public void resetInputState() {

@@ -24,6 +24,10 @@ public class WestonSurfaceView extends GLSurfaceView {
     private int rendererType;
     private Boolean renderingStarted;
     private long presentGeneration = -1;
+    /**
+     * 指针捕获状态变化的接收方（见 {@link #setPointerCaptureListener}）。
+     */
+    private java.util.function.Consumer<Boolean> pointerCaptureListener;
 
     public WestonSurfaceView(Context context) {
         super(context);
@@ -220,5 +224,28 @@ public class WestonSurfaceView extends GLSurfaceView {
                 surfaceReady = false;
             }
         });
+    }
+
+    /**
+     * 指针捕获状态变化时回调（参数＝现在有没有拿着捕获）。
+     *
+     * <p>捕获是本窗口向系统要来的（{@code View#requestPointerCapture()}）：拿着的时候系统
+     * 不再画它自己的鼠标指针，并且所有鼠标事件都只给本窗口——屏幕底部那条系统手势区
+     * （主屏 / 最近任务）也拿不到，容器里的指针因此不会再在那里卡住。
+     *
+     * <p>这个回调是**权威**的：窗口失焦、容器退出时系统会把捕获收走并回调 false，外面据此
+     * 复位状态、下次鼠标一动重新请求。所以这里只管把状态报出去，不自己猜。
+     */
+    public void setPointerCaptureListener(@Nullable java.util.function.Consumer<Boolean> listener) {
+        pointerCaptureListener = listener;
+    }
+
+    @Override
+    public void onPointerCaptureChange(boolean hasCapture) {
+        super.onPointerCaptureChange(hasCapture);
+
+        java.util.function.Consumer<Boolean> listener = pointerCaptureListener;
+        if (listener != null)
+            listener.accept(hasCapture);
     }
 }
