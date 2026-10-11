@@ -21,6 +21,7 @@ import com.winfusion.core.shm.SHMServerCallback;
 import com.winfusion.core.shm.driver.BaseSHMDriver;
 import com.winfusion.core.shm.driver.GameControllerDriver;
 import com.winfusion.core.shm.driver.TaskManagerDriver;
+import com.winfusion.core.shm.exception.SHMDriverException;
 import com.winfusion.core.shm.exception.SHMServerException;
 import com.winfusion.core.wayland.Weston;
 import com.winfusion.core.wayland.WestonConfig;
@@ -35,6 +36,7 @@ import com.winfusion.feature.input.event.MouseButtonEvent;
 import com.winfusion.feature.input.event.MousePointerEvent;
 import com.winfusion.feature.input.event.MouseScrollEvent;
 import com.winfusion.feature.input.controller.AndroidGameControllerRouter;
+import com.winfusion.feature.input.controller.shm.WfControllerDriver;
 import com.winfusion.feature.input.interfaces.InputInterface;
 import com.winfusion.feature.input.key.AndroidKeymap;
 import com.winfusion.feature.input.key.StandardButton;
@@ -194,6 +196,8 @@ public class Launcher {
     private WineLog wineLog = new WineLog();
     private volatile boolean launched = false;
     private GameControllerDriver controllerDriver;
+    /** 映射版手柄通道：与 controllerDriver（容器按需申请的 native 驱动）二选一。 */
+    private WfControllerDriver controllerShmDriver;
     private TaskManagerDriver taskManagerDriver;
 
     /**
@@ -261,6 +265,7 @@ public class Launcher {
 
             try {
                 startSHMServer();
+                startControllerShmDriver();
                 if (!launched)
                     return;
                 startWeston();
@@ -1080,6 +1085,38 @@ public class Launcher {
         return true;
     }
 
+    /**
+     * 建「手柄共享映射」并把路由器的出海口切到它上面。
+     *
+     * <p>映射必须由宿主先建：容器里顶替来的 xinput/dinput 走的是 {@code OPEN_EXISTING}，
+     * 它们不会自建文件（宿主还没起来时 GetState 返回 ERROR_DEVICE_NOT_CONNECTED，之后每
+     * 500ms 重试，所以启动顺序不敏感）。
+     *
+     * <p>容器里看到的是 {@code C:\winfusion\controller.shm} —— 前缀的 {@code drive_c} 就是
+     * 容器的 {@code C:}，与 PE 侧 {@code wf_shm_port.c} 的默认路径一致。
+     *
+     * <p>attach 失败不抛给启动流程：手柄没了不该拖着整个容器起不来。attach 失败也不阻止
+     * setDriver —— 驱动内部会在每次 publishState 时懒建重试。
+     */
+    private void startControllerShmDriver() {
+        Path path = profile.getContainer().getWinePrefixDir()
+                .resolve(WfControllerDriver.SHM_DIR_IN_PREFIX)
+                .resolve(WfControllerDriver.SHM_FILE_NAME);
+        WfControllerDriver driver = new WfControllerDriver(executor,
+                (source, exception) ->
+                        emit(cb -> cb.onRunningFatal(exception.toString())),
+                controllerRouter::onRumble,
+                path);
+        controllerShmDriver = driver;
+        try {
+            if (!driver.attach())
+                Log.w(TAG, "Controller mapping attach failed: " + path);
+        } catch (SHMDriverException e) {
+            Log.w(TAG, "Controller mapping attach failed: " + path, e);
+        }
+        controllerRouter.setDriver(driver);
+    }
+
     private void startSHMServer() throws SHMServerException {
         String socketPath = profile.getRootfs().getTmpDir()
                 .resolve(SHM_SOCKET_NAME + "-" + SHM_SOCKET_ID).toString();
@@ -1109,8 +1146,11 @@ public class Launcher {
             @Override
             public void onDriverAttached(@NonNull BaseSHMDriver driver) {
                 if (driver instanceof GameControllerDriver) {
-                    controllerDriver = (GameControllerDriver) driver;
-                    controllerRouter.setDriver(controllerDriver);
+                    // 映射驱动已经接管时，容器再按老路申请 native 手柄驱动不让它顶上来
+                    if (controllerDriver == null && controllerShmDriver == null) {
+                        controllerDriver = (GameControllerDriver) driver;
+                        controllerRouter.setDriver(controllerDriver);
+                    }
                 }
                 if (driver instanceof TaskManagerDriver)
                     taskManagerDriver = (TaskManagerDriver) driver;
@@ -1502,6 +1542,13 @@ public class Launcher {
         if (shmServer != null)
             shmServer.stop();
         controllerRouter.stop();
+        // 顺序不能反：先让路由器丢掉引用（震动线程若还在派发，onRumble 开头的
+        // driver != sourceDriver 会挡掉），再拆映射 —— unmap 之后再访问那块 buffer 是崩进程。
+        controllerRouter.setDriver(null);
+        if (controllerShmDriver != null) {
+            controllerShmDriver.detach();
+            controllerShmDriver = null;
+        }
         controllerDriver = null;
         taskManagerDriver = null;
         // 两者都是 rootfs 里的独立进程：合成器直接杀掉，PulseAudio 先 -k 让守护进程自己退出
