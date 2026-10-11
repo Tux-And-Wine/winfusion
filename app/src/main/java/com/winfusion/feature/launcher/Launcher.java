@@ -2,7 +2,10 @@ package com.winfusion.feature.launcher;
 
 import static com.winfusion.core.wayland.Constants.*;
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -20,6 +23,7 @@ import com.winfusion.core.shm.SHMServer;
 import com.winfusion.core.shm.SHMServerCallback;
 import com.winfusion.core.shm.driver.BaseSHMDriver;
 import com.winfusion.core.shm.driver.GameControllerDriver;
+import com.winfusion.core.shm.driver.OpenDriver;
 import com.winfusion.core.shm.driver.TaskManagerDriver;
 import com.winfusion.core.shm.exception.SHMDriverException;
 import com.winfusion.core.shm.exception.SHMServerException;
@@ -1140,6 +1144,11 @@ public class Launcher {
                     return new TaskManagerDriver(executor,
                             (driver, exception) ->
                                     emit(cb -> cb.onRunningFatal(exception.toString())));
+                if (driverType == SHMDriverType.Open)
+                    return new OpenDriver(executor,
+                            (driver, exception) ->
+                                    emit(cb -> cb.onRunningFatal(exception.toString())),
+                            Launcher.this::handleOpenTarget);
                 return null;
             }
 
@@ -1169,6 +1178,47 @@ public class Launcher {
             }
         });
         shmServer.start(executor);
+    }
+
+    /**
+     * 容器里点开了一条链接：rootfs 的 {@code usr/bin/open}（由 winebrowser 调起）把目标串
+     * 经共享内存送到这里。
+     * <p>
+     * 只在「通过安卓浏览器打开」开着时真的拉起浏览器，否则只记日志 —— 容器里本来就没有
+     * 浏览器，关掉这个开关等于把这个功能禁用。返回值会回给 rootfs 那边的 {@code open}
+     * 程序当退出依据，所以别在这里做耗时的事（native 侧是同步等的）。
+     * </p>
+     */
+    private int handleOpenTarget(@NonNull String target) {
+        if (!profile.getSettingWrapper().getContainerOpenUseAndroidBrowser()) {
+            Log.i(TAG, "Link ignored, Android browser is disabled: " + target);
+            return OpenDriver.STATUS_DISABLED;
+        }
+        Uri uri;
+        try {
+            uri = Uri.parse(target);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Malformed link target: " + target, e);
+            return OpenDriver.STATUS_INVALID;
+        }
+        if (uri.getScheme() == null) {
+            // 只处理链接。winebrowser 也会把普通文件路径送过来，安卓侧没有能安全打开容器内
+            // 文件的应用（FileProvider 只覆盖本应用自己的目录），一律不处理。
+            Log.i(TAG, "Link target is not a URI, ignored: " + target);
+            return OpenDriver.STATUS_INVALID;
+        }
+        try {
+            context.startActivity(new Intent(Intent.ACTION_VIEW, uri)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            Log.i(TAG, "Link opened: " + target);
+            return OpenDriver.STATUS_OK;
+        } catch (ActivityNotFoundException e) {
+            Log.w(TAG, "No activity can open link: " + target, e);
+            return OpenDriver.STATUS_UNHANDLED;
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Failed to open link: " + target, e);
+            return OpenDriver.STATUS_FAILED;
+        }
     }
 
     private void checkDirs() {

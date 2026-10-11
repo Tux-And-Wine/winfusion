@@ -200,6 +200,36 @@ add_library(
         winfusion_task_manager_ipc
 )
 
+add_library(
+        winfusion_open_ipc STATIC
+        ${WINFUSION_SRC_DIR}/shm/drivers/open-ipc.c
+)
+
+target_include_directories(
+        winfusion_open_ipc PUBLIC
+        ${WINFUSION_INCLUDE_DIR}
+)
+
+target_compile_features(
+        winfusion_open_ipc PUBLIC
+        c_std_99
+)
+
+set_target_properties(
+        winfusion_open_ipc PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+)
+
+target_link_libraries(
+        winfusion_open_ipc PUBLIC
+        Winfusion::SHMRing
+)
+
+add_library(
+        Winfusion::OpenIPC ALIAS
+        winfusion_open_ipc
+)
+
 # winfusion
 add_library(
         winfusion SHARED
@@ -209,6 +239,8 @@ add_library(
         ${WINFUSION_SRC_DIR}/shm/drivers/game_controller_driver.c
         ${WINFUSION_SRC_DIR}/shm/drivers/task-manager-ipc.c
         ${WINFUSION_SRC_DIR}/shm/drivers/task_manager_driver.c
+        ${WINFUSION_SRC_DIR}/shm/drivers/open-ipc.c
+        ${WINFUSION_SRC_DIR}/shm/drivers/open_driver.c
         ${WINFUSION_SRC_DIR}/wayland/weston.c
         ${WINFUSION_SRC_DIR}/wayland/weston-config.c
         ${WINFUSION_SRC_DIR}/wayland/weston-input.c

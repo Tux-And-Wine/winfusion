@@ -25,7 +25,8 @@ extern "C" {
 #define CLIENT_REQUEST_TYPE_TYPE uint16_t
 #define CLIENT_REQUEST_TYPE_INVALID 0
 #define CLIENT_REQUEST_TYPE_MIN 1
-#define CLIENT_REQUEST_TYPE_MAX 4
+/* 1=MIDISynth（已下架，编号保留）、3=GameController、4=TaskManager、5=Open */
+#define CLIENT_REQUEST_TYPE_MAX 5
 #define CLIENT_REQUEST_TYPE_OFFSET 3
 
 #define SHM_SERVER_FD_RESPONSE 'A'

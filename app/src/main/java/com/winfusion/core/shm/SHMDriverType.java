@@ -12,6 +12,14 @@ public enum SHMDriverType {
     MIDISynth(1),
     GameController(3),
     TaskManager(4),
+    /**
+     * rootfs 里的 {@code open} 程序：容器内点开的链接（winebrowser 转发过来）。
+     * <p>
+     * 客户端是 bionic-rootfs 的 {@code usr/bin/open}，本身不带 JNI，只把整串目标写进
+     * 共享内存；服务端是本驱动。协议见 {@code shm/drivers/open_driver.h}。
+     * </p>
+     */
+    Open(5),
     Unknown(-1);
 
     private final int value;
