@@ -66,7 +66,7 @@ public final class Constants {
      */
     public static final String DEFAULT_WIN_COMPONENTS =
             "direct3d=1,directsound=1,directmusic=1,directshow=0,directplay=0," +
-                    "xaudio=1,vcrun2005=0,vcrun2010=1,wmdecoder=1";
+                    "xaudio=1,vcrun2005=0,vcrun2010=1,wmdecoder=1,wfgamepad=1";
 
     public static final String FONTS_COMPONENT_ASSET = "builtin/wineprefix/fonts.tzst";
 
