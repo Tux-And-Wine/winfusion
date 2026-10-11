@@ -578,6 +578,10 @@
     <string name="log_export_failed">日志导出失败。</string>
     <string name="wallpaper">桌面壁纸</string>
     <string name="container_wallpaper_description">桌面壁纸与配色主题。</string>
+    <string name="open">打开链接</string>
+    <string name="container_open_description">容器里点开的链接交给谁处理。</string>
+    <string name="use_android_browser">通过安卓浏览器打开</string>
+    <string name="use_android_browser_description">把容器里的链接（http / https / mailto）交给安卓浏览器打开。关掉后只写日志。</string>
     <string name="wallpaper_theme">主题</string>
     <string name="wallpaper_theme_light">浅色</string>
     <string name="wallpaper_theme_dark">深色</string>

@@ -588,6 +588,10 @@
     <string name="log_export_failed">Failed to export log.</string>
     <string name="wallpaper">Wallpaper</string>
     <string name="container_wallpaper_description">Desktop wallpaper and color theme.</string>
+    <string name="open">Opening links</string>
+    <string name="container_open_description">What happens to links clicked inside the container.</string>
+    <string name="use_android_browser">Open with the Android browser</string>
+    <string name="use_android_browser_description">Hand links (http / https / mailto) to the Android browser. When off, links are only written to the log.</string>
     <string name="wallpaper_theme">Theme</string>
     <string name="wallpaper_theme_light">Light</string>
     <string name="wallpaper_theme_dark">Dark</string>

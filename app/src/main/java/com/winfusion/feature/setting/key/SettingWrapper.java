@@ -264,6 +264,28 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取容器里点开的链接是否交给安卓浏览器打开。
+     * 关联 {@link SettingKeys#ContainerOpenUseAndroidBrowser}
+     *
+     * @return 是否通过安卓浏览器打开
+     */
+    public boolean getContainerOpenUseAndroidBrowser() {
+        return getFromLocalPriority(
+                SettingKeys.ContainerOpenUseAndroidBrowser).getAsBool();
+    }
+
+    /**
+     * 设定容器里点开的链接是否交给安卓浏览器打开。
+     * 关联 {@link SettingKeys#ContainerOpenUseAndroidBrowser}
+     *
+     * @param useAndroidBrowser 是否通过安卓浏览器打开
+     */
+    public void setContainerOpenUseAndroidBrowser(boolean useAndroidBrowser) {
+        setForLocalPriority(SettingKeys.ContainerOpenUseAndroidBrowser,
+                new ConfigPrimitive(useAndroidBrowser));
+    }
+
+    /**
      * 获取容器的音频后端。
      * 关联 {@link SettingKeys#ContainerAudioBackend}
      *

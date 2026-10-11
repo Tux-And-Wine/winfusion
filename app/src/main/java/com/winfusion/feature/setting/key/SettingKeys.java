@@ -47,6 +47,13 @@ public enum SettingKeys implements Key {
     // 不想要的用户在设置页关掉即可。
     ContainerDisplayKeepScreenOn(ContainerDisplay, "KeepScreenOn", v(true)),
 
+    // open
+    ContainerOpen(Container, "Open"), // group
+    // 容器里点开的链接（winebrowser -> rootfs 的 usr/bin/open -> 共享内存 -> OpenDriver）
+    // 要不要交给安卓浏览器打开。默认打开：容器里本来就没有浏览器，关掉等于把这个功能禁用；
+    // 不想要「点个链接就跳出 App」的用户在设置页关掉即可，关掉后只记日志。
+    ContainerOpenUseAndroidBrowser(ContainerOpen, "UseAndroidBrowser", v(true)),
+
     // audio
     ContainerAudio(Container, "Audio"),
     ContainerAudioBackend(ContainerAudio, "Backend",

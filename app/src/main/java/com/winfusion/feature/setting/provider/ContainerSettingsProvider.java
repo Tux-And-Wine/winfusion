@@ -183,6 +183,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.LabelWinComponents.key(),
                         SettingKeys.LabelDrives.key(),
                         SettingKeys.LabelWallpaper.key(),
+                        SettingKeys.ContainerOpen.key(),
                         SettingKeys.LabelEnvVars.key()
                 )
                 .create();
@@ -682,6 +683,30 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .create();
         wallpaperModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(wallpaperModel);
+
+        // container -> open
+        // 容器里点开的链接怎么处理：winebrowser -> rootfs 的 usr/bin/open -> 共享内存 -> OpenDriver。
+        GroupModel openModel = new GroupModel.Builder(SettingKeys.ContainerOpen.key())
+                .setIcon(R.drawable.ic_open_in_new)
+                .setTitle(R.string.open)
+                .setDescription(R.string.container_open_description)
+                .setFlags(FLAG_NORMAL)
+                .setChildrenKeys(
+                        SettingKeys.ContainerOpenUseAndroidBrowser.key()
+                )
+                .create();
+        openModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(openModel);
+
+        // container -> open -> use android browser
+        add(
+                new SwitchModel.Builder(SettingKeys.ContainerOpenUseAndroidBrowser.key(), config)
+                        .setTitle(R.string.use_android_browser)
+                        .setDescription(R.string.use_android_browser_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
 
         // container -> environment variables
         Bundle envVarsArgs = new Bundle();
