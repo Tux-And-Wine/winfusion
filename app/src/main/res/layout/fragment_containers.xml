@@ -42,6 +42,24 @@
 
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
+    <!-- 视图切换：图标（网格）↔ 列表。做成小悬浮按钮而不是工具栏按钮 —— 这个页面没有
+         ActionBar，用 FAB 才能既不占一行高度、又一直看得见。放在「创建」按钮正上方，
+         叠在列表右下角；放右上角会盖住第一行容器的名字。
+         图标显示的是「点一下会切成什么」，所以初始是列表图标。 -->
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/button_view_mode"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="30dp"
+        android:layout_marginBottom="12dp"
+        android:contentDescription="@string/container_view_switch_to_list"
+        android:src="@drawable/ic_view_list"
+        app:backgroundTint="?attr/colorSurfaceContainerHigh"
+        app:elevation="2dp"
+        app:fabSize="mini"
+        app:layout_constraintBottom_toTopOf="@+id/button_create"
+        app:layout_constraintEnd_toEndOf="parent" />
+
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/button_create"
         style="@style/Widget.Material3.ExtendedFloatingActionButton.Icon.Primary"

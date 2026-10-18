@@ -27,8 +27,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.adapter.CommonPropertyAdapter;
 import com.winfusion.databinding.FragmentContainerPropertiesBinding;
-import com.winfusion.dialog.ConfirmByInputDialogFragment;
-import com.winfusion.dialog.ConfirmByInputDialogFragmentArgs;
 import com.winfusion.dialog.EditTextDialogFragment;
 import com.winfusion.dialog.EditTextDialogFragmentArgs;
 import com.winfusion.dialog.EnvironmentProgressDialogFragment;
@@ -450,24 +448,7 @@ public class ContainerPropertiesFragment extends Fragment {
                         .setTitleId(R.string.delete)
                         .setDescriptionId(R.string.delete_container_description)
                         .setIconId(R.drawable.ic_delete_forever)
-                        .setClickTask(() -> {
-                            ConfirmByInputDialogFragment dialogFragment =
-                                    new ConfirmByInputDialogFragment(result -> {
-                                        if (!result)
-                                            return;
-
-                                        ContainerManager.getInstance().deleteContainer(container);
-                                        requireActivity().getOnBackPressedDispatcher().onBackPressed();
-                                    });
-                            dialogFragment.setArguments(
-                                    new ConfirmByInputDialogFragmentArgs.Builder(
-                                            R.string.delete,
-                                            R.string.delete_container_warning_description,
-                                            containerName.getValue()
-                                    ).build().toBundle()
-                            );
-                            dialogFragment.show(getParentFragmentManager(), null);
-                        })
+                        .setClickTask(this::confirmDeleteContainer)
                         .build()
         );
 
@@ -487,6 +468,39 @@ public class ContainerPropertiesFragment extends Fragment {
 //                        })
 //                        .build()
 //        );
+    }
+
+    /**
+     * 删除容器：一次普通确认即可。
+     *
+     * <p>只做一次普通确认，不要求手打容器名。危险动作该提醒的是后果，不是「你有没有看清名字」：
+     * 确认框的正文里照样把容器名写出来，正按钮就叫「删除」。
+     * </p>
+     */
+    private void confirmDeleteContainer() {
+        String name = containerName == null ? "" : containerName.getValue();
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.delete)
+                .setMessage(getString(R.string.delete_container_warning_description)
+                        + (name == null || name.isEmpty() ? "" : "\n\n" + name))
+                .setPositiveButton(R.string.delete, (dialog, which) -> deleteContainer())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /**
+     * 真正删掉容器并退回上一页。
+     *
+     * <p>删失败就留在这里并提示：以前失败只打一行日志，页面上看起来就是「按了删除、列表里
+     * 还在」，比直接报错更让人摸不着头脑。
+     * </p>
+     */
+    private void deleteContainer() {
+        if (!ContainerManager.getInstance().deleteContainer(container)) {
+            UiUtils.showShortToast(requireContext(), R.string.delete_container_failed);
+            return;
+        }
+        requireActivity().getOnBackPressedDispatcher().onBackPressed();
     }
 
     /**

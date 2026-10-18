@@ -92,7 +92,17 @@ public abstract class SettingsFragment extends Fragment {
         super.onDetach();
         if (isSaveOnDetached()) {
             switch (getMode()) {
-                case Container -> container.saveConfig();
+                case Container -> {
+                    // 手柄 API 搬进设置项之后，环境变量列表里升级前留下的那一行就是第二份
+                    // 真相；设置项一旦存过值就把它删掉（没存过时删了会丢掉用户原来的选择，
+                    // 所以由 wrapper 自己判断）。
+                    new SettingWrapper(container.getConfig()).pruneGamepadApiEnvVar();
+                    container.saveConfig();
+                    // 改名、换图标都在这个页面改，写完盘要让容器页立刻看到新样子：容器页在
+                    // ViewPager2 里一直是 resumed 的，退回去不会触发 onResume，只靠生命周期
+                    // 回调它永远不刷新。
+                    ContainerManager.getInstance().notifyContainersChanged();
+                }
                 case Shortcut -> shortcut.saveConfig();
                 case Standalone -> {
                     // do nothing

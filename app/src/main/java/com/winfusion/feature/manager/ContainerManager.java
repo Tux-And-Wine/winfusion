@@ -1,12 +1,15 @@
 package com.winfusion.feature.manager;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.winfusion.feature.setting.Config;
+import com.winfusion.feature.setting.GlobalSettingsConfig;
 import com.winfusion.feature.setting.JsonConfig;
 import com.winfusion.feature.setting.exception.BadConfigFileFormatException;
 import com.winfusion.feature.setting.key.SettingWrapper;
@@ -26,7 +29,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.IntConsumer;
 
 /**
@@ -39,8 +44,26 @@ public final class ContainerManager {
     private static final String TAG = "ContainerManager";
     private static ContainerManager INSTANCE;
 
+    /**
+     * 容器集合变化的监听者。回调在主线程发生。
+     */
+    public interface Listener {
+        void onContainersChanged();
+    }
+
     private final HashMap<String, Container> containerMap = new HashMap<>();
     private final Path containersDir;
+    /**
+     * 容器集合变化的监听者。
+     * <p>
+     * 容器页在 {@code ViewPager2} 里一直是 resumed 的（子页面是叠在上面的另一个 NavHost，
+     * 切换时只改可见性、不暂停它），所以从属性页删完一个容器退回去<b>不会</b>触发
+     * {@code onResume} —— 页面靠这条通知自己刷新，而不是靠生命周期回调。
+     * </p>
+     */
+    private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
+    /** 通知统一从主线程发出：复制容器是在后台线程完成的，RecyclerView 不接受跨线程更新。 */
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private ContainerManager() {
         containersDir = Rootfs.INSTANCE.getContainersDir();
@@ -99,13 +122,72 @@ public final class ContainerManager {
      * 获取全部的容器对象的集合。
      * 使用该方法前请至少执行一次 {@link #refreshContainers()} 来创建对象缓存。
      *
-     * @return 容器集合，按创建顺序（目录名）排列
+     * @return 容器集合，按创建顺序（目录名里的序号）排列
      */
     @NonNull
     public Collection<Container> getContainers() {
         ArrayList<Container> list = new ArrayList<>(containerMap.values());
-        list.sort(Comparator.comparing(container -> container.getHomeDir().getFileName().toString()));
+        // 排序必须按目录名里的序号，不能按目录名字符串比：字符串序里 "tux10" 排在 "tux2"
+        // 前面，容器一多列表看着就是乱的（新建的容器会莫名插到中间去）。
+        list.sort(Comparator.comparingInt(ContainerManager::containerIndex)
+                .thenComparing(container -> container.getHomeDir().getFileName().toString()));
         return list;
+    }
+
+    /**
+     * 取容器目录名里的序号，用于排序。
+     *
+     * @param container 容器对象
+     * @return 目录名 {@code tux<N>} 里的 N；名字不是这个形态时返回 {@link Integer#MAX_VALUE}
+     *         （排到最后，且靠目录名兜底排序，保持稳定）
+     */
+    private static int containerIndex(@NonNull Container container) {
+        String name = container.getHomeDir().getFileName().toString();
+        if (!name.startsWith(CONTAINER_BASENAME))
+            return Integer.MAX_VALUE;
+        try {
+            return Integer.parseInt(name.substring(CONTAINER_BASENAME.length()));
+        } catch (NumberFormatException e) {
+            return Integer.MAX_VALUE;
+        }
+    }
+
+    /**
+     * 注册容器集合变化的监听者。
+     *
+     * @param listener 监听者
+     */
+    public void addListener(@NonNull Listener listener) {
+        listeners.addIfAbsent(listener);
+    }
+
+    /**
+     * 移除容器集合变化的监听者。页面在 {@code onStop} 里必须调，否则页面销毁后仍会被回调。
+     *
+     * @param listener 监听者
+     */
+    public void removeListener(@NonNull Listener listener) {
+        listeners.remove(listener);
+    }
+
+    /**
+     * 通知监听者容器集合变了。
+     * <p>
+     * 新建 / 删除 / 复制已经在内部调用了它；改名、换图标这类走设置页保存的动作不经过本类，
+     * 由 {@code SettingsFragment.onDetach()} 在写盘后调这个。
+     * </p>
+     */
+    public void notifyContainersChanged() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            dispatchContainersChanged();
+            return;
+        }
+        mainHandler.post(this::dispatchContainersChanged);
+    }
+
+    private void dispatchContainersChanged() {
+        for (Listener listener : listeners)
+            listener.onContainersChanged();
     }
 
     /**
@@ -133,20 +215,36 @@ public final class ContainerManager {
 
     /**
      * 删除一个容器。
+     * <p>
+     * 目录真的删掉了才从缓存里摘掉，并通知容器页刷新。删除失败必须让调用方知道：以前这里
+     * 只打一行日志，页面上看起来就是「删了没反应、列表里还在」。
+     * </p>
      *
      * @param container 容器对象
+     * @return 删除成功返回 true；目录不存在或删除失败返回 false
      */
-    public void deleteContainer(@NonNull Container container) {
+    public boolean deleteContainer(@NonNull Container container) {
         Path home = container.getHomeDir();
         if (!Files.isDirectory(home))
-            return;
+            return false;
         try {
             FileUtils.deleteDirectories(home);
-            containerMap.remove(container.getUUID());
+        } catch (IOException | RuntimeException e) {
+            Log.e(TAG, "Failed to delete container.", e);
+            return false;
+        }
+        containerMap.remove(container.getUUID());
+        // 删掉的正好是上次启动的那个时把标记清掉，否则列表会一直指着一个不存在的 UUID。
+        GlobalSettingsConfig global = GlobalSettingsConfig.getInstance();
+        if (Objects.equals(global.getLastContainerUUID(), container.getUUID()))
+            global.setLastContainerUUID("");
+        try {
             Rootfs.INSTANCE.deleteUserHomeSymlink();
         } catch (IOException e) {
-            Log.e(TAG, "Failed to delete container.", e);
+            Log.w(TAG, "Failed to delete user home symlink.", e);
         }
+        notifyContainersChanged();
+        return true;
     }
 
     /**
@@ -182,7 +280,10 @@ public final class ContainerManager {
             String newUuid = rewriteContainerProfile(dstHome, newName);
             rewriteShortcutProfiles(dstHome);
             renameIcon(dstHome, oldUuid, newUuid);
-            return new Container(newUuid, dstHome);
+            Container duplicated = new Container(newUuid, dstHome);
+            // 复制是在后台线程跑的，notifyContainersChanged 会自己转主线程。
+            notifyContainersChanged();
+            return duplicated;
         } catch (IOException e) {
             cleanupQuietly(dstHome);
             throw e;
@@ -370,7 +471,9 @@ public final class ContainerManager {
             throw new IllegalStateException("Failed to create container.", e);
         }
 
-        return new Container(uuid, home);
+        Container created = new Container(uuid, home);
+        notifyContainersChanged();
+        return created;
     }
 
     /**

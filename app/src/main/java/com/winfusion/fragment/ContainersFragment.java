@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.winfusion.R;
 import com.winfusion.adapter.ContainerAdapter;
@@ -20,6 +21,8 @@ import com.winfusion.databinding.FragmentContainersBinding;
 import com.winfusion.dialog.EditTextDialogFragment;
 import com.winfusion.dialog.EditTextDialogFragmentArgs;
 import com.winfusion.feature.manager.Container;
+import com.winfusion.feature.setting.GlobalSettingsConfig;
+import com.winfusion.feature.setting.key.SettingOptions;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.model.ContainerModel;
@@ -28,10 +31,11 @@ import com.winfusion.utils.UiUtils;
 
 import java.util.ArrayList;
 
-public class ContainersFragment extends Fragment {
+public class ContainersFragment extends Fragment implements ContainerManager.Listener {
 
     private FragmentContainersBinding binding;
     private ContainerAdapter containerAdapter;
+    private boolean listMode;
 
     @Nullable
     @Override
@@ -46,14 +50,32 @@ public class ContainersFragment extends Fragment {
             binding.swipeRefresh.setRefreshing(false);
         });
         binding.buttonCreate.setOnClickListener(v -> showCreateContainerDialog());
+        binding.buttonViewMode.setOnClickListener(v -> applyLayoutMode(!listMode, true));
+        applyLayoutMode(
+                GlobalSettingsConfig.getInstance().getContainerLayout()
+                        == SettingOptions.ContainerLayout.List,
+                false);
 
         return binding.getRoot();
     }
 
     @Override
+    public void onStart() {
+        super.onStart();
+        ContainerManager.getInstance().addListener(this);
+    }
+
+    @Override
+    public void onStop() {
+        ContainerManager.getInstance().removeListener(this);
+        super.onStop();
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
-        // 每次切到本页都刷新，保证看到最新的容器名称与图标
+        // 从容器里退回来时会走到这里（那时整个 Activity 停过一轮）；在同一 Activity 里
+        // 进出子页面则不会 —— 那种情况由 onContainersChanged 兜住。
         updateList();
     }
 
@@ -64,10 +86,22 @@ public class ContainersFragment extends Fragment {
         containerAdapter = null;
     }
 
+    /**
+     * 容器集合变了（新建 / 删除 / 复制 / 改名）。
+     *
+     * <p>这个页面在 {@code ViewPager2} 里一直是 resumed 的，从属性页退回来不会触发
+     * {@link #onResume()}，所以「删完容器列表里还在」只能靠这条回调修掉。
+     * </p>
+     */
+    @Override
+    public void onContainersChanged() {
+        if (binding != null)
+            updateList();
+    }
+
     private void setupContainerList() {
-        GridLayoutManager gridLayoutManager = new GridLayoutManager(requireContext(),
-                getResources().getInteger(R.integer.container_list_grid_columns));
-        binding.listContainers.setLayoutManager(gridLayoutManager);
+        binding.listContainers.setLayoutManager(new GridLayoutManager(requireContext(),
+                getResources().getInteger(R.integer.container_list_grid_columns)));
         containerAdapter = new ContainerAdapter(new ArrayList<>(), new ContainerAdapter.ContainerCallback() {
             @Override
             public void startContainer(@NonNull ContainerModel model) {
@@ -90,12 +124,47 @@ public class ContainersFragment extends Fragment {
         UiUtils.hideExtendedFloatingActionButtonOnScroll(binding.listContainers, binding.buttonCreate);
     }
 
+    /**
+     * 切换图标视图 / 列表视图。
+     *
+     * <p>两种视图的差异全在排布与行布局上：网格用 {@link GridLayoutManager}，列表用单列的
+     * {@link LinearLayoutManager}；行布局由适配器按模式自己选。
+     * </p>
+     *
+     * @param list     true 为列表视图
+     * @param persist  是否把选择写进全局设置（用户点了才写，初始化时不要写）
+     */
+    private void applyLayoutMode(boolean list, boolean persist) {
+        if (binding == null || containerAdapter == null)
+            return;
+        listMode = list;
+        binding.listContainers.setLayoutManager(list
+                ? new LinearLayoutManager(requireContext())
+                : new GridLayoutManager(requireContext(),
+                getResources().getInteger(R.integer.container_list_grid_columns)));
+        containerAdapter.setListMode(list);
+        binding.buttonViewMode.setImageResource(
+                list ? R.drawable.ic_view_grid : R.drawable.ic_view_list);
+        binding.buttonViewMode.setContentDescription(getString(list
+                ? R.string.container_view_switch_to_grid
+                : R.string.container_view_switch_to_list));
+        if (persist) {
+            GlobalSettingsConfig.getInstance().setContainerLayout(list
+                    ? SettingOptions.ContainerLayout.List
+                    : SettingOptions.ContainerLayout.Grid);
+        }
+    }
+
     private void updateList() {
+        if (binding == null || containerAdapter == null)
+            return;
         ContainerManager.getInstance().refreshContainers();
         ArrayList<ContainerModel> models = new ArrayList<>();
         for (Container container : ContainerManager.getInstance().getContainers())
             models.add(new ContainerModel(container));
 
+        // 「上次使用」标记：启动链路每次拉起容器都会把 UUID 写进全局设置，这里只负责显示。
+        containerAdapter.setLastUsedUuid(GlobalSettingsConfig.getInstance().getLastContainerUUID());
         containerAdapter.replaceList(models);
         if (models.isEmpty()) {
             binding.textNotice.setVisibility(VISIBLE);
@@ -109,9 +178,11 @@ public class ContainersFragment extends Fragment {
     private void showCreateContainerDialog() {
         EditTextDialogFragment dialogFragment = new EditTextDialogFragment(
                 result -> {
+                    if (binding == null)
+                        return;
                     binding.swipeRefresh.setRefreshing(true);
                     ContainerManager.getInstance().createContainer(result);
-                    updateList();
+                    // 列表由 ContainerManager 的变化通知刷新，这里不用再调 updateList()
                     binding.swipeRefresh.setRefreshing(false);
                 }, null);
 

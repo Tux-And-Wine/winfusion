@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  图标视图里的一个容器卡片。
+
+  「上次使用」标记是叠在图标右上角的一个小 chip，不占额外高度 —— 网格里每张卡片都是
+  wrap_content，多一行文字会让同一行里只有一张卡片变高、整排看着歪掉。
+-->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -45,6 +51,31 @@
                 app:layout_constraintStart_toStartOf="@+id/image_icon"
                 app:layout_constraintTop_toBottomOf="@+id/image_icon"
                 tools:text="Title" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_last_used"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginEnd="4dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerHighest"
+                app:cardCornerRadius="6dp"
+                app:cardElevation="0dp"
+                app:layout_constraintEnd_toEndOf="@+id/image_icon"
+                app:layout_constraintTop_toTopOf="@+id/image_icon"
+                tools:visibility="visible">
+
+                <com.google.android.material.textview.MaterialTextView
+                    style="?attr/textAppearanceLabelSmall"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="2dp"
+                    android:text="@string/container_last_used"
+                    android:textColor="?attr/colorPrimary" />
+
+            </com.google.android.material.card.MaterialCardView>
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 

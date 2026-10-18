@@ -12,6 +12,7 @@ import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
+import com.winfusion.feature.setting.GlobalSettingsConfig;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
 
@@ -67,6 +68,16 @@ public class Profile {
                 throw new IllegalArgumentException("Unsupported launch mode: " + mode.name());
             }
         }
+
+        // 记下「上次用的是哪个容器」：容器页据此给那张卡片打标记。写在全局设置里而不是容器
+        // 自己的 profile 里 —— 启动链路上改容器配置会和设置页的保存互相踩。
+        Container launched = switch (mode) {
+            case Container -> container;
+            case Shortcut -> shortcut.getContainer();
+            case Standalone -> null;
+        };
+        if (launched != null)
+            GlobalSettingsConfig.getInstance().setLastContainerUUID(launched.getUUID());
     }
 
     /**
