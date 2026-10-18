@@ -333,7 +333,7 @@ public final class BuiltinManager {
     public static List<String> getCandidateVersions(@NonNull String category) {
         return switch (category) {
             case "box64" -> List.of("box64-0.4.0", "box64-0.4.2", "box64-0.4.3");
-            case "wine" -> List.of("wine-10.5_x86_64", "wine-10.14_arm64ec");
+            case "wine" -> List.of("wine-10.10_x86_64", "wine-10.10_arm64ec");
             case "mesa" -> List.of("mesa-26.2.0");
             case "dxvk" -> List.of("dxvk-1.10.3", "dxvk-2.3.1", "dxvk-2.4.1");
             case "vkd3d" -> List.of(
