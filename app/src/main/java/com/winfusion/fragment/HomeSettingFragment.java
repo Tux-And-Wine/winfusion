@@ -105,6 +105,19 @@ public class HomeSettingFragment extends Fragment {
                         .build()
         );
 
+        // 通用设置（总设置）：与具体容器无关的项都归这里，比如「容器里点开的链接怎么处理」。
+        models.add(
+                new HomeSettingModel.Builder()
+                        .setTitleId(R.string.general_settings)
+                        .setDescriptionId(R.string.general_settings_description)
+                        .setIconId(R.drawable.ic_tune)
+                        .setClickTask(() -> {
+                            Navigation.findNavController(requireActivity(), R.id.fragment_container)
+                                    .navigate(R.id.nav_general_settings);
+                        })
+                        .build()
+        );
+
         models.add(
                 new HomeSettingModel.Builder()
                         .setTitleId(R.string.debug_settings)

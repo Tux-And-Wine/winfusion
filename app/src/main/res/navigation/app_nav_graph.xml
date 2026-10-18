@@ -10,6 +10,11 @@
         tools:layout="@android:layout/simple_list_item_1" />
 
     <fragment
+        android:id="@+id/nav_general_settings"
+        android:name="com.winfusion.fragment.GlobalSettingsFragment"
+        tools:layout="@layout/fragment_settings" />
+
+    <fragment
         android:id="@+id/nav_debug_settings"
         android:name="com.winfusion.fragment.DebugSettingsFragment"
         tools:layout="@layout/fragment_settings" />
