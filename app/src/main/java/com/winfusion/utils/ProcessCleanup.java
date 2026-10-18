@@ -135,7 +135,7 @@ public final class ProcessCleanup {
         String lower = cmdline.toLowerCase();
         return lower.contains("wineserver")
                 || lower.contains("wineboot")
-                || (lower.contains("wine") && (lower.contains("explorer") || lower.contains("wfm") || lower.contains("wftm")))
+                || (lower.contains("wine") && (lower.contains("explorer") || lower.contains("wfm") || lower.contains("winfusionhelper")))
                 || lower.contains("weston")
                 || lower.contains("pulseaudio");
     }

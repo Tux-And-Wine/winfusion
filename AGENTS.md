@@ -85,6 +85,9 @@
 - 不要过度依赖```?attr```主题色导致UI颜色混乱
 - 需要考虑横竖屏的切换逻辑
 - 页面切换有基础的平移动画（动画速度为300ms）
+- **对话框内的操作菜单不要用 `PopupMenu` 的二级子菜单**（`menu.addSubMenu`）：子菜单是叠在主弹出菜单之上的另一个 panel 窗口，在 `DialogFragment` 这种独立窗口里展开时会被对话框自己压住，点了看不到选项。多选项一律改成 `MaterialAlertDialogBuilder.setSingleChoiceItems` / `setItems` 的独立面板，和 `showAffinityDialog` 同款。
+- **列表型 / 内容型对话框不要用 `setPositiveButton` / `setNegativeButton`**：MD3 的按钮栏左右各留一大块 padding、按钮还有最小宽度，为「新任务」「取消」两个词要占掉五十多 dp，等于白扔掉一行列表。做法照 `dialog_log.xml`：`setView()` 只挂视图，操作按钮自己在根布局底部放一排 `MaterialTextView`（`paddingHorizontal=12dp`、`paddingVertical=8dp`、`textAppearanceLabelLarge`、`textColor=?attr/colorPrimary`、`background=?attr/selectableItemBackground`，`gravity=end`）。只有「是/否」确认框这类纯提示才用标准按钮栏。
+- **对话框标题用 `textAppearanceTitleMedium` + 20dp 图标**（同 `dialog_log.xml`），不要用 `HeadlineSmall`；一行能放下的次要信息（计数、状态）并到标题行右侧，不要为它单开一行；辅助提示语并到底部操作行的左侧。对话框纵向空间极其有限，省下的每一行都是白给的列表行。
 
 ### 7.1 对话框尺寸适配（强制标准）
 
@@ -94,10 +97,11 @@
 - 新增或修改 `DialogFragment` 子类时，必须在 `onStart()` 中添加 `DialogSizeUtils.fitToScreen(this)`
 - `dialog_license.xml` 等布局中禁止硬编码高度（如 `layout_height="360dp"`），应使用 `wrap_content` + `maxHeight` 限制上限
 - RecyclerView 类对话框（如 `dialog_acknowledgements.xml`）必须设置 `android:maxHeight` 防止内容撑爆屏幕
+- **列表型对话框的列表高度必须由代码按屏幕可见区域算出来，不许在布局里写死、也不许夹上限**：布局中列表（连同空状态）放进一个容器，容器给个占位高度；`onStart()` 里量出「可见区域高度 − 列表以外各部分」赋给容器（做法见 `TaskManagerDialogFragment.applyListHeight()`）。布局里写 `layout_height="320dp"`、或代码里夹一个 96~320dp 的区间，结果都是「一屏四行、要不停往下翻」——320dp 除以 56dp 的行高只够四行多，而这个屏幕上本来放得下十二行。
+- **列表型对话框不要用 `layout_weight` 撑高度**：`setView()` 的自定义视图挂在 AlertDialog 的 `customPanel` / `custom` 两层 `wrap_content` 的 FrameLayout 里（不在 ScrollView 里），整条链只从窗口拿到 `AT_MOST` 规格；`LinearLayout` 在 `AT_MOST` 下 `delta` 为 0，`0dp` + `weight="1"` 的子项会被量成 0 高，列表一行都看不见。
 
 **已有特殊尺寸逻辑的例外（无需调用 DialogSizeUtils）：**
 - `LogDialogFragment`：已有 `sizeToScreen()` 按屏幕自适应宽度（上限 560dp）+ 动态 ScrollView 高度
-- `TaskManagerDialogFragment`：已有 `adjustListHeight()` 动态限制列表高度（96dp~320dp）
 - `LaunchProgressDialogFragment`：宽度固定为屏幕 45%，无需额外适配
 - `EnvironmentProgressDialogFragment`：宽度固定为屏幕 85%，无需额外适配
 

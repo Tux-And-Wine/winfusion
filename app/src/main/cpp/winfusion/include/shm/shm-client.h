@@ -25,7 +25,8 @@ extern "C" {
 #define CLIENT_REQUEST_TYPE_TYPE uint16_t
 #define CLIENT_REQUEST_TYPE_INVALID 0
 #define CLIENT_REQUEST_TYPE_MIN 1
-/* 1=MIDISynth（已下架，编号保留）、3=GameController、4=TaskManager、5=Open */
+/* 1=MIDISynth、4=TaskManager：都已下架（改为 rootfs 独立进程 / 文件映射直通），编号保留；
+ * 3=GameController、5=Open 仍在用 */
 #define CLIENT_REQUEST_TYPE_MAX 5
 #define CLIENT_REQUEST_TYPE_OFFSET 3
 

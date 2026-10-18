@@ -11,6 +11,13 @@ public enum SHMDriverType {
      */
     MIDISynth(1),
     GameController(3),
+    /**
+     * 旧任务管理器驱动（{@code TaskManagerDriver}）的编号。
+     * <p>
+     * 任务管理器已改为「文件映射 + 容器侧 winfusionhelper.exe」直通，不再走 socket + 驱动申请，
+     * 本机不再提供该驱动；编号保留，避免与旧客户端混淆。
+     * </p>
+     */
     TaskManager(4),
     /**
      * rootfs 里的 {@code open} 程序：容器内点开的链接（winebrowser 转发过来）。
