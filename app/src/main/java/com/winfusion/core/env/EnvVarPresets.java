@@ -32,6 +32,15 @@ import java.util.List;
  */
 public final class EnvVarPresets {
 
+    /**
+     * 手柄 API 通道选择的环境变量名。
+     * <p>
+     * wine 侧（{@code wf_gamepad_api_enabled()}）只认这个名字，宿主侧把它当字符串用；
+     * 值本身由「容器设置 → 输入 → 手柄 API」这一项提供，不再是环境变量行。
+     * </p>
+     */
+    public static final String GAMEPAD_API = "WINFUSION_GAMEPAD_API";
+
     private EnvVarPresets() {
     }
 
@@ -101,6 +110,15 @@ public final class EnvVarPresets {
                     Arrays.asList("1", "0"), false, "", true),
             new Preset("WINEESYNC", "1",
                     Arrays.asList("1", "0"), false, "", true),
+            // winfusion 手柄走哪条 API。xinput 与 dinput 两条通道默认都开着，同一只手柄会被
+            // 游戏看见两次；更糟的是设备的存在性只由这个通道决定，选错了游戏会一直以为有手柄
+            // （切到手柄输入模式、键鼠失效）。none 等于把 winfusion 手柄整体关掉——失控时用它。
+            // 这项已经做成「容器设置 → 输入 → 手柄 API」里的一个选项，值由设置项在启动时注入
+            // （见 Launcher.startShell），所以这里 includeInDefault=false：新建容器不再往环境
+            // 变量列表里写这一行。老容器里手工存过这一行的仍会被读一次（见 SettingWrapper）。
+            // 由 wine 侧 dlls/winfusion_gamepad/wf_gamepad.h 的 wf_gamepad_api_enabled() 读。
+            new Preset(GAMEPAD_API, "both",
+                    Arrays.asList("both", "xinput", "dinput", "none"), false, "", false),
             // 视频解码：让 Wine 的 mfplat 不再创建 Media Foundation 的 DXGI device manager
             // （MFCreateDXGIDeviceManager 直接返回 E_NOTIMPL），Unity H264 一类游戏解码
             // 卡死/黑屏时用它绕开；只有带 winlator 补丁的 wine 认这个变量。

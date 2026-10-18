@@ -16,6 +16,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.winfusion.core.compression.exception.CompressorException;
+import com.winfusion.core.env.EnvVarPresets;
 import com.winfusion.core.env.EnvVars;
 import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.core.shm.SHMDriverType;
@@ -24,7 +25,6 @@ import com.winfusion.core.shm.SHMServerCallback;
 import com.winfusion.core.shm.driver.BaseSHMDriver;
 import com.winfusion.core.shm.driver.GameControllerDriver;
 import com.winfusion.core.shm.driver.OpenDriver;
-import com.winfusion.core.shm.driver.TaskManagerDriver;
 import com.winfusion.core.shm.exception.SHMDriverException;
 import com.winfusion.core.shm.exception.SHMServerException;
 import com.winfusion.core.wayland.Weston;
@@ -70,8 +70,10 @@ import com.winfusion.feature.launcher.log.WineLog;
 import com.winfusion.feature.launcher.log.WineLogFile;
 import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.DebugSettingsConfig;
+import com.winfusion.feature.setting.GlobalSettingsConfig;
 import com.winfusion.feature.setting.key.SettingOptions;
 import com.winfusion.feature.setting.key.SettingWrapper;
+import com.winfusion.feature.taskmanager.shm.WfHelperDriver;
 import com.winfusion.utils.FileUtils;
 import com.winfusion.utils.LaunchMode;
 
@@ -185,7 +187,7 @@ public class Launcher {
     private OverlayController overlayController;
     private OverlayView overlayView;
     private ShellExecutor shellExecutor;
-    private ShellExecutor taskManagerExecutor;
+    private ShellExecutor helperExecutor;
     /**
      * 容器日志缓冲器。
      * <p>
@@ -202,7 +204,15 @@ public class Launcher {
     private GameControllerDriver controllerDriver;
     /** 映射版手柄通道：与 controllerDriver（容器按需申请的 native 驱动）二选一。 */
     private WfControllerDriver controllerShmDriver;
-    private TaskManagerDriver taskManagerDriver;
+    /**
+     * 任务管理器的映射驱动。
+     *
+     * <p>与手柄那条一样，宿主先建好 {@code <prefix>/drive_c/winfusion/helper.shm}，容器里的
+     * {@code winfusionhelper.exe} 直接对着同一块映射读写 —— 中间没有 socket、没有 ring、
+     * 没有 unixlib、没有 JNI。进程表与命令都在映射里，见
+     * {@link com.winfusion.feature.taskmanager.shm.WfHelperShm}。
+     */
+    private WfHelperDriver helperDriver;
 
     /**
      * 创建启动器。
@@ -214,12 +224,32 @@ public class Launcher {
         // 只用于文件/资源访问，统一持有 application context，
         // 避免后台任务通过 Launcher 长期持有 Activity。
         this.context = context.getApplicationContext();
-        controllerRouter = new AndroidGameControllerRouter(context);
         profile = new Profile(mode, uuid, Paths.get(context.getFilesDir().getAbsolutePath()));
         profile.setExecPath(execPath);
+        /* 路由要读容器设置里的摇杆校准开关，所以得在 profile 建好之后再构造。
+         * 第三个参数是落盘回调：设置写进 Config 只是内存，写文件得由 profile 来做，
+         * 少了它摇杆校准学到的量程活不过这一次会话。 */
+        controllerRouter = new AndroidGameControllerRouter(context, profile.getSettingWrapper(),
+                this::saveConfigQuietly);
         waylandKeymap = new WaylandKeymap();
         androidKeymap = new AndroidKeymap();
         waylandButtonKeymap = new WaylandButtonKeymap();
+    }
+
+    /**
+     * 把容器/快捷方式的配置写进磁盘，失败只记日志。
+     *
+     * <p>给摇杆满量程校准用：校准值是在游戏过程中学到的，只能靠这个回调落盘。写失败不该
+     * 影响正在运行的游戏（顶多是下次启动重新学一遍），所以吞掉异常。调用点已经被节流到
+     * 每秒最多一次，并且只在学到更大的值时才触发，不会成为写盘热点。
+     * </p>
+     */
+    private void saveConfigQuietly() {
+        try {
+            profile.saveConfig();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Failed to persist container config", e);
+        }
     }
 
     public void launch(@NonNull Callback callback, @NonNull WestonSurfaceView westonSurfaceView,
@@ -265,11 +295,21 @@ public class Launcher {
             if (!configureComponents() || !launched)
                 return;
 
+            // 起 wine 之前先收掉上一次留下的 wine 会话（wineserver 及它名下的全部进程）。
+            // 上一次若不是正常退出（被系统回收、划掉任务、进程被杀），clean() 里的清理根本没
+            // 机会跑，残留的 wineserver 还在：本次的 wine 客户端会直接连上那个会话，而它的
+            // 桌面壳早已不在，于是启动无声无息地失败 —— 现象正是「只有第一次能启动，之后
+            // 再也起不来」。这里只碰本容器自己的前缀，不影响别的容器。
+            WineServerUtils.stop(profile);
+            if (!launched)
+                return;
+
             emit(cb -> cb.onStageChanged(true, 0));
 
             try {
                 startSHMServer();
                 startControllerShmDriver();
+                startHelperDriver();
                 if (!launched)
                     return;
                 startWeston();
@@ -390,8 +430,8 @@ public class Launcher {
     }
 
     @Nullable
-    public TaskManagerDriver getTaskManagerDriver() {
-        return taskManagerDriver;
+    public WfHelperDriver getHelperDriver() {
+        return helperDriver;
     }
 
     /**
@@ -468,7 +508,7 @@ public class Launcher {
      * <li>键盘上那个返回键也归容器（＝Esc）：设备非虚拟、不是手柄。</li>
      * </ol>
      *
-     * <p>⚠ 判据**不是**扫描码：合成出来的返回带着鼠标的扫描码（{@code BTN_RIGHT} = 0x110），
+     * <p><b>注意</b>：判据**不是**扫描码：合成出来的返回带着鼠标的扫描码（{@code BTN_RIGHT} = 0x110），
      * "扫描码为 0 才算合成"认不出它。
      *
      * <p>系统自己注入的返回（手势导航、软键盘、SystemUI）走虚拟设备、source 不带 mouse，
@@ -809,7 +849,7 @@ public class Launcher {
     /**
      * 从 {@code MotionEvent} 的按钮位掩码里认出按的是哪个键。
      *
-     * <p>⚠ 有的 ROM 把鼠标右键直接做成 {@code AMOTION_EVENT_BUTTON_BACK}（改的是
+     * <p><b>注意</b>：有的 ROM 把鼠标右键直接做成 {@code AMOTION_EVENT_BUTTON_BACK}（改的是
      * {@code CursorButtonAccumulator::getButtonState()}），既不是 `BUTTON_SECONDARY`、也不一定
      * 会另发一个 `KEYCODE_BACK`。这条必须一起认，否则那条路上的右键在应用侧完全看不见。
      */
@@ -1019,7 +1059,7 @@ public class Launcher {
      * <p>按键与滚轮照旧：捕获流里按键是 {@code ACTION_BUTTON_PRESS} / {@code ACTION_BUTTON_RELEASE}，
      * 个别系统仍会把主键报成 {@code ACTION_DOWN} / {@code ACTION_UP}，两条都收。
      *
-     * <p>⚠ 不要顺手拿 {@code getButtonState()} 在每次移动上同步按键：有的系统在移动事件里根本
+     * <p><b>注意</b>：不要顺手拿 {@code getButtonState()} 在每次移动上同步按键：有的系统在移动事件里根本
      * 不带按钮状态（一直报 0），那样做会在拖拽中途给正在按着的键补一个"松开"，把选择和拖拽打断。
      * 只认动作本身带来的信息。
      *
@@ -1109,7 +1149,16 @@ public class Launcher {
         WfControllerDriver driver = new WfControllerDriver(executor,
                 (source, exception) ->
                         emit(cb -> cb.onRunningFatal(exception.toString())),
-                controllerRouter::onRumble,
+                // 震动受容器设置里的「输入 / 震动」开关控制。读在派发这一刻，
+                // 所以改完开关下一次派发就生效；关掉时补一次全 0 把正在震的停掉。
+                (source, controllerId, lowFrequency, highFrequency, leftTrigger, rightTrigger,
+                 durationMs) -> {
+                    boolean enabled = profile.getSettingWrapper().getContainerInputRumble();
+                    controllerRouter.onRumble(source, controllerId,
+                            enabled ? lowFrequency : 0, enabled ? highFrequency : 0,
+                            enabled ? leftTrigger : 0, enabled ? rightTrigger : 0,
+                            enabled ? durationMs : 0);
+                },
                 path);
         controllerShmDriver = driver;
         try {
@@ -1119,6 +1168,32 @@ public class Launcher {
             Log.w(TAG, "Controller mapping attach failed: " + path, e);
         }
         controllerRouter.setDriver(driver);
+    }
+
+    /**
+     * 建「任务管理器共享映射」。
+     *
+     * <p>和手柄那条一个道理：映射必须由宿主先建，容器侧 {@code winfusionhelper.exe} 走的是
+     * {@code OPEN_EXISTING}，它不会自建文件（没建好时每 500ms 重试一次，所以启动顺序不敏感）。
+     *
+     * <p>容器里看到的是 {@code C:\winfusion\helper.shm} —— 前缀的 {@code drive_c} 就是容器的
+     * {@code C:}，与 PE 侧 {@code wf_helper.h} 的 {@code WF_HELPER_PATH} 一致。
+     *
+     * <p>attach 失败不抛给启动流程：任务管理器连不上不该拖着整个容器起不来；失败也不阻止后续
+     * 下发命令，驱动会在每次 {@code enqueue} 时懒建重试。
+     */
+    private void startHelperDriver() {
+        Path path = profile.getContainer().getWinePrefixDir()
+                .resolve(WfHelperDriver.SHM_DIR_IN_PREFIX)
+                .resolve(WfHelperDriver.SHM_FILE_NAME);
+        WfHelperDriver driver = new WfHelperDriver(executor, path);
+        helperDriver = driver;
+        try {
+            if (!driver.attach())
+                Log.w(TAG, "Task manager mapping attach failed: " + path);
+        } catch (SHMDriverException e) {
+            Log.w(TAG, "Task manager mapping attach failed: " + path, e);
+        }
     }
 
     private void startSHMServer() throws SHMServerException {
@@ -1140,10 +1215,6 @@ public class Launcher {
                             (driver, exception) ->
                                     emit(cb -> cb.onRunningFatal(exception.toString())),
                             controllerRouter::onRumble);
-                if (driverType == SHMDriverType.TaskManager)
-                    return new TaskManagerDriver(executor,
-                            (driver, exception) ->
-                                    emit(cb -> cb.onRunningFatal(exception.toString())));
                 if (driverType == SHMDriverType.Open)
                     return new OpenDriver(executor,
                             (driver, exception) ->
@@ -1161,8 +1232,6 @@ public class Launcher {
                         controllerRouter.setDriver(controllerDriver);
                     }
                 }
-                if (driver instanceof TaskManagerDriver)
-                    taskManagerDriver = (TaskManagerDriver) driver;
                 Log.d(TAG, "Driver attached: " + driver.name() + " fd: " + driver.getSharedMemoryFd());
             }
 
@@ -1172,8 +1241,6 @@ public class Launcher {
                     controllerDriver = null;
                     controllerRouter.setDriver(null);
                 }
-                if (driver == taskManagerDriver)
-                    taskManagerDriver = null;
                 Log.d(TAG, "Driver detached: " + driver.name());
             }
         });
@@ -1184,16 +1251,39 @@ public class Launcher {
      * 容器里点开了一条链接：rootfs 的 {@code usr/bin/open}（由 winebrowser 调起）把目标串
      * 经共享内存送到这里。
      * <p>
-     * 只在「通过安卓浏览器打开」开着时真的拉起浏览器，否则只记日志 —— 容器里本来就没有
-     * 浏览器，关掉这个开关等于把这个功能禁用。返回值会回给 rootfs 那边的 {@code open}
-     * 程序当退出依据，所以别在这里做耗时的事（native 侧是同步等的）。
+     * 处理方式来自总设置（{@link GlobalSettingsConfig} 的「打开链接」）：每次询问 /
+     * 直接用浏览器打开 / 不打开。返回值会回给 rootfs 那边的 {@code open} 程序当退出依据，
+     * 所以别在这里做耗时的事（native 侧是同步等的）—— 「每次询问」也是立刻返回的，
+     * 真正打不打开由用户在弹窗上决定（见 {@link Callback#onOpenLinkRequest}）。
      * </p>
      */
     private int handleOpenTarget(@NonNull String target) {
-        if (!profile.getSettingWrapper().getContainerOpenUseAndroidBrowser()) {
-            Log.i(TAG, "Link ignored, Android browser is disabled: " + target);
-            return OpenDriver.STATUS_DISABLED;
-        }
+        return switch (GlobalSettingsConfig.getInstance().getOpenLinkAction()) {
+            case Never -> {
+                Log.i(TAG, "Link ignored, opening links is disabled in settings: " + target);
+                yield OpenDriver.STATUS_DISABLED;
+            }
+            case Ask -> {
+                // 这里在 native 回调线程上，弹窗交给页面；用户点了「打开」会回来调 openLink。
+                emit(cb -> cb.onOpenLinkRequest(target));
+                Log.i(TAG, "Link handed to the UI to confirm: " + target);
+                yield OpenDriver.STATUS_OK;
+            }
+            case Browser -> openLink(target);
+        };
+    }
+
+    /**
+     * 真的用安卓浏览器打开一条链接，返回值直接回给容器侧。
+     * <p>
+     * 与 {@link #handleOpenTarget} 分开是因为「每次询问」那条路要等用户点确认：
+     * 页面收到 {@link Callback#onOpenLinkRequest} 之后，用户点了「打开」再调这里。
+     * </p>
+     *
+     * @param target 容器那边送来的目标串
+     * @return {@link OpenDriver#STATUS_OK} 等状态码
+     */
+    public int openLink(@NonNull String target) {
         Uri uri;
         try {
             uri = Uri.parse(target);
@@ -1317,6 +1407,13 @@ public class Launcher {
         for (String name : envVars)
             profile.getEnv().put(name, envVars.get(name));
 
+        // 手柄走哪条 API 现在是容器设置里的一项（设置 → 输入），不再是环境变量行。
+        // wine 侧只认 WINFUSION_GAMEPAD_API 这个名字，所以在这里把它注回去；
+        // 放在环境变量列表之后 put，保证设置项（或老容器里那一行的兜底值）一定盖过列表里的
+        // 同名项 —— 只有一处真相。
+        profile.getEnv().put(EnvVarPresets.GAMEPAD_API,
+                profile.getSettingWrapper().getContainerInputGamepadApi().option());
+
         DebugSettingsConfig debugConfig = DebugSettingsConfig.getInstance();
         // 未选择任何调试频道时**不注入** WINEDEBUG：让 Wine 用它自身的默认值（err / warn / fixme
         // 级别的消息照常输出）。注入 -all 会把包括 err / fixme 在内的输出全部静音，日志弹窗与
@@ -1346,7 +1443,7 @@ public class Launcher {
                 .onStdErr(this::writeLog)
                 .onExit(i -> emit(cb -> cb.onShellExit(i)))
                 .exec();
-        startTaskManagerAgent();
+        startHelperAgent();
     }
 
     /**
@@ -1376,7 +1473,18 @@ public class Launcher {
                         : "<disabled: turn on \"Write logs to file\" in Debug settings>"));
     }
 
-    private void startTaskManagerAgent() {
+    /**
+     * 在容器里拉起 {@code winfusionhelper.exe} —— 任务管理器的容器侧。
+     *
+     * <p>它是个自包含的 console exe：自己 {@code OpenFileMapping} 拿到上面那块映射，
+     * 自己用 {@code CreateToolhelp32Snapshot} 拉进程表，自己调 {@code TerminateProcess} /
+     * {@code SetPriorityClass} / {@code SetProcessAffinityMask} / {@code SetForegroundWindow} /
+     * {@code ShellExecuteW}。中间没有 unixlib、没有 JNI、没有 ring、也没有走 socket 申请
+     * "驱动"这一层 —— 宿主把它跑起来之后就只剩映射一条通道。
+     *
+     * <p>它退出不影响容器：任务管理器只是看不了，wine 那边照常跑。
+     */
+    private void startHelperAgent() {
         try {
             if (profile.getWineBinaryPath() == null ||
                     (!profile.isArm64EC() && profile.getBox64BinaryPath() == null))
@@ -1385,23 +1493,23 @@ public class Launcher {
             if (profile.isArm64EC()) {
                 executor.setCommand(
                         profile.getWineBinaryPath().toString(),
-                        "wftm.exe"
+                        "winfusionhelper.exe"
                 );
             } else {
                 executor.setCommand(
                         profile.getBox64BinaryPath().toString(),
                         profile.getWineBinaryPath().toString(),
-                        "wftm.exe"
+                        "winfusionhelper.exe"
                 );
             }
-            taskManagerExecutor = executor
+            helperExecutor = executor
                     .setWorkingDir(profile.getContainer().getUserHomeDir())
-                    .onStdOut(line -> Log.d(TAG, "wftm: " + line))
-                    .onStdErr(line -> Log.w(TAG, "wftm: " + line))
-                    .onExit(code -> Log.i(TAG, "wftm exited: " + code))
+                    .onStdOut(line -> Log.d(TAG, "winfusionhelper: " + line))
+                    .onStdErr(line -> Log.w(TAG, "winfusionhelper: " + line))
+                    .onExit(code -> Log.i(TAG, "winfusionhelper exited: " + code))
                     .exec();
         } catch (IOException e) {
-            Log.e(TAG, "Failed to start TaskManager agent.", e);
+            Log.e(TAG, "Failed to start winfusionhelper agent.", e);
         }
     }
 
@@ -1572,10 +1680,10 @@ public class Launcher {
         // 半格在第一次滚动时就吐出去。
         scrollAccumulatorX = 0;
         scrollAccumulatorY = 0;
-        if (taskManagerExecutor != null) {
+        if (helperExecutor != null) {
             try {
-                if (!taskManagerExecutor.stopAndWait(true, 1, TimeUnit.SECONDS))
-                    Log.w(TAG, "TaskManager agent did not exit within 1 second.");
+                if (!helperExecutor.stopAndWait(true, 1, TimeUnit.SECONDS))
+                    Log.w(TAG, "winfusionhelper agent did not exit within 1 second.");
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
@@ -1600,7 +1708,10 @@ public class Launcher {
             controllerShmDriver = null;
         }
         controllerDriver = null;
-        taskManagerDriver = null;
+        if (helperDriver != null) {
+            helperDriver.detach();
+            helperDriver = null;
+        }
         // 两者都是 rootfs 里的独立进程：合成器直接杀掉，PulseAudio 先 -k 让守护进程自己退出
         FluidSynthServer.stop();
         PulseAudioServer.stop(profile.getRootfs().getRootfsDir());
@@ -1625,7 +1736,7 @@ public class Launcher {
         weston = null;
         westonInput = null;
         shellExecutor = null;
-        taskManagerExecutor = null;
+        helperExecutor = null;
         executor = null;
 
         // 释放对页面视图与回调的引用，切断 Launcher → Activity 的持有链
@@ -1648,5 +1759,16 @@ public class Launcher {
         void onShellOutput(@NonNull String out);
 
         void onShellExit(int exitCode);
+
+        /**
+         * 容器里点开了一条链接，且总设置是「每次询问」。
+         * <p>
+         * 在后台线程上回调（native 驱动的回调线程），页面自己切主线程弹确认框；
+         * 用户点了「打开」再调 {@link Launcher#openLink}。不弹也没关系 —— 容器侧
+         * 那条 {@code open} 已经拿到返回值走掉了，链接只是没被打开。
+         * </p>
+         */
+        default void onOpenLinkRequest(@NonNull String target) {
+        }
     }
 }

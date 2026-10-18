@@ -172,7 +172,6 @@
     <string name="vcrun2005" translatable="false">Visual C++ 2005</string>
     <string name="vcrun2010" translatable="false">Visual C++ 2010</string>
     <string name="wmdecoder" translatable="false">Windows Media Decoder</string>
-    <string name="wfgamepad" translatable="false">Controller (XInput / DirectInput)</string>
     <string name="directx" translatable="false">DirectX</string>
     <string name="general">General</string>
 
@@ -247,7 +246,8 @@
     <string name="delete">Delete</string>
     <string name="delete_container_description">Permanently delete the container\'s settings and C drive.</string>
 
-    <string name="delete_container_warning_description">This irrecoverably removes all of files from this container\'s C drive and its settings. Please enter container\'s name to delete it.</string>
+    <string name="delete_container_warning_description">This irrecoverably removes all of files from this container\'s C drive and its settings.</string>
+    <string name="delete_container_failed">Failed to delete the container.</string>
 
     <string name="registry_not_found_description">Registry not found. Please start the container first.</string>
     <string name="registry_need_save_description">Registry has been modified. Do you want to save the changes?</string>
@@ -304,6 +304,20 @@
     <string name="refresh_rate_warning_description">The refresh rate must be between 30 and 1000.</string>
     <string name="keep_screen_on">Keep screen on</string>
     <string name="keep_screen_on_description">Keep the screen on while the container is running.</string>
+    <string name="container_input">Input</string>
+    <string name="container_input_description">Gamepad input coming from the host.</string>
+    <string name="container_input_rumble">Rumble</string>
+    <string name="container_input_rumble_description">Vibrate the device when the game makes the gamepad rumble. Turn it off to save battery or if vibration is unwanted.</string>
+    <string name="container_input_gamepad_api">Gamepad API</string>
+    <string name="container_input_gamepad_api_description">Which Windows API exposes the gamepad to the container. Both makes one gamepad visible twice, so a game that only looks for a controller may find it in the wrong place; pick XInput for modern games and DirectInput for older ones (and the DirectInput page of joy.cpl). None hides the gamepad entirely — use it if a game keeps thinking a controller is connected when there is none. Takes effect next time the container starts.</string>
+    <string name="container_input_gamepad_api_both">Both (XInput + DirectInput)</string>
+    <string name="container_input_gamepad_api_xinput">XInput only</string>
+    <string name="container_input_gamepad_api_dinput">DirectInput only</string>
+    <string name="container_input_gamepad_api_none">Off (hide the gamepad)</string>
+    <string name="container_input_stick_calibration">Stick full-range calibration</string>
+    <string name="container_input_stick_calibration_description">Many gamepads never reach the full axis range even when pushed to the edge (the dot not touching the circle in joy.cpl is normal). When on, the stick is stretched to full range by the largest deflection actually reached. Off by default, which forwards the gamepad values as they are. Takes effect next time the container starts.</string>
+    <string name="container_input_stick_reset">Reset stick calibration</string>
+    <string name="container_input_stick_reset_description">Use this after changing gamepads, or when the calibration learned a value that is too small because the stick was not pushed all the way.</string>
 
     <string name="container_audio_description">Audio driver, volume, midi synthesizer</string>
     <string name="midi">MIDI</string>
@@ -463,6 +477,9 @@
     <string name="container_default_name">Container %1$d</string>
     <string name="container_launch_hint">Double-click to launch, long-press for settings</string>
     <string name="shortcut_launch_hint">Double-click to launch, long-press for settings</string>
+    <string name="container_last_used">Last used</string>
+    <string name="container_view_switch_to_list">Switch to list view</string>
+    <string name="container_view_switch_to_grid">Switch to icon view</string>
     <string name="untitled_overlay">Untitled overlay</string>
     <string name="overlay_name">Overlay name</string>
     <string name="delete_overlay_description">Do you want to delete this custom overlay?</string>
@@ -524,6 +541,39 @@
     <string name="memory">Memory</string>
     <string name="close">Close</string>
 
+    <string name="task_manager_hint">Tap a process to open the action menu.</string>
+    <string name="task_manager_menu">Process actions</string>
+    <string name="task_manager_not_responding">Not responding</string>
+    <string name="task_manager_stat_cpu">CPU %1$d%%</string>
+    <string name="task_manager_stat_ram">RAM %1$s/%2$s</string>
+    <string name="task_manager_stat_battery">Battery %1$d%%</string>
+    <string name="task_manager_stat_charging">Charging %1$d%%</string>
+    <string name="task_manager_stat_soc">SoC %1$d℃</string>
+    <string name="task_manager_stat_temp">%1$d℃</string>
+    <string name="end_process_tree">End process tree</string>
+    <string name="end_process_tree_confirm">Do you want to end this process and all of its child processes?</string>
+    <string name="set_priority">Set priority</string>
+    <string name="set_affinity">Set CPU affinity</string>
+    <string name="set_affinity_none">This process does not report a CPU mask.</string>
+    <string name="set_affinity_empty">Select at least one CPU.</string>
+    <string name="bring_to_front">Bring to front</string>
+    <string name="priority_realtime">Realtime</string>
+    <string name="priority_high">High</string>
+    <string name="priority_above_normal">Above normal</string>
+    <string name="priority_normal">Normal</string>
+    <string name="priority_below_normal">Below normal</string>
+    <string name="priority_low">Low</string>
+    <string name="threads">threads</string>
+    <string name="task_manager_result_ok">Done</string>
+    <string name="task_manager_result_failed">The container refused the action.</string>
+    <string name="task_manager_result_not_found">Process not found.</string>
+    <string name="task_manager_result_bad_args">Invalid arguments.</string>
+    <string name="task_manager_result_unsupported">Not supported by the container.</string>
+    <string name="task_manager_result_timeout">No response from the container.</string>
+
+    <string name="general_settings">General settings</string>
+    <string name="general_settings_description">Settings that apply to every container.</string>
+
     <string name="debug_settings">Debug settings</string>
     <string name="debug_settings_description">Wine debug channels, Box64 log level and log file options.</string>
 
@@ -578,6 +628,14 @@
     <string name="reinstall_wine">Reinstall Wine</string>
     <string name="reinstall_wine_description">Delete and re-extract the built-in Wine. Containers and their Wine prefixes are kept, and the rootfs itself is left untouched.</string>
     <string name="reinstall_wine_confirm_message">The built-in Wine will be deleted and extracted again. Containers and their Wine prefixes are preserved. Continue?</string>
+    <string name="reextract_win_components">Re-extract container components</string>
+    <string name="reextract_win_components_description">Extract the native Wine libraries of one container again, ignoring the applied record. Use it when a component package changed but its identifier did not.</string>
+    <string name="reextract_win_components_confirm_message">The native components of %1$s will be extracted again and its DLL overrides rewritten. That container must not be running. Continue?</string>
+    <string name="reextract_win_components_progress">Re-extracting container components…</string>
+    <string name="reextract_win_components_done">Container components re-extracted.</string>
+    <string name="reextract_win_components_failed">Re-extraction failed: %1$s</string>
+    <string name="reextract_win_components_no_container">No container available.</string>
+    <string name="reextract_win_components_no_prefix">This container has no Wine prefix yet. Start it once, then extract again.</string>
     <string name="container_log">Log</string>
     <string name="log_empty_hint">No log output yet. Content shows up after the container starts and Wine writes to stdout or stderr.</string>
     <string name="pause">Pause</string>
@@ -588,10 +646,15 @@
     <string name="log_export_failed">Failed to export log.</string>
     <string name="wallpaper">Wallpaper</string>
     <string name="container_wallpaper_description">Desktop wallpaper and color theme.</string>
-    <string name="open">Opening links</string>
-    <string name="container_open_description">What happens to links clicked inside the container.</string>
-    <string name="use_android_browser">Open with the Android browser</string>
-    <string name="use_android_browser_description">Hand links (http / https / mailto) to the Android browser. When off, links are only written to the log.</string>
+    <string name="open_link">Open links</string>
+    <string name="open_link_description">What to do with links (http / https / mailto) clicked inside the container.</string>
+    <string name="open_link_ask">Ask every time</string>
+    <string name="open_link_browser">Open with the Android browser</string>
+    <string name="open_link_never">Never open</string>
+    <string name="open_link_request_title">Open link?</string>
+    <string name="open_link_request_message">%1$s\n\nOpen it with the Android browser?</string>
+    <string name="open_link_open">Open</string>
+    <string name="open_link_ignore">Ignore</string>
     <string name="wallpaper_theme">Theme</string>
     <string name="wallpaper_theme_light">Light</string>
     <string name="wallpaper_theme_dark">Dark</string>

@@ -237,7 +237,8 @@
     <string name="delete">删除</string>
     <string name="delete_container_description">永久删除容器的设置和C盘。</string>
 
-    <string name="delete_container_warning_description">此操作将不可逆地删除此容器C盘的所有文件及其设置。请输入容器名称以确认删除。</string>
+    <string name="delete_container_warning_description">此操作将不可逆地删除此容器C盘的所有文件及其设置。</string>
+    <string name="delete_container_failed">删除容器失败。</string>
 
     <string name="registry_not_found_description">未找到注册表，请先启动容器。</string>
     <string name="registry_need_save_description">注册表已修改，是否保存更改？</string>
@@ -294,6 +295,20 @@
     <string name="refresh_rate_warning_description">刷新率必须在30到1000之间。</string>
     <string name="keep_screen_on">屏幕长亮</string>
     <string name="keep_screen_on_description">容器运行期间不让屏幕熄灭。</string>
+    <string name="container_input">输入</string>
+    <string name="container_input_description">来自宿主的手柄输入。</string>
+    <string name="container_input_rumble">震动</string>
+    <string name="container_input_rumble_description">游戏让手柄震动时震动设备。不想被震或想省电可以关掉。</string>
+    <string name="container_input_gamepad_api">手柄 API</string>
+    <string name="container_input_gamepad_api_description">手柄经哪条 Windows API 暴露给容器。两条都开时同一只手柄会被看见两次，只认一种的游戏可能找错地方；新游戏选 XInput，老游戏（以及 joy.cpl 的 DirectInput 页）选 DirectInput。选「关闭」则完全隐藏手柄 —— 没手柄时游戏却一直以为有、键鼠因此失效，用它退出来。下次进容器生效。</string>
+    <string name="container_input_gamepad_api_both">两条都开（XInput + DirectInput）</string>
+    <string name="container_input_gamepad_api_xinput">只开 XInput</string>
+    <string name="container_input_gamepad_api_dinput">只开 DirectInput</string>
+    <string name="container_input_gamepad_api_none">关闭（隐藏手柄）</string>
+    <string name="container_input_stick_calibration">摇杆满量程校准</string>
+    <string name="container_input_stick_calibration_description">很多手柄推到底也到不了满量程（在 joy.cpl 里小球挨不到圆圈边是正常的），打开后按实际推到的最大幅度拉伸到满量程。默认关闭，即如实转发手柄自己的数值。下次进入容器时生效。</string>
+    <string name="container_input_stick_reset">重置摇杆校准</string>
+    <string name="container_input_stick_reset_description">换手柄、或校准时没把摇杆推满导致学到的值偏小，用它清回未校准状态。</string>
 
     <string name="container_audio_description">音频驱动、音量、MIDI合成器</string>
     <string name="midi">MIDI</string>
@@ -453,6 +468,9 @@
     <string name="container_default_name">容器%1$d</string>
     <string name="container_launch_hint">快速点击两次启动容器，长按进入容器设置</string>
     <string name="shortcut_launch_hint">快速点击两次启动快捷方式，长按进入快捷方式设置</string>
+    <string name="container_last_used">上次使用</string>
+    <string name="container_view_switch_to_list">切换到列表视图</string>
+    <string name="container_view_switch_to_grid">切换到图标视图</string>
     <string name="untitled_overlay">未命名虚拟控件</string>
     <string name="overlay_name">虚拟控件名称</string>
     <string name="delete_overlay_description">是否删除此虚拟控件？</string>
@@ -514,6 +532,39 @@
     <string name="pid">PID</string>
     <string name="memory">内存</string>
 
+    <string name="task_manager_hint">点击进程打开操作菜单。</string>
+    <string name="task_manager_menu">进程操作</string>
+    <string name="task_manager_not_responding">未响应</string>
+    <string name="task_manager_stat_cpu">CPU %1$d%%</string>
+    <string name="task_manager_stat_ram">内存 %1$s/%2$s</string>
+    <string name="task_manager_stat_battery">电池 %1$d%%</string>
+    <string name="task_manager_stat_charging">充电 %1$d%%</string>
+    <string name="task_manager_stat_soc">SoC %1$d℃</string>
+    <string name="task_manager_stat_temp">%1$d℃</string>
+    <string name="end_process_tree">结束进程树</string>
+    <string name="end_process_tree_confirm">是否结束此进程及其全部子进程？</string>
+    <string name="set_priority">设置优先级</string>
+    <string name="set_affinity">设置 CPU 亲和性</string>
+    <string name="set_affinity_none">此进程没有报告 CPU 掩码。</string>
+    <string name="set_affinity_empty">至少选择一个 CPU。</string>
+    <string name="bring_to_front">置于前台</string>
+    <string name="priority_realtime">实时</string>
+    <string name="priority_high">高</string>
+    <string name="priority_above_normal">高于正常</string>
+    <string name="priority_normal">正常</string>
+    <string name="priority_below_normal">低于正常</string>
+    <string name="priority_low">低</string>
+    <string name="threads">线程</string>
+    <string name="task_manager_result_ok">已完成</string>
+    <string name="task_manager_result_failed">容器拒绝了该操作。</string>
+    <string name="task_manager_result_not_found">找不到该进程。</string>
+    <string name="task_manager_result_bad_args">参数无效。</string>
+    <string name="task_manager_result_unsupported">容器不支持该操作。</string>
+    <string name="task_manager_result_timeout">容器没有响应。</string>
+
+    <string name="general_settings">通用设置</string>
+    <string name="general_settings_description">对所有容器生效的总设置。</string>
+
     <string name="debug_settings">调试设置</string>
     <string name="debug_settings_description">Wine 调试、Box64 日志级别与日志文件选项。</string>
 
@@ -568,6 +619,14 @@
     <string name="reinstall_wine">重装 wine</string>
     <string name="reinstall_wine_description">删除并重新解压内置 wine。容器与 Wine 前缀保留，rootfs 本体不受影响。</string>
     <string name="reinstall_wine_confirm_message">将删除并重新解压内置 wine。容器与 Wine 前缀会保留，是否继续？</string>
+    <string name="reextract_win_components">重新解包容器组件</string>
+    <string name="reextract_win_components_description">按当前选择把某个容器的原生 wine 库重新解包一遍，忽略前缀里的已生效记录。用于组件包内容改了、但标识没变的情况。</string>
+    <string name="reextract_win_components_confirm_message">将重新解包容器 %1$s 的原生组件并重写其 DLL override。目标容器必须处于停止状态，是否继续？</string>
+    <string name="reextract_win_components_progress">正在重新解包容器组件…</string>
+    <string name="reextract_win_components_done">容器组件已重新解包。</string>
+    <string name="reextract_win_components_failed">重新解包失败：%1$s</string>
+    <string name="reextract_win_components_no_container">没有可用的容器。</string>
+    <string name="reextract_win_components_no_prefix">该容器还没有 wine 前缀，先启动一次再重新解包。</string>
     <string name="container_log">日志</string>
     <string name="log_empty_hint">暂无日志输出。容器启动后，wine 写出的标准输出与错误输出会显示在这里。</string>
     <string name="pause">暂停</string>
@@ -578,10 +637,15 @@
     <string name="log_export_failed">日志导出失败。</string>
     <string name="wallpaper">桌面壁纸</string>
     <string name="container_wallpaper_description">桌面壁纸与配色主题。</string>
-    <string name="open">打开链接</string>
-    <string name="container_open_description">容器里点开的链接交给谁处理。</string>
-    <string name="use_android_browser">通过安卓浏览器打开</string>
-    <string name="use_android_browser_description">把容器里的链接（http / https / mailto）交给安卓浏览器打开。关掉后只写日志。</string>
+    <string name="open_link">打开链接</string>
+    <string name="open_link_description">容器里点开的链接（http / https / mailto）怎么处理。</string>
+    <string name="open_link_ask">每次询问</string>
+    <string name="open_link_browser">直接用安卓浏览器打开</string>
+    <string name="open_link_never">不打开</string>
+    <string name="open_link_request_title">打开链接？</string>
+    <string name="open_link_request_message">%1$s\n\n用安卓浏览器打开它吗？</string>
+    <string name="open_link_open">打开</string>
+    <string name="open_link_ignore">忽略</string>
     <string name="wallpaper_theme">主题</string>
     <string name="wallpaper_theme_light">浅色</string>
     <string name="wallpaper_theme_dark">深色</string>

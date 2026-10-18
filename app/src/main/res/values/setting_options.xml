@@ -126,6 +126,22 @@
         <item>aaudio</item>
     </string-array>
 
+    <!-- Gamepad API channel (容器设置 → 输入 → 手柄 API) -->
+
+    <string-array name="gamepadApiNames">
+        <item>@string/container_input_gamepad_api_both</item>
+        <item>@string/container_input_gamepad_api_xinput</item>
+        <item>@string/container_input_gamepad_api_dinput</item>
+        <item>@string/container_input_gamepad_api_none</item>
+    </string-array>
+
+    <string-array name="gamepadApiValues">
+        <item>both</item>
+        <item>xinput</item>
+        <item>dinput</item>
+        <item>none</item>
+    </string-array>
+
     <!-- MIDI Synth Audio Driver -->
 
     <!-- alsa 不在候选里：rootfs 那份 libfluidsynth 的 ALSA 后端没做完，建不出设备 -->
@@ -182,6 +198,20 @@
         <item>1</item>
         <item>2</item>
         <item>3</item>
+    </string-array>
+
+    <!-- Open Link Action（选项值与 SettingOptions.OpenLinkAction 逐条对应） -->
+
+    <string-array name="openLinkActionNames">
+        <item>@string/open_link_ask</item>
+        <item>@string/open_link_browser</item>
+        <item>@string/open_link_never</item>
+    </string-array>
+
+    <string-array name="openLinkActionValues">
+        <item>ask</item>
+        <item>browser</item>
+        <item>never</item>
     </string-array>
 
 </resources>

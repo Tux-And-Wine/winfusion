@@ -47,13 +47,6 @@ public enum SettingKeys implements Key {
     // 不想要的用户在设置页关掉即可。
     ContainerDisplayKeepScreenOn(ContainerDisplay, "KeepScreenOn", v(true)),
 
-    // open
-    ContainerOpen(Container, "Open"), // group
-    // 容器里点开的链接（winebrowser -> rootfs 的 usr/bin/open -> 共享内存 -> OpenDriver）
-    // 要不要交给安卓浏览器打开。默认打开：容器里本来就没有浏览器，关掉等于把这个功能禁用；
-    // 不想要「点个链接就跳出 App」的用户在设置页关掉即可，关掉后只记日志。
-    ContainerOpenUseAndroidBrowser(ContainerOpen, "UseAndroidBrowser", v(true)),
-
     // audio
     ContainerAudio(Container, "Audio"),
     ContainerAudioBackend(ContainerAudio, "Backend",
@@ -98,6 +91,83 @@ public enum SettingKeys implements Key {
     ContainerFEXPreset(ContainerFEX, "Preset", v("compatibility")),
     ContainerFEXHodll(ContainerFEX, "Hodll", v("0")),
 
+    // input
+    ContainerInput(Container, "Input"), // group
+    /**
+     * 手柄震动总开关。虚拟手柄（容器里的 slot 0）与物理手柄共用这一条。
+     * 关掉后宿主不再向容器回放的震动派发 vibrator，容器里 {@code XInputSetState} 仍返回成功
+     * （对游戏而言震动是"可选能力"，不回震动不会有副作用）。
+     */
+    ContainerInputRumble(ContainerInput, "Rumble", v(true)),
+    /**
+     * 手柄走哪条 Windows API 通道（xinput / dinput / both / none）。
+     *
+     * <p>以前只能靠环境变量 {@code WINFUSION_GAMEPAD_API} 改，现在收进设置页的「输入」组。
+     * 启动时由 {@code Launcher.startShell()} 把这个值注回同名环境变量 —— wine 侧只认那个
+     * 变量名，容器里的进程也只从那一条路拿到它。</p>
+     *
+     * <p>默认 {@code both} 与 wine 侧「变量缺失」时的行为一致；老容器里如果手工存过那一行
+     * 环境变量，读的时候会先把它当作这次的取值（{@code SettingWrapper} 里做兜底），
+     * 所以升级后行为不变，改一次设置项就以设置项为准。</p>
+     */
+    ContainerInputGamepadApi(ContainerInput, "GamepadApi",
+            v(SettingOptions.GamepadApi.DEFAULT.option())),
+    /**
+     * 摇杆满量程校准。默认关闭：关闭时如实转发手柄自己报的数值，手柄推到底值到多少就是多少
+     * （官方 Xbox 手柄出厂只到满量程的九成左右，joy.cpl 里看着"挨不到边"是正常的）。
+     *
+     * <p>打开后按观测到的最大模长把摇杆值拉伸到满量程，最多放大
+     * {@code 1/0.85} 左右（见 {@code AndroidGameControllerRouter} 里的上限）。很多手柄的
+     * 机械限位或固件本来就不给满值，不拉伸的话整个摇杆都在用 90% 的量程跑，细腻度白掉一截。
+     * 学到的量程写进 {@link #ContainerInputStickRange}，下次进入容器直接沿用。
+     * </p>
+     */
+    ContainerInputStickCalibration(ContainerInput, "StickCalibration", v(false)),
+    /**
+     * 满量程校准学到的最大量程，单位是百分比（100 = 满量程、无需拉伸）。
+     *
+     * <p>由 {@code AndroidGameControllerRouter} 在观测到更大的值时写回，所以它记录的是
+     * "这只手柄推到底能到多少"。用户换手柄或校准学歪了，用设置页的
+     * "重置摇杆校准"清回 100。
+     * </p>
+     *
+     * <p>用整数百分比而不是 0~1 的小数：{@code JsonConfig} 从文件读回来时不区分数字类型，
+     * 一律当作 Integer（见其中的 {@code buildConfigPrimitive}），存小数会在下次启动时
+     * 读成 int，再调 {@code getAsFloat()} 直接抛异常。
+     * </p>
+     */
+    ContainerInputStickRange(ContainerInput, "StickRange", v(100)),
+    /**
+     * 纯动作项：把上面的校准结果清回"无需拉伸"。
+     *
+     * <p>换手柄、或者上次校准时摇杆没推满而学了个偏小的值时用。没有值、不落配置，
+     * 点击即执行（见 {@code ExecuteAction}）。
+     * </p>
+     */
+    ActionResetStickCalibration(ContainerInput, "ResetStickCalibration"),
+
+    // global（总设置：与容器无关、对所有容器生效，入口在设置页的「通用设置」）
+    Global("Global"),
+    // 容器里点开的链接（winebrowser -> rootfs 的 usr/bin/open -> 共享内存 -> OpenDriver）
+    // 怎么处理：每次询问 / 直接用浏览器打开 / 不打开（见 SettingOptions.OpenLinkAction）。
+    // 默认「每次询问」：既不该替用户决定要不要跳出 App，也不该默认把功能关掉。
+    GlobalOpenLink(Global, "OpenLink", v(SettingOptions.OpenLinkAction.DEFAULT.option())),
+    /**
+     * 上一次启动过的容器 UUID（空串 = 还没启动过任何容器）。
+     * <p>
+     * 容器页据此给那一张卡片打「上次使用」标记：页面上十来个容器长得一模一样，光靠名字与
+     * 创建时间看不出「上次用的是哪个」。只存 UUID、不存时间 —— 记时间就要多处理时区与排序，
+     * 而这里只需要知道是哪一个。
+     * </p>
+     */
+    GlobalLastContainerUUID(Global, "LastContainerUUID", v("")),
+    /**
+     * 容器列表的展示方式，见 {@link SettingOptions.ContainerLayout}。
+     * 属于界面偏好，所以放全局设置，对所有容器生效。
+     */
+    GlobalContainerLayout(Global, "ContainerLayout",
+            v(SettingOptions.ContainerLayout.Grid.option())),
+
     // debug (global)
     Debug("Debug"),
     DebugWineChannels(Debug, "WineChannels", v("")),
@@ -110,6 +180,8 @@ public enum SettingKeys implements Key {
     DebugReinstallRootfs(Debug, "ReinstallRootfs"),
     // 纯动作项，没有值，仅用于标识“重装 wine”这一条设置
     DebugReinstallWine(Debug, "ReinstallWine"),
+    // 纯动作项，没有值，仅用于标识“重新解包容器组件”这一条设置
+    DebugReextractWinComponents(Debug, "ReextractWinComponents"),
     // 纯动作项，没有值，仅用于标识“GStreamer 工具”这一条设置
     DebugGstTools(Debug, "GstTools"),
     // 纯动作项，没有值，仅用于标识“MIDI 测试”这一条设置

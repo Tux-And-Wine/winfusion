@@ -54,8 +54,9 @@ public final class WfControllerDriver extends GameControllerDriver {
     private static final long RUMBLE_POLL_INTERVAL_MS = 16L;
 
     /**
-     * 容器侧 {@code XInputSetState} 不带宽度时给一个短时长续着。
+     * 兜底时长：写进 shm 的 {@code durationMs<=0} 时拿它续一次。
      * 路由器拿到 {@code durationMs<=0} 会直接 cancel，所以这里不能传 0。
+     * （现版 PE 侧给 XInputSetState 显式传了时长，正常走不到这个兜底。）
      */
     private static final int DEFAULT_RUMBLE_DURATION_MS = 100;
 
@@ -208,8 +209,11 @@ public final class WfControllerDriver extends GameControllerDriver {
                 }
             }
 
+            // 垂直轴要取反：路由器（以及它上游的触摸事件、MotionEvent.AXIS_Y）用的是屏幕语义
+            // 「向下为正」，而 ABI 与 XInput 都用「向上为正」（见 wf_gamepad.h 的 WF_ST_LY 注释，
+            // PE 侧 dinput 还靠它算 32767-ly）。这里不翻，容器里就是上下颠倒。
             mapping.publish(controllerId, connected != 0, toWfButtons(buttons), hat,
-                    leftX, leftY, rightX, rightY,
+                    leftX, flipVertical(leftY), rightX, flipVertical(rightY),
                     leftTrigger >> 8, rightTrigger >> 8);
         }
     }
@@ -266,6 +270,20 @@ public final class WfControllerDriver extends GameControllerDriver {
             attachFailureLogged = true;
         }
         Log.w(TAG, "Controller mapping unavailable, will retry: " + mappingPath);
+    }
+
+    /**
+     * 垂直轴取反（路由器／安卓的「向下为正」→ ABI／XInput 的「向上为正」）。
+     *
+     * <p>必须先提升到 {@code int} 再取反，不能在 {@code short} 里直接 {@code -v}：
+     * 路由器把一个轴推到底时给的是 {@code Short.MIN_VALUE}（-32768，见
+     * {@code AndroidGameControllerRouter.toSigned} 对 -1.0 的处理），而
+     * {@code -(-32768)} 在 16 位里回绕成 -32768，于是「推到底」会瞬间跳到相反方向。
+     * 用 int 取反后夹回 short 范围，越界只会停在 32767（满量程），不会变号。
+     */
+    private static short flipVertical(short value) {
+        int flipped = -value;
+        return (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, flipped));
     }
 
     /**

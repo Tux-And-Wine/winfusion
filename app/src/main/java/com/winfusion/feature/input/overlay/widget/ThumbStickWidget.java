@@ -69,25 +69,12 @@ public class ThumbStickWidget extends BaseDirWidget<ThumbStickWidget.Config> {
             if (handledFingerId != -1)
                 return;
             handledFingerId = finger.getId();
-            stickCenter.set(finger.getPoint());
+            clampStickCenter(finger.getPoint());
             performInput(finger);
         } else if (finger.getAction() == Finger.Action.Move) {
             if (handledFingerId != finger.getId())
                 return;
-            PointF fp = finger.getPoint();
-            float x, y;
-            float distance = (float) Math.hypot(fp.x - center.x, fp.y - center.y);
-            if (distance > mainRadius) {
-                float angle = (float) Math.atan2(fp.y - center.y, fp.x - center.x);
-                float ox = (float) (Math.cos(angle) * mainRadius);
-                float oy = (float) (Math.sin(angle) * mainRadius);
-                x = ox + center.x;
-                y = oy + center.y;
-            } else {
-                x = fp.x;
-                y = fp.y;
-            }
-            stickCenter.set(x, y);
+            clampStickCenter(finger.getPoint());
             performInput(finger);
         } else if (finger.getAction() == Finger.Action.Up) {
             if (handledFingerId != finger.getId())
@@ -152,12 +139,17 @@ public class ThumbStickWidget extends BaseDirWidget<ThumbStickWidget.Config> {
     }
 
     private void performAsController(@NonNull Finger finger) {
-        float x = 0, y = 0;
-        if (finger.getAction() == Finger.Action.Down || finger.getAction() == Finger.Action.Move) {
-            x = getNormalizedStickValue(finger.getPoint().x, center.x);
-            y = getNormalizedStickValue(finger.getPoint().y, center.y);
+        // 抬手要发一次回中：此时手指点已经没有意义，轴必须归零。
+        if (finger.getAction() == Finger.Action.Up) {
+            inputInterface.onControllerAxisEvent(new ControllerAxisEvent(controllerState, 0, 0));
+            return;
         }
-        inputInterface.onControllerAxisEvent(new ControllerAxisEvent(controllerState, x, y));
+        PointF p = finger.getPoint();
+        float dx = p.x - center.x;
+        float dy = p.y - center.y;
+        float scale = clampOffsetToFullScale(dx, dy);
+        inputInterface.onControllerAxisEvent(new ControllerAxisEvent(controllerState,
+                getNormalizedOffset(dx * scale), getNormalizedOffset(dy * scale)));
     }
 
     private void performAsMouse(@NonNull Finger finger) {
@@ -167,8 +159,12 @@ public class ThumbStickWidget extends BaseDirWidget<ThumbStickWidget.Config> {
         if (mouseYTask == null)
             mouseYTask = new MouseMoveTask(mouseTaskHandler, inputInterface);
 
-        float normalizedStickX = getNormalizedStickValue(finger.getPoint().x, center.x);
-        float normalizedStickY = getNormalizedStickValue(finger.getPoint().y, center.y);
+        PointF p = finger.getPoint();
+        float dx = p.x - center.x;
+        float dy = p.y - center.y;
+        float scale = clampOffsetToFullScale(dx, dy);
+        float normalizedStickX = getNormalizedOffset(dx * scale);
+        float normalizedStickY = getNormalizedOffset(dy * scale);
 
         mouseXTask.setX(Math.signum(normalizedStickX) * MouseMoveStep);
         mouseXTask.setInterval((long) (MaxMouseMoverInterval - normalizedStickX *
@@ -204,8 +200,39 @@ public class ThumbStickWidget extends BaseDirWidget<ThumbStickWidget.Config> {
         lastState = currentState;
     }
 
-    private float getNormalizedStickValue(float fingerValue, float centerValue) {
-        float offset = fingerValue - centerValue;
+    /**
+     * 把手指位置钳到 {@link #mainRadius} 的圆内，用于 stick 头的显示。
+     * 按下与拖动都要走它，否则按在圆外时 stick 头会先跳到手指位置再被下一帧拉回圈内。
+     */
+    private void clampStickCenter(@NonNull PointF point) {
+        float dx = point.x - center.x;
+        float dy = point.y - center.y;
+        float distance = (float) Math.hypot(dx, dy);
+        if (distance > mainRadius) {
+            float angle = (float) Math.atan2(dy, dx);
+            stickCenter.set(center.x + (float) (Math.cos(angle) * mainRadius),
+                    center.y + (float) (Math.sin(angle) * mainRadius));
+        } else {
+            stickCenter.set(point);
+        }
+    }
+
+    /**
+     * 把相对中心的偏移按半径钳回满量程圆，返回缩放系数（圆内返回 1）。
+     *
+     * <p>真机摇杆有圆形机械限位，对角推到底两轴都是约 0.707；虚拟摇杆如果让 X、Y 各自
+     * 饱和到 1，绕圈时轨迹就是贴着正方形边走的折线，斜向速度还会多出根号二倍。
+     * 满量程半径＝死区＋有效区，与 {@link #mainRadius} 的差别只是边框宽度那几像素。
+     * </p>
+     */
+    private float clampOffsetToFullScale(float dx, float dy) {
+        float distance = (float) Math.hypot(dx, dy);
+        float limit = effectiveZone + deadZone;
+        return distance > limit ? limit / distance : 1f;
+    }
+
+    /** 单个轴的归一化：去掉死区后按 {@link #effectiveZone} 放大，结果落在 [-1, 1]。 */
+    private float getNormalizedOffset(float offset) {
         return Math.signum(offset) * Math.clamp((Math.abs(offset) - deadZone) / effectiveZone, 0, 1f);
     }
 

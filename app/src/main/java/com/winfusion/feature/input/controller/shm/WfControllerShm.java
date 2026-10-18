@@ -16,7 +16,8 @@ import java.nio.file.Path;
 /**
  * 手柄「共享文件映射」的宿主侧参考实现。
  *
- * <p>契约见 include/wf_controller_shm.h —— 那边是权威定义，这里只是它的 Java 版本。
+ * <p>契约见 dlls/winfusion_gamepad/wf_gamepad.h（wine 源码树内）—— 那边是权威定义，
+ * 这里只是它的 Java 版本。
  * 两侧任何一处布局改动，必须同时改两边，并跑一遍 {@link #layoutSelfCheck()}。
  *
  * <p>用法（每帧发布一次即可，不必等状态变化）：
@@ -35,7 +36,7 @@ import java.nio.file.Path;
  */
 public final class WfControllerShm implements AutoCloseable {
 
-    /* ---- ABI 常量，必须与 wf_controller_shm.h 一致 ---- */
+    /* ---- ABI 常量，必须与 wine 侧的 wf_gamepad.h 一致 ---- */
     public static final int MAGIC = 0x43474657;
     public static final int VERSION = 1;
     public static final int SIZE = 4096;
@@ -78,12 +79,13 @@ public final class WfControllerShm implements AutoCloseable {
     /** 震动回读结果（复用同一个实例，避免每帧分配）。 */
     public static final class Rumble {
         public int id;
+        /** 左右马达：XInput 的 wLeftMotorSpeed/wRightMotorSpeed 原值，0..65535。 */
         public int left;
         public int right;
         public int durationMs;
     }
 
-    /** 按键位，与 wf_controller_shm.h 的 WF_BTN_* 一一对应（= XInput 的 wButtons）。 */
+    /** 按键位，与 wf_gamepad.h 的 WF_XB_* 一一对应（= XInput 的 wButtons）。 */
     public static final int BTN_DPAD_UP = 0x0001;
     public static final int BTN_DPAD_DOWN = 0x0002;
     public static final int BTN_DPAD_LEFT = 0x0004;

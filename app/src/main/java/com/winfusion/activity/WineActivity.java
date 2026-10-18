@@ -606,11 +606,11 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                 (TaskManagerDialogFragment) getSupportFragmentManager()
                         .findFragmentByTag(TASK_MANAGER_DIALOG_TAG);
         if (existing != null && existing.isAdded()) {
-            existing.setDriver(launcher != null ? launcher.getTaskManagerDriver() : null);
+            existing.setDriver(launcher != null ? launcher.getHelperDriver() : null);
             return;
         }
         TaskManagerDialogFragment dialog = new TaskManagerDialogFragment(
-                launcher != null ? launcher.getTaskManagerDriver() : null);
+                launcher != null ? launcher.getHelperDriver() : null);
         dialog.show(getSupportFragmentManager(), TASK_MANAGER_DIALOG_TAG);
     }
 
@@ -758,6 +758,21 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                 if (launcher != null)
                     launcher.terminator();
                 LifecycleUi.post(WineActivity.this, () -> finish());
+            }
+
+            @Override
+            public void onOpenLinkRequest(@NonNull String target) {
+                // 总设置里的「打开链接」选了「每次询问」：容器里点开的链接先问一句，
+                // 别自己就跳出 App（这条在后台线程上回调，弹窗要切主线程）。
+                LifecycleUi.post(WineActivity.this, () -> new MaterialAlertDialogBuilder(WineActivity.this)
+                        .setTitle(R.string.open_link_request_title)
+                        .setMessage(getString(R.string.open_link_request_message, target))
+                        .setPositiveButton(R.string.open_link_open, (dialog, which) -> {
+                            if (launcher != null)
+                                launcher.openLink(target);
+                        })
+                        .setNegativeButton(R.string.open_link_ignore, null)
+                        .show());
             }
         }, binding.surface, binding.overlay);
     }

@@ -393,7 +393,6 @@ public class WinComponentsActivity extends AppCompatActivity {
             case "vcrun2005" -> R.string.vcrun2005;
             case "vcrun2010" -> R.string.vcrun2010;
             case "wmdecoder" -> R.string.wmdecoder;
-            case "wfgamepad" -> R.string.wfgamepad;
             default -> android.R.string.unknownName;
         };
     }

@@ -3,6 +3,8 @@ package com.winfusion.feature.setting.key;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.winfusion.core.env.EnvVarPresets;
+import com.winfusion.core.env.EnvVars;
 import com.winfusion.core.env.WinComponentsSelection;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.Key;
@@ -264,25 +266,143 @@ public class SettingWrapper {
     }
 
     /**
-     * 获取容器里点开的链接是否交给安卓浏览器打开。
-     * 关联 {@link SettingKeys#ContainerOpenUseAndroidBrowser}
+     * 获取容器运行时是否允许手柄震动。
+     * 关联 {@link SettingKeys#ContainerInputRumble}
      *
-     * @return 是否通过安卓浏览器打开
+     * @return 是否允许震动
      */
-    public boolean getContainerOpenUseAndroidBrowser() {
-        return getFromLocalPriority(
-                SettingKeys.ContainerOpenUseAndroidBrowser).getAsBool();
+    public boolean getContainerInputRumble() {
+        return getFromLocalPriority(SettingKeys.ContainerInputRumble).getAsBool();
     }
 
     /**
-     * 设定容器里点开的链接是否交给安卓浏览器打开。
-     * 关联 {@link SettingKeys#ContainerOpenUseAndroidBrowser}
+     * 设定容器运行时是否允许手柄震动。
+     * 关联 {@link SettingKeys#ContainerInputRumble}
      *
-     * @param useAndroidBrowser 是否通过安卓浏览器打开
+     * @param rumble 是否允许震动
      */
-    public void setContainerOpenUseAndroidBrowser(boolean useAndroidBrowser) {
-        setForLocalPriority(SettingKeys.ContainerOpenUseAndroidBrowser,
-                new ConfigPrimitive(useAndroidBrowser));
+    public void setContainerInputRumble(boolean rumble) {
+        setForLocalPriority(SettingKeys.ContainerInputRumble, new ConfigPrimitive(rumble));
+    }
+
+    /**
+     * 获取手柄走哪条 Windows API 通道。
+     * 关联 {@link SettingKeys#ContainerInputGamepadApi}
+     *
+     * <p>取值优先级：设置项存过的值 → 老容器环境变量里的那一行 → 默认 {@code both}。
+     * 中间那一档是给升级前只能改环境变量的容器留的兜底：它们的手柄行为不会因为这次改动
+     * 而变化。设置项一旦被改过就以设置项为准，那一行会在设置页保存时被删掉
+     * （见 {@link #pruneGamepadApiEnvVar()}）。</p>
+     *
+     * @return 手柄 API 通道
+     */
+    @NonNull
+    public SettingOptions.GamepadApi getContainerInputGamepadApi() {
+        // 不能用 getFromLocalPriority：「键有默认值」和「用户存过这个键」在那里分不出来，
+        // 而这两种情况要走不同的路（前者要去翻老容器的环境变量行）。
+        if (hasStored(SettingKeys.ContainerInputGamepadApi))
+            return SettingOptions.GamepadApi.from(
+                    getFromLocalPriority(SettingKeys.ContainerInputGamepadApi).getAsString());
+
+        // 老容器：这个变量以前只能写在环境变量行里，值可能不是默认的 both。
+        // 这里读的是存下来的原始那一份，不走 getContainerEnvVars() 之外的处理。
+        EnvVars envVars = new EnvVars(
+                getFromLocalPriority(SettingKeys.ContainerEnvVarsList).getAsString());
+        return SettingOptions.GamepadApi.from(envVars.get(EnvVarPresets.GAMEPAD_API));
+    }
+
+    /**
+     * 把升级前留在环境变量里的 {@code WINFUSION_GAMEPAD_API} 行删掉。
+     *
+     * <p>删除的前提是<b>设置项已经存过值</b>：没存过时那一行还是唯一的一份值
+     * （{@link #getContainerInputGamepadApi()} 会去读它兜底），删掉等于把用户的选择悄悄
+     * 改回默认值。所以它挂在设置页保存的时候跑，而不是无脑清理。</p>
+     *
+     * <p>幂等：列表里没有这一行就什么都不做 —— 也就不重写列表，不会把原来
+     * {@code "A=B C=D"} 的写法无谓地转成 JSON。</p>
+     */
+    public void pruneGamepadApiEnvVar() {
+        if (!hasStored(SettingKeys.ContainerInputGamepadApi))
+            return;
+        String stored = getFromLocalPriority(SettingKeys.ContainerEnvVarsList).getAsString();
+        EnvVars envVars = new EnvVars(stored);
+        if (!envVars.has(EnvVarPresets.GAMEPAD_API))
+            return;
+        envVars.remove(EnvVarPresets.GAMEPAD_API);
+        setContainerEnvVars(envVars.toString());
+    }
+
+    /**
+     * 判断某个键是否真的被存过（本地或全局），而不是只拿到了默认值。
+     *
+     * @param key 设置项键
+     * @return 存过返回 true
+     */
+    private boolean hasStored(@NonNull SettingKeys key) {
+        return config.getLocal().has(key.key()) || config.getGlobal().has(key.key());
+    }
+
+    /**
+     * 获取是否启用摇杆满量程校准（把推不到底的手柄拉伸到满量程）。
+     * 关联 {@link SettingKeys#ContainerInputStickCalibration}
+     *
+     * @return 是否启用满量程校准
+     */
+    public boolean getContainerInputStickCalibration() {
+        return getFromLocalPriority(SettingKeys.ContainerInputStickCalibration).getAsBool();
+    }
+
+    /**
+     * 设定是否启用摇杆满量程校准。
+     * 关联 {@link SettingKeys#ContainerInputStickCalibration}
+     *
+     * @param calibration 是否启用
+     */
+    public void setContainerInputStickCalibration(boolean calibration) {
+        setForLocalPriority(SettingKeys.ContainerInputStickCalibration,
+                new ConfigPrimitive(calibration));
+    }
+
+    /**
+     * 获取满量程校准学到的最大量程（1.0 表示无需拉伸）。
+     * 关联 {@link SettingKeys#ContainerInputStickRange}
+     *
+     * @return 观测到的最大量程，恒在 {@code (0, 1]} 内
+     */
+    public float getContainerInputStickRange() {
+        ConfigElement element = getFromLocalPriority(SettingKeys.ContainerInputStickRange);
+        /* 存的是整数百分比。旧配置里若留着 0~1 的小数形态（这个键最早确实这么存过），
+         * 也按它读，免得一份老 profile 把容器启动卡在类型异常上。 */
+        int percent = element instanceof ConfigPrimitive primitive && primitive.isFloat()
+                ? Math.round(primitive.getAsFloat())
+                : element.getAsInt();
+        if (percent <= 0 || percent > 100)
+            return 1f;
+        return percent / 100f;
+    }
+
+    /**
+     * 记录满量程校准学到的最大量程。
+     * 关联 {@link SettingKeys#ContainerInputStickRange}
+     *
+     * @param range 观测到的最大量程（1.0 = 满量程），超出 {@code (0, 1]} 的值按 1.0 存
+     */
+    public void setContainerInputStickRange(float range) {
+        if (!(range > 0f) || range > 1f)
+            range = 1f;
+        setForLocalPriority(SettingKeys.ContainerInputStickRange,
+                new ConfigPrimitive(Math.round(range * 100f)));
+    }
+
+    /**
+     * 把满量程校准清回"无需拉伸"。
+     *
+     * <p>换手柄、或校准在摇杆没推满的时候学了个偏小的值之后用。注意它只清数值，
+     * 不关开关：想把校准彻底停掉，用户自己关上面那个开关。
+     * </p>
+     */
+    public void resetContainerInputStickCalibration() {
+        setContainerInputStickRange(1f);
     }
 
     /**
@@ -698,6 +818,10 @@ public class SettingWrapper {
     /**
      * 获取容器的环境变量列表。
      * 关联 {@link SettingKeys#ContainerEnvVarsList}
+     *
+     * <p>这里只返回存下来的那一份，不再替界面补 {@code WINFUSION_GAMEPAD_API}：手柄 API
+     * 已经做成设置项（见 {@link #getContainerInputGamepadApi()}），启动时由
+     * {@code Launcher.startShell()} 直接注入，不需要在环境变量行里留一份。</p>
      *
      * @return 容器的环境变量列表
      */

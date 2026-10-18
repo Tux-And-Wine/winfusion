@@ -180,10 +180,10 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerGraphics.key(),
                         SettingKeys.ContainerWine.key(),
                         arm64ec ? SettingKeys.ContainerFEX.key() : SettingKeys.ContainerBox64.key(),
+                        SettingKeys.ContainerInput.key(),
                         SettingKeys.LabelWinComponents.key(),
                         SettingKeys.LabelDrives.key(),
                         SettingKeys.LabelWallpaper.key(),
-                        SettingKeys.ContainerOpen.key(),
                         SettingKeys.LabelEnvVars.key()
                 )
                 .create();
@@ -277,6 +277,72 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setDescription(R.string.keep_screen_on_description)
                         .setFlags(FLAG_NORMAL)
                         .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> input
+        GroupModel inputModel = new GroupModel.Builder(SettingKeys.ContainerInput.key())
+                .setIcon(R.drawable.ic_gamepad)
+                .setTitle(R.string.container_input)
+                .setDescription(R.string.container_input_description)
+                .setFlags(FLAG_NORMAL)
+                .setChildrenKeys(
+                        SettingKeys.ContainerInputRumble.key(),
+                        SettingKeys.ContainerInputGamepadApi.key(),
+                        SettingKeys.ContainerInputStickCalibration.key(),
+                        SettingKeys.ActionResetStickCalibration.key()
+                )
+                .create();
+        inputModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(inputModel);
+
+        // container -> input -> rumble
+        // 管的是手机振动器，与容器内的设备参数无关，所以是个普通开关（同「屏幕常亮」）。
+        add(
+                new SwitchModel.Builder(SettingKeys.ContainerInputRumble.key(), config)
+                        .setTitle(R.string.container_input_rumble)
+                        .setDescription(R.string.container_input_rumble_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> input -> gamepad api
+        // 以前只能改环境变量 WINFUSION_GAMEPAD_API，藏在一行文本里、还得记住四个合法值。
+        // 这里给它一个正常的单选：wine 侧 wf_gamepad_api_enabled() 只认那一个变量名，
+        // 启动时由 Launcher 按这个值注入（见 SettingWrapper.getContainerInputGamepadApi）。
+        add(
+                new SingleChoiceModel.Builder(SettingKeys.ContainerInputGamepadApi.key(), config)
+                        .setTitle(R.string.container_input_gamepad_api)
+                        .setDescription(R.string.container_input_gamepad_api_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.gamepadApiNames)
+                        .setChoiceValuesId(R.array.gamepadApiValues)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> input -> stick calibration
+        // 手柄不是每个都能推满量程：机械限位、固件余量、磨损都会让满推只到 0.8~0.95。
+        // 默认关（如实转发，joy.cpl 里小球挨不到边是正常现象），打开后按观测到的最大
+        // 模长把摇杆拉到满量程 —— 具体学习和上限都在 AndroidGameControllerRouter 里。
+        add(
+                new SwitchModel.Builder(SettingKeys.ContainerInputStickCalibration.key(), config)
+                        .setTitle(R.string.container_input_stick_calibration)
+                        .setDescription(R.string.container_input_stick_calibration_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> input -> reset stick calibration
+        // 纯动作项：校准结果存在 ContainerInputStickRange 里，换手柄或学歪了要能清掉。
+        add(
+                new ActionModel.Builder(SettingKeys.ActionResetStickCalibration.key())
+                        .setTitle(R.string.container_input_stick_reset)
+                        .setDescription(R.string.container_input_stick_reset_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setActions(new ExecuteAction(this::resetStickCalibration))
                         .create()
         );
 
@@ -684,30 +750,6 @@ public class ContainerSettingsProvider implements SettingsProvider {
         wallpaperModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(wallpaperModel);
 
-        // container -> open
-        // 容器里点开的链接怎么处理：winebrowser -> rootfs 的 usr/bin/open -> 共享内存 -> OpenDriver。
-        GroupModel openModel = new GroupModel.Builder(SettingKeys.ContainerOpen.key())
-                .setIcon(R.drawable.ic_open_in_new)
-                .setTitle(R.string.open)
-                .setDescription(R.string.container_open_description)
-                .setFlags(FLAG_NORMAL)
-                .setChildrenKeys(
-                        SettingKeys.ContainerOpenUseAndroidBrowser.key()
-                )
-                .create();
-        openModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
-        add(openModel);
-
-        // container -> open -> use android browser
-        add(
-                new SwitchModel.Builder(SettingKeys.ContainerOpenUseAndroidBrowser.key(), config)
-                        .setTitle(R.string.use_android_browser)
-                        .setDescription(R.string.use_android_browser_description)
-                        .setFlags(FLAG_NORMAL)
-                        .setDefaultSource(sourceType)
-                        .create()
-        );
-
         // container -> environment variables
         Bundle envVarsArgs = new Bundle();
         envVarsArgs.putString(EnvVarsActivity.EXTRA_MODE, buildType.name());
@@ -775,6 +817,20 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
+    }
+
+    /**
+     * 把摇杆满量程校准清回"未校准"。
+     *
+     * <p>校准值是运行期由 {@code AndroidGameControllerRouter} 写进配置的，所以点了之后要
+     * 立刻存一次——否则用户关掉设置页之前若进程被回收，旧值又会回来。快捷方式模式下没有
+     * 容器可存，交给设置页离开时的那次保存。
+     * </p>
+     */
+    private void resetStickCalibration() {
+        new SettingWrapper(config).resetContainerInputStickCalibration();
+        if (container != null)
+            container.saveConfig();
     }
 
     /**
