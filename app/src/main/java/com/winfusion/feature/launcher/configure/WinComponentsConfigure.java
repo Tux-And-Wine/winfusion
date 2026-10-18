@@ -80,7 +80,29 @@ public class WinComponentsConfigure extends Configure {
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context)
             throws LauncherException {
-        AppliedState state = readState(profile, context);
+        apply(profile, context, false);
+    }
+
+    /**
+     * 强制重新应用全部组件，忽略前缀里的已生效记录，按当前选择把每个组件重装一遍。
+     * <p>
+     * 供调试入口使用：包内容改了但标识没变（例如原生库换了实现）时，
+     * {@link #configure} 会因「选择与记录一致」而整段跳过，旧文件就永远留在前缀里。
+     * 本方法把记录视为空，从而走完解包与注册表写入的完整流程。
+     * 与首次应用等价，只是不做「有没有变过」的比对 —— 因此比重装 Rootfs 轻，比什么都不做重。
+     * </p>
+     *
+     * @param profile 目标容器/快照的运行配置
+     * @param context 上下文，用于读取组件包资产
+     */
+    public void forceReapply(@NonNull Profile profile, @NonNull Context context)
+            throws LauncherException {
+        apply(profile, context, true);
+    }
+
+    private void apply(@NonNull Profile profile, @NonNull Context context, boolean force)
+            throws LauncherException {
+        AppliedState state = readState(profile, context, force);
 
         Container container = profile.getContainer();
         Path windowsDir = container.getWinePrefixDir().resolve("drive_c/windows");
@@ -142,7 +164,7 @@ public class WinComponentsConfigure extends Configure {
     public long getArchiveSize(@NonNull Profile profile, @NonNull Context context)
             throws LauncherException {
         long total = 0;
-        for (ComponentChange change : collectChanges(readState(profile, context))) {
+        for (ComponentChange change : collectChanges(readState(profile, context, false))) {
             if (change.mode() != WinComponentsSelection.Mode.NATIVE)
                 continue;
             try {
@@ -161,9 +183,11 @@ public class WinComponentsConfigure extends Configure {
 
     /**
      * 读取本次启动所需的全部状态：清单、当前选择、前缀中的已生效记录。
+     *
+     * @param force 为真时把已生效记录视为空，使每个组件都判定为「需要应用」
      */
     @NonNull
-    private AppliedState readState(@NonNull Profile profile, @NonNull Context context)
+    private AppliedState readState(@NonNull Profile profile, @NonNull Context context, boolean force)
             throws LauncherException {
         WinComponents winComponents;
         try {
@@ -175,8 +199,9 @@ public class WinComponentsConfigure extends Configure {
 
         WinComponentsSelection selection =
                 profile.getSettingWrapper().getContainerWinComponentsSelection();
-        WinComponentsSelection applied = readAppliedSelection(
-                profile.getContainer().getWinePrefixDir());
+        WinComponentsSelection applied = force
+                ? new WinComponentsSelection()
+                : readAppliedSelection(profile.getContainer().getWinePrefixDir());
         return new AppliedState(winComponents, selection, applied);
     }
 

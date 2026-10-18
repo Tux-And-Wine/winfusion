@@ -46,23 +46,27 @@ public class DebugSettingsProvider implements SettingsProvider {
     private final Config config;
     private final Runnable rootfsReinstallRequest;
     private final Runnable wineReinstallRequest;
+    private final Runnable reextractWinComponentsRequest;
     private final HashMap<String, BaseModel> modelMap = new HashMap<>();
 
     /**
      * 构造函数。
      *
-     * @param context                上下文对象
-     * @param rootfsReinstallRequest 点击“重装 Rootfs”时要执行的逻辑，
-     *                               由界面层负责确认与进度展示
-     * @param wineReinstallRequest   点击“重装 wine”时要执行的逻辑，同样由界面层负责确认与进度展示
+     * @param context                     上下文对象
+     * @param rootfsReinstallRequest      点击“重装 Rootfs”时要执行的逻辑，
+     *                                    由界面层负责确认与进度展示
+     * @param wineReinstallRequest        点击“重装 wine”时要执行的逻辑，同样由界面层负责确认与进度展示
+     * @param reextractWinComponentsRequest 点击“重新解包容器组件”时要执行的逻辑，由界面层先让用户选容器
      */
     public DebugSettingsProvider(@NonNull Context context,
                                  @NonNull Runnable rootfsReinstallRequest,
-                                 @NonNull Runnable wineReinstallRequest) {
+                                 @NonNull Runnable wineReinstallRequest,
+                                 @NonNull Runnable reextractWinComponentsRequest) {
         this.context = context;
         this.config = DebugSettingsConfig.getInstance().getConfig();
         this.rootfsReinstallRequest = rootfsReinstallRequest;
         this.wineReinstallRequest = wineReinstallRequest;
+        this.reextractWinComponentsRequest = reextractWinComponentsRequest;
         build();
     }
 
@@ -89,7 +93,8 @@ public class DebugSettingsProvider implements SettingsProvider {
                         SettingKeys.DebugGstTools.key(),
                         SettingKeys.DebugMidiTest.key(),
                         SettingKeys.DebugReinstallRootfs.key(),
-                        SettingKeys.DebugReinstallWine.key()
+                        SettingKeys.DebugReinstallWine.key(),
+                        SettingKeys.DebugReextractWinComponents.key()
                 )
                 .create();
         add(root);
@@ -168,6 +173,20 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .create()
         );
 
+        // debug -> re-extract win components
+        // 与「重装 wine」同类的纯动作项：强制忽略前缀里的 .wincomponents 记录，
+        // 按当前选择把目标容器的原生组件重装一遍。用于组件包内容改了但标识没变
+        // （例如原生库换了实现）时 —— 那种情况下正常启动会因「选择与记录一致」整段跳过。
+        // 目标是哪个容器由界面层先弹选择框决定，这里只负责发起。
+        add(
+                new ActionModel.Builder(SettingKeys.DebugReextractWinComponents.key())
+                        .setTitle(R.string.reextract_win_components)
+                        .setDescription(R.string.reextract_win_components_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setActions(new ExecuteAction(reextractWinComponentsRequest))
+                        .create()
+        );
+
         // debug -> gstreamer tools
         // 跳转到独立页面：需要一份可搜索的插件列表与多选，设置页的模型表达不了。
         add(
@@ -190,8 +209,10 @@ public class DebugSettingsProvider implements SettingsProvider {
      * <p>
      * 列表来源：Wine 的 wine_debug_channels.json 全量频道，
      * 并对照 wine-bionic 源码（WINE_DEFAULT/WINE_DECLARE_DEBUG_CHANNEL）补齐
-     * 实际存在的频道（含 esync、winfusiontm 等自有频道），剔除无效频道名。
+     * 实际存在的频道（含 esync、wfhelper 等自有频道），剔除无效频道名。
      * err/warn/fixme 为调试类别而非频道，保留以便按级别输出；不含 trace（全局 trace 等同 +all）。
+     * wfhelper 是 winfusionhelper.exe 的频道名：wine 的频道名长度上限是 14 字符
+     * （__wine_debug_channel.name 为 char[15]，带编译期断言），装不下程序名本身。
      * </p>
      */
     private static final String[] WINE_DEBUG_CHANNELS = {
@@ -269,9 +290,9 @@ public class DebugSettingsProvider implements SettingsProvider {
             "uxtheme", "variant", "vbscript", "vbscript_disas", "vccorlib", "vcomp", "vcruntime", "vdmdbg",
             "ver", "virtdisk", "virtual", "virtual_ranges", "vkd3d", "volume", "vulkan", "vxd",
             "wavemap", "waylanddrv", "wbemdisp", "wbemprox", "web", "webservices", "websocket",
-            "wer", "wevtapi", "wevtutil", "wftm", "wgl", "where", "whoami", "wia",
+            "wer", "wevtapi", "wevtutil", "wfhelper", "wgl", "where", "whoami", "wia",
             "wimgapi", "win", "wincodecs", "wineboot", "winebrowser", "winecfg", "winedbg", "winediag",
-            "winemapi", "winemine", "winemsibuilder", "wineusb", "winevdm", "winfusionmidi", "winfusiontm", "wing",
+            "winemapi", "winemine", "winemsibuilder", "wineusb", "winevdm", "winfusionmidi", "wing",
             "winhelp", "winhttp", "wininet", "winmgmt", "winmm", "winprint", "winscard", "winsock",
             "winspool", "winsta", "winstation", "winstring", "wintab", "wintab32", "wintrust", "wintypes",
             "winusb", "wlanapi", "wldap32", "wldp", "wmadec", "wmi", "wmic", "wmiutils",
