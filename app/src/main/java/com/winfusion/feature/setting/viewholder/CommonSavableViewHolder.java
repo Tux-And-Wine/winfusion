@@ -11,8 +11,10 @@ import android.widget.LinearLayout;
 import androidx.annotation.NonNull;
 
 import com.winfusion.databinding.ListItemSettingsCommonBinding;
+import com.winfusion.feature.setting.model.AutoTextModel;
 import com.winfusion.feature.setting.model.SavableModel;
 import com.winfusion.feature.setting.model.SingleChoiceModel;
+import com.winfusion.feature.setting.value.ConfigPrimitive;
 
 import java.util.List;
 
@@ -105,6 +107,26 @@ public class CommonSavableViewHolder extends CommonViewHolder<SavableModel> {
                     return names[i];
             }
             return value;
+        }
+        if (model instanceof AutoTextModel autoTextModel) {
+            // 自动文本的摘要也按预设名显示：值 "auto" 要显示成「自动」，而不是原样的小写值。
+            // 只处理字符串型（刷新率那类 int 值走下面各自的格式化器），自定义输入对不上
+            // 预设时原样返回。旧版本把「自动」存成空串，这里也按第一项补上。
+            ConfigPrimitive primitive = model.getValue().getAsConfigPrimitive();
+            if (primitive.isString()) {
+                String value = primitive.getAsString();
+                String[] values = itemView.getResources().getStringArray(
+                        autoTextModel.getAutoValuesId());
+                String[] names = itemView.getResources().getStringArray(
+                        autoTextModel.getAutoNamesId());
+                if (value.isEmpty() && values.length > 0)
+                    value = values[0];
+                for (int i = 0; i < values.length && i < names.length; i++) {
+                    if (values[i].equals(value))
+                        return names[i];
+                }
+                return value;
+            }
         }
         // 非单选项（数值类等）用各自的格式化器，避免 getAsString 对数值抛异常
         return model.getDetailsFormatter().getFormattedValue(model.getValue());
