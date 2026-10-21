@@ -54,8 +54,14 @@
     <string name="stretch">Stretch</string>
     <string name="pulse_audio">PulseAudio</string>
 
+    <string name="audio_path">Audio path</string>
+    <string name="audio_path_description">AAudio hands the buffer straight to the device: lower latency and better performance. When the output device changes mid-playback (headset plugged in, Bluetooth connected), it follows to the new device by rebuilding the stream, with only a very short pause. PulseAudio runs a daemon inside the container and mixes for you; it is more compatible and lets you pick the backend.</string>
+    <string name="audio_path_pulse">PulseAudio (daemon)</string>
+    <string name="audio_path_aaudio">AAudio (no daemon)</string>
     <string name="audio_backend">PulseAudio backend</string>
-    <string name="audio_volume_gain">Audio volume</string>
+    <string name="audio_backend_description">Only used by the PulseAudio path. The AAudio here is the daemon\'s backend, which is not the same thing as the direct path above: it has lower latency, but on an output device change it reopens the stream by suspending and resuming, so a chunk of sound may be lost. OpenSLES goes through the system mixer, so it can follow the route freely at the cost of a little more latency.</string>
+    <string name="audio_volume_gain">PulseAudio volume</string>
+    <string name="audio_latency">PulseAudio latency</string>
 
     <string name="soundfont">Soundfont</string>
     <string name="midi_soundfont">MIDI Soundfont</string>
@@ -323,7 +329,8 @@
     <string name="midi">MIDI</string>
     <string name="choose_soundfont">Choose soundfont</string>
     <string name="audio_midi_volume_gain_description">Volume of the MIDI synthesizer. 0% is silent.</string>
-    <string name="audio_volume_gain_description">Volume of the audio backend. 0% is silent.</string>
+    <string name="audio_volume_gain_description">Output volume of the PulseAudio path. 0% is silent. The AAudio path has no mixer in between, so this does not apply to it.</string>
+    <string name="audio_latency_description">Buffer length of the PulseAudio path in milliseconds (PULSE_LATENCY_MSEC). Lower means less delay; too low causes dropouts and crackling. The AAudio path does not go through libpulse, so this does not apply to it.</string>
     <string name="midi_audio_driver">MIDI synthesizer output</string>
     <string name="midi_audio_driver_description">Audio driver the MIDI synthesizer outputs to. Auto lets Wine pick one.</string>
     <string name="midi_soundfonts">Soundfonts to load</string>

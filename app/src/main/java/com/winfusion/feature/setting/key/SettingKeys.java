@@ -49,10 +49,22 @@ public enum SettingKeys implements Key {
 
     // audio
     ContainerAudio(Container, "Audio"),
+    // 音频通路：pulse = 容器内起 PulseAudio 守护进程（Wine 用 winepulse.drv）；
+    // aaudio = 不起守护进程，Wine 用 wineaaudio.drv，由它把渲染缓冲直接喂给 AAudio。
+    // 后端那一项只在 pulse 这条路上起作用。
+    // 默认 AAudio 直通：没有中间混音器，延迟和抖动都比走守护进程低。
+    ContainerAudioPath(ContainerAudio, "Path",
+            v(SettingOptions.AudioPath.AAudio.option())),
     ContainerAudioBackend(ContainerAudio, "Backend",
             v(SettingOptions.AudioBackend.OpenSLES.option())),
     // 音量百分比：0 = 静音，100 = 满。非 MIDI 那个作用于 PulseAudio 的 sink。
     ContainerAudioVolumeGain(ContainerAudio, "VolumeGain", v(100)),
+    // PulseAudio 客户端缓冲时长（毫秒），启动时下发为环境变量 PULSE_LATENCY_MSEC，
+    // 由容器里的 libpulse 读走，覆盖 winepulse.drv 那次流请求的 tlength。
+    // 只影响 pulse 通路（AAudio 直通不经过 libpulse，这一项不参与）。
+    // 默认 60ms：pulse 通路比直通多一层混音与跨进程回环，16ms 这类窄缓冲很容易欠载，
+    // 表现是一响就断续。嫌延迟高的可以自己往下调，滑块给到 4ms。
+    ContainerAudioLatency(ContainerAudio, "Latency", v(60)),
     ContainerAudioBackgroundPlayback(ContainerAudio, "BackgroundPlayback", v(true)),
     // MIDI 音量百分比：0 = 静音，100 = 满（synth.gain = 1.00，与 MIDI 测试页的 100 一致）
     ContainerAudioMIDIVolumeGain(ContainerAudio, "MIDIVolumeGain", v(100)),
@@ -63,8 +75,9 @@ public enum SettingKeys implements Key {
     // 值可以是逗号分隔的<b>一组</b>文件名：设置页勾中的那几个就是加载的那几个，
     // 只勾一个就是只加载它（Gem/GS 这类变体补充包要一起加载时，两个都勾上）。
     ContainerAudioMIDISoundFont(ContainerAudio, "MIDISoundFont", v(BuiltinSoundfont)),
-    // 空 = 不注入 WINE_MIDI_AUDIO_DRIVER，由 Wine 侧按内置候选链自己挑音频驱动
-    ContainerAudioMIDIDriver(ContainerAudio, "MIDIDriver", v("")),
+    // auto = 不注入 WINE_MIDI_AUDIO_DRIVER，由 Wine 侧按内置候选链自己挑音频驱动。
+    // 用 "auto" 而不是空串：空串在设置页的下拉框里显示为空白，看不出选的是哪一项。
+    ContainerAudioMIDIDriver(ContainerAudio, "MIDIDriver", v("auto")),
 
     // graphics
     ContainerGraphics(Container, "Graphics"),

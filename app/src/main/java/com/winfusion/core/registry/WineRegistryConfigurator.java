@@ -107,7 +107,7 @@ public final class WineRegistryConfigurator {
      * </p>
      *
      * @param userRegPath user.reg 文件路径
-     * @param driver      音频驱动名称（如 "alsa"、"pulse"）
+     * @param driver      音频驱动名称（如 "pulse"、"aaudio"）
      * @throws IOException       如果读写注册表文件失败
      * @throws RegistryException 如果解析或导出注册表失败
      */

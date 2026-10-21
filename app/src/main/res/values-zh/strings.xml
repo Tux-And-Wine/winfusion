@@ -55,8 +55,14 @@
     <string name="stretch">拉伸</string>
     <string name="pulse_audio">PulseAudio</string>
 
+    <string name="audio_path">音频通路</string>
+    <string name="audio_path_description">AAudio 直通把缓冲直接交给设备，延迟更低、性能更好；播放中插拔耳机、切蓝牙会自己跟到新设备上（重建一次流，只有极短停顿）。PulseAudio 会在容器里起守护进程替你混音，兼容性更好，也能选择后端。</string>
+    <string name="audio_path_pulse">PulseAudio（守护进程）</string>
+    <string name="audio_path_aaudio">AAudio（不起守护进程）</string>
     <string name="audio_backend">PulseAudio 后端</string>
-    <string name="audio_volume_gain">音频音量</string>
+    <string name="audio_backend_description">只对 PulseAudio 通路有效。这里的 AAudio 指守护进程的后端，与上面的直通不是一回事：延迟低，但切换输出设备时靠挂起再恢复来重开流，可能丢一段声音；OpenSLES 由系统混音器转发，可以自由切换设备，代价是延迟略高。</string>
+    <string name="audio_volume_gain">PulseAudio 音量</string>
+    <string name="audio_latency">PulseAudio 延迟</string>
 
     <string name="soundfont">音色库</string>
     <string name="midi_soundfont">MIDI音色库</string>
@@ -314,7 +320,8 @@
     <string name="midi">MIDI</string>
     <string name="choose_soundfont">选择音色库</string>
     <string name="audio_midi_volume_gain_description">MIDI合成器的音量，0% 即静音。</string>
-    <string name="audio_volume_gain_description">音频后端的音量，0% 即静音。</string>
+    <string name="audio_volume_gain_description">PulseAudio 通路的输出音量，0% 即静音。AAudio 直通没有中间混音器，这一项不参与。</string>
+    <string name="audio_latency_description">PulseAudio 通路的缓冲时长（PULSE_LATENCY_MSEC），单位毫秒。越小延迟越低，太小会断续、爆音；AAudio 直通不经过 libpulse，这一项不参与。</string>
     <string name="midi_audio_driver">MIDI合成器输出</string>
     <string name="midi_audio_driver_description">MIDI合成器使用的音频驱动。选「自动」则交给 Wine 自己挑。</string>
     <string name="midi_soundfonts">加载的音色库</string>

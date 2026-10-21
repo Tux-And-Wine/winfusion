@@ -429,6 +429,29 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取容器的音频通路（pulse 守护进程 / 直连 AAudio）。
+     * 关联 {@link SettingKeys#ContainerAudioPath}
+     *
+     * @return 容器的音频通路
+     */
+    @NonNull
+    public SettingOptions.AudioPath getContainerAudioPath() {
+        return SettingOptions.AudioPath.from(
+                getFromLocalPriority(SettingKeys.ContainerAudioPath).getAsString());
+    }
+
+    /**
+     * 设定容器的音频通路。
+     * 关联 {@link SettingKeys#ContainerAudioPath}
+     *
+     * @param path 容器的音频通路
+     */
+    public void setContainerAudioPath(@NonNull SettingOptions.AudioPath path) {
+        setForLocalPriority(SettingKeys.ContainerAudioPath,
+                new ConfigPrimitive(path.option()));
+    }
+
+    /**
      * 获取容器的音量增益。
      * 关联 {@link SettingKeys#ContainerAudioVolumeGain}
      *
@@ -446,6 +469,31 @@ public class SettingWrapper {
      */
     public void setContainerAudioVolumeGain(int gain) {
         setForLocalPriority(SettingKeys.ContainerAudioVolumeGain, new ConfigPrimitive(gain));
+    }
+
+    /**
+     * 获取 PulseAudio 通路的缓冲时长，单位毫秒。
+     * 关联 {@link SettingKeys#ContainerAudioLatency}
+     * <p>
+     * 启动时作为 {@code PULSE_LATENCY_MSEC} 下发：libpulse 会拿它覆盖客户端流的
+     * tlength，值越小延迟越低，但太小会开始欠载（表现为断续、爆音）。
+     * </p>
+     *
+     * @return 缓冲时长（毫秒）
+     */
+    public int getContainerAudioLatency() {
+        return getFromLocalPriority(SettingKeys.ContainerAudioLatency).getAsInt();
+    }
+
+    /**
+     * 设定 PulseAudio 通路的缓冲时长，单位毫秒。
+     * 关联 {@link SettingKeys#ContainerAudioLatency}
+     *
+     * @param latencyMillis 缓冲时长（毫秒）
+     */
+    public void setContainerAudioLatency(int latencyMillis) {
+        setForLocalPriority(SettingKeys.ContainerAudioLatency,
+                new ConfigPrimitive(latencyMillis));
     }
 
     /**
@@ -563,14 +611,17 @@ public class SettingWrapper {
      * 关联 {@link SettingKeys#ContainerAudioMIDIDriver}
      * <p>
      * 取值是 fluidsynth 的驱动名（{@code opensles} / {@code pulseaudio} 等）；
-     * 空串表示不指定，由 Wine 侧按内置候选链自己挑。
+     * {@code auto} 表示不指定，由 Wine 侧按内置候选链自己挑。
      * </p>
      *
-     * @return 容器 MIDI 合成器的音频驱动名，未指定时为空串
+     * @return 容器 MIDI 合成器的音频驱动名，自动选择时为 {@code auto}
      */
     @NonNull
     public String getContainerAudioMIDIDriver() {
-        return getFromLocalPriority(SettingKeys.ContainerAudioMIDIDriver).getAsString();
+        String driver = getFromLocalPriority(SettingKeys.ContainerAudioMIDIDriver).getAsString();
+        // 旧版本用空串表示「自动」。直接返回空串会让设置页下拉框显示成空白，
+        // 所以这里统一成 auto，读取方只需要认这一个值。
+        return driver.isEmpty() ? "auto" : driver;
     }
 
     /**

@@ -353,8 +353,10 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .setDescription(R.string.container_audio_description)
                 .setFlags(FLAG_NORMAL)
                 .setChildrenKeys(
+                        SettingKeys.ContainerAudioPath.key(),
                         SettingKeys.ContainerAudioBackend.key(),
                         SettingKeys.ContainerAudioVolumeGain.key(),
+                        SettingKeys.ContainerAudioLatency.key(),
                         SettingKeys.LabelMIDI.key(),
                         SettingKeys.LabelMIDISoundfontList.key(),
                         SettingKeys.ContainerAudioMIDIVolumeGain.key(),
@@ -364,10 +366,25 @@ public class ContainerSettingsProvider implements SettingsProvider {
         audioModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(audioModel);
 
+        // container -> audio -> path (PulseAudio 守护进程 / AAudio 直通)
+        // 这一项决定"谁去碰设备"：选 pulse 就起守护进程，下面那个后端项才有意义；
+        // 选 aaudio 就不起守护进程，Wine 走 wineaaudio.drv，缓冲直接交给设备。
+        add(
+                new SingleChoiceModel.Builder(SettingKeys.ContainerAudioPath.key(), config)
+                        .setTitle(R.string.audio_path)
+                        .setDescription(R.string.audio_path_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.audioPathNames)
+                        .setChoiceValuesId(R.array.audioPathValues)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
         // container -> audio -> backend
         add(
                 new SingleChoiceModel.Builder(SettingKeys.ContainerAudioBackend.key(), config)
                         .setTitle(R.string.audio_backend)
+                        .setDescription(R.string.audio_backend_description)
                         .setFlags(FLAG_DETAIL)
                         .setChoiceNamesId(R.array.audioBackendNames)
                         .setChoiceValuesId(R.array.audioBackendValues)
@@ -385,6 +402,24 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setValueTo(100)
                         .setValueStep(1)
                         .setDetailsFormatter(percentageFormatter)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> audio -> pulse latency
+        // PULSE_LATENCY_MSEC：libpulse 客户端侧的缓冲时长，直接决定 winepulse 那次流
+        // 请求的 tlength。这个参数历来只能靠环境变量设，现在给个滑块。
+        // 下限 4ms：再小 libpulse 会把它抬回守护进程的最小请求量，调了也白调；
+        // 上限 200ms 足够压住最挑剔的设备，步长 1ms 便于对着听感微调。
+        add(
+                new SliderModel.Builder(SettingKeys.ContainerAudioLatency.key(), config)
+                        .setTitle(R.string.audio_latency)
+                        .setDescription(R.string.audio_latency_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setValueFrom(4)
+                        .setValueTo(200)
+                        .setValueStep(1)
+                        .setDetailsFormatter(millisFormatter)
                         .setDefaultSource(sourceType)
                         .create()
         );
@@ -429,7 +464,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
         );
 
         // container -> audio -> midi synthesizer audio driver
-        // 空值（Auto）表示不注入 WINE_MIDI_AUDIO_DRIVER，交给 Wine 侧按内置候选链挑；
+        // auto 表示不注入 WINE_MIDI_AUDIO_DRIVER，交给 Wine 侧按内置候选链挑；
         // 选了某个驱动就只用它，建不出来时合成器端口不出现（不回落到别的驱动）。
         add(
                 new AutoTextModel.Builder(SettingKeys.ContainerAudioMIDIDriver.key(), config)
@@ -1277,6 +1312,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
     };
 
     private final DetailsFormatter percentageFormatter = element -> element.getAsInt() + "%";
+
+    private final DetailsFormatter millisFormatter = element -> element.getAsInt() + " ms";
 
     @NonNull
     private LaunchMode getContentMode() {

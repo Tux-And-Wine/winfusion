@@ -126,6 +126,16 @@
         <item>aaudio</item>
     </string-array>
 
+    <string-array name="audioPathNames">
+        <item>@string/audio_path_pulse</item>
+        <item>@string/audio_path_aaudio</item>
+    </string-array>
+
+    <string-array name="audioPathValues">
+        <item>pulse</item>
+        <item>aaudio</item>
+    </string-array>
+
     <!-- Gamepad API channel (容器设置 → 输入 → 手柄 API) -->
 
     <string-array name="gamepadApiNames">
@@ -151,8 +161,9 @@
         <item>@string/pulseaudio</item>
     </string-array>
 
+    <!-- 第一项写 auto 而不是空串：空串在下拉框里显示为空白，看不出选的是「自动」 -->
     <string-array name="midiDriverValues">
-        <item></item>
+        <item>auto</item>
         <item>opensles</item>
         <item>pulseaudio</item>
     </string-array>

@@ -218,7 +218,7 @@ public class DebugSettingsProvider implements SettingsProvider {
     private static final String[] WINE_DEBUG_CHANNELS = {
             "err", "warn", "fixme", "loaddll",
             "accel", "acledit", "aclui", "actctx", "activeds", "actxprxy", "adpcm", "adsldp",
-            "advapi", "advpack", "alsa", "amsi", "android", "animate", "appbar", "apphelp",
+            "aaudio", "advapi", "advpack", "alsa", "amsi", "android", "animate", "appbar", "apphelp",
             "appwizcpl", "appx", "arp", "asmshader", "aspi", "aspnet_regiis", "atl", "atlthunk",
             "atmlib", "atom", "attrib", "authz", "avicap", "avifile", "avrt", "bcp47langs",
             "bcrypt", "bidi", "bitblt", "bitmap", "bluetooth", "bluetoothapis", "browseui", "button",

@@ -167,6 +167,54 @@ public final class SettingOptions {
     }
 
     /**
+     * 容器音频通路。
+     * <p>
+     * 与 {@link AudioBackend} 是两件事：{@code AudioBackend} 只在 pulse 这条路上决定守护进程
+     * 用哪个 sink 模块（AAudio / OpenSLES）；选了 {@link #AAudio} 之后，wine 的渲染不再经过
+     * 守护进程，{@code AudioBackend} 也就不参与。
+     * <p>
+     * 唯一的例外是 MIDI：合成器（fluidsynth）自己没有 AAudio 后端，所以 MIDI 输出选了
+     * {@code pulseaudio} 时仍会为它单独起一个守护进程；wine 自己的渲染照旧走 {@link #AAudio}。
+     * </p>
+     */
+    public enum AudioPath implements Option<String> {
+        /** 容器内起 PulseAudio 守护进程，Wine 用 winepulse.drv。 */
+        Pulse("pulse"),
+        /**
+         * 不起守护进程，Wine 用 wineaaudio.drv，由它把渲染缓冲直接喂给 AAudio。
+         * <p>
+         * 输出设备变化由驱动自己跟：AAudio 在拔耳机、切 A2DP 时报
+         * {@code AAUDIO_ERROR_DISCONNECTED}，驱动从自己的线程把流重开到新的默认设备上，
+         * 播放接着走，不需要重启容器。
+         * </p>
+         */
+        AAudio("aaudio");
+
+        private final String v;
+
+        AudioPath(@NonNull String v) {
+            this.v = v;
+        }
+
+        @NonNull
+        @Override
+        public String option() {
+            return v;
+        }
+
+        @NonNull
+        public static AudioPath from(@NonNull String v) {
+            // 旧版本把这条通路叫 "alsa"（当时走的是 ALSA 插件），存下来的值要能平滑迁到 AAudio
+            if (Objects.equals("alsa", v))
+                return AAudio;
+            for (AudioPath o : AudioPath.values())
+                if (Objects.equals(o.v, v))
+                    return o;
+            throw new IllegalArgumentException("Not enum of AudioPath: " + v);
+        }
+    }
+
+    /**
      * 手柄输入走哪条 Windows API 通道。
      * <p>
      * 由 wine 侧 {@code wf_gamepad_api_enabled()} 决定：{@code xinput} 只经 XInput 暴露、
