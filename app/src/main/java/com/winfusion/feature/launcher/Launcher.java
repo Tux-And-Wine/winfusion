@@ -1476,11 +1476,18 @@ public class Launcher {
     /**
      * 在容器里拉起 {@code winfusionhelper.exe} —— 任务管理器的容器侧。
      *
-     * <p>它是个自包含的 console exe：自己 {@code OpenFileMapping} 拿到上面那块映射，
+     * <p>它是个自包含的 windowed exe：自己 {@code OpenFileMapping} 拿到上面那块映射，
      * 自己用 {@code CreateToolhelp32Snapshot} 拉进程表，自己调 {@code TerminateProcess} /
      * {@code SetPriorityClass} / {@code SetProcessAffinityMask} / {@code SetForegroundWindow} /
      * {@code ShellExecuteW}。中间没有 unixlib、没有 JNI、没有 ring、也没有走 socket 申请
      * "驱动"这一层 —— 宿主把它跑起来之后就只剩映射一条通道。
+     *
+     * <p>容器模式额外给一个 {@code /daemon}。带上它 helper 会把自己挂到 explorer 的 shell
+     * 桌面上，而 wineserver 判桌面该不该关，看的是「桌面上还剩几个在册线程」
+     * （{@code server/winstation.c} 的 {@code remove_desktop_user}：只剩桌面窗口宿主时挂
+     * 一个 1 秒定时器，到点 unlink 桌面名字并给桌面窗口发 {@code WM_CLOSE}，explorer 收到就退出）。
+     * 多这一条在册线程，关掉 wfm 之后桌面与容器都不退。快捷方式要的正好相反 ——
+     * 目标程序退出就该让桌面正常收掉，所以不带这个参数。
      *
      * <p>它退出不影响容器：任务管理器只是看不了，wine 那边照常跑。
      */
@@ -1489,17 +1496,22 @@ public class Launcher {
             if (profile.getWineBinaryPath() == null ||
                     (!profile.isArm64EC() && profile.getBox64BinaryPath() == null))
                 return;
+            /* 只有正常启动容器才守护桌面；快捷方式/standalone 跑完目标就该收尾。
+             * setCommand 会跳过 null，所以不带的模式下这条参数自然不存在。 */
+            String daemonArg = profile.getMode() == LaunchMode.Container ? "/daemon" : null;
             ShellExecutor executor = new ShellExecutor().putEnv(profile.getEnv());
             if (profile.isArm64EC()) {
                 executor.setCommand(
                         profile.getWineBinaryPath().toString(),
-                        "winfusionhelper.exe"
+                        "winfusionhelper.exe",
+                        daemonArg
                 );
             } else {
                 executor.setCommand(
                         profile.getBox64BinaryPath().toString(),
                         profile.getWineBinaryPath().toString(),
-                        "winfusionhelper.exe"
+                        "winfusionhelper.exe",
+                        daemonArg
                 );
             }
             helperExecutor = executor
