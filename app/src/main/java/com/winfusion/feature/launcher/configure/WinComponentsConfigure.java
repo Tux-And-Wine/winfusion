@@ -3,9 +3,11 @@ package com.winfusion.feature.launcher.configure;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.winfusion.R;
 import com.winfusion.core.compression.ArchiveType;
+import com.winfusion.core.compression.CompressCallback;
 import com.winfusion.core.compression.TarCompressor;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.env.WinComponentsSelection;
@@ -114,13 +116,26 @@ public class WinComponentsConfigure extends Configure {
         if (changes.isEmpty())
             return;
 
+        // 原生组件是逐包解压的，每个包的回调 currentRead 都从 0 开始；
+        // 上层按「本阶段已完成字节 + 当前包已读字节」算进度，所以这里要跨包累加已完成大小。
+        CompressCallback callback = getProgressCallback();
+        long[] completedBytes = {0};
+        CompressCallback mergedCallback = callback == null ? null
+                : (source, dest, archiveSize, currentRead) ->
+                callback.onProgress(source, dest, archiveSize,
+                        completedBytes[0] + currentRead);
+
         // 逐组件同步文件。删除/还原是幂等的：内建组件无论此前装没装过都可以直接执行。
         Map<String, String> overrideChanges = new LinkedHashMap<>();
         List<String> specialKeyComponents = new ArrayList<>();
         for (ComponentChange change : changes) {
             try {
                 switch (change.mode()) {
-                    case NATIVE -> extractComponent(context, change.identifier(), windowsDir);
+                    case NATIVE -> {
+                        String assetPath = assetPathOf(change.identifier());
+                        extractComponent(context, assetPath, windowsDir, mergedCallback);
+                        completedBytes[0] += FileUtils.getAssetFileSize(context, assetPath);
+                    }
                     case BUILTIN, BUILTIN_ONLY -> {
                         if (change.component().isRestoreBuiltinDlls())
                             WinePrefixUtils.restoreBuiltinDlls(profile, windowsDir,
@@ -276,13 +291,13 @@ public class WinComponentsConfigure extends Configure {
     /**
      * 解压原生组件包到前缀。
      */
-    private void extractComponent(@NonNull Context context, @NonNull String identifier,
-                                  @NonNull Path windowsDir)
+    private void extractComponent(@NonNull Context context, @NonNull String assetPath,
+                                  @NonNull Path windowsDir,
+                                  @Nullable CompressCallback callback)
             throws IOException, CompressorException {
-        String assetPath = assetPathOf(identifier);
         try (InputStream in = context.getAssets().open(assetPath)) {
             TarCompressor.extract(ArchiveType.TAR_ZST, in, windowsDir,
-                    FileUtils.getAssetFileSize(context, assetPath), getProgressCallback());
+                    FileUtils.getAssetFileSize(context, assetPath), callback);
         }
     }
 
