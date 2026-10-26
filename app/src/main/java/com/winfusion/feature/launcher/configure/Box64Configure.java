@@ -54,8 +54,10 @@ public class Box64Configure extends Configure {
     private void setupEnv(@NonNull Profile profile, @NonNull Context context) throws LauncherException {
         Map<String, String> env = profile.getEnv();
         String sysLibDir = Build.SUPPORTED_ABIS[0].contains("64") ? "lib64" : "lib";
+        /* rootfs 里的库全部在 usr/lib：wrapper 库（wayland / xkbcommon / pulse 等）都是
+         * dlopen 的原生 aarch64 版本，没有 wrapper 的 x86-64 库也装在同一棵树里。 */
         env.put("BOX64_LD_LIBRARY_PATH", profile.getRootfs().getRootfsDir()
-                .resolve("usr/lib-x86_64").toString()
+                .resolve("usr/lib").toString()
                 + ":/system/" + sysLibDir
                 + ":/vendor/" + sysLibDir);
         env.put("BOX64_PREFER_EMULATED", "1");
