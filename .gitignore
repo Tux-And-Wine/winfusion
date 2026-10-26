@@ -7,3 +7,13 @@
 /captures
 .externalNativeBuild
 .cxx
+
+# 由 bundles.json 清单管理的包体不进主仓库，改从发布页同步（./gradlew syncPackages）。
+# 清单本身留在各目录里，同时充当目录占位文件，保证 clone 下来目录结构完整。
+# 未纳入清单的包（wineprefix 等）仍然跟踪，不要一并忽略。
+/app/src/main/assets/builtin/rootfs.tzst
+/app/src/main/assets/builtin/box64/*.tzst
+/app/src/main/assets/builtin/drivers/*.tzst
+/app/src/main/assets/builtin/fex/*.tzst
+/app/src/main/assets/builtin/graphic/*.tzst
+/app/src/main/assets/builtin/wine/*.tzst

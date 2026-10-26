@@ -1,0 +1,150 @@
+// 内置组件包体的同步任务。
+//
+// 包体不进主仓库：assets/builtin 下每个目录只留一份 bundles.json，它既是该目录的
+// 清单，也是该目录的占位文件，保证 clone 下来目录结构完整。
+//
+// 这是一个**手动任务**：
+//
+//     ./gradlew syncPackages          （Windows: gradlew.bat syncPackages）
+//
+// 它按清单比对 sha256，缺包或对不上就下载。构建（assembleDebug 等）不会自动跑它，
+// 也不会自动改动任何包体——本地自己编译出来的包可以放心放进目录里做测试。
+//
+// 什么时候需要跑：
+//   - 刚 clone 下来，assets/builtin 下还没有包
+//   - 清单里的包换了新版本
+//   - 想确认本地包和清单是否一致
+//
+// sha256 只回答“包体要不要重新下载”，与设备上要不要重装无关
+// （后者一律以版本号为准，见 AGENTS.md 3.1）。
+//
+// Windows / Linux 共用同一份实现：全程只用 JVM 自带能力（HttpURLConnection、
+// MessageDigest、JsonSlurper），不调用 curl / wget / python3，避免两套代码各自漂移。
+
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+
+def bundledDir = file('src/main/assets/builtin')
+def manifests = fileTree(bundledDir) { include '**/bundles.json' }.files.sort { it.path }
+
+// 清单所在目录相对 builtin 的路径，用来拼包体的落地位置。
+def relDirOf = { File dir ->
+    def base = bundledDir.toPath().toAbsolutePath().normalize()
+    def p = dir.toPath().toAbsolutePath().normalize()
+    base.relativize(p).toString().replace(File.separator, '/')
+}
+
+def sha256 = { File f ->
+    def md = MessageDigest.getInstance('SHA-256')
+    f.withInputStream { InputStream is ->
+        byte[] buf = new byte[1 << 20]
+        int n
+        while ((n = is.read(buf)) > 0) {
+            md.update(buf, 0, n)
+        }
+    }
+    md.digest().collect { String.format('%02x', it) }.join()
+}
+
+// 把各目录清单展开成待办列表：键名是文件名，落地位置由清单所在目录决定。
+def collectItems = {
+    def items = []
+    manifests.each { File mf ->
+        def relDir = relDirOf(mf.parentFile)
+        def doc = new JsonSlurper().parse(mf)
+        (doc.bundles ?: [:]).each { name, entry ->
+            items << [rel: (relDir ? relDir + '/' + name : name.toString()),
+                      url: (entry.url ?: '').toString(),
+                      sha256: entry.sha256.toString(),
+                      manifest: mf]
+        }
+    }
+    items
+}
+
+def download = { String url, File target ->
+    def token = System.getenv('GITHUB_TOKEN') ?: System.getenv('GH_TOKEN')
+    def conn = new URL(url).openConnection()
+    conn.setRequestProperty('User-Agent', 'winfusion-build')
+    if (token) {
+        conn.setRequestProperty('Authorization', 'Bearer ' + token)
+        // 私有发布页走 API asset 地址时必须声明 octet-stream，否则拿到的是 JSON
+        conn.setRequestProperty('Accept', 'application/octet-stream')
+    }
+    if (conn instanceof HttpURLConnection) {
+        conn.instanceFollowRedirects = true
+        conn.connectTimeout = 30000
+        conn.readTimeout = 600000
+    }
+    try {
+        conn.inputStream.withStream { is -> target.withOutputStream { os -> os << is } }
+    } finally {
+        if (conn instanceof HttpURLConnection) {
+            conn.disconnect()
+        }
+    }
+}
+
+tasks.register('syncPackages') {
+    group = 'build'
+    description = '按各目录 bundles.json 比对 sha256，下载缺失或过期的内置组件包体'
+
+    inputs.files(manifests)
+
+    doLast {
+        if (manifests.isEmpty()) {
+            throw new GradleException('没有找到任何清单: ' + bundledDir + '/**/bundles.json')
+        }
+
+        int ready = 0
+        int added = 0
+        int updated = 0
+
+        collectItems().each { item ->
+            File target = new File(bundledDir, item.rel)
+
+            if (target.isFile() && sha256(target) == item.sha256) {
+                ready++
+                return
+            }
+
+            if (!item.url) {
+                throw new GradleException('清单里没有下载地址: ' + item.rel +
+                        '\n  清单 ' + item.manifest)
+            }
+
+            boolean existed = target.isFile()
+            target.parentFile.mkdirs()
+            File temp = new File(target.parentFile, target.name + '.part')
+            temp.delete()
+
+            logger.lifecycle('  正在下载 ' + item.rel)
+            download(item.url, temp)
+
+            // 下完再校验一次，坏包不落地
+            String actual = sha256(temp)
+            if (actual != item.sha256) {
+                temp.delete()
+                throw new GradleException('包体校验失败: ' + item.rel +
+                        '\n  来源 ' + item.url +
+                        '\n  期望 ' + item.sha256 +
+                        '\n  实际 ' + actual)
+            }
+
+            target.delete()
+            // Windows 上目标存在时 renameTo 会失败，退化成流拷贝
+            if (!temp.renameTo(target)) {
+                temp.withInputStream { is -> target.withOutputStream { os -> os << is } }
+                temp.delete()
+            }
+
+            if (existed) {
+                updated++
+            } else {
+                added++
+            }
+        }
+
+        logger.lifecycle('内置组件包体: 就绪 ' + ready + ' 个，更新 ' + updated + ' 个，新增 ' + added + ' 个')
+    }
+}
