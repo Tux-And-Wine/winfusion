@@ -220,7 +220,10 @@ public final class LaunchPlan {
             for (String key : fexEnv)
                 env.put(key, fexEnv.get(key));
         } else {
-            env.put("BOX64_LD_LIBRARY_PATH", rootfsDir.resolve("usr/lib-x86_64").toString()
+            // rootfs 里的库全部在 usr/lib：wrapper 库（wayland / xkbcommon / pulse 等）都是给
+            // x86-64 程序 dlopen 的原生 aarch64 版本，没有 wrapper 的 x86-64 库也在同一棵树里。
+            // 不要改回 usr/lib-x86_64 —— rootfs 里没有这个目录，写过去等于一个空搜索项。
+            env.put("BOX64_LD_LIBRARY_PATH", rootfsDir.resolve("usr/lib").toString()
                     + ":/system/" + sysLibDir
                     + ":/vendor/" + sysLibDir);
             env.put("BOX64_PREFER_EMULATED", "1");
