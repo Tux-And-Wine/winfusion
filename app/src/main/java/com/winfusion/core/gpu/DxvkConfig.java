@@ -18,19 +18,30 @@ import java.util.Locale;
  * （DXGI，d3d10/11 走这条）与 {@code d3d9.*} 同名三项（d3d9 走这条）。
  * </p>
  * <p>
- * 两个必须照它源码来的格式约束（错一个字符就静默失效）：
+ * 三个必须照它源码来的格式约束（错一个字符就静默失效）：
  * </p>
  * <ul>
  *     <li><b>PCI 号必须正好 4 位十六进制、不带 {@code 0x}</b>：{@code parsePciId()} 先判
  *     {@code str.size() != 4} 就直接返回 -1（即「不覆盖」），所以 {@code 6c0} 这种三位写法无效；</li>
  *     <li><b>带空格的值必须加双引号</b>：{@code parseUserConfigLine()} 在引号外遇到空白就截断，
  *     所以 {@code dxgi.customDeviceDesc = NVIDIA GeForce GTX 480} 只会读到 {@code NVIDIA}。
- *     引号本身会被剥掉，不算进值里。</li>
+ *     引号本身会被剥掉，不算进值里；</li>
+ *     <li><b>描述里不能出现双引号</b>：同一个函数在引号内只认 {@code "} 是引号、没有转义概念，
+ *     多一个引号就会让后面的配对全乱、值被截断。所以写之前先过一遍 {@link #sanitize}。</li>
  * </ul>
  * <p>
  * 文件位置：{@code <前缀>/dxvk.conf}，由 {@code LaunchPlan} 用 {@code DXVK_CONFIG_FILE} 指过去
  * （DXVK 只认这个环境变量或进程工作目录下的 {@code dxvk.conf}，而工作目录不确定，只能显式指）。
  * 关闭伪装时删掉这个文件，DXVK 便按真实设备报。
+ * </p>
+ * <p>
+ * 与 DXVK 内置的按游戏配置不冲突：{@code DxvkInstance} 构造时是先
+ * {@code m_config = Config::getUserConfig()}、再
+ * {@code m_config.merge(Config::getAppConfig(...))}，而 {@code merge} 走的是
+ * {@code unordered_map::insert}，已有键不会被覆盖（{@code src/dxvk/dxvk_instance.cpp}）。
+ * 也就是说这里写的值优先于 DXVK 给个别游戏内置的那几条 {@code customVendorId}（ACS、
+ * Elite Dangerous、Far Cry 2 之类）。反过来说，伪装成 AMD 卡时，上面那些「把 vendor 强制成
+ * 10de」的内置修复会被这里顶掉，这是伪装本身的代价，不是这里写错。
  * </p>
  */
 public final class DxvkConfig {
@@ -68,14 +79,15 @@ public final class DxvkConfig {
     public static boolean write(@NonNull Path prefixDir, @NonNull WfGpuPreset gpu) throws IOException {
         String vendorId = hexId(gpu.vid());
         String deviceId = hexId(gpu.did());
+        String description = sanitize(gpu.name(), gpu.code());
         String content = COMMENT
                 + "\n"
                 + "dxgi.customVendorId = " + vendorId + "\n"
                 + "dxgi.customDeviceId = " + deviceId + "\n"
-                + "dxgi.customDeviceDesc = \"" + gpu.name() + "\"\n"
+                + "dxgi.customDeviceDesc = \"" + description + "\"\n"
                 + "d3d9.customVendorId = " + vendorId + "\n"
                 + "d3d9.customDeviceId = " + deviceId + "\n"
-                + "d3d9.customDeviceDesc = \"" + gpu.name() + "\"\n";
+                + "d3d9.customDeviceDesc = \"" + description + "\"\n";
 
         Path file = path(prefixDir);
         if (Files.isRegularFile(file)) {
@@ -85,6 +97,36 @@ public final class DxvkConfig {
         }
         Files.write(file, content.getBytes(StandardCharsets.UTF_8));
         return true;
+    }
+
+    /**
+     * 把型号名整理成能放进 {@code dxvk.conf} 双引号里的样子。
+     * <p>
+     * 不能靠转义解决：{@code parseUserConfigLine()} 在引号内只把 {@code "} 当引号，
+     * {@code \} 是普通字符、没有转义概念，所以描述里一旦出现一个引号，后面整段引号配对就乱了，
+     * 值会被截断到那个引号之前。当前的型号表里没有带引号的描述（317 条全查过），但型号表是
+     * 从 wine 源码生成的，换版本重生成时不能假设它一直干净，所以写之前统一替换掉。
+     * </p>
+     * <p>
+     * 换行同样要去掉：一个值必须在一行内，{@code \r} 还会被 {@code isWhitespace()} 当成空白。
+     * 首尾空白也去掉，免得引用号内的空白被原样当成设备描述的一部分。
+     * </p>
+     *
+     * @param name     设备描述
+     * @param fallback 清理后为空时的替代值
+     */
+    @NonNull
+    private static String sanitize(@NonNull String name, @NonNull String fallback) {
+        StringBuilder builder = new StringBuilder(name.length());
+        for (int i = 0; i < name.length(); i++) {
+            char ch = name.charAt(i);
+            if (ch == '"')
+                builder.append('\'');
+            else if (ch != '\r' && ch != '\n')
+                builder.append(ch);
+        }
+        String cleaned = builder.toString().trim();
+        return cleaned.isEmpty() ? fallback : cleaned;
     }
 
     /**
