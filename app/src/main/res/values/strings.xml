@@ -829,4 +829,10 @@
     <string name="nic_preset_intel_i219v">Intel I219-V</string>
     <string name="nic_preset_intel_i225v">Intel I225-V</string>
     <string name="nic_preset_realtek_rtl8168">Realtek RTL8168</string>
+
+    <!-- 容器 -> 图形 -> 显卡伪装 -->
+    <string name="gpu_spoof">Spoof graphics card</string>
+    <string name="gpu_spoof_description">Report the selected card instead of the real GPU. Turn off to let programs see the actual device.</string>
+    <string name="gpu_preset">Model</string>
+    <string name="gpu_preset_description">Decides the device description, the PCI vendor/device id and the video memory Windows sees.</string>
 </resources>

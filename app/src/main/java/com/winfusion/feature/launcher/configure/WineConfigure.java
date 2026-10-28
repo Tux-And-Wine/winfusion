@@ -10,6 +10,11 @@ import com.winfusion.core.compression.ArchiveType;
 import com.winfusion.core.compression.TarCompressor;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.env.Drives;
+import com.winfusion.core.gpu.DxvkConfig;
+import com.winfusion.core.gpu.WfGpuPreset;
+import com.winfusion.core.registry.WineRegistryConfigurator;
+import com.winfusion.core.registry.exception.RegistryException;
+import com.winfusion.core.registry.exporter.WineRegExporter;
 import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.core.wallpaper.WineThemeManager;
 import com.winfusion.core.wfp.Wfp;
@@ -69,6 +74,7 @@ public class WineConfigure extends Configure {
         WineServerUtils.stop(profile, context);
         linkDrives(profile);
         applyWallpaper(profile, context);
+        applyGpuSpoof(profile, context);
     }
 
     @Override
@@ -162,6 +168,50 @@ public class WineConfigure extends Configure {
         } catch (IOException e) {
             Log.e(TAG, "Failed to apply wallpaper.", e);
             throw new LauncherException("Failed to apply wallpaper.", e);
+        }
+    }
+
+    /**
+     * 按设置伪装（或恢复）显卡。
+     * <p>
+     * 两个消费方都要喂，缺一个就有一半场合看不到效果：
+     * </p>
+     * <ul>
+     *     <li><b>wined3d</b>（选「Wine 自带实现」时生效）：写前缀 {@code user.reg} 里
+     *     {@code HKCU\Software\Wine\Direct3D} 的 {@code VideoPciVendorID} / {@code VideoPciDeviceID}，
+     *     它拿这对号去自己的显卡表里换掉真实设备（描述、厂商号、设备号、显存都跟着换），
+     *     见 {@link WineRegistryConfigurator#applyGpuIdentity}；</li>
+     *     <li><b>DXVK</b>（默认的 DirectX 8-11 实现）：它是原生 DLL，压根不看注册表，
+     *     只认 {@code dxvk.conf} 里的 {@code dxgi.custom*} / {@code d3d9.custom*}，
+     *     见 {@link DxvkConfig}。</li>
+     * </ul>
+     * <p>
+     * 关掉伪装时两处都清掉，让程序重新看到 Android GPU 本身。
+     * </p>
+     * <p>
+     * 注册表那段必须在 {@link WineServerUtils#stop} 之后：wineserver 会把内存里的注册表回写磁盘，
+     * 早写会被盖掉。
+     * </p>
+     * <p>
+     * 这里失败只记日志、不抛异常：伪装是「让程序把本机 GPU 认成另一块卡」的兼容手段，
+     * 写不进去顶多是程序看到真实设备，没必要因此让整个容器起不来。
+     * </p>
+     */
+    private void applyGpuSpoof(@NonNull Profile profile, @NonNull Context context) {
+        SettingWrapper wrapper = profile.getSettingWrapper();
+        Path prefixDir = profile.getContainer().getWinePrefixDir();
+        try {
+            Path userRegistry = profile.getContainer().getRegistryPath(WineRegExporter.RegType.User);
+            if (wrapper.getContainerGraphicsGpuSpoof()) {
+                WfGpuPreset gpu = WfGpuPreset.from(context, wrapper.getContainerGraphicsGpuPreset());
+                WineRegistryConfigurator.applyGpuIdentity(userRegistry, gpu.vid(), gpu.did());
+                DxvkConfig.write(prefixDir, gpu);
+            } else {
+                WineRegistryConfigurator.clearGpuIdentity(userRegistry);
+                DxvkConfig.delete(prefixDir);
+            }
+        } catch (IOException | RegistryException e) {
+            Log.w(TAG, "Failed to apply GPU identity, the container will report the real GPU.", e);
         }
     }
 

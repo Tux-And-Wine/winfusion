@@ -25,6 +25,7 @@ import com.winfusion.core.box64.exception.Box64ProfileBadFormatException;
 import com.winfusion.core.fex.FEXPreset;
 import com.winfusion.core.fex.FEXPresetManager;
 import com.winfusion.core.fex.exception.FEXProfileBadFormatException;
+import com.winfusion.core.gpu.WfGpuPreset;
 import com.winfusion.dialog.Box64PresetEditDialogFragment;
 import com.winfusion.dialog.Box64PresetNameDialog;
 import com.winfusion.dialog.FEXPresetEditDialogFragment;
@@ -541,7 +542,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.LabelOpenGLChoose.key(),
                         SettingKeys.LabelDirectXWrapper.key(),
                         SettingKeys.LabelDirectXWrapper8_11Choose.key(),
-                        SettingKeys.LabelDirectXWrapper12Choose.key()
+                        SettingKeys.LabelDirectXWrapper12Choose.key(),
+                        SettingKeys.ContainerGraphicsGpuSpoof.key(),
+                        SettingKeys.ContainerGraphicsGpuPreset.key()
                 )
                 .create();
         graphicsModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
@@ -628,6 +631,39 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                         ContentManagerActivity.class
                                 )
                         )
+                        .create()
+        );
+
+        // container -> graphics -> gpu spoof
+        // 容器里是移动 GPU，不少程序会因此按最低画质或兼容路径走；装成一块桌面卡就是为了让
+        // 它们按正常设备对待。关掉这档时如实报真实设备，排查图形问题时需要它。
+        add(
+                new SwitchModel.Builder(SettingKeys.ContainerGraphicsGpuSpoof.key(), config)
+                        .setTitle(R.string.gpu_spoof)
+                        .setDescription(R.string.gpu_spoof_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> graphics -> gpu preset
+        // 型号表就是 wine 自己的显卡表（assets/builtin/gpu_presets.json），名称是表里的设备
+        // 描述，值是 vid:did。必须是表里真实存在的一对，wined3d 查不到会忽略这次覆盖。
+        List<WfGpuPreset> gpuPresets = WfGpuPreset.all(context);
+        String[] gpuNames = new String[gpuPresets.size()];
+        String[] gpuCodes = new String[gpuPresets.size()];
+        for (int i = 0; i < gpuPresets.size(); i++) {
+            gpuNames[i] = gpuPresets.get(i).name();
+            gpuCodes[i] = gpuPresets.get(i).code();
+        }
+        add(
+                new SingleChoiceModel.Builder(SettingKeys.ContainerGraphicsGpuPreset.key(), config)
+                        .setTitle(R.string.gpu_preset)
+                        .setDescription(R.string.gpu_preset_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNames(gpuNames)
+                        .setChoiceValues(gpuCodes)
+                        .setDefaultSource(sourceType)
                         .create()
         );
 

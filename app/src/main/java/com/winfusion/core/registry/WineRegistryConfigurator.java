@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 
 import com.winfusion.core.registry.data.BinaryData;
 import com.winfusion.core.registry.data.DataType;
+import com.winfusion.core.registry.data.DoubleWordData;
 import com.winfusion.core.registry.data.RegistryData;
 import com.winfusion.core.registry.data.StringData;
 import com.winfusion.core.registry.exception.RegistryException;
@@ -34,6 +35,19 @@ public final class WineRegistryConfigurator {
     private static final String DLL_OVERRIDES_KEY = "Software\\Wine\\DllOverrides";
     private static final String DRIVERS_KEY = "Software\\Wine\\Drivers";
     private static final String AUDIO_VALUE = "Audio";
+
+    /**
+     * wined3d 自己的设置键（{@code HKEY_CURRENT_USER}）。
+     * <p>
+     * 显卡伪装的 PCI 号就写在这里：{@code wined3d_main.c} 里那行
+     * {@code RegOpenKeyA(HKEY_CURRENT_USER, "Software\\Wine\\Direct3D", &hkey)}。
+     * </p>
+     */
+    private static final String DIRECT3D_KEY = "Software\\Wine\\Direct3D";
+    /** 覆盖 PCI 厂商号（DWORD，16 位有效）。 */
+    private static final String VIDEO_PCI_VENDOR_ID = "VideoPciVendorID";
+    /** 覆盖 PCI 设备号（DWORD，16 位有效）。 */
+    private static final String VIDEO_PCI_DEVICE_ID = "VideoPciDeviceID";
 
     /**
      * 原生 DirectSound 需要注册的 Wave Audio Renderer 类。
@@ -201,6 +215,83 @@ public final class WineRegistryConfigurator {
     }
 
     /**
+     * 写入显卡伪装用的 PCI 号，供 wined3d 换掉真实设备。
+     * <p>
+     * 写的是 {@code HKEY_CURRENT_USER\Software\Wine\Direct3D} 下的
+     * {@code VideoPciVendorID} 与 {@code VideoPciDeviceID}。wined3d 在
+     * {@code wined3d_main.c} 里读这两个值，再拿它们去自己的显卡表里查一条记录
+     * （{@code wined3d_get_user_override_gpu_description}），查到就用那条记录的设备描述、
+     * 厂商号、设备号与显存替换掉真实显卡；查不到只报一句 "Invalid GPU override" 并退回真实
+     * 显卡。因此 {@code vid} / {@code did} 必须取自表中真实存在的一对，
+     * 见 {@link com.winfusion.core.gpu.WfGpuPreset}。
+     * </p>
+     * <p>
+     * 必须是 {@code HKEY_CURRENT_USER} 而不是 {@code HKEY_LOCAL_MACHINE}：wined3d 读的是 HKCU。
+     * 也因此这两个值落在前缀的 {@code user.reg} 里。
+     * </p>
+     * <p>
+     * 只在值发生变化时写回文件。两个值缺一不可 —— 只覆盖其中一个时，wined3d 会拿「一半真一半假」
+     * 的组合去查表，几乎必然查不到，等于没写。
+     * </p>
+     *
+     * @param userRegPath user.reg 文件路径
+     * @param vid         PCI 厂商号，如 {@code 0x10de}
+     * @param did         PCI 设备号，如 {@code 0x06c0}
+     * @throws IOException       如果读写注册表文件失败
+     * @throws RegistryException 如果解析或导出注册表失败
+     */
+    public static void applyGpuIdentity(@NonNull Path userRegPath, int vid, int did)
+            throws IOException, RegistryException {
+        if (!Files.isRegularFile(userRegPath))
+            return;
+
+        Registry registry = new WineRegParser().parse(userRegPath, StandardCharsets.UTF_8);
+        RegistryKey key = RegistryKeys.getHkeyCurrentUser().resolve(DIRECT3D_KEY);
+        RegistryItemContext context = registry.getItemContext(key);
+        if (context == null)
+            context = registry.createItem(key);
+
+        boolean changed = putDwordIfChanged(context, VIDEO_PCI_VENDOR_ID, vid);
+        changed |= putDwordIfChanged(context, VIDEO_PCI_DEVICE_ID, did);
+        if (changed)
+            new WineRegExporter(registry).export(userRegPath, WineRegExporter.RegType.User);
+    }
+
+    /**
+     * 清掉显卡伪装，让程序重新看到真实设备。
+     * <p>
+     * 只是删掉 {@code VideoPciVendorID} / {@code VideoPciDeviceID} 两个值，不删
+     * {@code Software\Wine\Direct3D} 这个键：那底下还可能有别的设置在，删键会连带清掉。
+     * 两个值都不存在时 wined3d 根本不去查覆盖表，按真实设备跑。
+     * </p>
+     *
+     * @param userRegPath user.reg 文件路径
+     * @throws IOException       如果读写注册表文件失败
+     * @throws RegistryException 如果解析或导出注册表失败
+     */
+    public static void clearGpuIdentity(@NonNull Path userRegPath)
+            throws IOException, RegistryException {
+        if (!Files.isRegularFile(userRegPath))
+            return;
+
+        Registry registry = new WineRegParser().parse(userRegPath, StandardCharsets.UTF_8);
+        RegistryKey key = RegistryKeys.getHkeyCurrentUser().resolve(DIRECT3D_KEY);
+        RegistryItemContext context = registry.getItemContext(key);
+        if (context == null)
+            return;
+
+        boolean changed = false;
+        for (String name : new String[]{VIDEO_PCI_VENDOR_ID, VIDEO_PCI_DEVICE_ID}) {
+            if (context.hasValue(name)) {
+                context.deleteValue(name);
+                changed = true;
+            }
+        }
+        if (changed)
+            new WineRegExporter(registry).export(userRegPath, WineRegExporter.RegType.User);
+    }
+
+    /**
      * 同步原生 DirectSound 的 Wave Audio Renderer 项。
      *
      * @return 是否修改了注册表
@@ -304,6 +395,22 @@ public final class WineRegistryConfigurator {
                 && Arrays.equals(value, data.toBytes()))
             return false;
         context.putValue(name, new BinaryData(value));
+        return true;
+    }
+
+    /**
+     * 写入命名 DWORD 值，与现值一致时不改动。
+     *
+     * @return 是否修改了注册表
+     */
+    private static boolean putDwordIfChanged(@NonNull RegistryItemContext context,
+                                             @NonNull String name,
+                                             int value) {
+        RegistryData data = context.getValue(name);
+        if (data != null && data.isData(DataType.REG_DWORD)
+                && value == ((DoubleWordData) data).toSignedInt())
+            return false;
+        context.putValue(name, new DoubleWordData(value));
         return true;
     }
 

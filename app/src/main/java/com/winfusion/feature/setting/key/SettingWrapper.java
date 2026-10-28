@@ -759,6 +759,52 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取显卡伪装的开关。
+     * 关联 {@link SettingKeys#ContainerGraphicsGpuSpoof}
+     *
+     * @return 是否伪装成指定型号的显卡
+     */
+    public boolean getContainerGraphicsGpuSpoof() {
+        return getFromLocalPriority(SettingKeys.ContainerGraphicsGpuSpoof).getAsBool();
+    }
+
+    /**
+     * 设定显卡伪装的开关。
+     * 关联 {@link SettingKeys#ContainerGraphicsGpuSpoof}
+     *
+     * @param spoof 是否伪装
+     */
+    public void setContainerGraphicsGpuSpoof(boolean spoof) {
+        setForLocalPriority(SettingKeys.ContainerGraphicsGpuSpoof, new ConfigPrimitive(spoof));
+    }
+
+    /**
+     * 获取伪装成哪块显卡。
+     * 关联 {@link SettingKeys#ContainerGraphicsGpuPreset}
+     *
+     * <p>返回的是 {@code WfGpuPreset.code()} 原文（如 {@code 10de:06c0}），不在这里解析成
+     * 具体型号：解析要读安装包里的资源、需要 {@code Context}，而设置项的读法一律不带
+     * {@code Context}。取值方按 {@code WfGpuPreset.from(context, code)} 自行解析，
+     * 配置里存的字符串认不出来时那边会退回默认型号。</p>
+     *
+     * @return 型号代码
+     */
+    @NonNull
+    public String getContainerGraphicsGpuPreset() {
+        return getFromLocalPriority(SettingKeys.ContainerGraphicsGpuPreset).getAsString();
+    }
+
+    /**
+     * 设定伪装成哪块显卡。
+     * 关联 {@link SettingKeys#ContainerGraphicsGpuPreset}
+     *
+     * @param code 型号代码，见 {@code WfGpuPreset.code()}
+     */
+    public void setContainerGraphicsGpuPreset(@NonNull String code) {
+        setForLocalPriority(SettingKeys.ContainerGraphicsGpuPreset, new ConfigPrimitive(code));
+    }
+
+    /**
      * 获取容器的 Wine 版本。
      * 关联 {@link SettingKeys#ContainerWineVersion}
      *

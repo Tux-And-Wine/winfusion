@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.winfusion.core.env.EnvVarPresets;
+import com.winfusion.core.gpu.WfGpuPreset;
 import com.winfusion.core.net.WfNicPreset;
 import com.winfusion.core.wallpaper.WineThemeManager;
 import com.winfusion.feature.launcher.Constants;
@@ -111,6 +112,25 @@ public enum SettingKeys implements Key {
     ContainerGraphicsDirectXWrapper(ContainerGraphics, "DirectXWrapper"),
     ContainerGraphicsDirectXWrapper8_11(ContainerGraphicsDirectXWrapper, "8_11", v(Constants.BUILTIN_DXVK_VERSION)),
     ContainerGraphicsDirectXWrapper12(ContainerGraphicsDirectXWrapper, "12", v(Constants.BUILTIN_VKD3D_VERSION)),
+
+    /**
+     * 显卡伪装总开关。
+     *
+     * <p>打开时把下面选中的型号写进两处：前缀的 {@code user.reg}
+     * （{@code HKCU\Software\Wine\Direct3D} 的 {@code VideoPciVendorID} / {@code VideoPciDeviceID}，
+     * 给 wined3d 用）和前缀的 {@code dxvk.conf}（{@code dxgi.custom*} / {@code d3d9.custom*}，
+     * 给默认的 DXVK 用，它不看注册表）。关掉时两处都清掉，
+     * 程序看到的就是真实显卡（Android GPU 报什么就是什么）。</p>
+     *
+     * <p>默认打开：容器里跑的多半是 Windows 游戏，真实设备是移动 GPU，
+     * 不少程序会因此把画质或兼容路径降到最低。</p>
+     */
+    ContainerGraphicsGpuSpoof(ContainerGraphics, "GpuSpoof", v(true)),
+    /**
+     * 伪装成哪块显卡，存的是 {@code WfGpuPreset.code()}，形如 {@code 10de:06c0}。
+     * 可选型号见 {@code assets/builtin/gpu_presets.json}，默认 NVIDIA GeForce GTX 480。
+     */
+    ContainerGraphicsGpuPreset(ContainerGraphics, "GpuPreset", v(WfGpuPreset.DEFAULT_CODE)),
 
     // wine
     ContainerWine(Container, "Wine"), // group

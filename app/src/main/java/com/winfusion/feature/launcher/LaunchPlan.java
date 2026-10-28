@@ -11,6 +11,7 @@ import com.winfusion.core.box64.EnvItem;
 import com.winfusion.core.env.EnvVarPresets;
 import com.winfusion.core.env.EnvVars;
 import com.winfusion.core.fex.FEXPresetManager;
+import com.winfusion.core.gpu.DxvkConfig;
 import com.winfusion.core.net.WfNetDriver;
 import com.winfusion.feature.launcher.audio.FluidSynthServer;
 import com.winfusion.feature.manager.Rootfs;
@@ -250,6 +251,12 @@ public final class LaunchPlan {
 
         // ---- 4. wine 本体 ----
         env.put("WINEPREFIX", profile.getContainer().getWinePrefixDir().toString());
+        /* DXVK 的显卡伪装项（dxgi.custom* / d3d9.custom*）写在 <前缀>/dxvk.conf，由
+         * WineConfigure 每次启动同步。DXVK 只会读 $DXVK_CONFIG_FILE 或进程工作目录下的
+         * dxvk.conf，而工作目录不确定（可能是 exe 目录或 C:\），所以这里显式指过去。
+         * 伪装关掉时那个文件会被删掉，指向一个不存在的路径对 DXVK 是无害的（它读不到就当没配置）。 */
+        env.put(DxvkConfig.CONFIG_FILE_ENV,
+                DxvkConfig.path(profile.getContainer().getWinePrefixDir()).toString());
         /* 容器里的 nsiproxy 用这个绝对 unix 路径打开 net.shm 映射（见 dlls/nsiproxy.sys/wfnet.c）。
          * 这里给宿主路径，不是 C:\winfusion\net.shm —— 消费方是 unixlib，走的是 open()/mmap()，
          * 没有 C: 到挂载点的映射。文件由 Launcher.startNetShmDriver() 在起 wine 之前建好；
