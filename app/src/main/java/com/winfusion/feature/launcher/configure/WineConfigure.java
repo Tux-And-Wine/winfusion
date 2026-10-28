@@ -9,14 +9,14 @@ import com.winfusion.R;
 import com.winfusion.core.compression.ArchiveType;
 import com.winfusion.core.compression.TarCompressor;
 import com.winfusion.core.compression.exception.CompressorException;
-import com.winfusion.core.env.EnvVars;
-import com.winfusion.core.fex.FEXPresetManager;
-import com.winfusion.core.net.WfNetDriver;
+import com.winfusion.core.env.Drives;
 import com.winfusion.core.shell.ShellExecutor;
+import com.winfusion.core.wallpaper.WineThemeManager;
 import com.winfusion.core.wfp.Wfp;
 import com.winfusion.core.wfp.WfpParser;
 import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.launcher.Constants;
+import com.winfusion.feature.launcher.LaunchPlan;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
 import com.winfusion.feature.launcher.WineBinaryUtils;
@@ -35,10 +35,25 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.util.Map;
+import java.util.Locale;
 import java.util.Objects;
 
+/**
+ * wine 这一步：定位二进制、铺 FEX（arm64ec 时）、初始化前缀、挂盘、上壁纸。
+ *
+ * <p>
+ * 顺序是有因果的：FEX 的 DLL 必须在 wineboot 之前进 wine 本体（首次启动前缀还没建，
+ * 由 wineboot 从本体复制过去）；挂盘与壁纸必须在前缀建好之后 —— 前者要往
+ * {@code dosdevices} 写软链，后者要改 {@code user.reg}；而这两件事之前先要把 wineserver
+ * 结束掉，否则它的内存缓存会把直接写进 {@code user.reg} 的改动盖回去。
+ * </p>
+ *
+ * <p>
+ * 这里不再写环境变量，那些由 {@link com.winfusion.feature.launcher.LaunchPlan} 一处算。
+ * </p>
+ */
 public class WineConfigure extends Configure {
 
     private static final String TAG = "WineConfigure";
@@ -46,13 +61,14 @@ public class WineConfigure extends Configure {
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context) throws LauncherException {
         setupWineBinaryPath(profile);
-        setupEnv(profile, context);
         setupFexBinary(profile, context);
         setupWinePrefixIfNeeded(profile, context);
         // 结束可能残留的 wineserver（首次启动由 wineboot 拉起，或上次异常退出遗留）。
-        // wineserver 会把注册表缓存在内存中，后续 Configure 直接改写 user.reg 会被它无视
-        // 甚至回写覆盖，导致壁纸/音频等配置在首次启动时不生效。
-        WineServerUtils.stop(profile);
+        // wineserver 会把注册表缓存在内存中，后续直接改写 user.reg 会被它无视甚至回写覆盖，
+        // 导致壁纸等配置在首次启动时不生效 —— 所以必须排在下面那些写文件的动作之前。
+        WineServerUtils.stop(profile, context);
+        linkDrives(profile);
+        applyWallpaper(profile, context);
     }
 
     @Override
@@ -75,38 +91,78 @@ public class WineConfigure extends Configure {
         WineBinaryUtils.resolve(profile);
     }
 
-    private void setupEnv(@NonNull Profile profile, @NonNull Context context) {
-        profile.getEnv().put("WINEPREFIX", profile.getContainer().getWinePrefixDir().toString());
-        /* 容器里的 nsiproxy 用这个绝对 unix 路径打开 net.shm 映射（见 dlls/nsiproxy.sys/wfnet.c）。
-         * 这里给宿主路径，不是 C:\winfusion\net.shm —— 消费方是 unixlib，走的是 open()/mmap()，
-         * 没有 C: 到挂载点的映射。文件由 Launcher.startNetShmDriver() 在起 wine 之前建好；
-         * 容器侧打不开就退回本地采法，所以这里先注入不存在也没问题。 */
-        profile.getEnv().put("WINFUSION_NET_SHM", profile.getContainer().getWinePrefixDir()
-                .resolve(WfNetDriver.SHM_DIR_IN_PREFIX)
-                .resolve(WfNetDriver.SHM_FILE_NAME)
-                .toString());
-        if (profile.isArm64EC())
-            setupFexEnv(profile, context);
+    /**
+     * 按容器配置重建 {@code dosdevices} 下的盘符软链。
+     * <p>
+     * 除 z: 外的全部盘软链每次启动都重建，使配置变更立即生效；z: 是 wineboot 的默认指向，不管理。
+     * </p>
+     */
+    private void linkDrives(@NonNull Profile profile) throws LauncherException {
+        Path prefixDir = profile.getContainer().getWinePrefixDir();
+        Path dosdevices = prefixDir.resolve("dosdevices");
+        try {
+            Files.createDirectories(dosdevices);
+            clearManagedSymlinks(dosdevices);
+            linkSystemDrive(dosdevices, prefixDir);
+            linkUserDrives(dosdevices, profile);
+        } catch (IOException e) {
+            throw new LauncherException(e);
+        }
+    }
+
+    /** 删除 dosdevices 下所有 {@code <盘符>:} 软链，保留 z:（wineboot 默认，不管理）。 */
+    private void clearManagedSymlinks(@NonNull Path dosdevices) throws IOException {
+        if (!Files.isDirectory(dosdevices))
+            return;
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dosdevices)) {
+            for (Path entry : stream) {
+                String name = entry.getFileName().toString();
+                if (name.length() == 2 && name.charAt(1) == ':' &&
+                        Character.isLowerCase(name.charAt(0)) && name.charAt(0) != 'z')
+                    Files.deleteIfExists(entry);
+            }
+        }
+    }
+
+    /** 创建 drive_c 目录并确保 c: 指向它。 */
+    private void linkSystemDrive(@NonNull Path dosdevices, @NonNull Path prefixDir)
+            throws IOException {
+        Path driveC = prefixDir.resolve("drive_c");
+        Files.createDirectories(driveC);
+        Files.createSymbolicLink(dosdevices.resolve("c:"), Paths.get("../drive_c"));
+    }
+
+    /** 按容器配置创建自定义盘软链。 */
+    private void linkUserDrives(@NonNull Path dosdevices, @NonNull Profile profile)
+            throws IOException {
+        Drives drives = new Drives(profile.getSettingWrapper().getContainerDrives());
+        for (String letter : drives) {
+            String path = drives.get(letter);
+            if (path.isEmpty())
+                continue;
+            Path target = Paths.get(path);
+            Files.createSymbolicLink(
+                    dosdevices.resolve(letter.toLowerCase(Locale.ENGLISH) + ":"),
+                    target.toAbsolutePath());
+        }
     }
 
     /**
-     * ARM64EC 下由 FEX 转译 x86_64 PE。这里按容器选择的 FEX 预设注入环境变量，
-     * 并依据 HODLL 选择设置 32 位（wow64）模拟器。
+     * 应用容器的桌面壁纸与配色。
+     * <p>
+     * 读取设置里的壁纸主题字符串，按需把用户图片（或内置默认图）转成 BMP，并写入前缀的
+     * {@code user.reg}（{@code Control Panel\Desktop\Wallpaper} 与 {@code Control Panel\Colors}）。
+     * </p>
      */
-    private void setupFexEnv(@NonNull Profile profile, @NonNull Context context) {
-        Map<String, String> env = profile.getEnv();
-        SettingWrapper wrapper = profile.getSettingWrapper();
-
-        int hodll = wrapper.getContainerFexHodll();
-        if (hodll == 0) {
-            env.put("HODLL", "libwow64fex.dll");
-        } else {
-            env.put("HODLL", "wowbox64.dll");
+    private void applyWallpaper(@NonNull Profile profile, @NonNull Context context)
+            throws LauncherException {
+        String value = profile.getSettingWrapper().getContainerWallpaper();
+        try {
+            WineThemeManager.apply(context, profile.getContainer(), value);
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to apply wallpaper.", e);
+            throw new LauncherException("Failed to apply wallpaper.", e);
         }
-
-        EnvVars fexEnv = FEXPresetManager.getEnvVars(context, wrapper.getContainerFexPreset());
-        for (String key : fexEnv)
-            env.put(key, fexEnv.get(key));
     }
 
     /**
@@ -183,7 +239,7 @@ public class WineConfigure extends Configure {
      * <p>
      * 只校验本次真正会被加载的那两件：x86_64 侧固定是 {@code libarm64ecfex.dll}，
      * 32 位侧按 HODLL 取值取 {@code libwow64fex.dll} 或 {@code wowbox64.dll}
-     * （与 {@link #setupFexEnv} 同一套取值）。两者由同一次复制整批写入，缺任意一个
+     * （与 {@link LaunchPlan#env} 同一套取值）。两者由同一次复制整批写入，缺任意一个
      * 都说明这套 FEX 没装好。
      * </p>
      */
@@ -240,8 +296,10 @@ public class WineConfigure extends Configure {
             if (DebugSettingsConfig.getInstance().isWriteWinebootLog())
                 winebootLog = new WinebootLogWriter(context);
 
+            // wineboot 要的是与容器同一套环境（WINEPREFIX、LD_LIBRARY_PATH、locale 等），
+            // 所以走同一个 LaunchPlan 组装；差别只在命令行。
             ShellExecutor executor = new ShellExecutor()
-                    .putEnv(profile.getEnv());
+                    .putEnv(LaunchPlan.env(profile, context));
             if (profile.isArm64EC()) {
                 executor.setCommand(
                         Objects.requireNonNull(profile.getWineBinaryPath()).toString(),

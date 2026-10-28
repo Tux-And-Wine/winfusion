@@ -1,5 +1,6 @@
 package com.winfusion.feature.launcher;
 
+import android.content.Context;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -79,13 +80,18 @@ public final class WineServerUtils {
      *         可直接执行；x86_64 包是 x86_64 二进制，必须经 box64 包装。</li>
      * </ul>
      * <p>
+     * 环境走 {@link LaunchPlan#env}，与起容器时那一份完全相同：{@code wineserver} 是 wine 本体的
+     * 二进制，缺了 {@code LD_LIBRARY_PATH} 连动态库都找不到。
+     * </p>
+     * <p>
      * 没有可用的 wine 环境时直接返回。失败仅记录日志，不抛出异常，
      * 以免因为清理失败阻断容器启动。
      * </p>
      *
      * @param profile 容器启动配置
+     * @param context 用于组装容器环境（拿应用 context 即可）
      */
-    public static void stop(@NonNull Profile profile) {
+    public static void stop(@NonNull Profile profile, @NonNull Context context) {
         Path wineServer = locateWineServer(profile);
         if (wineServer == null) {
             // 这里绝不能再默默返回：找不到 wineserver 等于「容器停止时什么都不清」，
@@ -109,7 +115,7 @@ public final class WineServerUtils {
             }
 
             ShellExecutor command = new ShellExecutor()
-                    .putEnv(profile.getEnv())
+                    .putEnv(LaunchPlan.env(profile, context))
                     .putEnv("WINEPREFIX", prefix);
             if (profile.isArm64EC()) {
                 command.setCommand(wineServerPath, option);

@@ -43,7 +43,7 @@ import java.io.OutputStream;
  * <p>
  * 允许为容器选择浅色/深色主题、图片或纯色背景，并选择自定义壁纸图片。
  * 壁纸参数以 {@code THEME,BackgroundType,#RRGGBB,stamp} 字符串保存在容器设置中，
- * 容器启动时由 {@link com.winfusion.feature.launcher.configure.WallpaperConfigure}
+ * 容器启动时由 {@link com.winfusion.feature.launcher.configure.WineConfigure}
  * 生成 BMP 并写入注册表。
  * </p>
  */

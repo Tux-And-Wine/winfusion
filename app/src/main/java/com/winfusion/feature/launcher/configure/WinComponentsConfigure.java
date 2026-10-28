@@ -164,7 +164,7 @@ public class WinComponentsConfigure extends Configure {
                 specialKeyComponents.add(change.identifier());
         }
 
-        applyRegistry(profile, overrideChanges, specialKeyComponents, state.selection());
+        applyRegistry(profile, context, overrideChanges, specialKeyComponents, state.selection());
 
         try {
             // writeBytesToFile 拒绝覆盖已存在的文件，记录文件是「重写」语义，直接用 Files.write
@@ -251,11 +251,12 @@ public class WinComponentsConfigure extends Configure {
      * </p>
      */
     private void applyRegistry(@NonNull Profile profile,
+                               @NonNull Context context,
                                @NonNull Map<String, String> overrideChanges,
                                @NonNull List<String> specialKeyComponents,
                                @NonNull WinComponentsSelection selection)
             throws LauncherException {
-        WineServerUtils.stop(profile);
+        WineServerUtils.stop(profile, context);
 
         try {
             WineRegistryConfigurator.applyDllOverrides(

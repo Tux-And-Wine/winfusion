@@ -15,26 +15,24 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Map;
 
 /**
  * 图形驱动配置器。
  * <p>
  * 驱动以自包含 Mesa 包（内含 zink + turnip）由内置组件管理，装在
- * {@code contents/builtin/drivers/}。本配置器只做一件事：把环境变量
- * 指向所选 Mesa 包的目录，切换驱动即切换包、改环境变量，零文件覆盖。
+ * {@code contents/builtin/drivers/}。本配置器只做文件层面的两件事：把
+ * {@code rootfs/opt/mesa} 软链到所选包、补齐 {@code libvulkan.so.1}。
+ * </p>
+ * <p>
+ * 环境变量（{@code LD_LIBRARY_PATH}、{@code VK_ICD_FILENAMES} 等）不在这里写 ——
+ * 由 {@link com.winfusion.feature.launcher.LaunchPlan} 按这条软链统一拼。切换驱动只重建软链，
+ * 所以那些路径不用跟着改。
  * </p>
  */
 public class GraphicsDriverConfigure extends Configure {
 
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context)
-            throws LauncherException {
-
-        applyMesa(profile);
-    }
-
-    private void applyMesa(@NonNull Profile profile)
             throws LauncherException {
 
         Path mesaSource = BuiltinManager.getMesaDir().resolve("mesa");
@@ -47,21 +45,6 @@ public class GraphicsDriverConfigure extends Configure {
             throw new LauncherException("Graphics driver has no mesa tree");
 
         linkOptMesa(profile, mesaSource);
-
-        Path optMesa = profile.getRootfs().getRootfsDir().resolve("opt/mesa");
-        Path libDir = optMesa.resolve("lib");
-        Map<String, String> env = profile.getEnv();
-
-        String ld = libDir.toString();
-        String existing = env.get("LD_LIBRARY_PATH");
-        env.put("LD_LIBRARY_PATH", existing == null || existing.isEmpty()
-                ? ld : ld + ":" + existing);
-        env.put("VK_ICD_FILENAMES", mesaSource.resolve(
-                "share/vulkan/icd.d/freedreno_icd.aarch64.json").toString());
-        env.put("LIBGL_DRIVERS_PATH", libDir.resolve("dri").toString());
-        env.put("MESA_LOADER_DRIVER_OVERRIDE", "zink");
-        env.put("GALLIUM_DRIVER", "zink");
-
         ensureVulkanLoaderSymlink(profile);
     }
 

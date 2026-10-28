@@ -36,7 +36,7 @@ import java.util.Set;
  * <b>为什么要「每次启动同步」</b>：插件目录位于 rootfs 内，而 rootfs 重装
  * （{@code RootfsInstaller}）会把 {@code home} 之外的内容整体换掉，重命名也会
  * 随之丢失。所以禁用选择记在 {@code SharedPreferences} 里，由
- * {@link com.winfusion.feature.launcher.configure.GstPluginsConfigure} 在
+ * {@link com.winfusion.feature.launcher.configure.RootfsConfigure} 在
  * 每次容器启动时做一次幂等同步。
  * </p>
  */

@@ -16,8 +16,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.winfusion.core.compression.exception.CompressorException;
-import com.winfusion.core.env.EnvVarPresets;
-import com.winfusion.core.env.EnvVars;
 import com.winfusion.core.net.WfNetDriver;
 import com.winfusion.core.net.WfNicIdentity;
 import com.winfusion.core.shell.ShellExecutor;
@@ -54,20 +52,15 @@ import com.winfusion.feature.input.overlay.OverlayView;
 import com.winfusion.feature.input.overlay.widget.WidgetProvider;
 import com.winfusion.feature.launcher.audio.FluidSynthServer;
 import com.winfusion.feature.launcher.audio.PulseAudioServer;
-import com.winfusion.feature.launcher.configure.AudioConfigure;
+import com.winfusion.feature.launcher.configure.AudioSession;
 import com.winfusion.feature.launcher.configure.Box64Configure;
 import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.feature.launcher.configure.Configure;
 import com.winfusion.feature.launcher.configure.DirectXWrapperConfigure;
-import com.winfusion.feature.launcher.configure.DriveConfigure;
 import com.winfusion.feature.launcher.configure.GraphicsDriverConfigure;
-import com.winfusion.feature.launcher.configure.GstPluginsConfigure;
 import com.winfusion.feature.launcher.configure.RootfsConfigure;
-import com.winfusion.feature.launcher.configure.SoundfontConfigure;
-import com.winfusion.feature.launcher.configure.WallpaperConfigure;
 import com.winfusion.feature.launcher.configure.WinComponentsConfigure;
 import com.winfusion.feature.launcher.configure.WineConfigure;
-import com.winfusion.feature.launcher.configure.XkbConfigure;
 import com.winfusion.feature.launcher.log.WineLog;
 import com.winfusion.feature.launcher.log.WineLogFile;
 import com.winfusion.feature.manager.Rootfs;
@@ -84,9 +77,8 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -96,14 +88,8 @@ import java.util.function.Consumer;
 public class Launcher {
 
     private static final String TAG = "Launcher";
-    public static final String SHM_KEY = "WINFUSION_SHM";
-    public static final String SHM_SOCKET_NAME = "shm";
-    public static final int SHM_SOCKET_ID = 0;
-    public static final String WAYLAND_SOCKET_NAME = "wayland";
-    public static final int WAYLAND_SOCKET_ID = 0;
     private static final String WFM_DIRECTORY_NAME = "winfusion";
     private static final String WFM_FILE_NAME = "wfm.exe";
-    private static final String WFM_WINDOWS_PATH = "C:\\winfusion\\wfm.exe";
     private static final Object INSTALL_LOCK = new Object();
     /**
      * 鼠标按键的 evdev 扫描码区间（{@code BTN_LEFT}=0x110 … {@code BTN_TASK}=0x117）。
@@ -112,6 +98,18 @@ public class Launcher {
      */
     private static final int BTN_MOUSE_SCANCODE_FIRST = 0x110;
     private static final int BTN_MOUSE_SCANCODE_LAST = 0x117;
+
+    /**
+     * 等 shm 与 weston 就绪的上限。
+     * <p>
+     * 就绪判据是两条 unix socket 都出现（见 {@link #launch}），正常 200~400ms 就返回；
+     * 这个值只是起不来时的兜底，与改造前那个固定睡眠的时长一致，所以最坏情况没有变慢。
+     * </p>
+     */
+    private static final long RUNTIME_READY_TIMEOUT_MS = 1000;
+
+    /** 等就绪时的轮询间隔。 */
+    private static final long RUNTIME_READY_POLL_MS = 20;
 
     private final Profile profile;
     private final WaylandKeymap waylandKeymap;
@@ -315,13 +313,28 @@ public class Launcher {
             // 机会跑，残留的 wineserver 还在：本次的 wine 客户端会直接连上那个会话，而它的
             // 桌面壳早已不在，于是启动无声无息地失败 —— 现象正是「只有第一次能启动，之后
             // 再也起不来」。这里只碰本容器自己的前缀，不影响别的容器。
-            WineServerUtils.stop(profile);
+            WineServerUtils.stop(profile, context);
             if (!launched)
                 return;
 
             emit(cb -> cb.onStageChanged(true, 0));
 
             try {
+                // 两个 unix socket 就是「shm 与 weston 已就绪」的判据（见下面的等待），
+                // 上一轮异常退出留下的残骸会让判据一开始就成立，所以先清掉。
+                // 删不掉不该拦住启动：合成器自己也会处理陈旧 socket。
+                Path tmpDir = profile.getRootfs().getTmpDir();
+                Path shmSocket = tmpDir.resolve(
+                        LaunchPlan.SHM_SOCKET_NAME + "-" + LaunchPlan.SHM_SOCKET_ID);
+                Path waylandSocket = tmpDir.resolve(
+                        LaunchPlan.WAYLAND_SOCKET_NAME + "-" + LaunchPlan.WAYLAND_SOCKET_ID);
+                try {
+                    Files.deleteIfExists(shmSocket);
+                    Files.deleteIfExists(waylandSocket);
+                } catch (IOException e) {
+                    Log.w(TAG, "Failed to remove stale runtime sockets, continuing.", e);
+                }
+
                 startSHMServer();
                 startControllerShmDriver();
                 startHelperDriver();
@@ -333,9 +346,17 @@ public class Launcher {
                     return;
                 startControlsOverlay();
 
-                // sleep for 1s to wait for shm and weston to start.
-                // FIXME: consider using a callback to detect when shm and weston have actually started.
-                Thread.sleep(1000);
+                // 等这两个 socket 出现，出现即往下走（实测 200~400ms）。
+                // 以前这里固定睡 1 秒：起得快也要白等，起得慢又未必够。
+                long readyDeadline = System.nanoTime()
+                        + TimeUnit.MILLISECONDS.toNanos(RUNTIME_READY_TIMEOUT_MS);
+                while (System.nanoTime() < readyDeadline) {
+                    if (!launched)
+                        return;
+                    if (Files.exists(shmSocket) && Files.exists(waylandSocket))
+                        break;
+                    Thread.sleep(RUNTIME_READY_POLL_MS);
+                }
                 if (!launched)
                     return;
                 installWfm(context);
@@ -369,17 +390,13 @@ public class Launcher {
     @NonNull
     private boolean configureComponents() {
         synchronized (INSTALL_LOCK) {
+            // 顺序即因果：rootfs 先装好（后面全部依赖它）；模拟器与 wine 本体就位；
+            // 音频要读音色库、要写注册表，得在 wine 前缀建好之后；图形与函数库最后覆盖。
             Configure[] configures = new Configure[]{
                     new RootfsConfigure(),
-                    // 紧跟 rootfs：重装会把插件目录里的禁用重命名一起换掉，需立即重新同步
-                    new GstPluginsConfigure(),
-                    new XkbConfigure(),
-                    new SoundfontConfigure(),
                     new Box64Configure(),
                     new WineConfigure(),
-                    new DriveConfigure(),
-                    new AudioConfigure(),
-                    new WallpaperConfigure(),
+                    new AudioSession(),
                     new GraphicsDriverConfigure(),
                     new WinComponentsConfigure(),
                     new DirectXWrapperConfigure()
@@ -1243,8 +1260,7 @@ public class Launcher {
 
     private void startSHMServer() throws SHMServerException {
         String socketPath = profile.getRootfs().getTmpDir()
-                .resolve(SHM_SOCKET_NAME + "-" + SHM_SOCKET_ID).toString();
-        profile.getEnv().put(SHM_KEY, socketPath);
+                .resolve(LaunchPlan.SHM_SOCKET_NAME + "-" + LaunchPlan.SHM_SOCKET_ID).toString();
         shmServer = new SHMServer(socketPath, new SHMServerCallback() {
             @Override
             public void onRuntimeFatal(SHMServerException e) {
@@ -1387,8 +1403,6 @@ public class Launcher {
         Files.createSymbolicLink(tmpLink, Paths.get("usr/tmp"));
     }
 
-    private Path wfmPath;
-
     private void installWfm(@NonNull Context context) throws IOException {
         Path directory = profile.getContainer().getWinePrefixDir().resolve("drive_c")
                 .resolve(WFM_DIRECTORY_NAME);
@@ -1396,14 +1410,12 @@ public class Launcher {
         Path target = directory.resolve(WFM_FILE_NAME);
         if (!Files.isRegularFile(target))
             FileUtils.copyFileFromAssets(context, Constants.WFM_PACKAGE_NAME, target);
-        wfmPath = target;
     }
 
     private void startWeston() throws WaylandException {
         Rootfs rootfs = profile.getRootfs();
-        String waylandDisplay = WAYLAND_SOCKET_NAME + "-" + WAYLAND_SOCKET_ID;
-        profile.getEnv().put("XDG_RUNTIME_DIR", rootfs.getTmpDir().toString());
-        profile.getEnv().put("WAYLAND_DISPLAY", waylandDisplay);
+        String waylandDisplay =
+                LaunchPlan.WAYLAND_SOCKET_NAME + "-" + LaunchPlan.WAYLAND_SOCKET_ID;
 
         weston = new Weston();
         westonInput = weston.getInput();
@@ -1444,31 +1456,13 @@ public class Launcher {
     }
 
     private void startShell() throws IOException {
-        // 不再注入 WINFUSION_HOME：容器内一律按 HOME 定位（RootfsConfigure 已把 HOME 设成
-        // 当前容器的 home，wine / libpulse / pactl 三方必须共用它）。原先注入的那个值是 App
-        // 的私有数据目录，在容器视角下本来就是无效路径，只会让"根目录在哪"有两套答案。
-        EnvVars envVars = new EnvVars(
-                profile.getSettingWrapper().getContainerEnvVars());
-        for (String name : envVars)
-            profile.getEnv().put(name, envVars.get(name));
-
-        // 手柄走哪条 API 现在是容器设置里的一项（设置 → 输入），不再是环境变量行。
-        // wine 侧只认 WINFUSION_GAMEPAD_API 这个名字，所以在这里把它注回去；
-        // 放在环境变量列表之后 put，保证设置项（或老容器里那一行的兜底值）一定盖过列表里的
-        // 同名项 —— 只有一处真相。
-        profile.getEnv().put(EnvVarPresets.GAMEPAD_API,
-                profile.getSettingWrapper().getContainerInputGamepadApi().option());
+        // 环境变量与命令行都在 LaunchPlan 里一次算完（那里写了分层与覆盖关系），
+        // 这里只负责把进程拉起来。不再注入 WINFUSION_HOME：容器内一律按 HOME 定位，
+        // wine / libpulse / pactl 三方必须共用同一个 HOME。
+        Map<String, String> env = LaunchPlan.env(profile, context);
+        String[] command = LaunchPlan.command(profile);
 
         DebugSettingsConfig debugConfig = DebugSettingsConfig.getInstance();
-        // 未选择任何调试频道时**不注入** WINEDEBUG：让 Wine 用它自身的默认值（err / warn / fixme
-        // 级别的消息照常输出）。注入 -all 会把包括 err / fixme 在内的输出全部静音，日志弹窗与
-        // 日志文件就永远是空的，用户看到的现象正是"日志功能坏了"。
-        // 容器环境变量里自己设过 WINEDEBUG 的，这里不覆盖了它的选择。
-        String wineDebug = debugConfig.getWineDebugValue();
-        if (wineDebug != null)
-            profile.getEnv().put("WINEDEBUG", wineDebug);
-        profile.getEnv().put("BOX64_LOG", String.valueOf(debugConfig.getBox64LogLevel()));
-
         boolean writeLogToFile = debugConfig.isWriteLogToFile();
         // 复用构造时就建好的那一个实例：弹窗可能早已绑在它上面了，这里换成新对象会让弹窗失联
         try {
@@ -1477,12 +1471,11 @@ public class Launcher {
             Log.e(TAG, "Failed to enable log file writing, continue without it.", e);
         }
 
-        String[] command = buildCommand();
-        writeLogBanner(command, writeLogToFile, wineDebug);
+        writeLogBanner(command, writeLogToFile, env.get("WINEDEBUG"));
 
         shellExecutor = new ShellExecutor()
                 .setCommand(command)
-                .putEnv(profile.getEnv())
+                .putEnv(env)
                 .setWorkingDir(profile.getContainer().getUserHomeDir())
                 .onStdOut(this::writeLog)
                 .onStdErr(this::writeLog)
@@ -1511,7 +1504,7 @@ public class Launcher {
         wineLog.write("[winfusion] " + (wineDebug == null
                         ? "WINEDEBUG=<not injected: Wine built-in default>"
                         : "WINEDEBUG=" + wineDebug)
-                + " BOX64_LOG=" + profile.getEnv().get("BOX64_LOG")
+                + " BOX64_LOG=" + DebugSettingsConfig.getInstance().getBox64LogLevel()
                 + " logfile=" + (writeLogToFile
                         ? "/sdcard/Download/" + WineLogFile.DIRECTORY_NAME + "/"
                         + WineLogFile.LOG_FILE_NAME
@@ -1544,7 +1537,8 @@ public class Launcher {
             /* 只有正常启动容器才守护桌面；快捷方式/standalone 跑完目标就该收尾。
              * setCommand 会跳过 null，所以不带的模式下这条参数自然不存在。 */
             String daemonArg = profile.getMode() == LaunchMode.Container ? "/daemon" : null;
-            ShellExecutor executor = new ShellExecutor().putEnv(profile.getEnv());
+            // helper 也是这份 wine 名下的进程，环境与容器同一套。
+            ShellExecutor executor = new ShellExecutor().putEnv(LaunchPlan.env(profile, context));
             if (profile.isArm64EC()) {
                 executor.setCommand(
                         profile.getWineBinaryPath().toString(),
@@ -1584,45 +1578,6 @@ public class Launcher {
         Callback cb = callback;
         if (cb != null)
             action.accept(cb);
-    }
-
-    @NonNull
-    private String[] buildCommand() {
-        if (profile.getWineBinaryPath() == null ||
-                (!profile.isArm64EC() && profile.getBox64BinaryPath() == null))
-            throw new IllegalArgumentException("Binary path is not set.");
-
-        String resolution = profile.getSettingWrapper().getContainerDisplayResolution().toLowerCase();
-
-        if (profile.getMode() == LaunchMode.Shortcut) {
-            SettingWrapper wrapper = profile.getSettingWrapper();
-            String target = wrapper.getShortcutInfoTarget();
-            if (target == null || target.isEmpty())
-                throw new IllegalArgumentException("Shortcut target is not set.");
-            String args = wrapper.getShortcutInfoExecArgs();
-            ArrayList<String> command = new ArrayList<>();
-            if (!profile.isArm64EC())
-                command.add(profile.getBox64BinaryPath().toString());
-            command.add(profile.getWineBinaryPath().toString());
-            command.add("explorer.exe");
-            command.add("/desktop=shell," + resolution);
-            command.add(target);
-            if (args != null && !args.isEmpty())
-                command.addAll(Arrays.asList(args.trim().split("\\s+")));
-            return command.toArray(new String[0]);
-        }
-
-        if (wfmPath == null && profile.getExecPath() == null)
-            throw new IllegalArgumentException("WFM path is not set.");
-
-        ArrayList<String> command = new ArrayList<>();
-        if (!profile.isArm64EC())
-            command.add(profile.getBox64BinaryPath().toString());
-        command.add(profile.getWineBinaryPath().toString());
-        command.add("explorer.exe");
-        command.add("/desktop=shell," + resolution);
-        command.add(profile.getExecPath() != null ? profile.getExecPath() : WFM_WINDOWS_PATH);
-        return command.toArray(new String[0]);
     }
 
     private final InputInterface inputInterface = new InputInterface() {
@@ -1720,7 +1675,7 @@ public class Launcher {
     };
 
     private void stopWineServer() {
-        WineServerUtils.stop(profile);
+        WineServerUtils.stop(profile, context);
     }
 
     private void clean() {

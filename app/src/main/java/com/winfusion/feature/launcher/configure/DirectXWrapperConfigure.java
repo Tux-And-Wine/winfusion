@@ -81,7 +81,7 @@ public class DirectXWrapperConfigure extends Configure {
 
         // wineboot/前面的步骤可能留下 wineserver，先结束它再直接改写 user.reg，
         // 否则会被 wineserver 的内存状态覆盖。
-        WineServerUtils.stop(profile);
+        WineServerUtils.stop(profile, context);
         Path userRegistry = profile.getContainer().getRegistryPath(WineRegExporter.RegType.User);
         if (!Files.isRegularFile(userRegistry))
             return;

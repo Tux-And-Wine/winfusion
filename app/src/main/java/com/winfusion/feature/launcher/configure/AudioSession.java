@@ -11,22 +11,49 @@ import com.winfusion.core.registry.exporter.WineRegExporter;
 import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
-import com.winfusion.feature.launcher.audio.FluidSynthServer;
 import com.winfusion.feature.launcher.audio.PulseAudioServer;
+import com.winfusion.feature.manager.Constants;
+import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.setting.key.SettingOptions;
-
 import com.winfusion.utils.FileUtils;
 
+import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
-public class AudioConfigure extends Configure {
+/**
+ * 容器音频这一步：决定走哪条输出通路、把守护进程与音色库准备好、把驱动名写进注册表。
+ *
+ * <p>
+ * 两条输出通路互斥：
+ * </p>
+ * <ul>
+ *     <li><b>PulseAudio</b>：起 rootfs 里的 {@code usr/bin/pulseaudio}，wine 侧用
+ *         {@code winepulse.drv} 经 libpulse 连它；音量由 {@code pactl} 调 sink。</li>
+ *     <li><b>AAudio 直通</b>：不起守护进程，wine 用 {@code wineaaudio.drv} 直接喂 AAudio。
+ *         这条路上没有音量控制（驱动里没有那一层）。</li>
+ * </ul>
+ *
+ * <p>
+ * 音色库也在这里解析：{@link com.winfusion.feature.launcher.LaunchPlan} 组环境时要读
+ * {@link Profile#getSoundfontPaths()}，所以必须在起 wine 之前把勾选的那些校验成绝对路径。
+ * </p>
+ *
+ * <p>
+ * 这里不写环境变量 —— {@code PULSE_*}、{@code WINE_MIDI_*} 都由 LaunchPlan 一处算。
+ * 本类只管「进程与文件」：起没起守护进程、注册表里写哪个驱动。
+ * </p>
+ */
+public class AudioSession extends Configure {
 
-    private static final String TAG = "AudioConfigure";
+    private static final String TAG = "AudioSession";
+
     private static final String PULSE_DRIVER = "pulse";
     /**
      * Wine 侧音频驱动名（{@code HKCU\Software\Wine\Drivers} 的 {@code Audio}）：直连 AAudio 时用它。
@@ -40,36 +67,22 @@ public class AudioConfigure extends Configure {
     private static final String WINE_MODULE_GLOB = "*-windows";
     private static final String AAUDIO_MODULE = "wineaaudio.drv";
 
-    /** 环境变量名：Wine 侧内置合成器加载的音色库（.sf2 文件或存放 .sf2 的目录）。 */
-    private static final String ENV_MIDI_SOUNDFONT = "WINE_MIDI_SOUNDFONT";
-    /** 环境变量名：Wine 侧内置合成器的音频驱动（空表示不注入，由 Wine 侧自己挑）。 */
-    private static final String ENV_MIDI_AUDIO_DRIVER = "WINE_MIDI_AUDIO_DRIVER";
-    /** 环境变量名：Wine 侧内置合成器的 {@code synth.gain}。 */
-    private static final String ENV_MIDI_GAIN = "WINE_MIDI_GAIN";
     /** 音量设置项的满档值：等于它就不必去动 sink，PulseAudio 的 sink 本来就是满的。 */
     private static final int VOLUME_FULL = 100;
-    /**
-     * 环境变量名：libpulse 客户端流的缓冲时长（毫秒）。
-     * <p>
-     * 读它的是容器里的 {@code libpulse.so}（"Failed to parse $PULSE_LATENCY_MSEC" 就是它的报错），
-     * 不是 PulseAudio 守护进程：{@code winepulse.drv} 在 wine 进程内 dlopen libpulse 建流，libpulse 用
-     * 这个值覆盖那次流请求的 tlength。所以它只对走 libpulse 的客户端生效 —— pulse 通路的
-     * wine 渲染、以及 MIDI 合成器（同样在 wine 进程里走 libpulse），AAudio 直通不经过它。
-     * </p>
-     */
-    private static final String ENV_PULSE_LATENCY = "PULSE_LATENCY_MSEC";
-    /** 延迟滑块的下限：再小 libpulse 会抬回守护进程的最小请求量，下发也没用。 */
-    private static final int LATENCY_MIN = 4;
-    /** 延迟滑块的上限：留够压住挑剔设备的余量，再大就明显对不上口型了。 */
-    private static final int LATENCY_MAX = 200;
     /** MIDI 后端选项里代表 PulseAudio 的那个值，与 {@code setting_options.xml} 的 midiDriverValues 一致。 */
     private static final String MIDI_DRIVER_PULSE = "pulseaudio";
-    /** MIDI 后端选项里代表「自动」的值：不注入 {@code WINE_MIDI_AUDIO_DRIVER}，交给 Wine 自己挑。 */
+    /** MIDI 后端选项里代表「自动」的值：不指定驱动，交给 Wine 自己挑。 */
     private static final String MIDI_DRIVER_AUTO = "auto";
+
+    /** 设置里可能残留的旧值：更早的版本用 {@code builtin} 表示内置音色库。 */
+    private static final String LEGACY_BUILTIN = "builtin";
 
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context)
             throws LauncherException {
+        // 先解析音色库：后面组环境时要读它，且与音频通路选择无关。
+        resolveSoundfonts(profile);
+
         SettingOptions.AudioBackend backend =
                 profile.getSettingWrapper().getContainerAudioBackend();
         SettingOptions.AudioPath path =
@@ -109,15 +122,6 @@ public class AudioConfigure extends Configure {
                     : "Failed to start PulseAudio: " + reason, e);
         }
 
-        // 让容器里的 libpulse 客户端（winepulse.drv 走的是 pa_context_connect(NULL) 默认解析）
-        // 与守护进程落在同一个 runtime 目录：守护进程带 PULSE_RUNTIME_PATH=<rootfs>/usr/tmp，
-        // unix socket 就是 usr/tmp/native；而客户端只凭 XDG_RUNTIME_DIR 会自己算成
-        // usr/tmp/pulse/native —— 差一级目录，表现就是「守护进程在跑，客户端永远连不上」。
-        Path tmpDir = rootfsDir.resolve("usr/tmp");
-        profile.getEnv().put("PULSE_RUNTIME_PATH", tmpDir.toString());
-        profile.getEnv().put("PULSE_STATE_PATH", tmpDir.toString());
-        applyPulseLatency(profile);
-
         int volumeGain = profile.getSettingWrapper().getContainerAudioVolumeGain();
         if (volumeGain != VOLUME_FULL) {
             String sinkName = switch (backend) {
@@ -127,15 +131,14 @@ public class AudioConfigure extends Configure {
             applyVolumeGain(rootfsDir, homeDir, sinkName, volumeGain);
         }
 
-        setupMidiSynth(profile);
         applyWineAudioDriver(profile, PULSE_DRIVER);
     }
 
     /**
      * 直连 AAudio（wine 的 {@code wineaaudio.drv}）这条通路的容器配置。
      * <p>
-     * 与 pulse 那条路互斥：这里<b>不启动</b> PulseAudio 守护进程，也不下发 {@code PULSE_*}；
-     * Wine 侧用 {@code wineaaudio.drv}，由它把 mmdevapi 的渲染缓冲直接喂给 AAudio。
+     * 与 pulse 那条路互斥：这里<b>不启动</b> PulseAudio 守护进程供 wine 用；wine 侧用
+     * {@code wineaaudio.drv}，由它把 mmdevapi 的渲染缓冲直接喂给 AAudio。
      * </p>
      * <p>
      * 驱动文件在不在不影响容器启动：wine 装在哪、装没装这个模块，都不该成为进不去容器的理由；
@@ -168,8 +171,88 @@ public class AudioConfigure extends Configure {
                     + "% is ignored.");
         }
 
-        setupMidiSynth(profile);
         applyWineAudioDriver(profile, AAUDIO_DRIVER);
+    }
+
+    /**
+     * 把设置页勾选的音色库解析成一组可用的绝对路径。
+     * <p>
+     * 设置里存的是逗号分隔的文件名，都是 {@code contents/soundfont} 下的文件；这里逐个校验
+     * （存在、可读、.sf2、没有跑出该目录）。勾几个就加载几个，勾一个就只加载它。
+     * 一个都不可用时不注入，交给 Wine 侧按自己的目录找 —— 音色库缺失不该让整个容器起不来。
+     * </p>
+     */
+    private void resolveSoundfonts(@NonNull Profile profile) {
+        // 默认值就是内置音色库，先确保它解压好了：全新安装后直接启动容器时，
+        // 它还没被任何一次「内容管理」页面解压过。
+        ContentManager.getInstance().ensureBuiltinSoundfont();
+
+        Path directory = profile.getFilesDir()
+                .resolve(Constants.Contents)
+                .resolve(Constants.Soundfont)
+                .normalize();
+
+        List<String> names = profile.getSettingWrapper().getContainerAudioMIDISoundFonts();
+        List<Path> paths = resolveSoundfontPaths(directory, names);
+
+        // 勾的那些一个都不在了（被删掉或改了名）：退回内置音色库。
+        // 一个音色库都没有时每个通道都拿不到音色、整个 MIDI 就是静音，
+        // 那不是设置页里能看出来的状态。
+        if (paths.isEmpty() && !names.contains(Constants.BuiltinSoundfont))
+            paths = resolveSoundfontPaths(directory,
+                    Collections.singletonList(Constants.BuiltinSoundfont));
+
+        if (paths.isEmpty()) {
+            Log.w(TAG, "No usable MIDI SoundFont, Wine will look one up in its own directories"
+                    + " (configured: " + String.join(",", names) + ")");
+            return;
+        }
+        profile.setSoundfontPaths(paths);
+    }
+
+    /**
+     * 把一组文件名解析成确实可用的绝对路径，不可用的逐个跳过。
+     *
+     * @param directory {@code contents/soundfont} 目录
+     * @param names     音色库文件名列表
+     * @return 可用的绝对路径，按传入顺序
+     */
+    @NonNull
+    private List<Path> resolveSoundfontPaths(@NonNull Path directory, @NonNull List<String> names) {
+        List<Path> paths = new ArrayList<>();
+        Path realDirectory;
+
+        try {
+            realDirectory = directory.toRealPath();
+        } catch (IOException e) {
+            Log.w(TAG, "SoundFont directory is not available: " + directory, e);
+            return paths;
+        }
+
+        for (String name : names) {
+            String fileName = LEGACY_BUILTIN.equals(name) ? Constants.BuiltinSoundfont : name;
+            Path path = directory.resolve(fileName).normalize();
+
+            if (!path.startsWith(directory) || !Files.isRegularFile(path) ||
+                    !Files.isReadable(path) ||
+                    !fileName.toLowerCase(Locale.ROOT).endsWith(".sf2")) {
+                Log.w(TAG, "MIDI SoundFont is not available, skipping: " + fileName);
+                continue;
+            }
+
+            try {
+                Path realPath = path.toRealPath();
+                if (!realPath.startsWith(realDirectory)) {
+                    Log.w(TAG, "MIDI SoundFont escapes the soundfont directory, skipping: "
+                            + fileName);
+                    continue;
+                }
+                paths.add(realPath);
+            } catch (IOException e) {
+                Log.w(TAG, "Failed to resolve MIDI SoundFont, skipping: " + fileName, e);
+            }
+        }
+        return paths;
     }
 
     /** 「自动」与旧版本留下的空串都表示不指定驱动，交给 Wine 自己挑。 */
@@ -178,9 +261,9 @@ public class AudioConfigure extends Configure {
     }
 
     /**
-     * 按 MIDI 后端补齐它的输出通路。只有 {@code pulseaudio} 这一种需要额外动作：起守护进程并把
-     * {@code PULSE_*} 指向它。{@code opensles} 走 rootfs 里的 libOpenSLES 代理，{@code auto}
-     * 由 Wine 侧按 opensles → pulseaudio 的顺序自己挑，两种情况这里都不插手。
+     * 按 MIDI 后端补齐它的输出通路。只有 {@code pulseaudio} 这一种需要额外动作：起守护进程。
+     * {@code opensles} 走 rootfs 里的 libOpenSLES 代理，{@code auto} 由 Wine 侧按
+     * opensles → pulseaudio 的顺序自己挑，两种情况这里都不插手。
      * <p>
      * 起不来只记日志、不拦容器：那是 MIDI 没有声音，不该让人进不去系统。
      * </p>
@@ -201,14 +284,6 @@ public class AudioConfigure extends Configure {
                     + "the synth will not get an output port.", e);
             return;
         }
-
-        // 与 pulse 通路同一套环境：客户端只凭 XDG_RUNTIME_DIR 会算成 usr/tmp/pulse/native，
-        // 而守护进程的 socket 在 usr/tmp/native。
-        Path tmpDir = rootfsDir.resolve("usr/tmp");
-        profile.getEnv().put("PULSE_RUNTIME_PATH", tmpDir.toString());
-        profile.getEnv().put("PULSE_STATE_PATH", tmpDir.toString());
-        // 合成器也是 libpulse 客户端：延迟这一项对它同样成立，别让 MIDI 拖一条厚缓冲
-        applyPulseLatency(profile);
 
         Log.i(TAG, "MIDI backend is pulseaudio: PulseAudio started for the synth only, "
                 + "wine still renders through " + AAUDIO_DRIVER + ".");
@@ -274,26 +349,6 @@ public class AudioConfigure extends Configure {
     }
 
     /**
-     * 把设置页的延迟档位下发为 {@code PULSE_LATENCY_MSEC}。
-     * <p>
-     * 这是 libpulse 的客户端变量，不是守护进程的配置项：容器里的 {@code libpulse.so} 读到它之后，
-     * 会拿它覆盖流的 tlength。所以同步下发就够了，不必重启守护进程，也不用改 {@code daemon.conf}。
-     * </p>
-     */
-    private void applyPulseLatency(@NonNull Profile profile) {
-        int latency = profile.getSettingWrapper().getContainerAudioLatency();
-        // 0 及以下只可能来自手改过的旧配置：当成「不干预」，由 libpulse 用自己的默认值
-        if (latency <= 0) {
-            Log.i(TAG, "PulseAudio client latency: <libpulse default>");
-            return;
-        }
-        int clamped = Math.max(LATENCY_MIN, Math.min(LATENCY_MAX, latency));
-        profile.getEnv().put(ENV_PULSE_LATENCY, String.valueOf(clamped));
-        Log.i(TAG, "PulseAudio client latency: " + clamped + " ms ("
-                + ENV_PULSE_LATENCY + ")");
-    }
-
-    /**
      * 用 pactl 把守护进程的 sink 音量设成设置页那一档。
      * <p>
      * pactl 也是 libpulse 客户端：<b>HOME 必须与守护进程一致</b>（容器主目录），
@@ -302,9 +357,9 @@ public class AudioConfigure extends Configure {
      * </p>
      */
     private void applyVolumeGain(@NonNull Path rootfsDir,
-                                  @NonNull Path homeDir,
-                                  @NonNull String sinkName,
-                                  int volume) {
+                                 @NonNull Path homeDir,
+                                 @NonNull String sinkName,
+                                 int volume) {
         Path pactlBin = rootfsDir.resolve("usr/bin/pactl");
         if (!Files.isRegularFile(pactlBin)) {
             Log.w(TAG, "pactl not found, skip setting volume gain.");
@@ -336,66 +391,6 @@ public class AudioConfigure extends Configure {
         }
     }
 
-    /**
-     * 下发 MIDI 合成器的参数，MIDI 本身由 Wine 本体在容器进程内合成。
-     * <p>
-     * 链路：游戏 → winmm → 内置 {@code midimap.dll}（按名字加载的那一个）→ 同进程的
-     * {@code midimap.so} → {@code dlopen} rootfs 的 {@code libfluidsynth.so}。
-     * 整条链路都在 wine 进程里，winfusion 侧既没有网桥也不再有独立的合成器进程；
-     * 调试页那份 rootfs 合成器（{@link FluidSynthServer}）仍然只服务于 MIDI 测试页。
-     * </p>
-     * <p>
-     * 这里只做一件事：把设置页的几个 MIDI 参数<b>通过环境变量</b>送进容器 ——
-     * Wine 侧读不到 Android 的 SharedPreferences，这是唯一的下发通道。
-     * </p>
-     * <ul>
-     *     <li>{@code WINE_MIDI_SOUNDFONT}：要加载的音色库，是<b>用 {@code :} 分隔的一组绝对路径</b>。
-     *         设置页勾中的那几个就是这里的那几个：勾一个就只加载它（隔离，方便对比听感），
-     *         勾几个就一起加载（GM 主库 + GS 变体包这类组合）；Wine 侧不会自己加料。
-     *         一个都没有时不注入，Wine 侧按自己那套目录找。</li>
-     *     <li>{@code WINE_MIDI_AUDIO_DRIVER}：合成器输出用的音频驱动。选「自动」时<b>不注入</b>，
-     *         由 Wine 侧按内置候选链挑；选了某个驱动就只用它，建不出来时合成器端口不出现。</li>
-     *     <li>{@code WINE_MIDI_GAIN}：{@code synth.gain}，与 MIDI 测试页那个滑块同一条换算曲线。</li>
-     * </ul>
-     */
-    private void setupMidiSynth(@NonNull Profile profile) {
-        List<Path> soundfonts = profile.getSoundfontPaths();
-        if (!soundfonts.isEmpty())
-            profile.getEnv().put(ENV_MIDI_SOUNDFONT, joinSoundfonts(soundfonts));
-        else
-            Log.i(TAG, "No MIDI SoundFont configured, Wine will look one up in its own directories.");
-
-        String driver = profile.getSettingWrapper().getContainerAudioMIDIDriver();
-        // auto 不能注入：fluidsynth 不认识这个名字，注入后它会对所有后端都建失败
-        if (!isMidiAuto(driver))
-            profile.getEnv().put(ENV_MIDI_AUDIO_DRIVER, driver);
-
-        int midiVolume = profile.getSettingWrapper().getContainerAudioMIDIVolumeGain();
-        // 与 MIDI 测试页共用同一条换算，否则同一个数值在容器里和调试页里响度不一致
-        profile.getEnv().put(ENV_MIDI_GAIN, String.format(Locale.ROOT, "%.3f",
-                FluidSynthServer.gainForVolumeGain(midiVolume)));
-        Log.i(TAG, "MIDI synth parameters injected: " + ENV_MIDI_SOUNDFONT + "="
-                + (soundfonts.isEmpty() ? "<auto>" : joinSoundfonts(soundfonts))
-                + ", " + ENV_MIDI_AUDIO_DRIVER + "="
-                + (isMidiAuto(driver) ? "<auto>" : driver)
-                + ", " + ENV_MIDI_GAIN + "=" + profile.getEnv().get(ENV_MIDI_GAIN));
-    }
-
-    /**
-     * 音色库路径拼成 {@code WINE_MIDI_SOUNDFONT} 认的那一串：{@code :} 分隔，顺序即加载顺序。
-     * 应用内的路径里不会有 {@code :}，所以不需要转义。
-     */
-    @NonNull
-    private static String joinSoundfonts(@NonNull List<Path> soundfonts) {
-        StringBuilder builder = new StringBuilder();
-        for (Path soundfont : soundfonts) {
-            if (builder.length() > 0)
-                builder.append(':');
-            builder.append(soundfont);
-        }
-        return builder.toString();
-    }
-
     @Override
     public long getArchiveSize(@NonNull Profile profile, @NonNull Context context)
             throws LauncherException {
@@ -406,5 +401,4 @@ public class AudioConfigure extends Configure {
     public int stageResId() {
         return R.string.audio;
     }
-
 }

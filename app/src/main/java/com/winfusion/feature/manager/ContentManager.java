@@ -193,7 +193,7 @@ public final class ContentManager {
      * 把某个音色库从所有容器的「加载的音色库」列表里摘掉。
      * <p>
      * 在音色库刚被删除时调用：文件都不在了，列表里还留着那个名字，设置页就会显示一个
-     * 根本加载不出来的项（{@code SoundfontConfigure} 会跳过它并记一条 WARN）。摘空了的
+     * 根本加载不出来的项（{@code AudioSession} 会跳过它并记一条 WARN）。摘空了的
      * 容器回落到内置音色库（见 {@code SettingWrapper#setContainerAudioMIDISoundFonts}）。
      * </p>
      *

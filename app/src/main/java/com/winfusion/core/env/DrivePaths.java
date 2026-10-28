@@ -18,7 +18,7 @@ import java.util.Locale;
  * 容器盘符路径工具。
  * <p>
  * WinFusion 的 Wine 前缀由 {@code wineboot} 现场初始化，再由启动时的
- * {@code DriveConfigure} 在 {@code dosdevices/} 下重建盘符软链。因此实际可用的
+ * {@code WineConfigure} 在 {@code dosdevices/} 下重建盘符软链。因此实际可用的
  * 盘符必须以 {@code dosdevices/} 目录中的软链为准，不能只按容器配置推断。
  * 本类提供基于软链的盘符枚举，以及盘符与容器内 unix 路径的互转。
  * </p>

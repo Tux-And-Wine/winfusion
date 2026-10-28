@@ -321,7 +321,7 @@ public class ContentManagerViewModel extends ViewModel {
                     if (lowerName.endsWith(".sf3")) {
                         // 这份 rootfs 里的 fluidsynth 没编 ogg/vorbis（build.sh 的 deps 只有
                         // alsa-lib 与 pulseaudio，且 -Denable-libsndfile=OFF），SF3 解不开。
-                        // 以前它照样能被导入，然后在启动时被 SoundfontConfigure 静默跳过 ——
+                        // 以前它照样能被导入，然后在启动时被 AudioSession 静默跳过 ——
                         // 表现就是「导入成功了，音色却没变」，这里直接说清楚。
                         error = string(R.string.sf3_unsupported_description);
                     } else if (lowerName.endsWith(".sf2")) {

@@ -1,0 +1,397 @@
+package com.winfusion.feature.launcher;
+
+import android.content.Context;
+import android.os.Build;
+
+import androidx.annotation.NonNull;
+
+import com.winfusion.core.box64.Box64Preset;
+import com.winfusion.core.box64.Box64PresetManager;
+import com.winfusion.core.box64.EnvItem;
+import com.winfusion.core.env.EnvVarPresets;
+import com.winfusion.core.env.EnvVars;
+import com.winfusion.core.fex.FEXPresetManager;
+import com.winfusion.core.net.WfNetDriver;
+import com.winfusion.feature.launcher.audio.FluidSynthServer;
+import com.winfusion.feature.manager.Rootfs;
+import com.winfusion.feature.setting.DebugSettingsConfig;
+import com.winfusion.feature.setting.key.SettingWrapper;
+import com.winfusion.utils.LaunchMode;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+/**
+ * 一次启动的「环境变量 + 命令行」组装点。
+ *
+ * <p>
+ * 之前这两样散在六个地方：根文件系统、XKB、box64、wine、音频各自的 Configure 往里塞环境变量，
+ * 命令行则在 Launcher 里拼。问题是<b>同一个键被写好几次</b>，谁最终生效只靠「Configure 数组的
+ * 先后顺序」保证 —— {@code XDG_RUNTIME_DIR} 就被写了三遍（根文件系统、起合成器、起 shell），
+ * 前两遍的值还完全一样。改一个键要先想清楚它在链上的位置，容易改漏。
+ * </p>
+ *
+ * <p>
+ * 现在只剩这一个出口：{@link #env} 按固定分层一次算完，{@link #command} 三条分支互相并列。
+ * 各个 Configure 只负责「把文件/目录弄成该有的样子」，不再碰环境变量。
+ * </p>
+ *
+ * <p>
+ * 为什么不用别的通道下发设置：wine 侧读不到 Android 的 SharedPreferences，环境变量是唯一
+ * 能把设置页的值送进容器的途径（音频与 MIDI 那几项尤其明显）。
+ * </p>
+ */
+public final class LaunchPlan {
+
+    /** 共享内存通道的 socket 名与序号，宿主的 SHM server 与容器侧要拼出同一个文件名。 */
+    public static final String SHM_KEY = "WINFUSION_SHM";
+    public static final String SHM_SOCKET_NAME = "shm";
+    public static final int SHM_SOCKET_ID = 0;
+
+    /** Wayland 合成器的 socket 名与序号。 */
+    public static final String WAYLAND_SOCKET_NAME = "wayland";
+    public static final int WAYLAND_SOCKET_ID = 0;
+
+    /** 容器里的默认桌面壳名字，与 {@code installWfm} 复制的那个文件对应。 */
+    public static final String WFM_WINDOWS_PATH = "C:\\winfusion\\wfm.exe";
+
+    /** 环境变量名：Wine 侧内置合成器加载的音色库（.sf2 文件或存放 .sf2 的目录）。 */
+    public static final String ENV_MIDI_SOUNDFONT = "WINE_MIDI_SOUNDFONT";
+    /** 环境变量名：Wine 侧内置合成器的音频驱动（空表示不注入，由 Wine 侧自己挑）。 */
+    public static final String ENV_MIDI_AUDIO_DRIVER = "WINE_MIDI_AUDIO_DRIVER";
+    /** 环境变量名：Wine 侧内置合成器的 {@code synth.gain}。 */
+    public static final String ENV_MIDI_GAIN = "WINE_MIDI_GAIN";
+    /**
+     * 环境变量名：libpulse 客户端流的缓冲时长（毫秒）。
+     * <p>
+     * 读它的是容器里的 {@code libpulse.so}（"Failed to parse $PULSE_LATENCY_MSEC" 就是它的报错），
+     * 不是 PulseAudio 守护进程：{@code winepulse.drv} 在 wine 进程内 dlopen libpulse 建流，
+     * libpulse 用这个值覆盖那次流请求的 tlength。所以它只对走 libpulse 的客户端生效 ——
+     * pulse 通路的 wine 渲染、以及 MIDI 合成器（同样在 wine 进程里走 libpulse），
+     * AAudio 直通不经过它。
+     * </p>
+     */
+    public static final String ENV_PULSE_LATENCY = "PULSE_LATENCY_MSEC";
+
+    /** MIDI 后端选项里代表「自动」的值：不注入 {@code WINE_MIDI_AUDIO_DRIVER}，交给 Wine 自己挑。 */
+    private static final String MIDI_DRIVER_AUTO = "auto";
+    /** 延迟滑块的下限：再小 libpulse 会抬回守护进程的最小请求量，下发也没用。 */
+    private static final int LATENCY_MIN = 4;
+    /** 延迟滑块的上限：留够压住挑剔设备的余量，再大就明显对不上口型了。 */
+    private static final int LATENCY_MAX = 200;
+
+    /**
+     * 一次启动只算一遍环境。
+     *
+     * <p>
+     * 这份表会被反复要：起 shell、起 helper agent、首次建前缀时的 wineboot、以及每一次
+     * {@code wineserver -k}（它也要完整环境，见 {@link WineServerUtils#stop}）。每算一遍都要
+     * 解析 box64 / FEX 的预设 JSON、读若干次偏好 —— 一次启动下来七八遍，纯属白费。
+     * </p>
+     * <p>
+     * 键是 {@link Profile}，而每次启动都会新建一个（见 {@code Launcher} 的构造函数），所以缓存
+     * 自然随一次启动开始与结束，改完设置重新进容器不会拿到上一轮的值。用弱键是为了不让这张表
+     * 拖住已经结束的 Profile。
+     * </p>
+     */
+    private static final Map<Profile, Map<String, String>> CACHE =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    private LaunchPlan() {
+    }
+
+    /**
+     * 算出这次启动要交给容器进程的整份环境变量，同一个 {@link Profile} 只算第一次。
+     *
+     * @param profile 本次启动的配置，同时充当缓存键
+     * @param context 用于读取模拟器预设等偏好
+     * @return 环境变量表；调用方可以自由读取，但不要修改
+     */
+    @NonNull
+    public static Map<String, String> env(@NonNull Profile profile, @NonNull Context context) {
+        return CACHE.computeIfAbsent(profile, key -> buildEnv(key, context));
+    }
+
+    /**
+     * 真正组装环境的那一步，只由 {@link #env} 调用一次。
+     *
+     * <p>
+     * 分层的先后就是覆盖关系，后面的盖前面的，不要调整：
+     * </p>
+     * <ol>
+     *     <li>身份、搜索路径、XDG、字体、GStreamer、语言、xkb —— 全部由 rootfs 位置推出来；</li>
+     *     <li>模拟器：arm64ec 走 FEX，否则走 box64，各自把预设里的键展开；</li>
+     *     <li>wine 本体：前缀与网络映射的绝对路径；</li>
+     *     <li>音频与 MIDI：PulseAudio 的运行时目录、延迟、合成器三件套；</li>
+     *     <li>宿主建的两条通道：SHM socket 与 Wayland display；</li>
+     *     <li>用户在容器设置里自己加的环境变量；</li>
+     *     <li>调试开关与「设置里有专门一项」的值 —— 最后落，保证一处真相。</li>
+     * </ol>
+     */
+    @NonNull
+    private static Map<String, String> buildEnv(@NonNull Profile profile, @NonNull Context context) {
+        Map<String, String> env = new HashMap<>();
+        Rootfs rootfs = profile.getRootfs();
+        Path rootfsDir = rootfs.getRootfsDir();
+        Path home = profile.getContainer().getUserHomeDir();
+        Path tmpDir = rootfs.getTmpDir();
+        String sysLibDir = Build.SUPPORTED_ABIS[0].contains("64") ? "lib64" : "lib";
+
+        // ---- 1. 身份与搜索路径 ----
+        env.put("HOME", home.toString());
+        env.put("USER", Constants.USER_NAME);
+        env.put("LOGNAME", Constants.USER_NAME);
+        env.put("USERNAME", Constants.USER_NAME);
+        env.put("LD_LIBRARY_PATH", rootfsDir.resolve("usr/lib").toString()
+                + ":/system/" + sysLibDir
+                + ":/vendor/" + sysLibDir);
+        env.put("XDG_RUNTIME_DIR", tmpDir.toString());
+
+        // 标准 XDG Base Directory 的路径部分。容器里的资源都在 rootfs 下，而规范给的默认值在
+        // Android 上无一可用：XDG_DATA_DIRS / XDG_CONFIG_DIRS 的默认值
+        // （/usr/local/share:/usr/share、/etc/xdg）会指到系统自己的根上，而不是 rootfs；
+        // 用户级那几个虽然能经 $HOME 推出来，但字体缓存、回收站、xkb 用户配置这些真正读它们的
+        // 地方一律要求"显式给出"，且本项目的 rootfs 里 fonts.conf 自己就写着
+        // <dir prefix="xdg">fonts</dir> / <cachedir prefix="xdg">fontconfig</cachedir>。
+        // 已知读这组变量的：fontconfig（fccfg.c，四个全读）、libxkbcommon（$XDG_CONFIG_HOME/xkb，
+        // context.c）、libpulse（$XDG_CONFIG_HOME/pulse/cookie）、wine 的
+        // winemenubuilder / shell32（user-dirs.dirs、回收站）/ appwiz.cpl（插件包缓存）——
+        // 后三者是从 Unix 环境整份带进 Windows 环境的（ntdll/unix/env.c get_initial_environment），
+        // 所以这里写 Unix 绝对路径即可，它们自己会用 \\??\\unix 前缀去访问。
+        env.put("XDG_DATA_HOME", home.resolve(".local/share").toString());
+        env.put("XDG_CONFIG_HOME", home.resolve(".config").toString());
+        env.put("XDG_CACHE_HOME", home.resolve(".cache").toString());
+        env.put("XDG_STATE_HOME", home.resolve(".local/state").toString());
+        env.put("XDG_DATA_DIRS", rootfsDir.resolve("usr/local/share").toString()
+                + ":" + rootfsDir.resolve("usr/share"));
+        // 注：rootfs 当前并没有 usr/etc/xdg（没有系统级 xdg 配置），显式指过去只是
+        // 为了不留默认的 /etc/xdg——那会落到 Android 自己的 /etc 上。
+        env.put("XDG_CONFIG_DIRS", rootfsDir.resolve("usr/etc/xdg").toString());
+        // 不写进容器环境变量列表（EnvVarsActivity 只编辑 ContainerEnvVarsList），
+        // 供容器内的程序识别自己跑在哪个桌面上；后面的用户列表可以覆盖它。
+        env.put("XDG_CURRENT_DESKTOP", "tuxdesktop");
+
+        // GStreamer：HOME 已在上面给出，插件注册表缓存据此写到 $HOME/.cache/gstreamer-1.0；
+        // 插件目录显式指向 rootfs——编译期默认路径也在该处，显式声明以便 prefix 变化后仍可用。
+        // Wine（winegstreamer）与手工执行的 gst-inspect/gst-play 共用这套路径。
+        env.put("GST_PLUGIN_SYSTEM_PATH_1_0",
+                rootfsDir.resolve("usr/lib/gstreamer-1.0").toString());
+
+        // for fontconfig：fontconfig 只认 FONTCONFIG_PATH / FONTCONFIG_FILE（见 rootfs 内
+        // usr/lib/libfontconfig.so 的字符串表：FILE/PATH/SYSROOT/USE_MMAP/NO_CHECK_CACHE_VERSION/
+        // WARN_INVALID_ATTRS）。缓存位置不在它的变量表里——fonts.conf 用
+        // <cachedir prefix="xdg">fontconfig</cachedir> 从 XDG_CACHE_HOME 推，
+        // 所以原先那行 FONTCONFIG_CACHE 是个空操作，已去掉。
+        env.put("FONTCONFIG_PATH", rootfsDir.resolve("usr/etc/fonts").toString());
+        env.put("FONTCONFIG_FILE", rootfsDir.resolve("usr/etc/fonts/fonts.conf").toString());
+
+        // winebrowser 在没有 Windows 浏览器时，要把 http/https/mailto 交给 rootfs 里的
+        // usr/bin/open，而 rootfs 并不挂在 /，只能拼绝对路径。给出 rootfs 根目录，
+        // 免得把 /data/data/<包名>/files/rootfs 硬编进 wine（包名一变就失配）。
+        env.put("WINFUSION_ROOTFS_DIR", rootfsDir.toString());
+
+        String locale = resolveWineLocale(profile.getSettingWrapper().getContainerInfoRegion());
+        env.put("LANG", locale);
+        env.put("LC_ALL", locale);
+        env.put("LANGUAGE", locale);
+
+        // 变量名必须是 XKB_CONFIG_ROOT：libxkbcommon / libxkbregistry 只认这个名字
+        // （见 rootfs 内 usr/lib/libxkbcommon.so 的字符串表，没有 XDG_CONFIG_ROOT）。
+        // 那两个 .so 的默认根被编成了 /data/data/<包名>/files/rootfs/usr/share/X11/xkb，
+        // 换个包名（debug 后缀、改名）就失配，所以在这里显式给出。
+        // 指向 xkeyboard-config-2：它同时含 rules/ symbols/ keycodes/ types/ compat/，
+        // 正是 libxkbcommon 需要的根（usr/share/X11/xkb 只是指向它的软链接）。
+        env.put("XKB_CONFIG_ROOT", rootfs.getXkbDir().toString());
+
+        // ---- 2. 模拟器 ----
+        SettingWrapper wrapper = profile.getSettingWrapper();
+        if (profile.isArm64EC()) {
+            // ARM64EC 下由 FEX 转译 x86_64 PE。HODLL 决定 32 位（wow64）用哪个模拟器。
+            env.put("HODLL", wrapper.getContainerFexHodll() == 0
+                    ? "libwow64fex.dll" : "wowbox64.dll");
+            EnvVars fexEnv = FEXPresetManager.getEnvVars(context, wrapper.getContainerFexPreset());
+            for (String key : fexEnv)
+                env.put(key, fexEnv.get(key));
+        } else {
+            env.put("BOX64_LD_LIBRARY_PATH", rootfsDir.resolve("usr/lib-x86_64").toString()
+                    + ":/system/" + sysLibDir
+                    + ":/vendor/" + sysLibDir);
+            env.put("BOX64_PREFER_EMULATED", "1");
+            Box64Preset preset = Box64PresetManager.findPreset(
+                    context, wrapper.getContainerBox64Preset());
+            if (preset != null) {
+                for (EnvItem item : preset.getEnvItems())
+                    env.put(item.getKey(), item.getValue());
+            }
+        }
+
+        // ---- 3. 图形驱动 ----
+        // 驱动包由 GraphicsDriverConfigure 解压并软链到 rootfs/opt/mesa，这里只按软链拼路径：
+        // 切换驱动就是重建那条软链，环境变量一个字都不用改。
+        // 注意 LD_LIBRARY_PATH 是「mesa 在前、原来的在后」——与原先各 Configure 的拼接顺序一致。
+        Path optMesa = rootfsDir.resolve("opt/mesa");
+        String mesaLib = optMesa.resolve("lib").toString();
+        env.put("LD_LIBRARY_PATH", mesaLib + ":" + env.get("LD_LIBRARY_PATH"));
+        env.put("VK_ICD_FILENAMES",
+                optMesa.resolve("share/vulkan/icd.d/freedreno_icd.aarch64.json").toString());
+        env.put("LIBGL_DRIVERS_PATH", optMesa.resolve("lib/dri").toString());
+        env.put("MESA_LOADER_DRIVER_OVERRIDE", "zink");
+        env.put("GALLIUM_DRIVER", "zink");
+
+        // ---- 4. wine 本体 ----
+        env.put("WINEPREFIX", profile.getContainer().getWinePrefixDir().toString());
+        /* 容器里的 nsiproxy 用这个绝对 unix 路径打开 net.shm 映射（见 dlls/nsiproxy.sys/wfnet.c）。
+         * 这里给宿主路径，不是 C:\winfusion\net.shm —— 消费方是 unixlib，走的是 open()/mmap()，
+         * 没有 C: 到挂载点的映射。文件由 Launcher.startNetShmDriver() 在起 wine 之前建好；
+         * 容器侧打不开就退回本地采法，所以这里先注入不存在也没问题。 */
+        env.put("WINFUSION_NET_SHM", profile.getContainer().getWinePrefixDir()
+                .resolve(WfNetDriver.SHM_DIR_IN_PREFIX)
+                .resolve(WfNetDriver.SHM_FILE_NAME)
+                .toString());
+
+        // ---- 5. 音频与 MIDI ----
+        // PULSE_RUNTIME_PATH / PULSE_STATE_PATH 恒为 usr/tmp：守护进程的 unix socket 就在那里
+        // （usr/tmp/native）。不给的话客户端只凭 XDG_RUNTIME_DIR 会自己算成
+        // usr/tmp/pulse/native —— 差一级目录，表现是「守护进程在跑，客户端永远连不上」。
+        // AAudio 直通这条路不经过 libpulse，但 MIDI 合成器可能仍走 pulse，所以照给不误。
+        env.put("PULSE_RUNTIME_PATH", tmpDir.toString());
+        env.put("PULSE_STATE_PATH", tmpDir.toString());
+
+        // 延迟：这是 libpulse 的客户端变量，不是守护进程的配置项，所以同步下发就够了，
+        // 不必重启守护进程，也不用改 daemon.conf。0 及以下只可能来自手改过的旧配置，
+        // 当成「不干预」，由 libpulse 用自己的默认值。
+        int latency = wrapper.getContainerAudioLatency();
+        if (latency > 0)
+            env.put(ENV_PULSE_LATENCY,
+                    String.valueOf(Math.max(LATENCY_MIN, Math.min(LATENCY_MAX, latency))));
+
+        // MIDI 合成器的三件套。链路：游戏 → winmm → 内置 midimap.dll（按名字加载的那一个）
+        // → 同进程的 midimap.so → dlopen rootfs 的 libfluidsynth.so。整条链路都在 wine 进程里，
+        // winfusion 侧既没有网桥也没有独立的合成器进程；那些参数只能靠环境变量送进去。
+        List<Path> soundfonts = profile.getSoundfontPaths();
+        if (!soundfonts.isEmpty())
+            env.put(ENV_MIDI_SOUNDFONT, joinPaths(soundfonts));
+        String midiDriver = wrapper.getContainerAudioMIDIDriver();
+        // auto 不能注入：fluidsynth 不认识这个名字，注入后它会对所有后端都建失败
+        if (!midiDriver.isEmpty() && !MIDI_DRIVER_AUTO.equals(midiDriver))
+            env.put(ENV_MIDI_AUDIO_DRIVER, midiDriver);
+        // 与 MIDI 测试页共用同一条换算，否则同一个数值在容器里和调试页里响度不一致
+        env.put(ENV_MIDI_GAIN, String.format(Locale.ROOT, "%.3f",
+                FluidSynthServer.gainForVolumeGain(wrapper.getContainerAudioMIDIVolumeGain())));
+
+        // ---- 6. 宿主建的两条通道 ----
+        env.put(SHM_KEY, tmpDir.resolve(SHM_SOCKET_NAME + "-" + SHM_SOCKET_ID).toString());
+        env.put("WAYLAND_DISPLAY", WAYLAND_SOCKET_NAME + "-" + WAYLAND_SOCKET_ID);
+
+        // ---- 7. 用户自己加的环境变量 ----
+        EnvVars userVars = new EnvVars(wrapper.getContainerEnvVars());
+        for (String name : userVars)
+            env.put(name, userVars.get(name));
+
+        // ---- 8. 设置项与调试开关 ----
+        // 手柄走哪条 API 是容器设置里的一项（设置 → 输入），不再是环境变量行。
+        // wine 侧只认这个名字，所以在这里注回去；放在用户列表之后 put，保证设置项
+        // （或老容器里那一行的兜底值）一定盖过列表里的同名项 —— 只有一处真相。
+        env.put(EnvVarPresets.GAMEPAD_API, wrapper.getContainerInputGamepadApi().option());
+
+        // 未选择任何调试频道时不注入 WINEDEBUG：让 Wine 用它自身的默认值（err / warn / fixme
+        // 级别的消息照常输出）。注入 -all 会把包括 err / fixme 在内的输出全部静音，
+        // 日志弹窗与日志文件就永远是空的，用户看到的现象正是"日志功能坏了"。
+        // 容器环境变量里自己设过 WINEDEBUG 的，这里覆盖不掉 —— 它排在上面那一层。
+        String wineDebug = DebugSettingsConfig.getInstance().getWineDebugValue();
+        if (wineDebug != null)
+            env.put("WINEDEBUG", wineDebug);
+        env.put("BOX64_LOG", String.valueOf(DebugSettingsConfig.getInstance().getBox64LogLevel()));
+
+        return env;
+    }
+
+    /**
+     * 算出这次启动要执行的命令行。
+     *
+     * <p>
+     * 三条分支互相并列，差别只在最后跑什么：容器跑桌面壳（或指定程序），快捷方式跑它自己的目标。
+     * box64 只在 x86_64 的 wine 上才需要包一层 —— arm64ec 的 wine 是 aarch64 原生二进制。
+     * </p>
+     */
+    @NonNull
+    public static String[] command(@NonNull Profile profile) {
+        if (profile.getWineBinaryPath() == null ||
+                (!profile.isArm64EC() && profile.getBox64BinaryPath() == null))
+            throw new IllegalArgumentException("Binary path is not set.");
+
+        List<String> command = new ArrayList<>();
+        if (!profile.isArm64EC())
+            command.add(profile.getBox64BinaryPath().toString());
+        command.add(profile.getWineBinaryPath().toString());
+        command.add("explorer.exe");
+        command.add("/desktop=shell,"
+                + profile.getSettingWrapper().getContainerDisplayResolution().toLowerCase());
+
+        if (profile.getMode() == LaunchMode.Shortcut) {
+            String target = profile.getSettingWrapper().getShortcutInfoTarget();
+            if (target == null || target.isEmpty())
+                throw new IllegalArgumentException("Shortcut target is not set.");
+            command.add(target);
+            String args = profile.getSettingWrapper().getShortcutInfoExecArgs();
+            if (args != null && !args.isEmpty())
+                command.addAll(Arrays.asList(args.trim().split("\\s+")));
+            return command.toArray(new String[0]);
+        }
+
+        if (profile.getExecPath() == null) {
+            // 容器默认跑桌面壳；wfm.exe 已由 installWfm 复制进前缀的 drive_c/winfusion。
+            command.add(WFM_WINDOWS_PATH);
+            return command.toArray(new String[0]);
+        }
+        command.add(profile.getExecPath());
+        return command.toArray(new String[0]);
+    }
+
+    /**
+     * 音色库路径拼成 {@code WINE_MIDI_SOUNDFONT} 认的那一串：{@code :} 分隔，顺序即加载顺序。
+     * 应用内的路径里不会有 {@code :}，所以不需要转义。
+     */
+    @NonNull
+    private static String joinPaths(@NonNull List<Path> paths) {
+        StringBuilder builder = new StringBuilder();
+        for (Path path : paths) {
+            if (builder.length() > 0)
+                builder.append(':');
+            builder.append(path);
+        }
+        return builder.toString();
+    }
+
+    @NonNull
+    private static String resolveWineLocale(String region) {
+        if (region != null && !region.isEmpty() &&
+                region.matches("[a-zA-Z]{2,3}_[a-zA-Z]{2}"))
+            return region + ".UTF-8";
+        return resolveWineLocale();
+    }
+
+    @NonNull
+    private static String resolveWineLocale() {
+        Locale locale = Locale.getDefault();
+        String language = locale.getLanguage();
+        String country = locale.getCountry();
+        String name;
+        if ("zh".equals(language) && !"TW".equals(country) && !"HK".equals(country))
+            name = "zh_CN";
+        else if ("en".equals(language) || language.isEmpty())
+            name = "en_US";
+        else if (country.isEmpty())
+            name = language;
+        else
+            name = language + "_" + country;
+        return name + ".UTF-8";
+    }
+}

@@ -18,9 +18,7 @@ import com.winfusion.utils.LaunchMode;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 启动器的配置类，用于存储启动器在配置阶段的信息。
@@ -28,7 +26,6 @@ import java.util.Map;
 public class Profile {
 
     private final LaunchMode mode;
-    private final HashMap<String, String> env = new HashMap<>();
     private final SettingWrapper settingWrapper;
     private final Rootfs rootfs = Rootfs.INSTANCE;
     private Container container;
@@ -149,16 +146,6 @@ public class Profile {
     }
 
     /**
-     * 获取当前的环境变量。
-     *
-     * @return 环境变量
-     */
-    @NonNull
-    public Map<String, String> getEnv() {
-        return env;
-    }
-
-    /**
      * 获取 files 文件夹路径。
      *
      * @return files 路径
@@ -228,7 +215,7 @@ public class Profile {
     /**
      * 设置本次启动要加载的音色库。
      * <p>
-     * 由 {@link com.winfusion.feature.launcher.configure.SoundfontConfigure} 在
+     * 由 {@link com.winfusion.feature.launcher.configure.AudioSession} 在
      * {@code contents/soundfont} 下逐个校验后回填，这里存的是已经解析好的绝对路径。
      * </p>
      *

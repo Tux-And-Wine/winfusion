@@ -536,7 +536,7 @@ public class MidiTestActivity extends AppCompatActivity implements PianoKeyboard
                 .resolve(Constants.Soundfont)
                 .normalize();
         Path path = directory.resolve(fileName).normalize();
-        // 文件名来自界面，与 SoundfontConfigure 一样先挡住目录穿越
+        // 文件名来自界面，与 AudioSession 一样先挡住目录穿越
         if (!path.startsWith(directory) || !Files.isRegularFile(path) || !Files.isReadable(path))
             return null;
         return path;
@@ -608,7 +608,7 @@ public class MidiTestActivity extends AppCompatActivity implements PianoKeyboard
     /**
      * 起 PulseAudio 守护进程 —— 选 pulse 驱动时它是合成器的前置条件。
      * <p>
-     * 与容器那份（{@code AudioConfigure}）的差别只在 HOME 与 sink：这里用共享临时 home
+     * 与容器那份（{@code AudioSession}）的差别只在 HOME 与 sink：这里用共享临时 home
      * （{@link ToolHome}），合成器随后也带着同一个 HOME 启动 —— libpulse 的认证 cookie 在
      * {@code $HOME/.config/pulse/cookie}，守护进程与客户端不一致就会直接连不上。
      * sink 由页面上的下拉决定（{@code sles} / {@code aaudio}），改的是 rootfs 里同一份
