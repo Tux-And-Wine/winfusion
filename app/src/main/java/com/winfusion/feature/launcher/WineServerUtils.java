@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.winfusion.core.shell.ShellExecutor;
+import com.winfusion.utils.FileUtils;
 
 import java.io.IOException;
 import java.nio.channels.FileChannel;
@@ -16,6 +17,8 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -40,13 +43,17 @@ public final class WineServerUtils {
     private static final String WINE_SERVER_NAME = "wineserver";
 
     /**
-     * wineserver 在前缀里的运行时目录名。
+     * wineserver 的运行时目录名，位于 wine 构建时写死的临时目录下。
      * <p>
-     * 见 wine 的 {@code server/request.c} {@code create_server_dir()}：正常 Linux 上它用
-     * {@code /tmp/.wine-<uid>}，而 {@code #ifdef __ANDROID__} 分支（由 NDK 的 clang 自动定义，
-     * 不需要额外 {@code -D}）改成 {@code <WINEPREFIX>/.wineserver}。后者正好落在我们已知的
-     * 路径里，所以不必去猜 {@code /tmp}，也不必扫进程表。
+     * <b>不是 {@code <WINEPREFIX>/.wineserver}</b>：内置的 arm64ec / x86_64 两份 wine 在编译时
+     * 就把 {@code TMPDIR} 定成了 {@code <rootfs>/usr/tmp}（本包即
+     * {@code /data/data/com.winfusion/files/rootfs/usr/tmp}）。这一点可以直接从二进制里看到：
      * </p>
+     * <pre>
+     * strings bin/wineserver | grep 'usr/tmp'
+     * /data/data/com.winfusion/files/rootfs/usr/tmp/.wineserver
+     * /data/data/com.winfusion/files/rootfs/usr/tmp/wine-%lx-esync
+     * </pre>
      * <p>
      * 该目录下按「前缀目录的 dev + ino」再分一层 {@code server-<dev hex>-<ino hex>}，里面只有
      * 两个文件：{@code socket}（unix socket）与 {@code lock}（锁文件）。目录名带 dev/ino 是
@@ -54,12 +61,9 @@ public final class WineServerUtils {
      * 不去自己算 dev/ino（经软链走一遍 {@code stat} 与 wine 的 {@code fstat} 未必字面相同）。
      * </p>
      * <p>
-     * <b>不必再去 {@code /tmp/.wine-<uid>} 兜底</b>：非 {@code __ANDROID__} 的构建里这个目录的
-     * 位置是写死的 {@code /tmp/.wine-<uid>}（同一函数的 {@code #else} 分支），而本容器的
-     * rootfs 里根本没有 {@code /tmp} —— 那种二进制在 {@code create_dir} 就会
-     * {@code fatal_error} 退出，连一次 server 都起不来。换句话说，能在本容器里跑起来的
-     * wineserver 必然是 Android 构建，运行时目录必然在前缀里，「看不到该目录」就等于
-     * 「没有会话」，不需要保守兜底。
+     * {@code <WINEPREFIX>/.wineserver} 只作为后备：那是另一种构建方式（例如打了
+     * {@code #ifdef __ANDROID__} 补丁、把目录放进前缀的包）可能采用的位置。两条路径都看，
+     * 是为了换 wine 包以后不会再退化成「看不到目录 → 以为没有会话 → 永远不清」。
      * </p>
      */
     private static final String SERVER_BASE_DIR = ".wineserver";
@@ -144,7 +148,7 @@ public final class WineServerUtils {
         // Launcher.launch），而其中只有第一次可能真有会话要收 —— 那时 wineboot 刚把 server 拉起来。
         // 原先每次都照跑 -k 与 -w，等于一次启动要拉起 8 个 wineserver 进程（x86_64 下每个还要
         // 先过一遍 box64），其中 7 个是纯粹的空转。
-        if (!isServerRunning(prefixDir))
+        if (!isServerRunning(profile))
             return;
 
         Path wineServer = locateWineServer(profile);
@@ -164,7 +168,7 @@ public final class WineServerUtils {
             // 落盘。所以这一份 -w 在正常路径上等不到任何东西，只剩一次进程启动的开销。
             // 只有 -k 轮询到 20 次仍被锁着、补了 SIGKILL 就返回的那条路（见下方 KILL_TIMEOUT
             // 的注释），锁可能还被短暂持有，那时才需要它再等一手。
-            if ("-w".equals(option) && !isServerRunning(prefixDir))
+            if ("-w".equals(option) && !isServerRunning(profile))
                 break;
 
             Path box64 = profile.getBox64BinaryPath();
@@ -201,7 +205,7 @@ public final class WineServerUtils {
     }
 
     /**
-     * 本前缀下是否真的有一个 wineserver 在跑。
+     * 是否真的有一个 wineserver 在跑。
      * <p>
      * 判据完全照 wine 自己那一套：活着的 server 从启动到退出，一直持有
      * {@code <server dir>/lock} 上的排他 fcntl 写锁（{@code server/request.c} 的
@@ -224,10 +228,43 @@ public final class WineServerUtils {
      * 而漏掉一次清理会把残留会话留到下一次启动，那才是真的故障。
      * </p>
      *
-     * @param prefixDir 容器前缀目录，即容器里 {@code WINEPREFIX} 的值
+     * @param profile 本次启动的配置；运行时目录由它推出
      */
-    private static boolean isServerRunning(@NonNull Path prefixDir) {
-        Path baseDir = prefixDir.resolve(SERVER_BASE_DIR);
+    private static boolean isServerRunning(@NonNull Profile profile) {
+        for (Path baseDir : serverBaseDirs(profile)) {
+            if (isServerRunningIn(baseDir))
+                return true;
+        }
+        return false;
+    }
+
+    /**
+     * 枚举一份 wine 可能使用的运行时根目录。
+     * <p>
+     * 第一条是内置 wine 的构建期 {@code TMPDIR}，见 {@link #SERVER_BASE_DIR} 的注释；第二条是
+     * 把运行时目录放进前缀的构建方式。两条都查，换 wine 包以后就不会因为路径猜错而静默跳过清理。
+     * </p>
+     */
+    @NonNull
+    private static List<Path> serverBaseDirs(@NonNull Profile profile) {
+        List<Path> dirs = new ArrayList<>(2);
+        addIfAbsent(dirs, profile.getRootfs().getTmpDir().resolve(SERVER_BASE_DIR));
+        addIfAbsent(dirs, profile.getContainer().getWinePrefixDir().resolve(SERVER_BASE_DIR));
+        return dirs;
+    }
+
+    private static void addIfAbsent(@NonNull List<Path> dirs, @NonNull Path path) {
+        Path normalized = path.normalize();
+        if (!dirs.contains(normalized))
+            dirs.add(normalized);
+    }
+
+    /**
+     * {@code baseDir} 下有没有活着的 server。
+     *
+     * @return 目录不存在时为 false；目录读不了时按「在跑」处理（true），宁可多清一次
+     */
+    private static boolean isServerRunningIn(@NonNull Path baseDir) {
         if (!Files.isDirectory(baseDir))
             return false;
 
@@ -244,6 +281,50 @@ public final class WineServerUtils {
             return true;
         }
         return false;
+    }
+
+    /**
+     * 清掉上一轮会话留下的运行时残骸。
+     * <p>
+     * 只在确认没有活着的 server 之后才动 {@code .wineserver} 目录：那个目录归 server 所有，
+     * 把它从活着的 server 脚下抽走只会让清理更难做。{@code wine-*-esync} 是客户端之间的同步
+     * 文件（见 {@link #SERVER_BASE_DIR} 里那条字符串），进程退出后就是垃圾，可以直接删。
+     * </p>
+     * <p>
+     * <b>不动 PulseAudio 的 {@code pid} / {@code native}</b>：那两个归
+     * {@code PulseAudioServer} 管（它要按 pid 文件判断守护进程是否真的活着），这里重复清理会
+     * 把正在使用的运行时状态删掉。
+     * </p>
+     *
+     * @param profile 本次启动的配置
+     */
+    public static void cleanRuntime(@NonNull Profile profile) {
+        // 只要还有任何一个 server 活着就整体跳过：运行时目录是共享的，esync 文件名里又看不出
+        // 它属于哪个前缀，贸然删掉可能正好抽掉另一个还在用的会话。
+        if (isServerRunning(profile)) {
+            Log.w(TAG, "wineserver is still running, keeping runtime files for it.");
+            return;
+        }
+
+        for (Path baseDir : serverBaseDirs(profile)) {
+            try {
+                FileUtils.deletePath(baseDir);
+            } catch (IOException e) {
+                Log.w(TAG, "Failed to remove stale wineserver dir " + baseDir + ".", e);
+            }
+        }
+
+        Path tmpDir = profile.getRootfs().getTmpDir();
+        if (!Files.isDirectory(tmpDir))
+            return;
+
+        try (DirectoryStream<Path> entries =
+                     Files.newDirectoryStream(tmpDir, "wine-*-esync")) {
+            for (Path entry : entries)
+                Files.deleteIfExists(entry);
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to clean stale wine runtime files under " + tmpDir + ".", e);
+        }
     }
 
     /**

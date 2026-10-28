@@ -305,14 +305,23 @@ public class Launcher {
                 return;
             }
             checkDirs();
+            if (!launched)
+                return;
+
+            // 上一轮若不是正常退出（被系统回收、划掉任务、进程被杀），clean() 里的清理根本没
+            // 机会跑，残留的 wineserver 还在。必须在 configure 之前就收掉：WineConfigure 的
+            // wineboot 与后面所有写注册表的步骤都会连上这个残留会话，而它的桌面壳早已不在，
+            // 于是整条启动链无声无息地失败。这里只碰本容器自己的前缀，不影响别的容器。
+            WineServerUtils.stop(profile, context);
+            WineServerUtils.cleanRuntime(profile);
+            if (!launched)
+                return;
+
             if (!configureComponents() || !launched)
                 return;
 
-            // 起 wine 之前先收掉上一次留下的 wine 会话（wineserver 及它名下的全部进程）。
-            // 上一次若不是正常退出（被系统回收、划掉任务、进程被杀），clean() 里的清理根本没
-            // 机会跑，残留的 wineserver 还在：本次的 wine 客户端会直接连上那个会话，而它的
-            // 桌面壳早已不在，于是启动无声无息地失败 —— 现象正是「只有第一次能启动，之后
-            // 再也起不来」。这里只碰本容器自己的前缀，不影响别的容器。
+            // configure 里的 wineboot 会重新拉起 server 来初始化前缀/写注册表；在起真正的
+            // 桌面之前再收一次，保证 startShell 拿到的是一个干净的会话。
             WineServerUtils.stop(profile, context);
             if (!launched)
                 return;
@@ -320,20 +329,16 @@ public class Launcher {
             emit(cb -> cb.onStageChanged(true, 0));
 
             try {
-                // 两个 unix socket 就是「shm 与 weston 已就绪」的判据（见下面的等待），
-                // 上一轮异常退出留下的残骸会让判据一开始就成立，所以先清掉。
+                // socket 与 wineserver/esync 残骸一并清掉：两个 unix socket 是「shm 与 weston
+                // 已就绪」的判据（见下面的等待），上一轮的残留会让判据一开始就成立。
                 // 删不掉不该拦住启动：合成器自己也会处理陈旧 socket。
+                cleanRuntimeFiles();
+
                 Path tmpDir = profile.getRootfs().getTmpDir();
                 Path shmSocket = tmpDir.resolve(
                         LaunchPlan.SHM_SOCKET_NAME + "-" + LaunchPlan.SHM_SOCKET_ID);
                 Path waylandSocket = tmpDir.resolve(
                         LaunchPlan.WAYLAND_SOCKET_NAME + "-" + LaunchPlan.WAYLAND_SOCKET_ID);
-                try {
-                    Files.deleteIfExists(shmSocket);
-                    Files.deleteIfExists(waylandSocket);
-                } catch (IOException e) {
-                    Log.w(TAG, "Failed to remove stale runtime sockets, continuing.", e);
-                }
 
                 startSHMServer();
                 startControllerShmDriver();
@@ -1678,6 +1683,31 @@ public class Launcher {
         WineServerUtils.stop(profile, context);
     }
 
+    /**
+     * 清掉 {@code rootfs/usr/tmp} 里上一轮留下的运行时残骸。
+     * <p>
+     * 只处理 wine 自己的东西（{@code .wineserver} 目录、{@code wine-*-esync}）与宿主建的两条
+     * socket；PulseAudio 的 {@code pid} / {@code native} 归 {@code PulseAudioServer} 管，这里
+     * 重复清理会把正在使用的运行时状态删掉。
+     * </p>
+     * <p>
+     * 只能在对应服务都停下之后调用（启动前、{@link #clean()} 收尾时）。删不掉只记日志，
+     * 不阻断启动：真正的失败会由后续的进程输出说清楚。
+     * </p>
+     */
+    private void cleanRuntimeFiles() {
+        WineServerUtils.cleanRuntime(profile);
+        Path tmpDir = profile.getRootfs().getTmpDir();
+        try {
+            Files.deleteIfExists(tmpDir.resolve(
+                    LaunchPlan.SHM_SOCKET_NAME + "-" + LaunchPlan.SHM_SOCKET_ID));
+            Files.deleteIfExists(tmpDir.resolve(
+                    LaunchPlan.WAYLAND_SOCKET_NAME + "-" + LaunchPlan.WAYLAND_SOCKET_ID));
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to remove stale runtime sockets, continuing.", e);
+        }
+    }
+
     private void clean() {
         if (!cleaning.compareAndSet(false, true))
             return;
@@ -1735,6 +1765,9 @@ public class Launcher {
             weston.stop();
             weston.destroy();
         }
+        // weston 与 SHM server 都已停下，socket 不会再被写；顺手把 wineserver 目录与 esync
+        // 文件也清掉，避免退出后 tmp 里继续堆上一轮的残骸。
+        cleanRuntimeFiles();
         // 关闭缓冲与文件写入，但立刻补一个新的空实例而不是置空：
         // getWineLog() 只要返回过一次 null，早已绑定它的日志弹窗就再也接不上后续日志了
         wineLog.close();
