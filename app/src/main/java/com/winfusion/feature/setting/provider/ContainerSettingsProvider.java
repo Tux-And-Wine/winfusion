@@ -180,6 +180,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerDisplay.key(),
                         SettingKeys.ContainerAudio.key(),
                         SettingKeys.ContainerGraphics.key(),
+                        // 与「图形」并列：上面那组是「装什么驱动/封装」，这一组是「往注册表里写什么」，
+                        // 混在一起会让人以为改了 DXVK 也会跟着变。
+                        SettingKeys.ContainerRegistry.key(),
                         SettingKeys.ContainerWine.key(),
                         arm64ec ? SettingKeys.ContainerFEX.key() : SettingKeys.ContainerBox64.key(),
                         SettingKeys.ContainerInput.key(),
@@ -676,6 +679,117 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setFlags(FLAG_DETAIL)
                         .setChoiceNames(gpuNames)
                         .setChoiceValues(gpuCodes)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> registry
+        // 凡是直接写进前缀 user.reg 的开关都收在这一组，启动时由 WineConfigure 统一同步
+        // （见 applyRuntimeSettings）。以前这些项散在「图形」「Wine」「输入」三处，看着像分别改
+        // 图形栈、Wine 本体和输入栈，实际改的全是注册表里的几行。
+        GroupModel registryModel = new GroupModel.Builder(SettingKeys.ContainerRegistry.key())
+                .setIcon(R.drawable.ic_registry)
+                .setTitle(R.string.registry_settings)
+                .setDescription(R.string.registry_settings_description)
+                .setFlags(FLAG_NORMAL)
+                .setChildrenKeys(
+                        SettingKeys.ContainerRegistryCsmt.key(),
+                        SettingKeys.ContainerRegistryRenderer.key(),
+                        SettingKeys.ContainerRegistryShaderBackend.key(),
+                        SettingKeys.ContainerRegistryVideoMemory.key(),
+                        SettingKeys.ContainerRegistryStrictShaderMath.key(),
+                        SettingKeys.ContainerRegistryWindowsVersion.key(),
+                        SettingKeys.ContainerRegistryMouseWarp.key()
+                )
+                .create();
+        registryModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(registryModel);
+
+        // container -> registry -> csmt
+        add(
+                new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryCsmt.key(), config)
+                        .setTitle(R.string.wined3d_csmt)
+                        .setDescription(R.string.wined3d_csmt_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.wined3dCsmtNames)
+                        .setChoiceValuesId(R.array.wined3dCsmtValues)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> registry -> renderer
+        add(
+                new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryRenderer.key(), config)
+                        .setTitle(R.string.wined3d_renderer)
+                        .setDescription(R.string.wined3d_renderer_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.wined3dRendererNames)
+                        .setChoiceValuesId(R.array.wined3dRendererValues)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> registry -> shader backend
+        add(
+                new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryShaderBackend.key(), config)
+                        .setTitle(R.string.wined3d_shader_backend)
+                        .setDescription(R.string.wined3d_shader_backend_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.wined3dShaderBackendNames)
+                        .setChoiceValuesId(R.array.wined3dShaderBackendValues)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> registry -> video memory
+        // 决定程序在 DXGI / D3D9 里看到的显存数字，不改变真实可用显存。
+        add(
+                new AutoTextModel.Builder(SettingKeys.ContainerRegistryVideoMemory.key(), config)
+                        .setTitle(R.string.wined3d_video_memory)
+                        .setDescription(R.string.wined3d_video_memory_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setTextChecker(videoMemoryTextChecker)
+                        .setAutoNamesId(R.array.wined3dVideoMemoryNames)
+                        .setAutoValuesId(R.array.wined3dVideoMemoryValues)
+                        .setElementCreator(IntegerElementCreator.INSTANCE)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> registry -> strict shader math
+        add(
+                new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryStrictShaderMath.key(), config)
+                        .setTitle(R.string.wined3d_strict_shader_math)
+                        .setDescription(R.string.wined3d_strict_shader_math_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.wined3dStrictShaderMathNames)
+                        .setChoiceValuesId(R.array.wined3dStrictShaderMathValues)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> registry -> windows version
+        // 改的是程序看到的 Windows 版本，不是 Wine 本身的版本。
+        add(
+                new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryWindowsVersion.key(), config)
+                        .setTitle(R.string.windows_version)
+                        .setDescription(R.string.windows_version_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.windowsVersionNames)
+                        .setChoiceValuesId(R.array.windowsVersionValues)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> registry -> mouse warp
+        // 全屏程序里光标能不能跑出去，由 DirectInput 的 MouseWarpOverride 决定。
+        add(
+                new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryMouseWarp.key(), config)
+                        .setTitle(R.string.mouse_warp)
+                        .setDescription(R.string.mouse_warp_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.mouseWarpNames)
+                        .setChoiceValuesId(R.array.mouseWarpValues)
                         .setDefaultSource(sourceType)
                         .create()
         );
@@ -1387,6 +1501,34 @@ public class ContainerSettingsProvider implements SettingsProvider {
         @Override
         public int getTipsId() {
             return R.string.refresh_rate_warning_description;
+        }
+    };
+
+    /**
+     * 显存大小校验（单位 MiB）。
+     * <p>
+     * 0 是合法值，表示「不写注册表、按显卡表里那条记录走」。正数上限给到 32 GiB ——
+     * 再大对 wined3d 也只是一个数字，但打错一位变成本机装不下的量就没意义了。
+     * </p>
+     */
+    private final TextChecker videoMemoryTextChecker = new TextChecker() {
+
+        @Override
+        public boolean check(@NonNull String textStr) {
+            int megabytes;
+
+            try {
+                megabytes = Integer.parseInt(textStr);
+            } catch (NumberFormatException e) {
+                return false;
+            }
+
+            return megabytes >= 0 && megabytes <= 32768;
+        }
+
+        @Override
+        public int getTipsId() {
+            return R.string.wined3d_video_memory_warning;
         }
     };
 

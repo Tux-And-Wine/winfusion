@@ -29,6 +29,7 @@ import com.winfusion.feature.launcher.WineServerUtils;
 import com.winfusion.feature.launcher.log.WineLogFile;
 import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.setting.DebugSettingsConfig;
+import com.winfusion.feature.setting.key.SettingOptions;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.FileUtils;
 
@@ -75,6 +76,7 @@ public class WineConfigure extends Configure {
         linkDrives(profile);
         applyWallpaper(profile, context);
         applyGpuSpoof(profile, context);
+        applyRuntimeSettings(profile);
     }
 
     @Override
@@ -217,6 +219,57 @@ public class WineConfigure extends Configure {
             }
         } catch (IOException | RegistryException e) {
             Log.w(TAG, "Failed to apply GPU identity, the container will report the real GPU.", e);
+        }
+    }
+
+    /**
+     * 把设置页里的 wined3d / Windows 版本 / 鼠标行为同步进前缀的 {@code user.reg}。
+     * <p>
+     * 三组目标键分别是 {@code HKCU\Software\Wine\Direct3D}、{@code HKCU\Software\Wine}
+     * 与 {@code HKCU\Software\Wine\DirectInput}。设置页里标着「自动」的项一律不写 ——
+     * 注册表里那条值会被删掉，退回 wine 自己的默认，这样换过一次再改回自动不会留下旧值。
+     * </p>
+     * <p>
+     * 与 {@link #applyGpuSpoof} 一样必须排在 {@link WineServerUtils#stop} 之后
+     * （wineserver 会把内存里的注册表回写覆盖磁盘上的改动），失败也只记日志不抛异常：
+     * 这几项都是兼容性调优，写不进去顶多是按默认跑，没必要让容器起不来。
+     * </p>
+     */
+    private void applyRuntimeSettings(@NonNull Profile profile) {
+        SettingWrapper wrapper = profile.getSettingWrapper();
+        try {
+            Path userRegistry = profile.getContainer().getRegistryPath(WineRegExporter.RegType.User);
+
+            SettingOptions.Wined3dRenderer renderer =
+                    SettingOptions.Wined3dRenderer.from(wrapper.getContainerRegistryRenderer());
+            SettingOptions.Wined3dShaderBackend shaderBackend =
+                    SettingOptions.Wined3dShaderBackend.from(wrapper.getContainerRegistryShaderBackend());
+            SettingOptions.Wined3dStrictShaderMath strictShaderMath =
+                    SettingOptions.Wined3dStrictShaderMath.from(
+                            wrapper.getContainerRegistryStrictShaderMath());
+            int videoMemoryMb = wrapper.getContainerRegistryVideoMemory();
+            WineRegistryConfigurator.applyDirect3DSettings(userRegistry,
+                    // csmt 的取值恰好就是注册表里的位标志本身（0 / 1 / 3），直接转数字
+                    Integer.valueOf(SettingOptions.Wined3dCsmt
+                            .from(wrapper.getContainerRegistryCsmt()).option()),
+                    renderer == SettingOptions.Wined3dRenderer.Auto ? null : renderer.option(),
+                    shaderBackend == SettingOptions.Wined3dShaderBackend.Auto
+                            ? null : shaderBackend.option(),
+                    videoMemoryMb > 0 ? videoMemoryMb : null,
+                    strictShaderMath == SettingOptions.Wined3dStrictShaderMath.Auto
+                            ? null : Integer.valueOf(strictShaderMath.option()));
+
+            SettingOptions.WindowsVersion version = SettingOptions.WindowsVersion.from(
+                    wrapper.getContainerRegistryWindowsVersion());
+            WineRegistryConfigurator.applyWindowsVersion(userRegistry,
+                    version == SettingOptions.WindowsVersion.Auto ? null : version.option());
+
+            SettingOptions.MouseWarp mouseWarp = SettingOptions.MouseWarp.from(
+                    wrapper.getContainerRegistryMouseWarp());
+            WineRegistryConfigurator.applyMouseWarp(userRegistry,
+                    mouseWarp == SettingOptions.MouseWarp.Auto ? null : mouseWarp.option());
+        } catch (IOException | RegistryException e) {
+            Log.w(TAG, "Failed to apply Direct3D / Windows version / mouse settings.", e);
         }
     }
 

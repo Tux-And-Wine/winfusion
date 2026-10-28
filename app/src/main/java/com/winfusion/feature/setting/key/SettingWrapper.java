@@ -825,6 +825,154 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取 wined3d 命令流多线程档位。
+     * 关联 {@link SettingKeys#ContainerRegistryCsmt}
+     *
+     * @return {@code "0"} / {@code "1"} / {@code "3"}，见 {@link SettingOptions.Wined3dCsmt}
+     */
+    @NonNull
+    public String getContainerRegistryCsmt() {
+        return getFromLocalPriority(SettingKeys.ContainerRegistryCsmt).getAsString();
+    }
+
+    /**
+     * 设定 wined3d 命令流多线程档位。
+     * 关联 {@link SettingKeys#ContainerRegistryCsmt}
+     *
+     * @param value {@code "0"} / {@code "1"} / {@code "3"}
+     */
+    public void setContainerRegistryCsmt(@NonNull String value) {
+        setForLocalPriority(SettingKeys.ContainerRegistryCsmt, new ConfigPrimitive(value));
+    }
+
+    /**
+     * 获取 wined3d 渲染器。
+     * 关联 {@link SettingKeys#ContainerRegistryRenderer}
+     *
+     * @return {@code auto} / {@code gl} / {@code vulkan} / {@code gdi}
+     */
+    @NonNull
+    public String getContainerRegistryRenderer() {
+        return getFromLocalPriority(SettingKeys.ContainerRegistryRenderer).getAsString();
+    }
+
+    /**
+     * 设定 wined3d 渲染器。
+     * 关联 {@link SettingKeys#ContainerRegistryRenderer}
+     *
+     * @param value {@code auto} / {@code gl} / {@code vulkan} / {@code gdi}
+     */
+    public void setContainerRegistryRenderer(@NonNull String value) {
+        setForLocalPriority(SettingKeys.ContainerRegistryRenderer, new ConfigPrimitive(value));
+    }
+
+    /**
+     * 获取 GLSL 着色器后端。
+     * 关联 {@link SettingKeys#ContainerRegistryShaderBackend}
+     *
+     * @return {@code auto} / {@code glsl} / {@code glsl-vkd3d}
+     */
+    @NonNull
+    public String getContainerRegistryShaderBackend() {
+        return getFromLocalPriority(SettingKeys.ContainerRegistryShaderBackend).getAsString();
+    }
+
+    /**
+     * 设定 GLSL 着色器后端。
+     * 关联 {@link SettingKeys#ContainerRegistryShaderBackend}
+     *
+     * @param value {@code auto} / {@code glsl} / {@code glsl-vkd3d}
+     */
+    public void setContainerRegistryShaderBackend(@NonNull String value) {
+        setForLocalPriority(SettingKeys.ContainerRegistryShaderBackend, new ConfigPrimitive(value));
+    }
+
+    /**
+     * 获取报告给程序的显存大小。
+     * 关联 {@link SettingKeys#ContainerRegistryVideoMemory}
+     *
+     * @return 显存大小（MiB），0 表示不写注册表
+     */
+    public int getContainerRegistryVideoMemory() {
+        return getFromLocalPriority(SettingKeys.ContainerRegistryVideoMemory).getAsInt();
+    }
+
+    /**
+     * 设定报告给程序的显存大小。
+     * 关联 {@link SettingKeys#ContainerRegistryVideoMemory}
+     *
+     * @param megabytes 显存大小（MiB），0 表示不写注册表
+     */
+    public void setContainerRegistryVideoMemory(int megabytes) {
+        setForLocalPriority(SettingKeys.ContainerRegistryVideoMemory,
+                new ConfigPrimitive(megabytes));
+    }
+
+    /**
+     * 获取严格着色器数学档位。
+     * 关联 {@link SettingKeys#ContainerRegistryStrictShaderMath}
+     *
+     * @return {@code auto} / {@code 1} / {@code 0}
+     */
+    @NonNull
+    public String getContainerRegistryStrictShaderMath() {
+        return getFromLocalPriority(SettingKeys.ContainerRegistryStrictShaderMath).getAsString();
+    }
+
+    /**
+     * 设定严格着色器数学档位。
+     * 关联 {@link SettingKeys#ContainerRegistryStrictShaderMath}
+     *
+     * @param value {@code auto} / {@code 1} / {@code 0}
+     */
+    public void setContainerRegistryStrictShaderMath(@NonNull String value) {
+        setForLocalPriority(SettingKeys.ContainerRegistryStrictShaderMath,
+                new ConfigPrimitive(value));
+    }
+
+    /**
+     * 获取容器报告给程序的 Windows 版本。
+     * 关联 {@link SettingKeys#ContainerRegistryWindowsVersion}
+     *
+     * @return 如 {@code win10}（默认）；{@code auto} 表示不写注册表
+     */
+    @NonNull
+    public String getContainerRegistryWindowsVersion() {
+        return getFromLocalPriority(SettingKeys.ContainerRegistryWindowsVersion).getAsString();
+    }
+
+    /**
+     * 设定容器报告给程序的 Windows 版本。
+     * 关联 {@link SettingKeys#ContainerRegistryWindowsVersion}
+     *
+     * @param version 必须是 wine 认识的版本名，如 {@code win10}
+     */
+    public void setContainerRegistryWindowsVersion(@NonNull String version) {
+        setForLocalPriority(SettingKeys.ContainerRegistryWindowsVersion, new ConfigPrimitive(version));
+    }
+
+    /**
+     * 获取 DirectInput 鼠标锁定行为。
+     * 关联 {@link SettingKeys#ContainerRegistryMouseWarp}
+     *
+     * @return {@code auto} / {@code enable} / {@code disable} / {@code force}
+     */
+    @NonNull
+    public String getContainerRegistryMouseWarp() {
+        return getFromLocalPriority(SettingKeys.ContainerRegistryMouseWarp).getAsString();
+    }
+
+    /**
+     * 设定 DirectInput 鼠标锁定行为。
+     * 关联 {@link SettingKeys#ContainerRegistryMouseWarp}
+     *
+     * @param value {@code auto} / {@code enable} / {@code disable} / {@code force}
+     */
+    public void setContainerRegistryMouseWarp(@NonNull String value) {
+        setForLocalPriority(SettingKeys.ContainerRegistryMouseWarp, new ConfigPrimitive(value));
+    }
+
+    /**
      * 获取容器的 Wine 版本。
      * 关联 {@link SettingKeys#ContainerWineVersion}
      *

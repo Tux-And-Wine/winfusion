@@ -145,6 +145,67 @@ public enum SettingKeys implements Key {
      */
     ContainerGraphicsGpuPreset(ContainerGraphics, "GpuPreset", v(WfGpuPreset.DEFAULT_CODE)),
 
+    // registry
+    /**
+     * 注册表设置：凡是直接写进容器前缀注册表的开关都收在这一组。
+     *
+     * <p>以前这些项散在「图形」「Wine」「输入」三处，看着像是分别改图形栈、Wine 本体和输入栈，
+     * 实际改的全是 {@code user.reg} 里的几行。集中到一处之后，组内每一项的描述都会写明
+     * 它落在哪个键、哪个值、什么类型、可选值是什么。</p>
+     *
+     * <p>同步统一由 {@code WineRegistryConfigurator} 在启动时完成（见
+     * {@code WineConfigure#applyRuntimeSettings}）。</p>
+     */
+    ContainerRegistry(Container, "Registry"),
+    /**
+     * 命令流多线程（{@code HKCU\Software\Wine\Direct3D} 的 {@code csmt}，DWORD 位标志）。
+     *
+     * <p>0 = 关、1 = 开（wine 默认）、3 = 开 + 强制串行化。默认取 3：出问题时的日志好读，
+     * 而这点性能代价在容器里通常看不出来。</p>
+     */
+    ContainerRegistryCsmt(ContainerRegistry, "Csmt",
+            v(SettingOptions.Wined3dCsmt.OnSerialize.option())),
+    /**
+     * 渲染器（{@code renderer}）。{@code auto} = 不写注册表，由 wined3d 自己挑。
+     */
+    ContainerRegistryRenderer(ContainerRegistry, "Renderer",
+            v(SettingOptions.Wined3dRenderer.OpenGL.option())),
+    /**
+     * GLSL 着色器后端（{@code shader_backend}）。{@code auto} = 不写注册表。
+     */
+    ContainerRegistryShaderBackend(ContainerRegistry, "ShaderBackend",
+            v(SettingOptions.Wined3dShaderBackend.Glsl.option())),
+    /**
+     * 显存大小（{@code VideoMemorySize}），单位 MiB，写的是字符串 —— wined3d 用
+     * {@code atoi} 读它，写成 DWORD 反而读不到。0 表示不写，按显卡表里那条记录走。
+     */
+    ContainerRegistryVideoMemory(ContainerRegistry, "VideoMemory", v(2048)),
+    /**
+     * 严格着色器数学（{@code strict_shader_math}，DWORD）。{@code auto} = 不写注册表。
+     */
+    ContainerRegistryStrictShaderMath(ContainerRegistry, "StrictShaderMath",
+            v(SettingOptions.Wined3dStrictShaderMath.Auto.option())),
+    /**
+     * 容器报告给程序的 Windows 版本（{@code HKCU\Software\Wine} 的 {@code Version}）。
+     *
+     * <p>不是 Wine 本身的版本，而是 {@code GetVersionEx} 之类看到的「这是 Windows 几」。
+     * 某些老程序在 Win10 下会拒绝运行或走兼容路径，改这一项比装 winetricks 的
+     * {@code win7} 干净得多。</p>
+     *
+     * <p>默认 win10 与「不写这个值」时 wine 的行为一致，写出来只是让人一眼看到当前值。</p>
+     */
+    ContainerRegistryWindowsVersion(ContainerRegistry, "WindowsVersion",
+            v(SettingOptions.WindowsVersion.Win10.option())),
+    /**
+     * DirectInput 的鼠标锁定行为
+     * （{@code HKCU\Software\Wine\DirectInput} 的 {@code MouseWarpOverride}）。
+     *
+     * <p>全屏游戏里光标能跑出窗口、或者反过来点不到窗口外的东西时调这里。
+     * {@code auto} = 不写注册表，wine 默认启用锁定。</p>
+     */
+    ContainerRegistryMouseWarp(ContainerRegistry, "MouseWarp",
+            v(SettingOptions.MouseWarp.Auto.option())),
+
     // wine
     ContainerWine(Container, "Wine"), // group
     ContainerWineVersion(ContainerWine, "Version", v(Constants.BUILTIN_WINE_VERSION)),

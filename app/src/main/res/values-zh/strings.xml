@@ -271,7 +271,7 @@
     <string name="registry_type_qword">QWORD (64位) 值</string>
     <string name="registry_type_multi_sz">多字符串值</string>
     <string name="registry_type_expand_sz">可扩展字符串值</string>
-    <string name="registry_type_raw">原始值</string>>
+    <string name="registry_type_raw">原始值</string>
 
     <string name="jump_to_key">跳转到键</string>
     <string name="invalid_registry_key">注册表键无效。</string>
@@ -828,4 +828,36 @@
     <string name="gpu_spoof_dxvk_description">DXVK 不读注册表，只认 dxvk.conf。关掉后 DXVK 报真实设备，注册表那侧照旧；总开关关掉时本项无效。</string>
     <string name="gpu_preset">型号</string>
     <string name="gpu_preset_description">决定 Windows 看到的设备描述、PCI 厂商号/设备号与显存大小。</string>
+
+    <!-- 容器 -> 图形 -> wined3d -->
+    <string name="registry_settings">注册表设置</string>
+    <string name="registry_settings_description">命令流、渲染器、着色器、显存、Windows 版本、鼠标锁定。全部写进容器的 user.reg。</string>
+    <string name="wined3d_csmt">命令流</string>
+    <string name="wined3d_csmt_description">HKCU\\Software\\Wine\\Direct3D 的 csmt（DWORD，位标志 0x1 开命令流、0x2 强制串行化，「开启 + 串行化」写的就是 0x3）。关掉后所有 D3D 调用都在调用线程上跑，慢但更容易定位驱动侧问题。</string>
+    <string name="wined3d_csmt_off">关闭（单线程）</string>
+    <string name="wined3d_csmt_on">开启（Wine 默认）</string>
+    <string name="wined3d_csmt_serialize">开启 + 串行化</string>
+    <string name="wined3d_renderer">渲染器</string>
+    <string name="wined3d_renderer_description">HKCU\\Software\\Wine\\Direct3D 的 renderer（字符串）：gl / vulkan / gdi（gdi 与 no3d 同义，等于关掉 3D）。选「自动」时把这个值从注册表删掉，由 wined3d 自己挑（先试 Vulkan）。</string>
+    <string name="wined3d_renderer_no3d">关闭（不做 3D）</string>
+    <string name="wined3d_shader_backend">着色器后端</string>
+    <string name="wined3d_shader_backend_description">HKCU\\Software\\Wine\\Direct3D 的 shader_backend（字符串）：glsl 用 Wine 自己的编译器，glsl-vkd3d 交给 vkd3d-shader（DXVK 也在用，对新着色器模型通常更准）。选「自动」时删掉这个值。</string>
+    <string name="wined3d_video_memory">显存大小</string>
+    <string name="wined3d_video_memory_description">HKCU\\Software\\Wine\\Direct3D 的 VideoMemorySize（字符串，wined3d 用 atoi 读，单位 MB）。只改变程序看到的数字，不改变实际可用的显存；填 0 表示删掉这个值，沿用显卡表里那条记录。</string>
+    <string name="wined3d_video_memory_warning">请输入 0 到 32768 之间的数字（MB）。</string>
+    <string name="wined3d_strict_shader_math">严格着色器数学</string>
+    <string name="wined3d_strict_shader_math_description">HKCU\\Software\\Wine\\Direct3D 的 strict_shader_math（DWORD）：1 按 IEEE 规则算浮点、0 用快速近似。选「自动」时删掉这个值（Wine 默认关闭）。</string>
+    <string name="wined3d_strict_shader_math_on">严格</string>
+    <string name="wined3d_strict_shader_math_off">快速</string>
+
+    <!-- 容器 -> Wine -> Windows 版本 -->
+    <string name="windows_version">Windows 版本</string>
+    <string name="windows_version_description">HKCU\\Software\\Wine 的 Version（字符串）。wine 认得的版本全在这里，从 Windows 2.0 到 11；win2k / nt2k / winvista 这类别名已经并到对应版本上。写错一个字母 wine 会忽略它并退回 win10；选「自动」时删掉这个值。</string>
+
+    <!-- 容器 -> 输入 -> 鼠标锁定 -->
+    <string name="mouse_warp">鼠标锁定</string>
+    <string name="mouse_warp_description">HKCU\\Software\\Wine\\DirectInput 的 MouseWarpOverride（字符串）。wine 只认 disable 与 force，写别的（含 enable）一律按启用处理。全屏游戏里光标跑到桌面上就选「不锁定」；选「自动」时删掉这个值。</string>
+    <string name="mouse_warp_enable">锁定（Wine 默认）</string>
+    <string name="mouse_warp_disable">不锁定</string>
+    <string name="mouse_warp_force">始终锁定</string>
 </resources>

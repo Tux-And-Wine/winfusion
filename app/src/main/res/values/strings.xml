@@ -280,7 +280,7 @@
     <string name="registry_type_qword">QWORD (64-bit) Value</string>
     <string name="registry_type_multi_sz">Multi-String Value</string>
     <string name="registry_type_expand_sz">Expandable String Value</string>
-    <string name="registry_type_raw">Raw Value</string>>
+    <string name="registry_type_raw">Raw Value</string>
 
     <string name="jump_to_key">Jump to key</string>
     <string name="invalid_registry_key">Invalid registry key.</string>
@@ -837,4 +837,36 @@
     <string name="gpu_spoof_dxvk_description">DXVK ignores the registry and reads dxvk.conf. Turn off to let DXVK report the real GPU while the registry entry stays. Ignored when spoofing is off.</string>
     <string name="gpu_preset">Model</string>
     <string name="gpu_preset_description">Decides the device description, the PCI vendor/device id and the video memory Windows sees.</string>
+
+    <!-- 容器 -> 图形 -> wined3d -->
+    <string name="registry_settings">Registry settings</string>
+    <string name="registry_settings_description">Command stream, renderer, shaders, video memory, Windows version, mouse lock. All of them are written into the container user.reg.</string>
+    <string name="wined3d_csmt">Command stream</string>
+    <string name="wined3d_csmt_description">HKCU\\Software\\Wine\\Direct3D, value csmt (DWORD, bit flags 0x1 command stream, 0x2 serialize; On, serialized writes 0x3). Off runs every D3D call on the calling thread: slow, but easier to pin down driver bugs.</string>
+    <string name="wined3d_csmt_off">Off (single-threaded)</string>
+    <string name="wined3d_csmt_on">On (Wine default)</string>
+    <string name="wined3d_csmt_serialize">On, serialized</string>
+    <string name="wined3d_renderer">Renderer</string>
+    <string name="wined3d_renderer_description">HKCU\\Software\\Wine\\Direct3D, value renderer (string): gl, vulkan, or gdi (same as no3d, disables 3D). Auto deletes the value and lets wined3d pick, starting with Vulkan.</string>
+    <string name="wined3d_renderer_no3d">Disabled (no 3D)</string>
+    <string name="wined3d_shader_backend">Shader backend</string>
+    <string name="wined3d_shader_backend_description">HKCU\\Software\\Wine\\Direct3D, value shader_backend (string): glsl uses the Wine compiler, glsl-vkd3d hands it to vkd3d-shader (also used by DXVK, usually better at newer shader models). Auto deletes the value.</string>
+    <string name="wined3d_video_memory">Video memory</string>
+    <string name="wined3d_video_memory_description">HKCU\\Software\\Wine\\Direct3D, value VideoMemorySize (string, read with atoi, in MB). Only changes what programs see, not the memory actually available; 0 deletes the value and keeps the graphics card table entry.</string>
+    <string name="wined3d_video_memory_warning">Enter a number from 0 to 32768 MB.</string>
+    <string name="wined3d_strict_shader_math">Strict shader math</string>
+    <string name="wined3d_strict_shader_math_description">HKCU\\Software\\Wine\\Direct3D, value strict_shader_math (DWORD): 1 evaluates floating point by the IEEE rules, 0 uses fast approximations. Auto deletes the value (off by default).</string>
+    <string name="wined3d_strict_shader_math_on">Strict</string>
+    <string name="wined3d_strict_shader_math_off">Fast</string>
+
+    <!-- 容器 -> Wine -> Windows 版本 -->
+    <string name="windows_version">Windows version</string>
+    <string name="windows_version_description">HKCU\\Software\\Wine, value Version (string). Every version wine knows is listed, from Windows 2.0 to Windows 11; aliases such as win2k and winvista are folded into one entry. A typo is ignored and wine falls back to win10; Auto deletes the value.</string>
+
+    <!-- 容器 -> 输入 -> 鼠标锁定 -->
+    <string name="mouse_warp">Mouse lock</string>
+    <string name="mouse_warp_description">HKCU\\Software\\Wine\\DirectInput, value MouseWarpOverride (string). wine only recognises disable and force; anything else, including enable, counts as enabled. Auto deletes the value.</string>
+    <string name="mouse_warp_enable">Locked (Wine default)</string>
+    <string name="mouse_warp_disable">Not locked</string>
+    <string name="mouse_warp_force">Always locked</string>
 </resources>

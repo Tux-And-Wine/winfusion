@@ -239,4 +239,141 @@
         <item>intel_i225v</item>
         <item>realtek_rtl8168</item>
     </string-array>
+
+    <!-- wined3d 设置（选项值与 SettingOptions.Wined3d* 逐条对应） -->
+
+    <string-array name="wined3dCsmtNames">
+        <item>@string/wined3d_csmt_off</item>
+        <item>@string/wined3d_csmt_on</item>
+        <item>@string/wined3d_csmt_serialize</item>
+    </string-array>
+
+    <string-array name="wined3dCsmtValues">
+        <item>0</item>
+        <item>1</item>
+        <item>3</item>
+    </string-array>
+
+    <string-array name="wined3dRendererNames">
+        <item>@string/auto</item>
+        <item>OpenGL</item>
+        <item>Vulkan</item>
+        <item>@string/wined3d_renderer_no3d</item>
+    </string-array>
+
+    <string-array name="wined3dRendererValues">
+        <item>auto</item>
+        <item>gl</item>
+        <item>vulkan</item>
+        <item>gdi</item>
+    </string-array>
+
+    <string-array name="wined3dShaderBackendNames">
+        <item>@string/auto</item>
+        <item>GLSL</item>
+        <item>GLSL (vkd3d-shader)</item>
+    </string-array>
+
+    <string-array name="wined3dShaderBackendValues">
+        <item>auto</item>
+        <item>glsl</item>
+        <item>glsl-vkd3d</item>
+    </string-array>
+
+    <!-- 显存预设：0 表示不写注册表，按显卡表里那条记录走 -->
+    <string-array name="wined3dVideoMemoryNames">
+        <item>@string/auto</item>
+        <item>512 MB</item>
+        <item>1024 MB</item>
+        <item>2048 MB</item>
+        <item>4096 MB</item>
+        <item>8192 MB</item>
+    </string-array>
+
+    <string-array name="wined3dVideoMemoryValues">
+        <item>0</item>
+        <item>512</item>
+        <item>1024</item>
+        <item>2048</item>
+        <item>4096</item>
+        <item>8192</item>
+    </string-array>
+
+    <string-array name="wined3dStrictShaderMathNames">
+        <item>@string/auto</item>
+        <item>@string/wined3d_strict_shader_math_on</item>
+        <item>@string/wined3d_strict_shader_math_off</item>
+    </string-array>
+
+    <string-array name="wined3dStrictShaderMathValues">
+        <item>auto</item>
+        <item>1</item>
+        <item>0</item>
+    </string-array>
+
+    <!-- Windows 版本（选项值必须与 wine 的 ntdll/version.c 里 version_names 完全一致） -->
+
+    <string-array name="windowsVersionNames">
+        <item>@string/auto</item>
+        <item>Windows 2.0</item>
+        <item>Windows 3.0</item>
+        <item>Windows 3.1</item>
+        <item>Windows 95</item>
+        <item>Windows 98</item>
+        <item>Windows ME</item>
+        <item>Windows NT 3.51</item>
+        <item>Windows NT 4.0</item>
+        <item>Windows 2000</item>
+        <item>Windows XP</item>
+        <item>Windows XP x64</item>
+        <item>Windows Server 2003</item>
+        <item>Windows Vista</item>
+        <item>Windows Server 2008</item>
+        <item>Windows Server 2008 R2</item>
+        <item>Windows 7</item>
+        <item>Windows 8</item>
+        <item>Windows 8.1</item>
+        <item>Windows 10</item>
+        <item>Windows 11</item>
+    </string-array>
+
+    <string-array name="windowsVersionValues">
+        <item>auto</item>
+        <item>win20</item>
+        <item>win30</item>
+        <item>win31</item>
+        <item>win95</item>
+        <item>win98</item>
+        <item>winme</item>
+        <item>nt351</item>
+        <item>nt40</item>
+        <item>win2000</item>
+        <item>winxp</item>
+        <item>winxp64</item>
+        <item>win2003</item>
+        <item>vista</item>
+        <item>win2008</item>
+        <item>win2008r2</item>
+        <item>win7</item>
+        <item>win8</item>
+        <item>win81</item>
+        <item>win10</item>
+        <item>win11</item>
+    </string-array>
+
+    <!-- 鼠标锁定（选项值与 SettingOptions.MouseWarp 逐条对应） -->
+
+    <string-array name="mouseWarpNames">
+        <item>@string/auto</item>
+        <item>@string/mouse_warp_enable</item>
+        <item>@string/mouse_warp_disable</item>
+        <item>@string/mouse_warp_force</item>
+    </string-array>
+
+    <string-array name="mouseWarpValues">
+        <item>auto</item>
+        <item>enable</item>
+        <item>disable</item>
+        <item>force</item>
+    </string-array>
 </resources>

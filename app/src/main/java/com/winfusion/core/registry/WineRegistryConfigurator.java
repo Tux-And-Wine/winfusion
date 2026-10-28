@@ -1,6 +1,7 @@
 package com.winfusion.core.registry;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.winfusion.core.registry.data.BinaryData;
 import com.winfusion.core.registry.data.DataType;
@@ -48,6 +49,24 @@ public final class WineRegistryConfigurator {
     private static final String VIDEO_PCI_VENDOR_ID = "VideoPciVendorID";
     /** 覆盖 PCI 设备号（DWORD，16 位有效）。 */
     private static final String VIDEO_PCI_DEVICE_ID = "VideoPciDeviceID";
+
+    /** wined3d 的其它设置项，与上面两个同在 {@link #DIRECT3D_KEY} 下。 */
+    private static final String CSMT = "csmt";
+    private static final String RENDERER = "renderer";
+    private static final String SHADER_BACKEND = "shader_backend";
+    /** 显存大小。wined3d 用 {@code atoi} 读它，因此写字符串而不是 DWORD。 */
+    private static final String VIDEO_MEMORY_SIZE = "VideoMemorySize";
+    private static final String STRICT_SHADER_MATH = "strict_shader_math";
+
+    /** Wine 自己的配置根键，{@code Version} 等值在它下面。 */
+    private static final String WINE_KEY = "Software\\Wine";
+    /** Windows 版本名（REG_SZ），取值见 wine 的 {@code ntdll/version.c}。 */
+    private static final String WINDOWS_VERSION = "Version";
+
+    /** DirectInput 的配置键。 */
+    private static final String DIRECTINPUT_KEY = "Software\\Wine\\DirectInput";
+    /** 鼠标锁定行为，wine 只认 {@code disable} 与 {@code force}。 */
+    private static final String MOUSE_WARP_OVERRIDE = "MouseWarpOverride";
 
     /**
      * 原生 DirectSound 需要注册的 Wave Audio Renderer 类。
@@ -289,6 +308,167 @@ public final class WineRegistryConfigurator {
         }
         if (changed)
             new WineRegExporter(registry).export(userRegPath, WineRegExporter.RegType.User);
+    }
+
+    /**
+     * 同步 wined3d 的运行设置（{@code HKCU\Software\Wine\Direct3D}）。
+     * <p>
+     * 全部是可选值，{@code null} 表示「不写」：该值会从注册表里删掉，退回 wine 自己的默认。
+     * 之所以用删除而不是写一个中性值，是因为 wined3d 只在自己认得的值上分支
+     * （见 {@code wined3d_main.c} 里那串 {@code get_config_key}），写个不认识的字符串
+     * 与不写效果相同，但会在注册表里留一条谁也看不懂的垃圾。
+     * </p>
+     * <p>
+     * 各项的含义与取值范围都以 {@code wined3d_main.c} 为准：
+     * </p>
+     * <ul>
+     *     <li>{@code csmt}：DWORD 位标志，{@code 0x1} 开多线程命令流、{@code 0x2} 强制串行化；</li>
+     *     <li>{@code renderer}：{@code gl} / {@code vulkan} / {@code gdi}（{@code no3d} 同义）；</li>
+     *     <li>{@code shader_backend}：{@code glsl} / {@code glsl-vkd3d}；</li>
+     *     <li>{@code VideoMemorySize}：字符串，{@code atoi} 读，单位 MiB，必须大于 0；</li>
+     *     <li>{@code strict_shader_math}：DWORD，非 0 即开启。</li>
+     * </ul>
+     * <p>
+     * 这一组只对 wined3d 生效。DirectX 包装器选了 DXVK / VKD3D 时它们是原生 DLL，不读注册表。
+     * </p>
+     *
+     * @param userRegPath       user.reg 文件路径
+     * @param csmt              CSMT 位标志，null 表示不写
+     * @param renderer          渲染器，null 表示不写
+     * @param shaderBackend     着色器后端，null 表示不写
+     * @param videoMemoryMb     显存大小（MiB），null 或非正数表示不写
+     * @param strictShaderMath  严格着色器数学（0/1），null 表示不写
+     * @throws IOException       如果读写注册表文件失败
+     * @throws RegistryException 如果解析或导出注册表失败
+     */
+    public static void applyDirect3DSettings(@NonNull Path userRegPath,
+                                             @Nullable Integer csmt,
+                                             @Nullable String renderer,
+                                             @Nullable String shaderBackend,
+                                             @Nullable Integer videoMemoryMb,
+                                             @Nullable Integer strictShaderMath)
+            throws IOException, RegistryException {
+        if (!Files.isRegularFile(userRegPath))
+            return;
+        // wined3d 会拒绝非正的显存值并打一条 ERR，这种情况按「不写」处理
+        if (videoMemoryMb != null && videoMemoryMb <= 0)
+            videoMemoryMb = null;
+
+        Registry registry = new WineRegParser().parse(userRegPath, StandardCharsets.UTF_8);
+        RegistryKey key = RegistryKeys.getHkeyCurrentUser().resolve(DIRECT3D_KEY);
+        RegistryItemContext context = registry.getItemContext(key);
+        if (context == null) {
+            // 全是「不写」就没必要凭空建一个空键
+            if (csmt == null && renderer == null && shaderBackend == null
+                    && videoMemoryMb == null && strictShaderMath == null)
+                return;
+            context = registry.createItem(key);
+        }
+
+        boolean changed = putDwordOrDelete(context, CSMT, csmt);
+        changed |= putStringOrDelete(context, RENDERER, renderer);
+        changed |= putStringOrDelete(context, SHADER_BACKEND, shaderBackend);
+        changed |= putStringOrDelete(context, VIDEO_MEMORY_SIZE,
+                videoMemoryMb == null ? null : String.valueOf(videoMemoryMb));
+        changed |= putDwordOrDelete(context, STRICT_SHADER_MATH, strictShaderMath);
+        if (changed)
+            new WineRegExporter(registry).export(userRegPath, WineRegExporter.RegType.User);
+    }
+
+    /**
+     * 设置容器报告给程序的 Windows 版本（{@code HKCU\Software\Wine\Version}）。
+     * <p>
+     * wine 在 {@code ntdll/version.c} 里拿这个字符串去 {@code version_names} 表里查，
+     * 查不到会打一条 ERR 并退回默认的 win10。所以这里不做任何校验以外的加工，
+     * 写错的名字由调用方负责（设置页只提供表里存在的选项）。
+     * </p>
+     *
+     * @param userRegPath user.reg 文件路径
+     * @param version     版本名（如 {@code win7}），null 表示删掉该值、退回 wine 默认
+     * @throws IOException       如果读写注册表文件失败
+     * @throws RegistryException 如果解析或导出注册表失败
+     */
+    public static void applyWindowsVersion(@NonNull Path userRegPath, @Nullable String version)
+            throws IOException, RegistryException {
+        if (!Files.isRegularFile(userRegPath))
+            return;
+
+        Registry registry = new WineRegParser().parse(userRegPath, StandardCharsets.UTF_8);
+        RegistryKey key = RegistryKeys.getHkeyCurrentUser().resolve(WINE_KEY);
+        RegistryItemContext context = registry.getItemContext(key);
+        if (context == null) {
+            if (version == null)
+                return;
+            context = registry.createItem(key);
+        }
+        if (putStringOrDelete(context, WINDOWS_VERSION, version))
+            new WineRegExporter(registry).export(userRegPath, WineRegExporter.RegType.User);
+    }
+
+    /**
+     * 设置 DirectInput 的鼠标锁定行为
+     * （{@code HKCU\Software\Wine\DirectInput\MouseWarpOverride}）。
+     * <p>
+     * wine 在 {@code dlls/dinput/mouse.c} 里只认 {@code disable} 与 {@code force}，
+     * 其它任何值（含缺失）都按「启用」处理。
+     * </p>
+     *
+     * @param userRegPath user.reg 文件路径
+     * @param value       {@code enable} / {@code disable} / {@code force}，null 表示删掉该值
+     * @throws IOException       如果读写注册表文件失败
+     * @throws RegistryException 如果解析或导出注册表失败
+     */
+    public static void applyMouseWarp(@NonNull Path userRegPath, @Nullable String value)
+            throws IOException, RegistryException {
+        if (!Files.isRegularFile(userRegPath))
+            return;
+
+        Registry registry = new WineRegParser().parse(userRegPath, StandardCharsets.UTF_8);
+        RegistryKey key = RegistryKeys.getHkeyCurrentUser().resolve(DIRECTINPUT_KEY);
+        RegistryItemContext context = registry.getItemContext(key);
+        if (context == null) {
+            if (value == null)
+                return;
+            context = registry.createItem(key);
+        }
+        if (putStringOrDelete(context, MOUSE_WARP_OVERRIDE, value))
+            new WineRegExporter(registry).export(userRegPath, WineRegExporter.RegType.User);
+    }
+
+    /**
+     * 写入或删除命名字符串值。
+     *
+     * @param value 为 null 时删除该值；本来就不存在则不动
+     * @return 是否修改了注册表
+     */
+    private static boolean putStringOrDelete(@NonNull RegistryItemContext context,
+                                             @NonNull String name,
+                                             @Nullable String value) {
+        if (value == null) {
+            if (!context.hasValue(name))
+                return false;
+            context.deleteValue(name);
+            return true;
+        }
+        return putStringIfChanged(context, name, value);
+    }
+
+    /**
+     * 写入或删除命名 DWORD 值。
+     *
+     * @param value 为 null 时删除该值；本来就不存在则不动
+     * @return 是否修改了注册表
+     */
+    private static boolean putDwordOrDelete(@NonNull RegistryItemContext context,
+                                            @NonNull String name,
+                                            @Nullable Integer value) {
+        if (value == null) {
+            if (!context.hasValue(name))
+                return false;
+            context.deleteValue(name);
+            return true;
+        }
+        return putDwordIfChanged(context, name, value);
     }
 
     /**

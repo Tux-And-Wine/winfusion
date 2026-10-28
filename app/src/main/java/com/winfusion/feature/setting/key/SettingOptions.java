@@ -269,6 +269,246 @@ public final class SettingOptions {
     }
 
     /**
+     * wined3d 命令流多线程（CSMT）。
+     * <p>
+     * 写的是 {@code HKCU\Software\Wine\Direct3D} 的 {@code csmt}，wine 按位解释：
+     * {@code 0x1} 开启多线程命令流、{@code 0x2} 强制串行化。默认值就是 {@code 1}（开启）。
+     * </p>
+     */
+    public enum Wined3dCsmt implements Option<String> {
+        /** 关：命令流单线程，出问题时的第一档回退。 */
+        Off("0"),
+        /** 开：wine 的默认值。 */
+        On("1"),
+        /** 开 + 强制串行化：最保守的一档，慢但排错容易。 */
+        OnSerialize("3");
+
+        private final String v;
+
+        Wined3dCsmt(@NonNull String v) {
+            this.v = v;
+        }
+
+        @NonNull
+        @Override
+        public String option() {
+            return v;
+        }
+
+        @NonNull
+        public static Wined3dCsmt from(@NonNull String v) {
+            for (Wined3dCsmt o : Wined3dCsmt.values())
+                if (Objects.equals(o.v, v.trim()))
+                    return o;
+            return On;
+        }
+    }
+
+    /**
+     * wined3d 渲染器（{@code renderer}）。
+     * <p>
+     * 只在用 Wine 自带的 wined3d 时有意义（{@code DirectX} 包装器选了 {@code builtin}）；
+     * DXVK / VKD3D 是原生 DLL，不读这一项。
+     * </p>
+     */
+    public enum Wined3dRenderer implements Option<String> {
+        /** 不写注册表，由 wined3d 自己挑（默认先试 Vulkan，退回 OpenGL）。 */
+        Auto("auto"),
+        OpenGL("gl"),
+        Vulkan("vulkan"),
+        /** 关掉 3D：{@code gdi} 与 {@code no3d} 同义。 */
+        No3D("gdi");
+
+        private final String v;
+
+        Wined3dRenderer(@NonNull String v) {
+            this.v = v;
+        }
+
+        @NonNull
+        @Override
+        public String option() {
+            return v;
+        }
+
+        @NonNull
+        public static Wined3dRenderer from(@NonNull String v) {
+            for (Wined3dRenderer o : Wined3dRenderer.values())
+                if (Objects.equals(o.v, v.trim()))
+                    return o;
+            return Auto;
+        }
+    }
+
+    /**
+     * wined3d 的 GLSL 着色器后端（{@code shader_backend}）。
+     * <p>
+     * wine 10 里只剩两个合法值：{@code glsl}（wine 自己把 DXBC 编成 GLSL）与
+     * {@code glsl-vkd3d}（交给 vkd3d-shader 编）。以前的 {@code UseGLSL} 选项已被它取代。
+     * </p>
+     */
+    public enum Wined3dShaderBackend implements Option<String> {
+        /** 不写注册表，由 wined3d 自己挑。 */
+        Auto("auto"),
+        Glsl("glsl"),
+        GlslVkd3d("glsl-vkd3d");
+
+        private final String v;
+
+        Wined3dShaderBackend(@NonNull String v) {
+            this.v = v;
+        }
+
+        @NonNull
+        @Override
+        public String option() {
+            return v;
+        }
+
+        @NonNull
+        public static Wined3dShaderBackend from(@NonNull String v) {
+            for (Wined3dShaderBackend o : Wined3dShaderBackend.values())
+                if (Objects.equals(o.v, v.trim()))
+                    return o;
+            return Auto;
+        }
+    }
+
+    /**
+     * 严格着色器数学（{@code strict_shader_math}，DWORD）。
+     * <p>
+     * 打开后按 IEEE 规则算 shader 里的浮点（不做快速近似），少数依赖精确结果的老程序
+     * 才不会算歪；关掉则快一些。
+     * </p>
+     */
+    public enum Wined3dStrictShaderMath implements Option<String> {
+        /** 不写注册表，wine 默认关闭。 */
+        Auto("auto"),
+        On("1"),
+        Off("0");
+
+        private final String v;
+
+        Wined3dStrictShaderMath(@NonNull String v) {
+            this.v = v;
+        }
+
+        @NonNull
+        @Override
+        public String option() {
+            return v;
+        }
+
+        @NonNull
+        public static Wined3dStrictShaderMath from(@NonNull String v) {
+            for (Wined3dStrictShaderMath o : Wined3dStrictShaderMath.values())
+                if (Objects.equals(o.v, v.trim()))
+                    return o;
+            return Auto;
+        }
+    }
+
+    /**
+     * 容器报告给程序的 Windows 版本（{@code HKCU\Software\Wine\Version}）。
+     * <p>
+     * 取值必须是 wine {@code ntdll/version.c} 的 {@code version_names} 表里原样存在的名字，
+     * 写错一个字母 wine 会直接忽略并退回默认的 win10。
+     * </p>
+     * <p>
+     * 那张表有 27 条，其中 7 条是别名（{@code win2k} / {@code nt2k} / {@code nt2000} 都等于
+     * NT2K，{@code winvista}、{@code win2k8}、{@code win2k8r2}、{@code win2k3} 同理）。
+     * 这里按版本去重，每个版本只留一个规范名，顺序沿用 wine 表里的先后。
+     * </p>
+     */
+    public enum WindowsVersion implements Option<String> {
+        /** 不写注册表，wine 默认 win10。 */
+        Auto("auto"),
+        Win20("win20"),
+        Win30("win30"),
+        Win31("win31"),
+        Win95("win95"),
+        Win98("win98"),
+        WinMe("winme"),
+        Nt351("nt351"),
+        Nt40("nt40"),
+        /** 别名 {@code win2000} / {@code win2k} / {@code nt2000} 等价。 */
+        Win2000("win2000"),
+        WinXp("winxp"),
+        WinXp64("winxp64"),
+        /** 别名 {@code win2k3} 等价。 */
+        Win2003("win2003"),
+        /** 别名 {@code winvista} 等价。 */
+        Vista("vista"),
+        /** 别名 {@code win2k8} 等价。 */
+        Win2008("win2008"),
+        /** 别名 {@code win2k8r2} 等价。 */
+        Win2008R2("win2008r2"),
+        Win7("win7"),
+        Win8("win8"),
+        Win81("win81"),
+        Win10("win10"),
+        Win11("win11");
+
+        private final String v;
+
+        WindowsVersion(@NonNull String v) {
+            this.v = v;
+        }
+
+        @NonNull
+        @Override
+        public String option() {
+            return v;
+        }
+
+        @NonNull
+        public static WindowsVersion from(@NonNull String v) {
+            for (WindowsVersion o : WindowsVersion.values())
+                if (Objects.equals(o.v, v.trim()))
+                    return o;
+            return Auto;
+        }
+    }
+
+    /**
+     * DirectInput 的鼠标锁定行为（{@code HKCU\Software\Wine\DirectInput\MouseWarpOverride}）。
+     * <p>
+     * wine 只认 {@code disable} 与 {@code force} 两个值，其余一律按「启用」处理
+     * （见 {@code dlls/dinput/mouse.c}），所以这里只有这三档加一个「不写」。
+     * </p>
+     */
+    public enum MouseWarp implements Option<String> {
+        /** 不写注册表，wine 默认启用鼠标锁定。 */
+        Auto("auto"),
+        /** 启用：独占时把光标锁在窗口内。 */
+        Enable("enable"),
+        /** 禁用：全屏游戏里光标跑出窗口时用。 */
+        Disable("disable"),
+        /** 强制：即使程序没要求独占也锁住光标。 */
+        Force("force");
+
+        private final String v;
+
+        MouseWarp(@NonNull String v) {
+            this.v = v;
+        }
+
+        @NonNull
+        @Override
+        public String option() {
+            return v;
+        }
+
+        @NonNull
+        public static MouseWarp from(@NonNull String v) {
+            for (MouseWarp o : MouseWarp.values())
+                if (Objects.equals(o.v, v.trim()))
+                    return o;
+            return Auto;
+        }
+    }
+
+    /**
      * 容器列表的展示方式。
      * <p>
      * 两种都留着：图标视图一屏放得多，列表视图每行能多带一行详情（Wine 版本、创建时间），
