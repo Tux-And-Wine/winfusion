@@ -225,4 +225,18 @@
         <item>never</item>
     </string-array>
 
+
+    <!-- 网卡型号（选项值与 WfNicPreset.code() 逐条对应） -->
+
+    <string-array name="nicPresetNames">
+        <item>@string/nic_preset_intel_i219v</item>
+        <item>@string/nic_preset_intel_i225v</item>
+        <item>@string/nic_preset_realtek_rtl8168</item>
+    </string-array>
+
+    <string-array name="nicPresetValues">
+        <item>intel_i219v</item>
+        <item>intel_i225v</item>
+        <item>realtek_rtl8168</item>
+    </string-array>
 </resources>

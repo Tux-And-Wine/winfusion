@@ -807,4 +807,17 @@
     <string name="midi_test_start_failed_unknown">未知错误</string>
     <string name="midi_test_no_soundfont">没有可用的音乐字体，请先在内容管理里安装。</string>
     <string name="midi_test_soundfont_unreadable">音乐字体不可读：%1$s</string>
+
+    <!-- 容器 -> 网络 -->
+    <string name="network">网络</string>
+    <string name="container_network_description">Windows 里看到的网卡长什么样。</string>
+    <string name="nic_spoof">伪装网卡</string>
+    <string name="nic_spoof_description">把网卡呈现成一块常见的有线网卡，而不是直接暴露 unix 接口名。</string>
+    <string name="nic_preset">型号</string>
+    <string name="nic_preset_description">决定 Windows 看到的设备描述、PCI 号与驱动服务名。</string>
+    <string name="nic_mac">MAC 地址</string>
+    <string name="nic_mac_description">留空或格式不对时用内置默认值。</string>
+    <string name="nic_preset_intel_i219v">Intel I219-V</string>
+    <string name="nic_preset_intel_i225v">Intel I225-V</string>
+    <string name="nic_preset_realtek_rtl8168">Realtek RTL8168</string>
 </resources>

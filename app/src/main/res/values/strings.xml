@@ -816,4 +816,17 @@
     <string name="midi_test_start_failed_unknown">unknown error</string>
     <string name="midi_test_no_soundfont">No SoundFont available. Install one in Contents first.</string>
     <string name="midi_test_soundfont_unreadable">SoundFont is not readable: %1$s</string>
+
+    <!-- 容器 -> 网络 -->
+    <string name="network">Network</string>
+    <string name="container_network_description">How the adapter appears to Windows.</string>
+    <string name="nic_spoof">Spoof adapter</string>
+    <string name="nic_spoof_description">Present the adapter as a common wired NIC instead of exposing the unix interface name.</string>
+    <string name="nic_preset">Model</string>
+    <string name="nic_preset_description">Decides the device description, the PCI id and the driver service name Windows sees.</string>
+    <string name="nic_mac">MAC address</string>
+    <string name="nic_mac_description">Empty or malformed falls back to the built-in default.</string>
+    <string name="nic_preset_intel_i219v">Intel I219-V</string>
+    <string name="nic_preset_intel_i225v">Intel I225-V</string>
+    <string name="nic_preset_realtek_rtl8168">Realtek RTL8168</string>
 </resources>

@@ -54,6 +54,7 @@ import com.winfusion.feature.setting.model.SingleChoiceModel;
 import com.winfusion.feature.setting.model.SliderModel;
 import com.winfusion.feature.setting.model.SubModel;
 import com.winfusion.feature.setting.model.SwitchModel;
+import com.winfusion.feature.setting.model.TextModel;
 import com.winfusion.feature.setting.model.action.ActivityAction;
 import com.winfusion.feature.setting.model.action.ExecuteAction;
 import com.winfusion.feature.setting.model.common.DetailsFormatter;
@@ -181,6 +182,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerWine.key(),
                         arm64ec ? SettingKeys.ContainerFEX.key() : SettingKeys.ContainerBox64.key(),
                         SettingKeys.ContainerInput.key(),
+                        SettingKeys.ContainerNetwork.key(),
                         SettingKeys.LabelWinComponents.key(),
                         SettingKeys.LabelDrives.key(),
                         SettingKeys.LabelWallpaper.key(),
@@ -343,6 +345,56 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setDescription(R.string.container_input_stick_reset_description)
                         .setFlags(FLAG_NORMAL)
                         .setActions(new ExecuteAction(this::resetStickCalibration))
+                        .create()
+        );
+
+        // container -> network
+        // 容器里看到的网卡身份。不做这一层的话，Windows 侧是 wlan0 这种一眼假的接口名，
+        // WMI 还会报 QEMU 的 e1000 加 "The Wine Project"。
+        GroupModel networkModel = new GroupModel.Builder(SettingKeys.ContainerNetwork.key())
+                .setIcon(R.drawable.ic_developer_board)
+                .setTitle(R.string.network)
+                .setDescription(R.string.container_network_description)
+                .setFlags(FLAG_NORMAL)
+                .setChildrenKeys(
+                        SettingKeys.ContainerNetworkSpoof.key(),
+                        SettingKeys.ContainerNetworkPreset.key(),
+                        SettingKeys.ContainerNetworkMac.key()
+                )
+                .create();
+        networkModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(networkModel);
+
+        // container -> network -> spoof
+        add(
+                new SwitchModel.Builder(SettingKeys.ContainerNetworkSpoof.key(), config)
+                        .setTitle(R.string.nic_spoof)
+                        .setDescription(R.string.nic_spoof_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> network -> preset
+        add(
+                new SingleChoiceModel.Builder(SettingKeys.ContainerNetworkPreset.key(), config)
+                        .setTitle(R.string.nic_preset)
+                        .setDescription(R.string.nic_preset_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.nicPresetNames)
+                        .setChoiceValuesId(R.array.nicPresetValues)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> network -> mac
+        add(
+                new TextModel.Builder(SettingKeys.ContainerNetworkMac.key(), config)
+                        .setTitle(R.string.nic_mac)
+                        .setDescription(R.string.nic_mac_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setEditable(true)
+                        .setDefaultSource(sourceType)
                         .create()
         );
 
