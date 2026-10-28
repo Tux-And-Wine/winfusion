@@ -1,12 +1,12 @@
 {
   "default": {
-    "dinput": "native,builtin",
-    "dinput8": "native,builtin",
+    "dinput": "builtin,native",
+    "dinput8": "builtin,native",
     "xinput1_1": "builtin,native",
     "xinput1_2": "builtin,native",
-    "xinput1_3": "native,builtin",
-    "xinput1_4": "native,builtin",
-    "xinput9_1_0": "native,builtin",
+    "xinput1_3": "builtin,native",
+    "xinput1_4": "builtin,native",
+    "xinput9_1_0": "builtin,native",
     "xinputuap": "builtin,native"
   },
   "direct3d": {
