@@ -824,6 +824,8 @@
     <!-- 容器 -> 图形 -> 显卡伪装 -->
     <string name="gpu_spoof">伪装显卡</string>
     <string name="gpu_spoof_description">把显卡报告成选中的型号，而不是真实的 GPU。关掉后程序看到的就是本机设备。</string>
+    <string name="gpu_spoof_dxvk">DXVK 伪装</string>
+    <string name="gpu_spoof_dxvk_description">DXVK 不读注册表，只认 dxvk.conf。关掉后 DXVK 报真实设备，注册表那侧照旧；总开关关掉时本项无效。</string>
     <string name="gpu_preset">型号</string>
     <string name="gpu_preset_description">决定 Windows 看到的设备描述、PCI 厂商号/设备号与显存大小。</string>
 </resources>

@@ -114,18 +114,31 @@ public enum SettingKeys implements Key {
     ContainerGraphicsDirectXWrapper12(ContainerGraphicsDirectXWrapper, "12", v(Constants.BUILTIN_VKD3D_VERSION)),
 
     /**
-     * 显卡伪装总开关。
+     * 显卡伪装总开关，决定要不要伪装，以及要不要给 wined3d 写注册表。
      *
-     * <p>打开时把下面选中的型号写进两处：前缀的 {@code user.reg}
-     * （{@code HKCU\Software\Wine\Direct3D} 的 {@code VideoPciVendorID} / {@code VideoPciDeviceID}，
-     * 给 wined3d 用）和前缀的 {@code dxvk.conf}（{@code dxgi.custom*} / {@code d3d9.custom*}，
-     * 给默认的 DXVK 用，它不看注册表）。关掉时两处都清掉，
-     * 程序看到的就是真实显卡（Android GPU 报什么就是什么）。</p>
+     * <p>打开时把 {@link #ContainerGraphicsGpuPreset} 选中的型号写进前缀的 {@code user.reg}
+     * （{@code HKCU\Software\Wine\Direct3D} 的 {@code VideoPciVendorID} / {@code VideoPciDeviceID}）。
+     * 选「Wine 自带实现」时 wined3d 拿这对号去自己的显卡表里换掉真实设备。</p>
+     *
+     * <p>关掉就是「如实报告真实显卡」：注册表两个值会被清掉，{@code dxvk.conf} 也一律删掉，
+     * 不管 {@link #ContainerGraphicsDxvkGpuSpoof} 是什么。</p>
      *
      * <p>默认打开：容器里跑的多半是 Windows 游戏，真实设备是移动 GPU，
      * 不少程序会因此把画质或兼容路径降到最低。</p>
      */
     ContainerGraphicsGpuSpoof(ContainerGraphics, "GpuSpoof", v(true)),
+    /**
+     * 是否把伪装也给 DXVK。
+     *
+     * <p>需要单独一档是因为 DXVK 走另一条路：它是原生 DLL，不看 wined3d 的注册表项，
+     * 只认 {@code dxvk.conf} 里的 {@code dxgi.custom*} / {@code d3d9.custom*}。
+     * 关掉时只删 {@code dxvk.conf}，注册表那侧的伪装照旧，用来单独对照两条路的效果，
+     * 或者排查「某个游戏里 DXVK 认成桌面卡反而不对」这类问题。</p>
+     *
+     * <p>仅在 {@link #ContainerGraphicsGpuSpoof} 打开时有效：总开关关掉时这一项被忽略，
+     * {@code dxvk.conf} 一律删掉。</p>
+     */
+    ContainerGraphicsDxvkGpuSpoof(ContainerGraphics, "DxvkGpuSpoof", v(true)),
     /**
      * 伪装成哪块显卡，存的是 {@code WfGpuPreset.code()}，形如 {@code 10de:06c0}。
      * 可选型号见 {@code assets/builtin/gpu_presets.json}，默认 NVIDIA GeForce GTX 480。

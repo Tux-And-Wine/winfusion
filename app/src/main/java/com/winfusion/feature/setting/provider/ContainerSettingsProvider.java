@@ -544,6 +544,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.LabelDirectXWrapper8_11Choose.key(),
                         SettingKeys.LabelDirectXWrapper12Choose.key(),
                         SettingKeys.ContainerGraphicsGpuSpoof.key(),
+                        SettingKeys.ContainerGraphicsDxvkGpuSpoof.key(),
                         SettingKeys.ContainerGraphicsGpuPreset.key()
                 )
                 .create();
@@ -641,6 +642,18 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 new SwitchModel.Builder(SettingKeys.ContainerGraphicsGpuSpoof.key(), config)
                         .setTitle(R.string.gpu_spoof)
                         .setDescription(R.string.gpu_spoof_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> graphics -> gpu spoof (dxvk)
+        // 独立一档：DXVK 不看注册表，只认 dxvk.conf，所以它在主开关之外还要能单独关。
+        // 关掉时主开关的注册表伪装不动，只不写 dxvk.conf。
+        add(
+                new SwitchModel.Builder(SettingKeys.ContainerGraphicsDxvkGpuSpoof.key(), config)
+                        .setTitle(R.string.gpu_spoof_dxvk)
+                        .setDescription(R.string.gpu_spoof_dxvk_description)
                         .setFlags(FLAG_NORMAL)
                         .setDefaultSource(sourceType)
                         .create()

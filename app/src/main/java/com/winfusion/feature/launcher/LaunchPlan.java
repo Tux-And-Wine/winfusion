@@ -254,7 +254,9 @@ public final class LaunchPlan {
         /* DXVK 的显卡伪装项（dxgi.custom* / d3d9.custom*）写在 <前缀>/dxvk.conf，由
          * WineConfigure 每次启动同步。DXVK 只会读 $DXVK_CONFIG_FILE 或进程工作目录下的
          * dxvk.conf，而工作目录不确定（可能是 exe 目录或 C:\），所以这里显式指过去。
-         * 伪装关掉时那个文件会被删掉，指向一个不存在的路径对 DXVK 是无害的（它读不到就当没配置）。 */
+         * 这一项始终下发，包括「DXVK 伪装」关掉的时候：那时文件被删，DXVK 的
+         * Config::getUserConfig() 里 !stream 就直接返回空配置（不打日志），等于没配置；
+         * 但路径始终指着我们管的那份，它就不会退回去读 exe 目录里随游戏发布的 dxvk.conf。 */
         env.put(DxvkConfig.CONFIG_FILE_ENV,
                 DxvkConfig.path(profile.getContainer().getWinePrefixDir()).toString());
         /* 容器里的 nsiproxy 用这个绝对 unix 路径打开 net.shm 映射（见 dlls/nsiproxy.sys/wfnet.c）。

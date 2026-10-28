@@ -174,19 +174,21 @@ public class WineConfigure extends Configure {
     /**
      * 按设置伪装（或恢复）显卡。
      * <p>
-     * 两个消费方都要喂，缺一个就有一半场合看不到效果：
+     * 两个消费方各有一档开关，缺一个就有一半场合看不到效果：
      * </p>
      * <ul>
-     *     <li><b>wined3d</b>（选「Wine 自带实现」时生效）：写前缀 {@code user.reg} 里
+     *     <li><b>wined3d</b>（选「Wine 自带实现」时生效）：由
+     *     {@code ContainerGraphicsGpuSpoof} 这个总开关决定，写前缀 {@code user.reg} 里
      *     {@code HKCU\Software\Wine\Direct3D} 的 {@code VideoPciVendorID} / {@code VideoPciDeviceID}，
      *     它拿这对号去自己的显卡表里换掉真实设备（描述、厂商号、设备号、显存都跟着换），
      *     见 {@link WineRegistryConfigurator#applyGpuIdentity}；</li>
      *     <li><b>DXVK</b>（默认的 DirectX 8-11 实现）：它是原生 DLL，压根不看注册表，
      *     只认 {@code dxvk.conf} 里的 {@code dxgi.custom*} / {@code d3d9.custom*}，
-     *     见 {@link DxvkConfig}。</li>
+     *     所以另有一档 {@code ContainerGraphicsDxvkGpuSpoof}，见 {@link DxvkConfig}。</li>
      * </ul>
      * <p>
-     * 关掉伪装时两处都清掉，让程序重新看到 Android GPU 本身。
+     * 总开关关掉时两处都清掉，让程序重新看到 Android GPU 本身；只关 DXVK 那一档时
+     * 注册表照写、{@code dxvk.conf} 删掉，用来单独对照两条路的效果。
      * </p>
      * <p>
      * 注册表那段必须在 {@link WineServerUtils#stop} 之后：wineserver 会把内存里的注册表回写磁盘，
@@ -205,7 +207,10 @@ public class WineConfigure extends Configure {
             if (wrapper.getContainerGraphicsGpuSpoof()) {
                 WfGpuPreset gpu = WfGpuPreset.from(context, wrapper.getContainerGraphicsGpuPreset());
                 WineRegistryConfigurator.applyGpuIdentity(userRegistry, gpu.vid(), gpu.did());
-                DxvkConfig.write(prefixDir, gpu);
+                if (wrapper.getContainerGraphicsDxvkGpuSpoof())
+                    DxvkConfig.write(prefixDir, gpu);
+                else
+                    DxvkConfig.delete(prefixDir);
             } else {
                 WineRegistryConfigurator.clearGpuIdentity(userRegistry);
                 DxvkConfig.delete(prefixDir);

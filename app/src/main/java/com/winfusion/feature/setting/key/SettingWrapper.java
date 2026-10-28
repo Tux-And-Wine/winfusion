@@ -779,6 +779,26 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取「把伪装也给 DXVK」的开关。
+     * 关联 {@link SettingKeys#ContainerGraphicsDxvkGpuSpoof}
+     *
+     * @return 是否把伪装写进前缀的 dxvk.conf
+     */
+    public boolean getContainerGraphicsDxvkGpuSpoof() {
+        return getFromLocalPriority(SettingKeys.ContainerGraphicsDxvkGpuSpoof).getAsBool();
+    }
+
+    /**
+     * 设定「把伪装也给 DXVK」的开关。
+     * 关联 {@link SettingKeys#ContainerGraphicsDxvkGpuSpoof}
+     *
+     * @param spoof 是否把伪装写进 dxvk.conf
+     */
+    public void setContainerGraphicsDxvkGpuSpoof(boolean spoof) {
+        setForLocalPriority(SettingKeys.ContainerGraphicsDxvkGpuSpoof, new ConfigPrimitive(spoof));
+    }
+
+    /**
      * 获取伪装成哪块显卡。
      * 关联 {@link SettingKeys#ContainerGraphicsGpuPreset}
      *
