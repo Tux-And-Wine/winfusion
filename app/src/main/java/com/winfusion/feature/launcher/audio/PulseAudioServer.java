@@ -26,7 +26,7 @@ import java.util.function.Consumer;
  * 它有两个消费方，差别只在 {@code HOME}：
  * </p>
  * <ul>
- *   <li>容器（{@code AudioConfigure}）：HOME 是容器主目录 {@code rootfs/home/tux}，
+ *   <li>容器（{@code AudioSession}）：HOME 是容器主目录 {@code rootfs/home/tux}，
  *       客户端是 Wine 的 {@code winepulse.drv}；</li>
  *   <li>MIDI 测试页（选 PulseAudio 驱动时）：HOME 是共享临时 home（{@link com.winfusion.core.fs.ToolHome}），
  *       客户端是同一页拉起的 FluidSynth。</li>
@@ -117,8 +117,25 @@ public final class PulseAudioServer {
      */
     private static final long KILL_WAIT_MS = 3000;
 
-    /** 启动后观察窗口：进程在这段时间内退出，就当作启动失败。 */
+    /**
+     * 等守护进程就绪的上限。
+     * <p>
+     * 成功判据是「unix socket 建出来」（见 {@code startOnce}），正常几百毫秒就返回；
+     * 这个上限只在它一直没 bind 时兜底 —— 进程还活着就仍按成功处理。
+     * </p>
+     */
     private static final long START_VERIFY_MS = 3000;
+
+    /**
+     * 就绪判据用的 unix socket 文件名，落在 {@code $PULSE_RUNTIME_PATH}（{@code usr/tmp}）下。
+     * <p>
+     * 守护进程在 protocol 模块里 bind 完这个 socket 才算能接客户端，所以它出现即表示就绪。
+     * </p>
+     */
+    private static final String NATIVE_SOCKET_NAME = "native";
+
+    /** 等就绪时的轮询间隔：20ms 粒度足够，不会空转太多。 */
+    private static final long READY_POLL_MS = 20;
 
     /** 启动尝试次数：第一次失败最常见的原因就是上一份守护进程还没退干净。 */
     private static final int START_ATTEMPTS = 2;
@@ -253,19 +270,44 @@ public final class PulseAudioServer {
                         onOutput.accept("PulseAudio exited: " + code);
                 });
 
+        // 陈旧 socket 先删掉再拉守护进程。判据是「socket 出现」，而上一轮异常退出留下的那个
+        // 会让判据一开始就成立、于是没等就绪就往下走。stop() 已经把守护进程收掉了，
+        // 这个文件此刻是死的，删它不会影响任何活着的进程。
+        Path nativeSocket = tmpDir.resolve(NATIVE_SOCKET_NAME);
+        try {
+            Files.deleteIfExists(nativeSocket);
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to remove stale PulseAudio socket, continuing: " + nativeSocket, e);
+        }
+
         RUNNING.set(executor);
         CURRENT_BACKEND.set(backend);
         CURRENT_HOME.set(home);
         executor.exec();
 
+        // 就绪即返回：守护进程 bind 出 unix socket 就能接客户端了，不必死等到窗口结束。
+        // 改造前这里是无条件等满 3 秒，而这段等待在 Configure 链上是串行阻塞的 ——
+        // 正常启动也要白等，直接拖在启动进度条上。
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(START_VERIFY_MS);
+        boolean ready = false;
         while (System.nanoTime() < deadline) {
             if (!executor.isRunning())
                 throw new Exception("exited within " + START_VERIFY_MS + " ms of start.");
-            Thread.sleep(100);
+            if (Files.exists(nativeSocket)) {
+                ready = true;
+                break;
+            }
+            Thread.sleep(READY_POLL_MS);
         }
 
-        Log.i(TAG, "PulseAudio started successfully.");
+        if (ready) {
+            Log.i(TAG, "PulseAudio started successfully.");
+        } else {
+            // 没等到 socket 但进程还活着：改造前这种情况也按成功处理，保持一致 ——
+            // 一个还没 bind 完的守护进程不该让整个容器起不来。
+            Log.w(TAG, "PulseAudio is running but " + nativeSocket + " did not appear within "
+                    + START_VERIFY_MS + " ms, continuing anyway.");
+        }
     }
 
     /**
@@ -295,7 +337,7 @@ public final class PulseAudioServer {
     /**
      * 把「失败原因 + 守护进程最后几行输出」拼成一条能直接看懂的消息。
      * <p>
-     * 这条消息会一路冒到 {@code AudioConfigure}（或 MIDI 测试页），最后由错误弹窗显示给用户。
+     * 这条消息会一路冒到 {@code AudioSession}（或 MIDI 测试页），最后由错误弹窗显示给用户。
      * 只写一句 "PulseAudio failed to start" 的话，用户手里就只剩「logcat 里没有 pulseaudio 的异常」
      * 这一条线索 —— 而真正的原因（{@code Daemon already running.} / 模块加载失败 / 链接器报错）
      * 恰恰是只打在 D 级的那几行。调用方会在前面加上自己的前缀（"Failed to start PulseAudio: "），
@@ -328,7 +370,7 @@ public final class PulseAudioServer {
      *   <li>{@code home}：对容器来说是 {@code rootfs/home/tux} —— 一个指向
      *       {@code rootfs/home/containers/<容器>/home} 的<b>符号链接</b>。目标还没建出来时它是悬空的，
      *       而 {@link Files#createDirectories} 遇到「路径存在但不是目录」会抛
-     *       {@code FileAlreadyExistsException}，一路冒到 {@code AudioConfigure} 就把整轮容器启动打掉；
+     *       {@code FileAlreadyExistsException}，一路冒到 {@code AudioSession} 就把整轮容器启动打掉；
      *       缺一个 HOME 只是守护进程写不了 cookie，它自己会报得更清楚。</li>
      * </ul>
      * <p>
