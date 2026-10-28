@@ -9,8 +9,13 @@ import androidx.annotation.Nullable;
 import com.winfusion.core.shell.ShellExecutor;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -35,6 +40,35 @@ public final class WineServerUtils {
     private static final String WINE_SERVER_NAME = "wineserver";
 
     /**
+     * wineserver 在前缀里的运行时目录名。
+     * <p>
+     * 见 wine 的 {@code server/request.c} {@code create_server_dir()}：正常 Linux 上它用
+     * {@code /tmp/.wine-<uid>}，而 {@code #ifdef __ANDROID__} 分支（由 NDK 的 clang 自动定义，
+     * 不需要额外 {@code -D}）改成 {@code <WINEPREFIX>/.wineserver}。后者正好落在我们已知的
+     * 路径里，所以不必去猜 {@code /tmp}，也不必扫进程表。
+     * </p>
+     * <p>
+     * 该目录下按「前缀目录的 dev + ino」再分一层 {@code server-<dev hex>-<ino hex>}，里面只有
+     * 两个文件：{@code socket}（unix socket）与 {@code lock}（锁文件）。目录名带 dev/ino 是
+     * 为了同一个前缀经不同挂载点访问时也能区分，对我们没有用 —— 所以下面按前缀枚举，
+     * 不去自己算 dev/ino（经软链走一遍 {@code stat} 与 wine 的 {@code fstat} 未必字面相同）。
+     * </p>
+     * <p>
+     * <b>不必再去 {@code /tmp/.wine-<uid>} 兜底</b>：非 {@code __ANDROID__} 的构建里这个目录的
+     * 位置是写死的 {@code /tmp/.wine-<uid>}（同一函数的 {@code #else} 分支），而本容器的
+     * rootfs 里根本没有 {@code /tmp} —— 那种二进制在 {@code create_dir} 就会
+     * {@code fatal_error} 退出，连一次 server 都起不来。换句话说，能在本容器里跑起来的
+     * wineserver 必然是 Android 构建，运行时目录必然在前缀里，「看不到该目录」就等于
+     * 「没有会话」，不需要保守兜底。
+     * </p>
+     */
+    private static final String SERVER_BASE_DIR = ".wineserver";
+    /** server 子目录名前缀。 */
+    private static final String SERVER_DIR_PREFIX = "server-";
+    /** 锁文件名：活着的 server 对它持排他 fcntl 锁，直到进程退出。 */
+    private static final String SERVER_LOCK_NAME = "lock";
+
+    /**
      * {@code -k} 的等待上限。
      * <p>
      * {@code -k} 只是「把退出请求递到 server」：它给该前缀的 server 发 SIGINT，server 收到后
@@ -55,7 +89,10 @@ public final class WineServerUtils {
     /**
      * {@code -w} 的等待上限。它只等锁被放开（server 真的退出了）。
      * <p>
-     * 它才是「确认旧会话已经没了」的那一步：server 收尾约 2 秒，给到 6 秒足够，正常是毫秒级。
+     * 正常路径上用不到它：{@code -k} 返回时锁已经放开，调用方先自己在进程内探一次锁
+     * （见 {@link #isServerRunning}），探到没有就不必再起这一份 {@code -w} 了。
+     * 它只剩一条用途 —— {@code -k} 轮询到 20 次仍被锁着、补了 SIGKILL 就返回的那种极端情况，
+     * 锁可能还被短暂持有，这里再等一手。
      * </p>
      */
     private static final long WAIT_TIMEOUT_SECONDS = 6;
@@ -80,6 +117,11 @@ public final class WineServerUtils {
      *         可直接执行；x86_64 包是 x86_64 二进制，必须经 box64 包装。</li>
      * </ul>
      * <p>
+     * 动手之前先在进程内探一次锁（{@link #isServerRunning}）：本前缀压根没有 server 在跑时
+     * 直接返回，一个子进程都不拉起。这一条很要紧 —— 这条路径在一次启动里会被走四回，而通常
+     * 只有第一回真有会话要收。
+     * </p>
+     * <p>
      * 环境走 {@link LaunchPlan#env}，与起容器时那一份完全相同：{@code wineserver} 是 wine 本体的
      * 二进制，缺了 {@code LD_LIBRARY_PATH} 连动态库都找不到。
      * </p>
@@ -92,6 +134,19 @@ public final class WineServerUtils {
      * @param context 用于组装容器环境（拿应用 context 即可）
      */
     public static void stop(@NonNull Profile profile, @NonNull Context context) {
+        Path prefixDir = profile.getContainer().getWinePrefixDir();
+        // WINEPREFIX 显式给出：这份 env 由 LaunchPlan 拼出来，顺序或用户编辑都可能让它缺失，
+        // 而缺失的表现是「静默地不清理」。
+        String prefix = prefixDir.toString();
+
+        // 先问一句「到底有没有在跑」，没有就直接回去。
+        // 一次启动会走到这里四次（WineConfigure、WinComponentsConfigure、DirectXWrapperConfigure、
+        // Launcher.launch），而其中只有第一次可能真有会话要收 —— 那时 wineboot 刚把 server 拉起来。
+        // 原先每次都照跑 -k 与 -w，等于一次启动要拉起 8 个 wineserver 进程（x86_64 下每个还要
+        // 先过一遍 box64），其中 7 个是纯粹的空转。
+        if (!isServerRunning(prefixDir))
+            return;
+
         Path wineServer = locateWineServer(profile);
         if (wineServer == null) {
             // 这里绝不能再默默返回：找不到 wineserver 等于「容器停止时什么都不清」，
@@ -102,12 +157,16 @@ public final class WineServerUtils {
             return;
         }
 
-        // WINEPREFIX 显式给出：这份 env 由各 Configure 拼出来，顺序或用户编辑都可能让它缺失，
-        // 而缺失的表现是「静默地不清理」。
-        String prefix = profile.getContainer().getWinePrefixDir().toString();
         String wineServerPath = wineServer.toString();
 
         for (String option : new String[]{"-k", "-w"}) {
+            // -k 自己就是「查锁 → 发 SIGINT → 轮询到锁放开」，正常返回时锁已经放开，注册表随之
+            // 落盘。所以这一份 -w 在正常路径上等不到任何东西，只剩一次进程启动的开销。
+            // 只有 -k 轮询到 20 次仍被锁着、补了 SIGKILL 就返回的那条路（见下方 KILL_TIMEOUT
+            // 的注释），锁可能还被短暂持有，那时才需要它再等一手。
+            if ("-w".equals(option) && !isServerRunning(prefixDir))
+                break;
+
             Path box64 = profile.getBox64BinaryPath();
             if (!profile.isArm64EC() && box64 == null) {
                 Log.e(TAG, "box64 is missing, cannot run " + wineServerPath + " " + option + ".");
@@ -138,6 +197,81 @@ public final class WineServerUtils {
                 Thread.currentThread().interrupt();
                 Log.w(TAG, "Interrupted while running wineserver " + option + ".");
             }
+        }
+    }
+
+    /**
+     * 本前缀下是否真的有一个 wineserver 在跑。
+     * <p>
+     * 判据完全照 wine 自己那一套：活着的 server 从启动到退出，一直持有
+     * {@code <server dir>/lock} 上的排他 fcntl 写锁（{@code server/request.c} 的
+     * {@code create_server_lock} + {@code acquire_lock}，注释里写明「holds the lock until the
+     * process exits」）。所以「这把锁能不能拿到」就等于「server 在不在」：
+     * </p>
+     * <ul>
+     *     <li>{@code tryLock()} 返回 null —— 锁被别人持有，server 活着；</li>
+     *     <li>{@code tryLock()} 拿到锁 —— 没有 server（或它崩溃了，锁随进程消失而释放），
+     *         立刻放开并返回，不动文件内容，也不像 server 那样去 unlink socket。</li>
+     * </ul>
+     * <p>
+     * <b>为什么不扫 /proc、也不调 pgrep</b>：一是要多拉一个进程（x86_64 下还要过 box64），
+     * 而这正是要省掉的东西；二是 Android 上能否看到别的 pid 取决于 hidepid 与 SELinux，
+     * 名字匹配也容易误伤。锁文件是 wine 自己给出的、唯一权威的就绪判据，一次 {@code open}
+     * 加一次 {@code fcntl} 就够，没有进程启动开销，也不受进程可见性影响。
+     * </p>
+     * <p>
+     * 查不清时（例如目录读不了）按「在跑」处理：多跑一次 {@code -k} 只是慢一点，
+     * 而漏掉一次清理会把残留会话留到下一次启动，那才是真的故障。
+     * </p>
+     *
+     * @param prefixDir 容器前缀目录，即容器里 {@code WINEPREFIX} 的值
+     */
+    private static boolean isServerRunning(@NonNull Path prefixDir) {
+        Path baseDir = prefixDir.resolve(SERVER_BASE_DIR);
+        if (!Files.isDirectory(baseDir))
+            return false;
+
+        try (DirectoryStream<Path> dirs =
+                     Files.newDirectoryStream(baseDir, SERVER_DIR_PREFIX + "*")) {
+            for (Path dir : dirs) {
+                Path lockFile = dir.resolve(SERVER_LOCK_NAME);
+                if (Files.isRegularFile(lockFile) && isLocked(lockFile))
+                    return true;
+            }
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to inspect wineserver lock under " + baseDir
+                    + ", assuming a server is running.", e);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * {@code lockFile} 上是否已有别的进程持有排他锁。
+     * <p>
+     * 用 {@code tryLock()} 顶替 wine 那边的 {@code F_GETLK}：两者都落到同一种 POSIX 记录锁上，
+     * 范围也重叠（wine 锁 {@code [0,1]}，这里锁整个文件），所以「拿不到＝有人在跑」成立。
+     * </p>
+     * <p>
+     * 打开时只给 {@code READ} + {@code WRITE}，<b>绝不带 {@code CREATE} / {@code TRUNCATE}</b>：
+     * 锁文件不存在就说明没有 server，没必要替它造一个；{@code TRUNCATE} 更会把 wine 正在用的
+     * 文件截掉。
+     * </p>
+     */
+    private static boolean isLocked(@NonNull Path lockFile) {
+        try (FileChannel channel = FileChannel.open(lockFile,
+                StandardOpenOption.READ, StandardOpenOption.WRITE)) {
+            FileLock lock = channel.tryLock();
+            if (lock == null)
+                return true;
+            lock.release();
+            return false;
+        } catch (OverlappingFileLockException e) {
+            // 本进程已经持有这把锁：不该发生，按「在跑」处理，宁可多清一次。
+            return true;
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to test lock " + lockFile + ", assuming it is held.", e);
+            return true;
         }
     }
 
