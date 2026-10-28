@@ -18,6 +18,8 @@ import androidx.annotation.StringRes;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.env.EnvVarPresets;
 import com.winfusion.core.env.EnvVars;
+import com.winfusion.core.net.WfNetDriver;
+import com.winfusion.core.net.WfNicIdentity;
 import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.core.shm.SHMDriverType;
 import com.winfusion.core.shm.SHMServer;
@@ -215,6 +217,19 @@ public class Launcher {
     private WfHelperDriver helperDriver;
 
     /**
+     * 网络配置的映射驱动。
+     *
+     * <p>容器里的 {@code nsiproxy} 靠它拿 IPv6 地址与 DNS 服务器 —— 这两样在 Android 上
+     * 没有任何本地读法（{@code /proc/net} 不给用户态读）。其余字段容器自己能用 ioctl 与
+     * sysfs 读；开着网卡伪装时另外置连接名、设备描述与 MAC，因为容器采得到、采出来却是
+     * wlan0 那种一眼假的。
+     *
+     * <p>与手柄、任务管理器那两条一个道理：宿主先建好
+     * {@code <prefix>/drive_c/winfusion/net.shm}，容器侧只读打开。区别是这条完全单向。
+     */
+    private WfNetDriver netShmDriver;
+
+    /**
      * 创建启动器。
      *
      * @param execPath 从容器启动时直接运行的程序 DOS 路径；为 null 时运行默认的 wfm.exe
@@ -310,6 +325,7 @@ public class Launcher {
                 startSHMServer();
                 startControllerShmDriver();
                 startHelperDriver();
+                startNetShmDriver();
                 if (!launched)
                     return;
                 startWeston();
@@ -1196,6 +1212,35 @@ public class Launcher {
         }
     }
 
+    /**
+     * 建「网络配置共享映射」。
+     *
+     * <p>容器里的 nsiproxy 只读打开它（{@code open()} + {@code mmap()}，不是 {@code C:\} 路径），
+     * 绝对路径由 {@code WineConfigure} 通过 {@code WINFUSION_NET_SHM} 注入 —— 两处必须拼出
+     * 同一个路径，所以目录名与文件名都取 {@link WfNetDriver} 的常量。
+     *
+     * <p>只放 IPv6 地址、路由表、DNS 服务器：这三样在 Android 上没有本地读法
+     * （{@code /proc/net} 不给用户态读）。其余字段容器用 ioctl 与 sysfs 读，更贴合实际。
+     *
+     * <p>建映射失败不抛给启动流程：网络元数据缺失不该拖着整个容器起不来，容器侧会退回
+     * ioctl / sysfs 那套（IPv6 与路由表为空，但 IPv4 仍然能用）。
+     */
+    private void startNetShmDriver() {
+        Path path = profile.getContainer().getWinePrefixDir()
+                .resolve(WfNetDriver.SHM_DIR_IN_PREFIX)
+                .resolve(WfNetDriver.SHM_FILE_NAME);
+
+        SettingWrapper wrapper = profile.getSettingWrapper();
+        WfNicIdentity identity = wrapper.getContainerNetworkSpoof()
+                ? WfNicIdentity.of(wrapper.getContainerNetworkPreset(),
+                        wrapper.getContainerNetworkMac())
+                : null;
+
+        WfNetDriver driver = new WfNetDriver(path, identity);
+        netShmDriver = driver;
+        driver.start(context);
+    }
+
     private void startSHMServer() throws SHMServerException {
         String socketPath = profile.getRootfs().getTmpDir()
                 .resolve(SHM_SOCKET_NAME + "-" + SHM_SOCKET_ID).toString();
@@ -1723,6 +1768,10 @@ public class Launcher {
         if (helperDriver != null) {
             helperDriver.detach();
             helperDriver = null;
+        }
+        if (netShmDriver != null) {
+            netShmDriver.close();
+            netShmDriver = null;
         }
         // 两者都是 rootfs 里的独立进程：合成器直接杀掉，PulseAudio 先 -k 让守护进程自己退出
         FluidSynthServer.stop();

@@ -11,6 +11,7 @@ import com.winfusion.core.compression.TarCompressor;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.env.EnvVars;
 import com.winfusion.core.fex.FEXPresetManager;
+import com.winfusion.core.net.WfNetDriver;
 import com.winfusion.core.shell.ShellExecutor;
 import com.winfusion.core.wfp.Wfp;
 import com.winfusion.core.wfp.WfpParser;
@@ -76,6 +77,14 @@ public class WineConfigure extends Configure {
 
     private void setupEnv(@NonNull Profile profile, @NonNull Context context) {
         profile.getEnv().put("WINEPREFIX", profile.getContainer().getWinePrefixDir().toString());
+        /* 容器里的 nsiproxy 用这个绝对 unix 路径打开 net.shm 映射（见 dlls/nsiproxy.sys/wfnet.c）。
+         * 这里给宿主路径，不是 C:\winfusion\net.shm —— 消费方是 unixlib，走的是 open()/mmap()，
+         * 没有 C: 到挂载点的映射。文件由 Launcher.startNetShmDriver() 在起 wine 之前建好；
+         * 容器侧打不开就退回本地采法，所以这里先注入不存在也没问题。 */
+        profile.getEnv().put("WINFUSION_NET_SHM", profile.getContainer().getWinePrefixDir()
+                .resolve(WfNetDriver.SHM_DIR_IN_PREFIX)
+                .resolve(WfNetDriver.SHM_FILE_NAME)
+                .toString());
         if (profile.isArm64EC())
             setupFexEnv(profile, context);
     }

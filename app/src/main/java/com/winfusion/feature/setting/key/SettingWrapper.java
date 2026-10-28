@@ -6,6 +6,8 @@ import androidx.annotation.Nullable;
 import com.winfusion.core.env.EnvVarPresets;
 import com.winfusion.core.env.EnvVars;
 import com.winfusion.core.env.WinComponentsSelection;
+import com.winfusion.core.net.WfNicIdentity;
+import com.winfusion.core.net.WfNicPreset;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.Key;
 import com.winfusion.feature.setting.value.ConfigElement;
@@ -263,6 +265,42 @@ public class SettingWrapper {
     public void setContainerDisplayKeepScreenOn(boolean keepScreenOn) {
         setForLocalPriority(SettingKeys.ContainerDisplayKeepScreenOn,
                 new ConfigPrimitive(keepScreenOn));
+    }
+
+    /**
+     * 获取网卡伪装的总开关。
+     * 关联 {@link SettingKeys#ContainerNetworkSpoof}
+     *
+     * @return 是否伪装
+     */
+    public boolean getContainerNetworkSpoof() {
+        return getFromLocalPriority(SettingKeys.ContainerNetworkSpoof).getAsBool();
+    }
+
+    /**
+     * 获取伪装成哪块网卡。
+     * 关联 {@link SettingKeys#ContainerNetworkPreset}
+     *
+     * @return 型号；配置里存的值认不出来时退回默认型号
+     */
+    @NonNull
+    public WfNicPreset getContainerNetworkPreset() {
+        return WfNicPreset.from(
+                getFromLocalPriority(SettingKeys.ContainerNetworkPreset).getAsString());
+    }
+
+    /**
+     * 获取伪装用的 MAC 文本。
+     * 关联 {@link SettingKeys#ContainerNetworkMac}
+     *
+     * <p>不做校验：空串、少写几位、写错字符都由 {@link WfNicIdentity#of} 兜底成默认值，
+     * 免得用户手滑一次就整个网络起不来。</p>
+     *
+     * @return MAC 文本
+     */
+    @NonNull
+    public String getContainerNetworkMac() {
+        return getFromLocalPriority(SettingKeys.ContainerNetworkMac).getAsString();
     }
 
     /**

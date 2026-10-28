@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.winfusion.core.env.EnvVarPresets;
+import com.winfusion.core.net.WfNicPreset;
 import com.winfusion.core.wallpaper.WineThemeManager;
 import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.setting.Key;
@@ -46,6 +47,29 @@ public enum SettingKeys implements Key {
     // 默认打开：容器里大多是在看画面而长时间不触屏，等系统按熄屏超时黑屏很反直觉；
     // 不想要的用户在设置页关掉即可。
     ContainerDisplayKeepScreenOn(ContainerDisplay, "KeepScreenOn", v(true)),
+
+    // network
+    /**
+     * 网卡伪装总开关。关掉后容器按真实接口名呈现（wlan0 之类），
+     * 与之相关的那几项设置也就都不生效。
+     */
+    ContainerNetwork(Container, "Network"),
+    /**
+     * 是否把网卡伪装成一块普通的有线网卡。
+     *
+     * <p>打开时容器里看到的是「以太网」加指定型号的描述、MAC 与 PCI 号；
+     * 关掉时如实呈现 unix 接口名 —— 排查网络问题的时候需要这一档。
+     */
+    ContainerNetworkSpoof(ContainerNetwork, "Spoof", v(true)),
+    /**
+     * 伪装成哪块网卡。决定 Windows 看到的设备描述、VID/DID、驱动服务名。
+     */
+    ContainerNetworkPreset(ContainerNetwork, "Preset",
+            v(WfNicPreset.IntelI219V.code())),
+    /**
+     * 伪装用的 MAC。留空或写错时用内置默认值（见 {@code WfNicIdentity}）。
+     */
+    ContainerNetworkMac(ContainerNetwork, "Mac", v("00:1B:21:3C:4D:5E")),
 
     // audio
     ContainerAudio(Container, "Audio"),
