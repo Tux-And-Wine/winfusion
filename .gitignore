@@ -17,3 +17,6 @@
 /app/src/main/assets/builtin/fex/*.tzst
 /app/src/main/assets/builtin/graphic/*.tzst
 /app/src/main/assets/builtin/wine/*.tzst
+
+# weston 子模块换源时留下的旧树备份，不参与构建也不入库
+/app/src/main/cpp/weston/repo.bak/
