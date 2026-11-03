@@ -69,6 +69,15 @@ public class SettingAdapter
 
     public SettingAdapter(@NonNull Map<String, BaseModel> modelMap, @NonNull String rootPageKey,
                           @NonNull SettingAdapterAgent agent) {
+        this(modelMap, rootPageKey, agent, null);
+    }
+
+    /**
+     * @param startPageKey 进入设置页时直接打开的页面（组）键；为空时打开根页面。
+     *                     用于从容器属性页点击某一项后直接定位到对应分组。
+     */
+    public SettingAdapter(@NonNull Map<String, BaseModel> modelMap, @NonNull String rootPageKey,
+                          @NonNull SettingAdapterAgent agent, @Nullable String startPageKey) {
 
         super(new DiffCallback());
         this.agent = agent;
@@ -78,8 +87,9 @@ public class SettingAdapter
         updateModels();
         setupViewHolderCallback();
 
+        String initialKey = (startPageKey != null && !startPageKey.isEmpty()) ? startPageKey : rootPageKey;
         if (backStack.isEmpty())
-            setPageAndPush(rootPageKey);
+            setPageAndPush(initialKey);
         else
             peekAndSetPage();
     }

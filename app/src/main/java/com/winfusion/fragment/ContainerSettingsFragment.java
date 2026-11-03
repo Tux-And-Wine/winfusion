@@ -105,6 +105,12 @@ public class ContainerSettingsFragment extends SettingsFragment {
         return mode;
     }
 
+    @Nullable
+    @Override
+    protected String getInitialPageKey() {
+        return args.getStartPageKey();
+    }
+
     @Override
     protected boolean isSaveOnDetached() {
         return args.getSaveConfigOnDetach();

@@ -200,7 +200,8 @@ public class ShortcutPropertiesFragment extends Fragment {
                                             LaunchMode.Shortcut.name(),
                                             args.getShortcutUuid(),
                                             true
-                                    );
+                                    )
+                                    .setStartPageKey(null);
                             NavHostFragment.findNavController(ShortcutPropertiesFragment.this)
                                     .navigate(action);
                         })

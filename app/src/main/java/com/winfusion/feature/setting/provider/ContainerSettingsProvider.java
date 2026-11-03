@@ -19,6 +19,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.activity.Box64PresetEditorActivity;
 import com.winfusion.activity.FEXPresetEditorActivity;
+import com.winfusion.activity.RegistryEditorActivity;
 import com.winfusion.core.box64.Box64Preset;
 import com.winfusion.core.box64.Box64PresetManager;
 import com.winfusion.core.box64.exception.Box64ProfileBadFormatException;
@@ -58,6 +59,7 @@ import com.winfusion.feature.setting.model.SwitchModel;
 import com.winfusion.feature.setting.model.TextModel;
 import com.winfusion.feature.setting.model.action.ActivityAction;
 import com.winfusion.feature.setting.model.action.ExecuteAction;
+import com.winfusion.feature.setting.model.action.FragmentAction;
 import com.winfusion.feature.setting.model.common.DetailsFormatter;
 import com.winfusion.feature.setting.model.common.IntegerElementCreator;
 import com.winfusion.utils.FileUtils;
@@ -186,6 +188,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerNetwork.key(),
                         SettingKeys.LabelWinComponents.key(),
                         SettingKeys.LabelDrives.key(),
+                        SettingKeys.LabelRegistryEditor.key(),
                         SettingKeys.LabelWallpaper.key(),
                         SettingKeys.LabelEnvVars.key()
                 )
@@ -290,6 +293,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .setDescription(R.string.container_input_description)
                 .setFlags(FLAG_NORMAL)
                 .setChildrenKeys(
+                        SettingKeys.LabelOverlayProfiles.key(),
                         SettingKeys.ContainerInputRumble.key(),
                         SettingKeys.ContainerInputGamepadApi.key(),
                         SettingKeys.ContainerInputStickCalibration.key(),
@@ -298,6 +302,20 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .create();
         inputModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(inputModel);
+
+        // container -> input -> custom overlay profiles (编辑虚拟控件)
+        Bundle overlayArgs = new Bundle();
+        overlayArgs.putString("mode", buildType.name());
+        overlayArgs.putString("uuid", uuid);
+        ActionModel overlayModel = new ActionModel.Builder(SettingKeys.LabelOverlayProfiles.key())
+                .setIcon(R.drawable.ic_gamepad)
+                .setTitle(R.string.controls_overlay)
+                .setDescription(R.string.cusom_overlay_description)
+                .setFlags(FLAG_NORMAL)
+                .setActions(new FragmentAction(R.id.nav_overlay_profiles, overlayArgs))
+                .create();
+        overlayModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(overlayModel);
 
         // container -> input -> rumble
         // 管的是手机振动器，与容器内的设备参数无关，所以是个普通开关（同「屏幕常亮」）。
@@ -869,6 +887,21 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .create();
         drivesModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(drivesModel);
+
+        // container -> registry editor (注册表编辑器)
+        Bundle registryArgs = new Bundle();
+        registryArgs.putString("container_uuid", uuid);
+        ActionModel registryModel = new ActionModel.Builder(SettingKeys.LabelRegistryEditor.key())
+                .setIcon(R.drawable.ic_registry)
+                .setTitle(R.string.registry_editor)
+                .setDescription(R.string.registry_editor_description)
+                .setFlags(FLAG_NORMAL)
+                .setActions(
+                        new ActivityAction(registryArgs, RegistryEditorActivity.class)
+                )
+                .create();
+        registryModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(registryModel);
 
         // container -> wallpaper
         Bundle wallpaperArgs = new Bundle();

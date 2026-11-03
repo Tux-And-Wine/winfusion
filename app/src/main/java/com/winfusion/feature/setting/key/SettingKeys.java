@@ -315,7 +315,9 @@ public enum SettingKeys implements Key {
     LabelDrives(Label, "Drives"),
     // 纯动作项：打开「Wine 函数库」页（选择结果写在 ContainerWinComponents 上）
     LabelWinComponents(Label, "WinComponents"),
-    LabelWallpaper(Label, "Wallpaper");
+    LabelWallpaper(Label, "Wallpaper"),
+    LabelOverlayProfiles(Label, "OverlayProfiles"),
+    LabelRegistryEditor(Label, "RegistryEditor");
 
     private final String key;
     private final ConfigElement defaultValue;

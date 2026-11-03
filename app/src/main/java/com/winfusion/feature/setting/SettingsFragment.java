@@ -212,11 +212,21 @@ public abstract class SettingsFragment extends Fragment {
         };
     }
 
+    /**
+     * 进入设置页时直接打开的页面（组）键；默认打开根页面。
+     * 子类（如容器设置）可重写以从容器属性页定位到具体分组。
+     */
+    @Nullable
+    protected String getInitialPageKey() {
+        return null;
+    }
+
     private void setupSettingList() {
         layoutManager = new LinearLayoutManager(getContext());
         layoutManager.setOrientation(LinearLayoutManager.VERTICAL);
         binding.listSettings.setLayoutManager(layoutManager);
-        adapter = new SettingAdapter(getProvider().models(), getProvider().root().getLabelKey(), agent);
+        adapter = new SettingAdapter(getProvider().models(), getProvider().root().getLabelKey(),
+                agent, getInitialPageKey());
         binding.listSettings.setAdapter(adapter);
         onSettingAdapterCreated();
     }
