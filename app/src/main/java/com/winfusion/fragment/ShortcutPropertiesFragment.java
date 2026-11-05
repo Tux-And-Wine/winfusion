@@ -30,6 +30,7 @@ import com.winfusion.dialog.MenuDialogFragment;
 import com.winfusion.dialog.MenuDialogFragmentArgs;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
+import com.winfusion.feature.manager.ShortcutPinner;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.model.CommonPropertyModel;
 import com.winfusion.model.MenuModel;
@@ -53,6 +54,13 @@ public class ShortcutPropertiesFragment extends Fragment {
 
     private static final String TAG = "ShortcutProperties";
     private static final String PROGRESS_DIALOG_TAG = "ShortcutPropertiesProgressDialog";
+
+    /** 发送到桌面这一步的结果，供后台线程序列化后回到主线程提示。 */
+    private enum PinResult {
+        REQUESTED,
+        ALREADY_PINNED,
+        FAILED
+    }
 
     private FragmentShortcutPropertiesBinding binding;
     private ShortcutPropertiesFragmentArgs args;
@@ -114,13 +122,42 @@ public class ShortcutPropertiesFragment extends Fragment {
     private void setupButtons() {
         binding.buttonBack.setOnClickListener(v ->
                 requireActivity().getOnBackPressedDispatcher().onBackPressed());
-        binding.buttonShortcut.setOnClickListener(v -> {
-            // TODO: 在桌面创建快捷方式
-        });
+        binding.buttonShortcut.setOnClickListener(v -> pinToLauncher());
         binding.buttonStart.setOnClickListener(v -> {
             // TODO: 启动当前快捷方式
         });
         binding.cardIcon.setOnClickListener(v -> showIconSelectMenu());
+    }
+
+    /**
+     * 把这个快捷方式发送到 Android 桌面。
+     *
+     * <p>图标要从 {@link Shortcut} 自己的图标缓存里取（用户在 App 里换过的、或者从 exe
+     * 提取出来的），它是运行时点阵图、可能要读文件并做缩放，所以放后台线程跑。
+     * </p>
+     */
+    private void pinToLauncher() {
+        Context context = requireContext().getApplicationContext();
+        if (!ShortcutPinner.isSupported(context)) {
+            UiUtils.showShortToast(requireContext(), R.string.pin_to_launcher_unsupported);
+            return;
+        }
+        runBackground(R.string.icon_processing, () -> {
+            // 已经在桌面上了就不必再弹一次确认框：系统那边虽然按 id 替换，
+            // 但多弹一次对用户没有任何意义。查固定列表要走系统服务，放后台。
+            if (ShortcutPinner.isPinned(context, shortcut))
+                return PinResult.ALREADY_PINNED;
+            return ShortcutPinner.requestPinShortcut(context, shortcut)
+                    ? PinResult.REQUESTED
+                    : PinResult.FAILED;
+        }, result -> {
+            if (result == PinResult.ALREADY_PINNED)
+                UiUtils.showShortToast(requireContext(), R.string.pin_to_launcher_pinned);
+            else if (result == PinResult.REQUESTED)
+                UiUtils.showShortToast(requireContext(), R.string.pin_to_launcher_requested);
+            else
+                UiUtils.showShortToast(requireContext(), R.string.pin_to_launcher_failed);
+        });
     }
 
     private void setupPropertyList() {

@@ -475,6 +475,14 @@
     <string name="container_default_name">容器%1$d</string>
     <string name="container_launch_hint">快速点击两次启动容器，长按进入容器设置</string>
     <string name="shortcut_launch_hint">快速点击两次启动快捷方式，长按进入快捷方式设置</string>
+
+    <!-- 把快捷方式发送到 Android 桌面 -->
+    <string name="pin_to_launcher">发送到桌面</string>
+    <string name="pin_to_launcher_description">在手机桌面上创建一个快捷方式，点一下就能直接启动。</string>
+    <string name="pin_to_launcher_unsupported">当前系统不支持添加桌面快捷方式。</string>
+    <string name="pin_to_launcher_requested">已请求添加到桌面，请在弹框中确认。</string>
+    <string name="pin_to_launcher_failed">添加桌面快捷方式失败。</string>
+    <string name="pin_to_launcher_pinned">这个快捷方式已经在桌面上了。</string>
     <string name="container_last_used">上次使用</string>
     <string name="container_view_switch_to_list">切换到列表视图</string>
     <string name="container_view_switch_to_grid">切换到图标视图</string>

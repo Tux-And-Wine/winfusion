@@ -97,7 +97,15 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
 
         switch (mode) {
             case Container -> container = ContainerManager.getInstance().getContainerByUUID(args.getUuid());
-            case Shortcut -> shortcut = ShortcutManager.getInstance().getShortcutByUUID(args.getUuid());
+            case Shortcut -> {
+                shortcut = ShortcutManager.getInstance().getShortcutByUUID(args.getUuid());
+                // 从桌面图标直接进来时进程是全新的，快捷方式缓存还是空的；
+                // 不补这一次刷新，getShortcutByUUID 必然返回 null，桌面图标就点了没反应。
+                if (shortcut == null) {
+                    ShortcutManager.getInstance().refreshShortcuts();
+                    shortcut = ShortcutManager.getInstance().getShortcutByUUID(args.getUuid());
+                }
+            }
         }
         if (container == null && shortcut == null) {
             showErrorDialog(getString(R.string.invalid_container_or_shortcut));

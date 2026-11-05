@@ -484,6 +484,14 @@
     <string name="container_default_name">Container %1$d</string>
     <string name="container_launch_hint">Double-click to launch, long-press for settings</string>
     <string name="shortcut_launch_hint">Double-click to launch, long-press for settings</string>
+
+    <!-- Send a shortcut to the Android launcher -->
+    <string name="pin_to_launcher">Send to home screen</string>
+    <string name="pin_to_launcher_description">Creates a shortcut on the phone home screen that starts it directly.</string>
+    <string name="pin_to_launcher_unsupported">This device does not support adding home screen shortcuts.</string>
+    <string name="pin_to_launcher_requested">Asked to add to the home screen, please confirm in the dialog.</string>
+    <string name="pin_to_launcher_failed">Failed to add the home screen shortcut.</string>
+    <string name="pin_to_launcher_pinned">This shortcut is already on the home screen.</string>
     <string name="container_last_used">Last used</string>
     <string name="container_view_switch_to_list">Switch to list view</string>
     <string name="container_view_switch_to_grid">Switch to icon view</string>
