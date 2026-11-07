@@ -147,6 +147,27 @@ public final class WineThemeManager {
     }
 
     /**
+     * 解码当前生效的壁纸（预览用）：用户选过图片就解码用户的那张，否则用内置默认壁纸。
+     *
+     * <p>与 {@link #applyTheme} 里的取法一致：用户壁纸文件存在且能解码就用它，
+     * 失败回退内置 {@code R.drawable.wallpaper}。这里不解 BMP、不缩放 —— 只是给
+     * 预览界面显示用的原图。</p>
+     *
+     * @param context 上下文，用于读内置壁纸资源
+     * @return 壁纸位图；连内置资源都读不到时返回 {@code null}
+     */
+    @Nullable
+    public static Bitmap decodeWallpaperForPreview(@NonNull Context context) {
+        File userWallpaper = getUserWallpaperFile(context);
+        if (userWallpaper.isFile()) {
+            Bitmap bitmap = BitmapFactory.decodeFile(userWallpaper.getPath());
+            if (bitmap != null)
+                return bitmap;
+        }
+        return decodeDefaultWallpaper(context);
+    }
+
+    /**
      * 应用桌面主题：生成 BMP 壁纸（图片背景时）并写入注册表。
      * <p>
      * 每次启动都会重新生成壁纸并写入注册表，不做任何缓存，

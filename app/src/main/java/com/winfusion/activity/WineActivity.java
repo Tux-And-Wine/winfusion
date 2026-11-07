@@ -282,6 +282,64 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
      * 或切走）超过 {@link #HUD_STALE_MS} 就收起。判据用本地时刻，不比两侧的时间戳 ——
      * 容器里是 CLOCK_MONOTONIC，宿主是 CLOCK_BOOTTIME，两者相差设备累计休眠时长。</p>
      */
+    /** 组装 HUD 标签颜色表（小写行名 → 颜色）。 */
+    @NonNull
+    private static java.util.Map<String, Integer> hudLabelColors(@NonNull SettingWrapper wrapper) {
+        java.util.Map<String, Integer> map = new java.util.HashMap<>();
+        putColor(map, "cpu", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelCpuColor));
+        putColor(map, "gpu", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelGpuColor));
+        putColor(map, "ram", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelRamColor));
+        putColor(map, "fps", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelFpsColor));
+        putColor(map, "api", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelApiColor));
+        putColor(map, "battery", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelBatteryColor));
+        putColor(map, "temp", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelTempColor));
+        putColor(map, "time", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelTimeColor));
+        return map;
+    }
+
+    /** 组装 HUD 内容颜色表（小写行名 → 颜色）。 */
+    @NonNull
+    private static java.util.Map<String, Integer> hudValueColors(@NonNull SettingWrapper wrapper) {
+        java.util.Map<String, Integer> map = new java.util.HashMap<>();
+        putColor(map, "cpu", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueCpuColor));
+        putColor(map, "gpu", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueGpuColor));
+        putColor(map, "ram", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueRamColor));
+        putColor(map, "fps", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueFpsColor));
+        putColor(map, "api", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueApiColor));
+        putColor(map, "battery", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueBatteryColor));
+        putColor(map, "temp", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueTempColor));
+        putColor(map, "time", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueTimeColor));
+        return map;
+    }
+
+    /** 把 #RRGGBB 解析进颜色表；非法值跳过（用默认色）。 */
+    private static void putColor(@NonNull java.util.Map<String, Integer> map,
+                                 @NonNull String name, @NonNull String hex) {
+        if (hex.isEmpty())
+            return;
+        String text = hex.startsWith("#") ? hex : "#" + hex;
+        try {
+            map.put(name, android.graphics.Color.parseColor(text));
+        } catch (IllegalArgumentException ignored) {
+        }
+    }
+
     private void startHudUpdates() {
         // 幂等：理论上只会被 onHelperDriverReady 调一次，重复调用也没关系
         if (hudListener != null)
@@ -292,6 +350,29 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         if (driver == null)
             return;
         Log.i(TAG, "Android HUD: subscribing to helper driver");
+
+        // HUD 显示哪些项：从容器/快捷方式的配置现读一次（进入页面时读，运行中改设置
+        // 不会热更新 —— 设置页和运行中的容器是两个界面，改完下次启动生效即可）。
+        String hudItems = "";
+        if (container != null)
+            hudItems = new SettingWrapper(container.getConfig()).getContainerDisplayAndroidHudItems();
+        else if (shortcut != null)
+            hudItems = new SettingWrapper(shortcut.getConfig()).getContainerDisplayAndroidHudItems();
+        if (binding != null) {
+            Config hudConfig = container != null ? container.getConfig()
+                    : shortcut != null ? shortcut.getConfig() : null;
+            SettingWrapper hudWrapper = hudConfig != null ? new SettingWrapper(hudConfig) : null;
+            binding.androidHud.setVisibleItems(hudItems);
+            binding.androidHud.setStyle(hudWrapper != null
+                    ? hudWrapper.getContainerDisplayAndroidHudStyle() : null);
+            if (hudWrapper != null) {
+                binding.androidHud.setBgAlpha(hudWrapper.getContainerDisplayAndroidHudBgAlpha());
+                binding.androidHud.setRowLabelColors(
+                        hudLabelColors(hudWrapper));
+                binding.androidHud.setRowValueColors(
+                        hudValueColors(hudWrapper));
+            }
+        }
 
         hudListener = new WfHelperDriver.Listener() {
             @Override

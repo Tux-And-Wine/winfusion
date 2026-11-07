@@ -32,6 +32,8 @@ public class MultiSelectModel extends SavableModel {
 
     private final String[] choiceNames;
     private final String[] choiceValues;
+    /** true = 纯多选模式：对话框里不显示 +all / -all 特殊项（HUD 显示项这类场景用）。 */
+    private final boolean simpleMode;
     private final DetailsFormatter selfFormatter = element -> getFormattedDetails();
 
     protected MultiSelectModel(@NonNull String labelKey, int iconId, int titleId, int descriptionId,
@@ -39,12 +41,19 @@ public class MultiSelectModel extends SavableModel {
                                @NonNull Config.SourceType defaultSourceType,
                                @NonNull DetailsFormatter detailsFormatter,
                                @NonNull ElementCreator elementCreator,
-                               @NonNull String[] choiceNames, @NonNull String[] choiceValues) {
+                               @NonNull String[] choiceNames, @NonNull String[] choiceValues,
+                               boolean simpleMode) {
 
         super(labelKey, iconId, titleId, descriptionId, flags, config, dataKey, defaultSourceType,
                 detailsFormatter, elementCreator);
         this.choiceNames = choiceNames;
         this.choiceValues = choiceValues;
+        this.simpleMode = simpleMode;
+    }
+
+    /** 纯多选模式：不显示 +all / -all 特殊项。 */
+    public boolean isSimpleMode() {
+        return simpleMode;
     }
 
     @NonNull
@@ -160,6 +169,7 @@ public class MultiSelectModel extends SavableModel {
 
         private String[] choiceNames = new String[0];
         private String[] choiceValues = new String[0];
+        private boolean simpleMode = false;
 
         /**
          * @see SavableModel.Builder#Builder(String, String, Config)
@@ -199,12 +209,24 @@ public class MultiSelectModel extends SavableModel {
             return self();
         }
 
+        /**
+         * 设为纯多选模式：对话框里不显示 +all / -all 特殊项，也没有 wine debug
+         * 的确认弹窗。用于 HUD 显示项这类「本就不需要特殊项」的场景。
+         *
+         * @return 构造器自身
+         */
+        @NonNull
+        public Builder setSimpleMode(boolean simpleMode) {
+            this.simpleMode = simpleMode;
+            return self();
+        }
+
         @NonNull
         @Override
         public MultiSelectModel create() {
             return new MultiSelectModel(labelKey, iconId, titleId, descriptionId, flags, config,
                     dataKey, defaultSourceType, detailsFormatter, elementCreator, choiceNames,
-                    choiceValues);
+                    choiceValues, simpleMode);
         }
 
         @NonNull

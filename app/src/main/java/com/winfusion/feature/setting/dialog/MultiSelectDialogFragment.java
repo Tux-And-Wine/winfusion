@@ -49,7 +49,13 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
         adapter = new ChoiceAdapter();
         binding.listChoices.setAdapter(adapter);
         initFromModel();
-        setupSpecialCheckboxes();
+        if (model.isSimpleMode()) {
+            // 纯多选：+all / -all 是 wine debug 频道专用的特殊项，HUD 这类场景不适用，
+            // 整行隐藏，也不给它们挂任何监听。
+            binding.layoutSpecial.setVisibility(View.GONE);
+        } else {
+            setupSpecialCheckboxes();
+        }
 
         binding.editSearch.addTextChangedListener(new SimpleTextWatcher() {
             @Override

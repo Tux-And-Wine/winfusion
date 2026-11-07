@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="48dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="8dp">
+
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/checkbox_item"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:minHeight="40dp"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        tools:text="CPU" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_move_up"
+        style="@style/Widget.Material3.Button.IconButton"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:contentDescription="@string/hud_item_move_up"
+        android:visibility="gone"
+        app:icon="@drawable/ic_expand_less" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_move_down"
+        style="@style/Widget.Material3.Button.IconButton"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:contentDescription="@string/hud_item_move_down"
+        android:visibility="gone"
+        app:icon="@drawable/ic_expand_more" />
+
+</LinearLayout>
