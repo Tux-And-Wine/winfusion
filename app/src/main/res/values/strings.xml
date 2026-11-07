@@ -661,6 +661,10 @@
     <string name="log_export_failed">Failed to export log.</string>
     <string name="wallpaper">Wallpaper</string>
     <string name="container_wallpaper_description">Desktop wallpaper and color theme.</string>
+    <!-- Android-side HUD (independent of the MangoHud overlay itself) -->
+    <string name="android_hud">Android HUD</string>
+    <string name="android_hud_description">Shows frame rate and graphics API on top of the container.</string>
+
     <string name="open_link">Open links</string>
     <string name="open_link_description">What to do with links (http / https / mailto) clicked inside the container.</string>
     <string name="open_link_ask">Ask every time</string>

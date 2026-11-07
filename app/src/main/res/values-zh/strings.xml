@@ -652,6 +652,10 @@
     <string name="log_export_failed">日志导出失败。</string>
     <string name="wallpaper">桌面壁纸</string>
     <string name="container_wallpaper_description">桌面壁纸与配色主题。</string>
+    <!-- 安卓侧 HUD（与 MangoHud 自己的 HUD 无关） -->
+    <string name="android_hud">安卓 HUD</string>
+    <string name="android_hud_description">在容器画面上方显示帧率与图形 API。</string>
+
     <string name="open_link">打开链接</string>
     <string name="open_link_description">容器里点开的链接（http / https / mailto）怎么处理。</string>
     <string name="open_link_ask">每次询问</string>

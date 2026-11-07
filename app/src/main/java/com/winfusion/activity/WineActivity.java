@@ -7,6 +7,9 @@ import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -44,6 +47,8 @@ import com.winfusion.feature.input.overlay.widget.WidgetProvider;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
+import com.winfusion.feature.taskmanager.shm.WfHelperDriver;
+import com.winfusion.feature.taskmanager.shm.WfHelperShm;
 import com.winfusion.utils.LifecycleUi;
 import com.winfusion.utils.UiUtils;
 
@@ -66,6 +71,19 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
 
     private ActivityWineBinding binding;
     private Launcher launcher;
+
+    /** 安卓 HUD 超过这么久没有新数据就收起（写方停了：游戏退出或切走）。 */
+    private static final long HUD_STALE_MS = 1500L;
+    /** 多久检查一次上面那个超时。 */
+    private static final long HUD_STALE_CHECK_MS = 500L;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    /** 最近一次收到 HUD 数据的本机时刻；0 表示还没收到过。 */
+    private long lastHudAt;
+    @Nullable
+    private WfHelperDriver.Listener hudListener;
+    @Nullable
+    private Runnable hudStaleCheck;
     private LaunchMode mode;
     private String uuid;
     private String title;
@@ -247,7 +265,74 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     protected void onStop() {
         if (launcher != null)
             launcher.stopControllerRouter();
+        // 页面离开就收起 HUD：后台不需要继续画，也省掉一次每秒的 invalidate
+        if (binding != null)
+            binding.androidHud.clear();
         super.onStop();
+    }
+
+    /**
+     * 订阅容器里的 HUD 数据。
+     *
+     * <p>数据由容器内的 MangoHud 节点写进 helper.shm，驱动在轮询线程上读出来回调到这里。
+     * 页面销毁时一定要注销 —— 驱动是 Launcher 持有的，活到容器结束，不注销就是把
+     * Activity 的引用挂在那上面。</p>
+     *
+     * <p>显示时机不看「有没有收到过数据」，只看「最近还在不在写」：写方停了（游戏退出
+     * 或切走）超过 {@link #HUD_STALE_MS} 就收起。判据用本地时刻，不比两侧的时间戳 ——
+     * 容器里是 CLOCK_MONOTONIC，宿主是 CLOCK_BOOTTIME，两者相差设备累计休眠时长。</p>
+     */
+    private void startHudUpdates() {
+        // 幂等：理论上只会被 onHelperDriverReady 调一次，重复调用也没关系
+        if (hudListener != null)
+            return;
+        if (launcher == null)
+            return;
+        WfHelperDriver driver = launcher.getHelperDriver();
+        if (driver == null)
+            return;
+        Log.i(TAG, "Android HUD: subscribing to helper driver");
+
+        hudListener = new WfHelperDriver.Listener() {
+            @Override
+            public void onHud(@NonNull WfHelperShm.Hud hud) {
+                LifecycleUi.post(WineActivity.this, () -> {
+                    lastHudAt = SystemClock.elapsedRealtime();
+                    if (binding == null) {
+                        Log.w(TAG, "Android HUD: binding is null, dropping sample");
+                        return;
+                    }
+                    binding.androidHud.update(hud);
+                });
+            }
+        };
+        driver.addListener(hudListener);
+
+        hudStaleCheck = new Runnable() {
+            @Override
+            public void run() {
+                if (binding == null)
+                    return;
+                if (lastHudAt == 0 || SystemClock.elapsedRealtime() - lastHudAt > HUD_STALE_MS)
+                    binding.androidHud.clear();
+                handler.postDelayed(this, HUD_STALE_CHECK_MS);
+            }
+        };
+        handler.postDelayed(hudStaleCheck, HUD_STALE_CHECK_MS);
+    }
+
+    private void stopHudUpdates() {
+        if (launcher != null) {
+            WfHelperDriver driver = launcher.getHelperDriver();
+            if (driver != null && hudListener != null)
+                driver.removeListener(hudListener);
+        }
+        hudListener = null;
+        if (hudStaleCheck != null) {
+            handler.removeCallbacks(hudStaleCheck);
+            hudStaleCheck = null;
+        }
+        lastHudAt = 0;
     }
 
     @Override
@@ -369,6 +454,8 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         // 退出容器时把捕获还回去：窗口销毁系统也会自己收走，但显式还一次能让状态立刻一致，
         // 免得重进容器前有一段时间鼠标还被"框"着。
         updatePointerCapture(false);
+        // 驱动活到容器结束，这里必须注销，否则它会一直挂着本 Activity
+        stopHudUpdates();
         if (launcher != null) {
             launcher.terminator();
             launcher = null;
@@ -666,6 +753,8 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
 
     private void startLauncher() {
         launcher = new Launcher(this, mode, uuid, execPath);
+        // HUD 的订阅不能放在这里：helperDriver 是 Launcher.launch() 在后台线程里才建的，
+        // 此刻还是 null。改由 onHelperDriverReady 回调订阅（见 startHudUpdates）。
         binding.textInput.setCallback(new WestonInputConnection.Callback() {
             @Override
             public void onTextUpdate(@Nullable byte[] preedit, int cursorBegin,
@@ -710,6 +799,13 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                     // 阶段开始先显示循环动画，等有真实进度数据时再切回百分比
                     dialog.setIndeterminate();
                 });
+            }
+
+            @Override
+            public void onHelperDriverReady() {
+                // 到这一步 helper.shm 已经建好，可以挂 HUD 监听了。
+                // 回调在启动线程上，订阅本身是线程安全的（驱动内部有锁）。
+                startHudUpdates();
             }
 
             @Override

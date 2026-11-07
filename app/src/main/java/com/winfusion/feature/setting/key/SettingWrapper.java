@@ -268,6 +268,27 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取容器运行时是否显示安卓侧 HUD（帧率 + 图形 API）。
+     * 关联 {@link SettingKeys#ContainerDisplayAndroidHud}
+     *
+     * @return 是否显示
+     */
+    public boolean getContainerDisplayAndroidHud() {
+        return getFromLocalPriority(SettingKeys.ContainerDisplayAndroidHud).getAsBool();
+    }
+
+    /**
+     * 设定容器运行时是否显示安卓侧 HUD。
+     * 关联 {@link SettingKeys#ContainerDisplayAndroidHud}
+     *
+     * @param enabled 是否显示
+     */
+    public void setContainerDisplayAndroidHud(boolean enabled) {
+        setForLocalPriority(SettingKeys.ContainerDisplayAndroidHud,
+                new ConfigPrimitive(enabled));
+    }
+
+    /**
      * 获取网卡伪装的总开关。
      * 关联 {@link SettingKeys#ContainerNetworkSpoof}
      *

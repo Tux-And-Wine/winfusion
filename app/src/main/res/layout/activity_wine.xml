@@ -23,6 +23,21 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
+        <!--
+          安卓侧 HUD：叠在 Weston 画面上方。默认隐藏，只有容器里的 MangoHud 节点
+          真的在往共享映射里写数据时才显示（见 WineActivity 里对 WfHelperDriver 的订阅）。
+          放在 OverlayView 之后，保证盖在控件层之上。
+        -->
+        <com.winfusion.feature.hud.AndroidHudView
+            android:id="@+id/android_hud"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false"
+            android:visibility="gone"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
         <com.winfusion.core.wayland.WestonInputConnection
             android:id="@+id/text_input"
             android:layout_width="1dp"

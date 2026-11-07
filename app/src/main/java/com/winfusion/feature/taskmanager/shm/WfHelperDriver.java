@@ -72,6 +72,17 @@ public final class WfHelperDriver implements AutoCloseable {
          */
         default void onCommandResult(int opcode, int pid, int result) {
         }
+
+        /**
+         * 读到一份新的 HUD 采样。
+         *
+         * <p>只在一帧真的进来了才回调：写方没在写时不会有这条。调用方据此决定
+         * 安卓侧 HUD 什么时候出现、什么时候消失。</p>
+         *
+         * @param hud 这一次读到的内容，{@code valid} 恒为 true
+         */
+        default void onHud(@NonNull WfHelperShm.Hud hud) {
+        }
     }
 
     /** 待下发的一条命令。字段已经是「翻译好」的形态，轮询线程只负责写进映射。 */
@@ -113,6 +124,10 @@ public final class WfHelperDriver implements AutoCloseable {
     private boolean handshakeSent;
     private long handshakeDeadline;
     private int lastGeneration = -1;
+    /** 上一次见到的 HUD tick；只在轮询线程上读写。0 表示这一轮还没见过。 */
+    private int lastHudTick = 0;
+    /** 「HUD 块尚无数据」只记一次，免得每 100ms 刷一行。 */
+    private boolean hudInvalidLogged;
 
     /**
      * helper 心跳的「上一次看到的值」与「看到它变化时的<b>本机</b>时刻」。
@@ -307,6 +322,9 @@ public final class WfHelperDriver implements AutoCloseable {
         handshakeSent = false;
         handshakeDeadline = 0;
         lastGeneration = -1;
+        // HUD 的 tick 也重置：重新 attach 后要能立刻看到第一份新数据
+        lastHudTick = 0;
+        hudInvalidLogged = false;
         // 心跳也从头算：-1 不可能等于 helper 的真 tick，所以挂上后的第一次轮询就会重新打点
         lastHelperTick = -1;
         lastHelperTickAt = 0;
@@ -346,6 +364,24 @@ public final class WfHelperDriver implements AutoCloseable {
                 if (helperTick != lastHelperTick) {
                     lastHelperTick = helperTick;
                     lastHelperTickAt = now;
+                }
+
+                // HUD：写方是游戏进程里的 MangoHud 节点，不是 helper，所以与上面那套完全独立。
+                // 只在写方 tick 真的变了才回调，避免每秒重复推同一份旧值。
+                WfHelperShm.Hud hud = target.readHud();
+                if (hud.valid && hud.tick != lastHudTick) {
+                    if (lastHudTick == 0)
+                        Log.i(TAG, "HUD first sample: fps=" + hud.fps
+                                + " engine=" + WfHelperShm.engineName(hud.engine)
+                                + " pid=" + hud.pid + " tick=" + hud.tick);
+                    lastHudTick = hud.tick;
+                    dispatchHud(hud);
+                } else if (!hud.valid && lastHudTick == 0) {
+                    // 只在从未读到过时打一次，避免轮询刷屏
+                    if (!hudInvalidLogged) {
+                        hudInvalidLogged = true;
+                        Log.i(TAG, "HUD block not valid yet (writer has not published)");
+                    }
                 }
 
                 pumpCommands(target, now);
@@ -437,6 +473,17 @@ public final class WfHelperDriver implements AutoCloseable {
             });
         } catch (RuntimeException e) {
             Log.e(TAG, "Failed to dispatch process list.", e);
+        }
+    }
+
+    private void dispatchHud(@NonNull WfHelperShm.Hud hud) {
+        try {
+            callbackExecutor.execute(() -> {
+                for (Listener listener : listeners)
+                    listener.onHud(hud);
+            });
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Failed to dispatch hud.", e);
         }
     }
 

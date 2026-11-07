@@ -207,7 +207,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerDisplayScalingMode.key(),
                         SettingKeys.ContainerDisplayOrientation.key(),
                         SettingKeys.ContainerDisplayRendererBackend.key(),
-                        SettingKeys.ContainerDisplayKeepScreenOn.key()
+                        SettingKeys.ContainerDisplayKeepScreenOn.key(),
+                        SettingKeys.ContainerDisplayAndroidHud.key()
                 )
                 .create();
         displayModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
@@ -281,6 +282,19 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 new SwitchModel.Builder(SettingKeys.ContainerDisplayKeepScreenOn.key(), config)
                         .setTitle(R.string.keep_screen_on)
                         .setDescription(R.string.keep_screen_on_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> display -> android hud
+        // 与「屏幕常亮」同理：这是这个容器运行时怎么显示，与虚拟显示器参数无关，所以是
+        // 普通开关。打开后 LaunchPlan 会给容器下发 WINFUSION_HUD / WINFUSION_HELPER_SHM，
+        // 容器里的 MangoHud 节点据此把帧率与图形 API 写进共享映射，宿主这边负责画。
+        add(
+                new SwitchModel.Builder(SettingKeys.ContainerDisplayAndroidHud.key(), config)
+                        .setTitle(R.string.android_hud)
+                        .setDescription(R.string.android_hud_description)
                         .setFlags(FLAG_NORMAL)
                         .setDefaultSource(sourceType)
                         .create()

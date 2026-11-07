@@ -48,6 +48,23 @@ public enum SettingKeys implements Key {
     // 默认打开：容器里大多是在看画面而长时间不触屏，等系统按熄屏超时黑屏很反直觉；
     // 不想要的用户在设置页关掉即可。
     ContainerDisplayKeepScreenOn(ContainerDisplay, "KeepScreenOn", v(true)),
+    /**
+     * 安卓侧 HUD：在容器画面上方叠加显示帧率与图形 API。
+     * <p>
+     * 默认关。打开后启动这个容器时会额外下发 {@code WINFUSION_HUD} 与
+     * {@code WINFUSION_HELPER_SHM}，容器里的 MangoHud 节点据此把数据写进共享映射；
+     * 关掉时那两个环境变量都不下发，节点连文件都不会打开，不会白跑。
+     * </p>
+     * <p>
+     * 与 MangoHud 自己的 HUD（{@code MANGOHUD}）是两件事：那个画在游戏窗口里，
+     * 这个画在安卓这一层，两者可以各自开关、互不影响。
+     * </p>
+     * <p>
+     * 放在容器设置而不是全局设置：它是「这个容器运行时怎么显示」，跟分辨率、屏幕常亮
+     * 是同一层语义；不同容器用途不同（一个跑游戏要看帧率，一个跑办公软件不想被打扰）。
+     * </p>
+     */
+    ContainerDisplayAndroidHud(ContainerDisplay, "AndroidHud", v(false)),
 
     // network
     /**
