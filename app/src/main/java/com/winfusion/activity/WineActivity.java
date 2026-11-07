@@ -72,10 +72,22 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     private ActivityWineBinding binding;
     private Launcher launcher;
 
-    /** 安卓 HUD 超过这么久没有新数据就收起（写方停了：游戏退出或切走）。 */
-    private static final long HUD_STALE_MS = 1500L;
-    /** 多久检查一次上面那个超时。 */
-    private static final long HUD_STALE_CHECK_MS = 500L;
+    /**
+     * 安卓 HUD 超过这么久没有新数据就收起（写方停了：游戏退出或切走）。
+     * <p>
+     * 容器里的节点每秒只发布一次采样，所以这个阈值必须大于 1 秒，否则游戏正常运行时
+     * 也会被误判成「写方停了」而闪烁。取 1150ms：留 150ms 余量吸收轮询与主线程延迟，
+     * 同时让「关闭后收起」的观感尽量贴近 1 秒。
+     * </p>
+     */
+    private static final long HUD_STALE_MS = 1150L;
+    /**
+     * 多久检查一次上面那个超时。
+     * <p>
+     * 100ms 与驱动的轮询步长一致：超时一到就能被发现，不额外拖一截检查间隔。
+     * </p>
+     */
+    private static final long HUD_STALE_CHECK_MS = 100L;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     /** 最近一次收到 HUD 数据的本机时刻；0 表示还没收到过。 */
