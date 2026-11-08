@@ -2,9 +2,11 @@ package com.winfusion.feature.launcher;
 
 import android.content.Context;
 import android.os.Build;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 
+import com.winfusion.core.adrenotools.AdrenoToolsDriver;
 import com.winfusion.core.box64.Box64Preset;
 import com.winfusion.core.box64.Box64PresetManager;
 import com.winfusion.core.box64.EnvItem;
@@ -19,6 +21,7 @@ import com.winfusion.feature.setting.DebugSettingsConfig;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -50,6 +53,8 @@ import java.util.WeakHashMap;
  * </p>
  */
 public final class LaunchPlan {
+
+    private static final String TAG = "LaunchPlan";
 
     /** 共享内存通道的 socket 名与序号，宿主的 SHM server 与容器侧要拼出同一个文件名。 */
     public static final String SHM_KEY = "WINFUSION_SHM";
@@ -237,15 +242,74 @@ public final class LaunchPlan {
         }
 
         // ---- 3. 图形驱动 ----
-        // 驱动包由 GraphicsDriverConfigure 解压并软链到 rootfs/opt/mesa，这里只按软链拼路径：
-        // 切换驱动就是重建那条软链，环境变量一个字都不用改。
-        // 注意 LD_LIBRARY_PATH 是「mesa 在前、原来的在后」——与原先各 Configure 的拼接顺序一致。
+        // 两条互斥的路：
+        //   普通驱动包 —— 由 GraphicsDriverConfigure 解压并软链到 rootfs/opt/mesa，这里只按
+        //     软链拼路径，切换驱动就是重建那条软链，环境变量一个字都不用改；
+        //   Vulkan Wrapper —— so 与 ICD json 都在 rootfs 自身的 usr/lib / usr/share/vulkan/icd.d，
+        //     不进 opt/mesa。它的底层驱动由 wrapper 自己决定（配了 ADRENOTOOLS_* 就打开
+        //     ADRENOTOOLS_DRIVER_PATH 里的驱动，否则 fallback 到 /system/lib64/libvulkan.so），
+        //     这里只负责把 loader 指到 rootfs 里那个 json。
         Path optMesa = rootfsDir.resolve("opt/mesa");
-        String mesaLib = optMesa.resolve("lib").toString();
-        env.put("LD_LIBRARY_PATH", mesaLib + ":" + env.get("LD_LIBRARY_PATH"));
-        env.put("VK_ICD_FILENAMES",
-                optMesa.resolve("share/vulkan/icd.d/freedreno_icd.aarch64.json").toString());
-        env.put("LIBGL_DRIVERS_PATH", optMesa.resolve("lib/dri").toString());
+
+        // 预加载系统的 libbinder_ndk，两种驱动都要，不是 wrapper 专属。
+        //
+        // rootfs/usr/lib 自带一份 libbinder_ndk.so（29792 字节，NDK 里那份），它不导出
+        // AIBinder_associateClass（readelf 实测 0 个，系统 /system/lib64 那份有）。
+        // 而 LD_LIBRARY_PATH 把 rootfs 排在最前，系统 android.hardware.graphics.allocator-V1-ndk.so
+        // 的 NEEDED 就会命中 rootfs 这份，符号解析失败，连锁导致 libnativewindow / libEGL /
+        // libvulkan_wrapper 全都 dlopen 不了。wine 侧的两种表现都来自这一条：
+        //   err:vulkan:wine_vkCreateInstance Failed to create instance, res=-9
+        //   err:wgl:egl_init Failed to load libEGL.so: cannot locate symbol "AIBinder_associateClass"
+        // 先把它加载进全局，后面同名 soname 直接复用已加载的，不再走搜索路径。
+        // 根治是在 rootfs 打包时不把 NDK 的这份装进 usr/lib，见 bionic-rootfs。
+        env.put("LD_PRELOAD", "/system/lib64/libbinder_ndk.so");
+
+        String vulkanDriver = wrapper.getContainerGraphicsDriverVulkan();
+        // 导入的 adrenotools 驱动（模拟器格式 zip）本身不生成 ICD json，它靠 wrapper
+        // 内部的 adrenotools 直接 dlopen，所以和 wrapper 走同一条加载链路。
+        boolean adrenoTools = vulkanDriver.startsWith(Constants.ADRENOTOOLS_DRIVER_PREFIX);
+        boolean vulkanWrapper = Constants.BUILTIN_VULKAN_WRAPPER.equals(vulkanDriver) || adrenoTools;
+        if (vulkanWrapper) {
+            // 不把 opt/mesa/lib 放进搜索路径：wrapper 要的是 rootfs 自带的 mesa 环境，
+            // 混进驱动包的 libvulkan_freedreno / libgallium 只会让实际加载的东西不可预期。
+            Path wrapperIcd = rootfsDir.resolve(Constants.WRAPPER_ICD_RELATIVE_PATH);
+            if (!Files.isRegularFile(wrapperIcd)) {
+                // 这里不抛异常：包内缺文件是打包问题，但让 wine 照常起来、由 loader 报错，
+                // 现场才看得到「ICD 不存在」这条原始信息。
+                Log.w(TAG, "Vulkan wrapper ICD is missing: " + wrapperIcd);
+            }
+            env.put("VK_ICD_FILENAMES", wrapperIcd.toString());
+            env.put("LIBGL_DRIVERS_PATH", rootfsDir.resolve("usr/lib").toString());
+
+            if (adrenoTools) {
+                // 三项一起下发才生效：wrapper 只检查 hooks 变量非空与驱动目录存在，
+                // 不检查 hook 目录本身 —— 缺 hook 库时会加载失败且不再回落 vendor 驱动。
+                // 所以 hook 目录必须真的在（rootfs 由 bionic-vulkan-wrapper 打包时安装）。
+                String driverId = vulkanDriver.substring(
+                        Constants.ADRENOTOOLS_DRIVER_PREFIX.length());
+                AdrenoToolsDriver.Meta meta = AdrenoToolsDriver.readMeta(driverId);
+                Path hooksDir = rootfsDir.resolve(Constants.ADRENOTOOLS_HOOKS_RELATIVE_PATH);
+                if (meta != null && Files.isDirectory(hooksDir)) {
+                    // 驱动目录必须以 / 结尾：adrenotools 是直接 stat(dir + name) 拼路径
+                    env.put("ADRENOTOOLS_DRIVER_PATH",
+                            AdrenoToolsDriver.getDriverDir(driverId).toString() + "/");
+                    env.put("ADRENOTOOLS_DRIVER_NAME", meta.libraryName);
+                    env.put("ADRENOTOOLS_HOOKS_PATH", hooksDir.toString());
+                } else {
+                    // 驱动目录被删或 rootfs 还没装 hook 库：不注入这三项，wrapper 保持
+                    // dlopen vendor 驱动，至少不会把 Vulkan 整个弄挂。
+                    Log.w(TAG, "adrenotools driver is unusable, id=" + driverId
+                            + ", meta=" + (meta != null) + ", hooks=" + Files.isDirectory(hooksDir));
+                }
+            }
+        } else {
+            // 注意 LD_LIBRARY_PATH 是「mesa 在前、原来的在后」——与原先各 Configure 的拼接顺序一致。
+            String mesaLib = optMesa.resolve("lib").toString();
+            env.put("LD_LIBRARY_PATH", mesaLib + ":" + env.get("LD_LIBRARY_PATH"));
+            env.put("VK_ICD_FILENAMES",
+                    optMesa.resolve("share/vulkan/icd.d/freedreno_icd.aarch64.json").toString());
+            env.put("LIBGL_DRIVERS_PATH", optMesa.resolve("lib/dri").toString());
+        }
         env.put("MESA_LOADER_DRIVER_OVERRIDE", "zink");
         env.put("GALLIUM_DRIVER", "zink");
 

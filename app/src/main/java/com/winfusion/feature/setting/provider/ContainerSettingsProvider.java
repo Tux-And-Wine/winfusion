@@ -96,6 +96,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
     private boolean winePrefixInitialized;
     private final boolean arm64ec;
     private final DetailsFormatter dxWrapperFormatter;
+    private final DetailsFormatter vulkanDriverFormatter;
     private final DetailsFormatter soundfontListFormatter;
     private final Runnable soundfontSelectRequest;
     private Container container;
@@ -125,6 +126,13 @@ public class ContainerSettingsProvider implements SettingsProvider {
             String value = element.getAsString();
             return Constants.BUILTIN_DX_WRAPPER.equals(value)
                     ? context.getString(R.string.wined3d) : value;
+        };
+        // Vulkan 驱动值的显示格式化：{@code vulkan-wrapper} 是内置项（不是驱动包），
+        // 原样显示会看到内部标识；其它值（mesa 驱动包版本）照原样显示。
+        this.vulkanDriverFormatter = element -> {
+            String value = element.getAsString();
+            return Constants.BUILTIN_VULKAN_WRAPPER.equals(value)
+                    ? context.getString(R.string.vulkan_wrapper) : value;
         };
         // 音色库那一行显示的是勾中的一组文件名（配置里逗号分隔）；一个都没有时
         // 实际会落到内置音色库（见 SettingWrapper#setContainerAudioMIDISoundFonts）。
@@ -541,6 +549,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .setDescription(R.string.container_graphics_description)
                 .setFlags(FLAG_NORMAL)
                 .setChildrenKeys(
+                        SettingKeys.LabelVulkan.key(),
+                        SettingKeys.LabelVulkanChoose.key(),
                         SettingKeys.LabelOpenGL.key(),
                         SettingKeys.LabelOpenGLChoose.key(),
                         SettingKeys.LabelDirectXWrapper.key(),
@@ -553,6 +563,38 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .create();
         graphicsModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(graphicsModel);
+
+        // container -> graphics -> vulkan driver
+        // 这一项此前只存在于 SettingKeys 里，从未注册进 graphics 组，所以界面上一直没有
+        // Vulkan 驱动的入口：选驱动只能改个默认值，或者靠手写环境变量。
+        add(
+                new LabelModel.Builder(SettingKeys.LabelVulkan.key(), R.string.vulkan)
+                        .create()
+        );
+
+        add(
+                new ActionModel.Builder(SettingKeys.LabelVulkanChoose.key())
+                        .setTitle(R.string.choose_vulkan_driver)
+                        .setDescription(R.string.graphics_vulkan_driver_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setSubModel(
+                                new SubModel.Builder(SettingKeys.ContainerGraphicsDriverVulkan.key(), config)
+                                        .setDefaultSource(sourceType)
+                                        .create()
+                        )
+                        .setDetailsFormatter(vulkanDriverFormatter)
+                        .setActions(
+                                new ActivityAction(
+                                        new ContentManagerActivityArgs.Builder(
+                                                getContentMode().name(),
+                                                uuid,
+                                                ContentManagerViewModel.Filter.Vulkan_Driver.name()
+                                        ).build().toBundle(),
+                                        ContentManagerActivity.class
+                                )
+                        )
+                        .create()
+        );
 
         add(
                 new LabelModel.Builder(SettingKeys.LabelOpenGL.key(), R.string.graphics_driver)

@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 
 import com.winfusion.R;
 import com.winfusion.core.wfp.WfpType;
+import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
 import com.winfusion.feature.manager.ContentManager;
@@ -19,14 +20,18 @@ import java.nio.file.Paths;
 /**
  * 图形驱动配置器。
  * <p>
- * 驱动以自包含 Mesa 包（内含 zink + turnip）由内置组件管理，装在
- * {@code contents/builtin/drivers/}。本配置器只做文件层面的两件事：把
- * {@code rootfs/opt/mesa} 软链到所选包、补齐 {@code libvulkan.so.1}。
+ * 两条路：
  * </p>
+ * <ul>
+ *   <li>普通驱动：自包含 Mesa 包（zink + turnip）由内置组件管理，装在
+ *       {@code contents/builtin/drivers/}，本配置器把 {@code rootfs/opt/mesa} 软链到所选包；</li>
+ *   <li>Vulkan Wrapper：不是驱动包，{@code libvulkan_wrapper.so} 与 ICD json 由
+ *       bionic-rootfs 直接装进 rootfs 的 {@code usr/lib} 与 {@code usr/share/vulkan/icd.d}，
+ *       不经过 {@code opt/mesa}，本配置器只保证 loader 的 {@code libvulkan.so.1} 存在。</li>
+ * </ul>
  * <p>
  * 环境变量（{@code LD_LIBRARY_PATH}、{@code VK_ICD_FILENAMES} 等）不在这里写 ——
- * 由 {@link com.winfusion.feature.launcher.LaunchPlan} 按这条软链统一拼。切换驱动只重建软链，
- * 所以那些路径不用跟着改。
+ * 由 {@link com.winfusion.feature.launcher.LaunchPlan} 按所选驱动统一拼。
  * </p>
  */
 public class GraphicsDriverConfigure extends Configure {
@@ -34,6 +39,21 @@ public class GraphicsDriverConfigure extends Configure {
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context)
             throws LauncherException {
+
+        // 「Vulkan Wrapper」不是驱动包：libvulkan_wrapper.so 与它的 ICD json 由
+        // bionic-rootfs 的 projects/bionic-vulkan-wrapper 直接装进 rootfs 的 usr/lib 与
+        // usr/share/vulkan/icd.d，rootfs/opt/mesa 这条软链不参与 wrapper 的加载。
+        // 这里既不建也不删那条软链：删掉会让 BuiltinManager.ensureMesa 认为产物丢失，
+        // 下次启动重新解压整个 mesa 包；保留着也不会被 wrapper 用到（LaunchPlan 里
+        // 选 wrapper 时不引用 opt/mesa）。
+        String vulkanDriver = profile.getSettingWrapper().getContainerGraphicsDriverVulkan();
+        if (Constants.BUILTIN_VULKAN_WRAPPER.equals(vulkanDriver)
+                || vulkanDriver.startsWith(Constants.ADRENOTOOLS_DRIVER_PREFIX)) {
+            // 导入的 adrenotools 驱动也不经过 opt/mesa：驱动文件在应用私有目录，
+            // 由 wrapper 内部的 adrenotools 直接 dlopen（见 LaunchPlan 的 ADRENOTOOLS_*）。
+            ensureVulkanLoaderSymlink(profile);
+            return;
+        }
 
         Path mesaSource = BuiltinManager.getMesaDir().resolve("mesa");
         Path wfpDir = ContentManager.getInstance().getWfpDirIfExtracted(
