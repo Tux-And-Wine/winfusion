@@ -148,12 +148,38 @@ public class OverlayView extends View {
         } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
             fingers.add(buildFinger(Finger.Action.Up, event, event.getActionIndex()));
         } else if (action == MotionEvent.ACTION_MOVE) {
-            int pointerCount = event.getPointerCount();
-            for (int i = 0; i < pointerCount; i++)
-                fingers.add(buildFinger(Finger.Action.Move, event, i));
+            appendMoveFingers(fingers, event);
         }
 
         return fingers;
+    }
+
+    /**
+     * 一次 MOVE 里的全部采样点。
+     *
+     * <p>Android 会把主线程来不及派发的多个采样合并进同一个事件：中间的都放在 historical 里，
+     * 只有最后一次在 {@code getX/getY}。只读最后一个点时，中间那些位移就全丢了——手指划一下，
+     * 指针走的距离明显比手指短，而且每一次都少一点，越划偏得越多。表现出来就是"不跟手"和
+     * "反应慢"，跟光标画在哪儿、谁来画都没有关系。
+     *
+     * <p>同一批里的几根手指用同一个时间戳，双指那套「按帧成对判定」的规则照旧成立。
+     */
+    private void appendMoveFingers(@NonNull ArrayList<Finger> fingers,
+                                   @NonNull MotionEvent event) {
+        int pointerCount = event.getPointerCount();
+        int historySize = event.getHistorySize();
+
+        for (int h = 0; h < historySize; h++) {
+            long time = event.getHistoricalEventTime(h);
+            for (int i = 0; i < pointerCount; i++) {
+                fingers.add(new Finger(event.getPointerId(i), Finger.Action.Move,
+                        event.getDownTime(), time,
+                        new PointF(event.getHistoricalX(i, h), event.getHistoricalY(i, h))));
+            }
+        }
+
+        for (int i = 0; i < pointerCount; i++)
+            fingers.add(buildFinger(Finger.Action.Move, event, i));
     }
 
     @NonNull

@@ -187,16 +187,36 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
      */
     private void setupPointerCapture() {
         // launcher 可能没建起来（启动器构造失败时 startLauncher 会把它留成 null）。
-        if (launcher != null)
-            binding.surface.setPointerCaptureListener(launcher::onPointerCaptureChanged);
+        if (launcher != null) {
+            binding.surface.setPointerCaptureListener(hasCapture -> {
+                launcher.onPointerCaptureChanged(hasCapture);
+                // 拿到了捕获，但这一刻不该由容器接管（抽屉打开 / 正在编辑 overlay / 输入未就绪）：
+                // 立刻还回去。否则系统已经把鼠标从它自己手里要走了、系统指针也藏了，而事件又被
+                // 下面那条判据挡掉——表现就是指针完全冻住，点一下也不恢复。
+                if (hasCapture && (!inputGoesToContainer() || !launcher.isInputReady()))
+                    binding.surface.releasePointerCapture();
+            });
+        }
         installCapturedPointerListener(getWindow().getDecorView());
     }
 
     private void installCapturedPointerListener(@NonNull android.view.View view) {
         // 抽屉/编辑态下不该再往容器送（与 dispatchTouchEvent / dispatchGenericMotionEvent 同一判据）：
         // 那种时候 capture 已经还回去了，这里再挡一道，免得状态切换的空档把鼠标喂进容器。
-        view.setOnCapturedPointerListener((v, event) -> launcher != null && inputGoesToContainer()
-                && launcher.dispatchCapturedPointerEvent(event));
+        //
+        // 只有"这条通道此刻不该归容器"才还捕获（还回去，系统指针才会重新出现、hover 事件
+        // 才会回来）。**单个事件认不出不等于通道该关**：认不出的动作本来就不该让捕获掉一次，
+        // 否则拖动中途掉捕获，系统指针冒出来、下一条事件改走 hover 那条路，拖拽就断在半路。
+        view.setOnCapturedPointerListener((v, event) -> {
+            if (launcher == null)
+                return false;
+            if (!inputGoesToContainer() || !launcher.isInputReady()) {
+                if (binding != null)
+                    binding.surface.releasePointerCapture();
+                return false;
+            }
+            return launcher.dispatchCapturedPointerEvent(event);
+        });
         if (view instanceof android.view.ViewGroup group) {
             for (int i = 0; i < group.getChildCount(); i++)
                 installCapturedPointerListener(group.getChildAt(i));
@@ -343,7 +363,10 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         if (hasFocus) {
             // 窗口重新拿到焦点：系统在失焦时已经把指针捕获收走了（它自己收的，不留给我们选），
             // 该给容器的话在这里重新要一次。容器还没起到能收输入时这一步只会"还回去"，无副作用。
-            updatePointerCapture(true);
+            //
+            // 判据跟输入派发用同一个（inputGoesToContainer），不是无条件 true：抽屉开着 /
+            // 正在编辑 overlay 时那两块界面得能用鼠标点，这时把捕获要过来等于把点击全喂进容器。
+            updatePointerCapture(inputGoesToContainer());
             return;
         }
         // 失焦之后按着的键不会再有抬起事件。不在这里补松开，容器里就一直留着"Ctrl / Shift

@@ -6,6 +6,9 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -176,12 +179,72 @@ public class Launcher {
      */
     private final int[] surfaceViewLocation = new int[2];
     /**
+     * 指针事件的合批窗口，见 {@link #queuePointer}。
+     *
+     * <p>8 毫秒就是 125 Hz，和 120 Hz 的屏幕一致，指针滞后看不出来。
+     *
+     * <p>不要再往大里调来换帧率：这里攒会把送给合成器的 motion 一起推迟，而合成器是用
+     * 它自己收到的 motion 跟踪并绘制光标的，于是光标跟着卡。要压事件条数就压容器里那一侧
+     * （wine 的 WAYLAND_MOTION_FLUSH_MS，光标由合成器画、不等 wine）。
+     */
+    private static final long POINTER_FLUSH_INTERVAL_MS = 8;
+    /**
+     * 送指针事件进容器的专用线程。
+     *
+     * <p>送一条事件是一次跨库调用，最后落在容器的 ring buffer 上并唤醒合成器主循环。这条链路
+     * 原来是跑在主线程上的，而主线程每帧还有遍历和绘制要跑：攒批那个定时任务只能排队
+     * 等着，所谓 8 毫秒的窗口实际可能被拖到几十毫秒，指针跟着一起晚。
+     * 挪到这里之后窗口才是真的 8 毫秒，主线程忙不忙都不影响。
+     *
+     * <p>按键与滚轮也走这条线程：它们必须排在对应的移动之后（点击落在哪个位置取决于前面那条
+     * motion），分成两条线程就得再补一次跨线程同步，不如让它们天然按序。
+     */
+    private final HandlerThread pointerThread = new HandlerThread("winfusion-pointer");
+    private final Handler pointerHandler;
+    {
+        pointerThread.start();
+        pointerHandler = new Handler(pointerThread.getLooper());
+    }
+    private final Runnable pointerFlushTask = this::flushPointer;
+    /**
+     * 保护下面四个字段：主线程往里攒，指针线程取走发出去。
+     *
+     * <p>没有竞争时一把锁的代价可以忽略，而这些字段每条指针事件都要碰，出一点竞态就是位置
+     * 错乱或事件丢失，不值得为了省这点开销去设计无锁结构。
+     */
+    private final Object pointerLock = new Object();
+    /** 已经排了一个 {@link #pointerFlushTask}，还没到时间。 */
+    private boolean pointerFlushScheduled;
+    /** 那次 flush 是何时排下去的（{@link SystemClock#uptimeMillis}）。 */
+    private long pointerFlushScheduledAt;
+    /**
+     * 排下去的 flush 超过这么久还没跑，就当作指针线程卡住：当场发一次再重排。
+     *
+     * <p>标记一直为 true 时 {@link #queuePointer} 不会再排新任务，于是之后所有位移都只攒不发，
+     * 表现就是「指针只能动一下」，只能重开容器。这条兜底宁可多发一次，也不让标记卡住。
+     */
+    private static final long POINTER_FLUSH_STALL_MS = 1000;
+    /** 合批窗口里容器收尾，位移被丢掉时打点的限流字段。 */
+    private long pointerDropLoggedAt;
+    private int pointerDropCount;
+    /** 没焦点导致捕获申请被跳过时打点的限流字段。 */
+    private long pointerCaptureDeniedLoggedAt;
+    /**
+     * 攒着还没发出去的那一条指针事件。类型取 {@code WESTON_POINTER_MOTION_*}，
+     * {@code -1} 表示没有挂起的东西。
+     */
+    private int pendingPointerType = -1;
+    private float pendingPointerX;
+    private float pendingPointerY;
+    /**
      * 容器是否已经起到"能收输入"的程度，见 {@link #inputReady()}。
      *
      * <p>外接键鼠的事件随时会来：鼠标一直在发悬停与移动，键盘插上后也随时可能有按键，
-     * 而它们现在会一路走到合成器里。合成器与其上运行的 wine 在容器刚起来的这几秒里
-     * 还在建自己的桌面，此时把输入送进去就是在往一个半成品里塞事件——这也正是
-     * "一进容器就崩"与"进容器之前插着反而没事"的区别。等 shell 真的跑起来再放行。
+     * 而它们现在会一路走到合成器里。判据放在**合成器的输入通道已经可用**（shm 与 wayland
+     * 两个 socket 出现）这一刻，而不是 wine 的桌面壳起来之后：合成器在 socket 出现前连
+     * 事件循环都没有，那之前送进去只会被 ring buffer 拒收；而 socket 之后再等到 shell
+     * 起来，中间那段时间用户已经在动了，位移会被整段丢掉（见启动线程里置位处的注释）。
+     * 收尾时（{@link #clean()}）置回 false。
      */
     private volatile boolean containerRunning;
     private OverlayController overlayController;
@@ -364,13 +427,20 @@ public class Launcher {
                 }
                 if (!launched)
                     return;
+                // 两个 socket 都在＝合成器的事件循环已经跑起来、输入通道可以收事件。**从这里就要
+                // 放行外接键鼠**（见 inputReady()）。
+                //
+                // 这条置位原来放在 startShell() 之后，可那之后还有 installWfm（复制 wfm.exe）
+                // 与拉起 wine 两步，而这中间合成器的桌面背景与覆盖层早就已经在屏幕上、用户
+                // 也已经能动了：那几秒里的位移全被判成"通道没就绪"丢掉，日志里只剩一行
+                // 「指针通道没就绪，丢了 N 条位移」，而这行字原本只在收尾时才该出现。
+                // 输入通道的判据是"合成器在不在收事件"，与 wine 的桌面壳起来没有关系；
+                // socket 出现之前合成器连事件循环都没有，送进去也只会被 ring buffer 拒收。
+                containerRunning = true;
                 installWfm(context);
                 if (!launched)
                     return;
                 startShell();
-                // 到这一步容器才算"起来了"：合成器在跑、wine 的桌面 shell 已经拉起。在这之前
-                // （以及收尾时，见 clean()）外接键鼠一律不往容器里送，见 inputReady()。
-                containerRunning = true;
             } catch (Exception e) {
                 emit(cb -> cb.onLaunchFailed(e.getMessage()));
                 clean();
@@ -380,6 +450,11 @@ public class Launcher {
 
     /**
      * 取 opengl / vulkan 配置中实际使用的 mesa 版本。
+     * <p>
+     * 「Vulkan Wrapper」不是驱动包，它的 so 与 ICD 都在 rootfs 里，值为
+     * {@link Constants#BUILTIN_VULKAN_WRAPPER} 时不能当成包名去查内置 assets，
+     * 否则 ensureMesa 会找一个不存在的 tzst 并抛错。
+     * </p>
      */
     @NonNull
     private static String pickMesaVersion(@NonNull SettingWrapper wrapper) {
@@ -387,7 +462,9 @@ public class Launcher {
         String vulkan = wrapper.getContainerGraphicsDriverVulkan();
         if (!opengl.isEmpty() && !opengl.equals(Constants.BUILTIN_MESA_VERSION))
             return opengl;
-        if (!vulkan.isEmpty() && !vulkan.equals(Constants.BUILTIN_MESA_VERSION))
+        if (!vulkan.isEmpty() && !vulkan.equals(Constants.BUILTIN_MESA_VERSION)
+                && !Constants.BUILTIN_VULKAN_WRAPPER.equals(vulkan)
+                && !vulkan.startsWith(Constants.ADRENOTOOLS_DRIVER_PREFIX))
             return vulkan;
         return Constants.BUILTIN_MESA_VERSION;
     }
@@ -499,8 +576,12 @@ public class Launcher {
     /**
      * 外接键鼠能不能往容器里送。
      *
-     * <p>两个条件都要：容器已经起到 shell 跑起来（{@link #containerRunning}），以及合成器
-     * 实例还在（{@link #westonInput} 由 {@link #clean()} 置空）。
+     * <p>两个条件都要：合成器已经在收输入事件（{@link #containerRunning}，在启动线程等到
+     * shm 与 wayland 两个 socket 出现时置位），以及合成器实例还在（{@link #westonInput}
+     * 由 {@link #clean()} 置空）。
+     *
+     * <p>注意 <b>不是</b>"wine 的桌面壳已经起来"：通道的判据只到合成器这一层。把这条置位
+     * 绑到 shell 上，那个窗口里的输入就会被整段丢掉（见启动线程里置位处的注释）。
      */
     private boolean inputReady() {
         return containerRunning && westonInput != null;
@@ -944,6 +1025,124 @@ public class Launcher {
     }
 
     /**
+     * 把一条指针移动攒起来，到窗口时间再合并成一条送进容器。
+     *
+     * <p>触摸屏按 240 Hz 甚至更高报点，而原来每一条都要在**主线程**上走一遍
+     * {@code synchronized} 的 JNI：加锁、塞进 ring buffer、写 eventfd 唤醒合成器主循环。
+     * 设备上实测，动指头时主线程每秒被唤醒 254 次、CPU 从 0.1% 涨到 10.1%，合成器主循环
+     * 也从 15.5% 涨到 23.2% —— 它本来就在几百帧的负载下最忙，多出来的唤醒全砸在同一处。
+     *
+     * <p>合批做在这一层，省下的是**整条链路**：JNI 调用、ring buffer 入队、eventfd 唤醒、
+     * 合成器每次 {@code notify_motion}、wine 的 unixlib 调用，以及容器里每条 motion 要好几次
+     * 的 wineserver 同步往返。只在下游（合成器、wine）合批的话，这些开销一条都省不掉 ——
+     * 那边能合并的前提是主循环已经被唤醒了。
+     *
+     * <p>绝对坐标只留最后一个位置：中间那些点从来没有被显示过，跳过它们画面完全一样。
+     * 相对位移累加：先 (dx1,dy1) 再 (dx2,dy2) 与一次 (dx1+dx2, dy1+dy2) 对最终位置的贡献
+     * 相同。两种类型不混在一起，遇到切换先发出去。
+     *
+     * <p>按键和滚轮必须先调 {@link #flushPointer()}：点击落在哪个位置取决于之前那条 motion，
+     * 顺序换了就会点到旧位置上。
+     */
+    private void queuePointer(int pointerType, float x, float y) {
+        synchronized (pointerLock) {
+            long now = SystemClock.uptimeMillis();
+            if (pointerFlushScheduled && now - pointerFlushScheduledAt > POINTER_FLUSH_STALL_MS) {
+                // 排着的那次 flush 一直没跑：指针线程被堵住，或者它已经不在了。发掉攒着的
+                // 这一条再继续，标记也借这次 flush 复位，否则后面每条位移都会攒死在这里。
+                Log.w(TAG, "pointer flush task has not run for "
+                        + (now - pointerFlushScheduledAt) + " ms, sending it now");
+                wineLog.write("winfusion-input: 指针合批任务 " + (now - pointerFlushScheduledAt)
+                        + " 毫秒没跑，改成当场发（指针线程可能卡住了）");
+                flushPointerLocked();
+            }
+
+            if (pendingPointerType >= 0 && pendingPointerType != pointerType) {
+                // 两种类型不能混：绝对坐标只留最后一个位置，相对位移要累加，混着算出来的
+                // 点根本不对。切换之前先把旧的发出去。
+                flushPointerLocked();
+            }
+
+            if (pointerType == WESTON_POINTER_MOTION_ABS) {
+                pendingPointerX = x;
+                pendingPointerY = y;
+            } else {
+                pendingPointerX += x;
+                pendingPointerY += y;
+            }
+            pendingPointerType = pointerType;
+
+            if (!pointerFlushScheduled) {
+                pointerFlushScheduled = true;
+                pointerFlushScheduledAt = now;
+                if (!pointerHandler.postDelayed(pointerFlushTask, POINTER_FLUSH_INTERVAL_MS)) {
+                    // 指针线程已经不接任务了（looper 退出）：这条只能当场发，否则它和之后
+                    // 每一条都留在队列里，指针就此不动。
+                    Log.w(TAG, "pointer thread no longer accepts tasks, sending inline");
+                    wineLog.write("winfusion-input: 指针线程已经不收任务，改成当场发");
+                    flushPointerLocked();
+                }
+            }
+        }
+    }
+
+    /**
+     * 把攒着的指针移动送出去。没东西可发时什么都不做。
+     *
+     * <p>常走的那个入口是 {@link #pointerFlushTask}，跑在指针线程上；按键、滚轮、收尾也会
+     * 显式调它，那几个可能来自主线程。两条路共用一把锁，而且发送就在锁内完成，这样
+     * "谁先谁后"不会因为跨线程而颠倒。
+     */
+    private void flushPointer() {
+        synchronized (pointerLock) {
+            flushPointerLocked();
+        }
+    }
+
+    /** 见 {@link #flushPointer()}；调用方必须已经持有 {@link #pointerLock}。 */
+    private void flushPointerLocked() {
+        pointerHandler.removeCallbacks(pointerFlushTask);
+        pointerFlushScheduled = false;
+
+        int pointerType = pendingPointerType;
+        if (pointerType < 0)
+            return;
+
+        float x = pendingPointerX;
+        float y = pendingPointerY;
+        pendingPointerType = -1;
+        pendingPointerX = 0;
+        pendingPointerY = 0;
+
+        // 引用先读进局部变量：收尾线程（clean）会把字段置空，直接读字段解引用可能撞上那一下。
+        //
+        // 判据只认"合成器实例还在"（WestonInput 非空），**不再叠 inputReady()**：那条判据里
+        // 还有一个 containerRunning（启动阶段的标记），它一旦没置上或者被重置，这一整场会话的
+        // 位移都会在这里被静默丢掉，而画面照旧在动 —— 外面看到的就是"鼠标突然彻底不动，
+        // 只能重开容器"，日志里却只有一行"通道没就绪"。销毁路径是安全的：Weston.destroy()
+        // 会把句柄清零，之后调 performPointer 本身就是空操作。
+        WestonInput input = westonInput;
+        if (input == null) {
+            // 这一条只能丢。丢的时候留一行：容器收尾期间疯狂丢事件时，「指针突然不动」
+            // 在日志里就只剩这一条线索，限流到每 2 秒一行。
+            long now = SystemClock.uptimeMillis();
+            pointerDropCount++;
+            if (now - pointerDropLoggedAt > 2000) {
+                Log.w(TAG, "pointer motion dropped: weston input released ("
+                        + pointerDropCount + " dropped since last report)");
+                wineLog.write("winfusion-input: 指针通道没就绪，丢了 " + pointerDropCount
+                        + " 条位移（合成器实例已释放：容器在收尾，或启动中途失败）");
+                pointerDropLoggedAt = now;
+                pointerDropCount = 0;
+            }
+            return;
+        }
+
+        input.performPointer(pointerType, x, y);
+    }
+
+
+    /**
      * 把鼠标当前位置按绝对坐标送进容器。
      *
      * <p>用屏幕坐标（{@code getRawX/getRawY}）而不是事件当前的 View 坐标：事件走到这里时坐标
@@ -956,11 +1155,9 @@ public class Launcher {
         // 截走（容器里那个指针一到屏幕底部就卡住、要点一下才跟过来，就是被截走了）。
         ensurePointerCapture();
 
-        // 引用先读进局部变量：收尾线程（clean）会把字段置空，直接读字段解引用可能撞上那一下。
-        WestonInput input = westonInput;
-        if (input == null)
+        if (westonInput == null)
             return;
-        input.performPointer(WESTON_POINTER_MOTION_ABS,
+        queuePointer(WESTON_POINTER_MOTION_ABS,
                 outputX(event.getRawX()), outputY(event.getRawY()));
     }
 
@@ -1058,8 +1255,14 @@ public class Launcher {
             return;
         // 窗口没有焦点时请求会被系统**静默忽略**，而我们就会以为"已经要过了"、再也不请求。
         // 先挡一道：等真有焦点时（下一次鼠标事件）自然会再走到这里。
-        if (!view.hasWindowFocus())
+        if (!view.hasWindowFocus()) {
+            long now = SystemClock.uptimeMillis();
+            if (now - pointerCaptureDeniedLoggedAt > 2000) {
+                Log.w(TAG, "pointer capture not requested: window has no focus");
+                pointerCaptureDeniedLoggedAt = now;
+            }
             return;
+        }
 
         pointerCaptureRequested = true;
         view.requestPointerCapture();
@@ -1133,20 +1336,30 @@ public class Launcher {
      */
     private void sendCapturedMotion(@NonNull MotionEvent event) {
         // 三个引用都先读进局部变量：收尾线程（clean）会把它们置空，先判空再解引用会撞上那一下。
-        WestonInput input = westonInput;
         WestonSurfaceView view = westonSurfaceView;
         Weston w = weston;
-        if (input == null || view == null || w == null)
+        if (westonInput == null || view == null || w == null)
             return;
 
-        float deltaX = event.getX();
-        float deltaY = event.getY();
-        if (deltaX == 0 && deltaY == 0)
-            return;
+        int viewWidth = view.getWidth();
+        int viewHeight = view.getHeight();
+        int outWidth = w.getConfig().getScreenWidth();
+        int outHeight = w.getConfig().getScreenHeight();
 
-        input.performPointer(WESTON_POINTER_MOTION_REL,
-                toOutput(deltaX, view.getWidth(), w.getConfig().getScreenWidth()),
-                toOutput(deltaY, view.getHeight(), w.getConfig().getScreenHeight()));
+        // 捕获流给的是相对位移，而一次事件里可能压着好几个采样（主线程来不及派发时系统会合并），
+        // 只取最后一个就等于把中间的位移丢掉：快速划一下，指针走不到手指到的地方，而且每次都
+        // 少一点、越划偏得越多。逐个累加才是完整的位移。h 取 -1 表示"事件本身那一点"。
+        int historySize = event.getHistorySize();
+        for (int h = -1; h < historySize; h++) {
+            float deltaX = h < 0 ? event.getX() : event.getHistoricalX(h);
+            float deltaY = h < 0 ? event.getY() : event.getHistoricalY(h);
+            if (deltaX == 0 && deltaY == 0)
+                continue;
+
+            queuePointer(WESTON_POINTER_MOTION_REL,
+                    toOutput(deltaX, viewWidth, outWidth),
+                    toOutput(deltaY, viewHeight, outHeight));
+        }
     }
 
     public void updateText(@Nullable byte[] preedit, int cursorBegin, int cursorEnd,
@@ -1617,9 +1830,9 @@ public class Launcher {
                 return;
 
             switch (event.getType()) {
-                case Relative -> westonInput.performPointer(WESTON_POINTER_MOTION_REL, event.getX(),
+                case Relative -> queuePointer(WESTON_POINTER_MOTION_REL, event.getX(),
                         event.getY());
-                case Absolute -> westonInput.performPointer(WESTON_POINTER_MOTION_ABS, event.getX(),
+                case Absolute -> queuePointer(WESTON_POINTER_MOTION_ABS, event.getX(),
                         event.getY());
             }
         }
@@ -1631,14 +1844,25 @@ public class Launcher {
 
             Log.d(TAG, event.toString());
 
-            switch (event.getState()) {
-                case Pressed ->
-                        westonInput.performButton(waylandButtonKeymap.toCode(event.getButton()),
-                                WL_POINTER_BUTTON_STATE_PRESSED);
-                case Released ->
-                        westonInput.performButton(waylandButtonKeymap.toCode(event.getButton()),
-                                WL_POINTER_BUTTON_STATE_RELEASED);
-            }
+            int code = waylandButtonKeymap.toCode(event.getButton());
+            int state = event.getState() == KeyState.Pressed
+                    ? WL_POINTER_BUTTON_STATE_PRESSED
+                    : WL_POINTER_BUTTON_STATE_RELEASED;
+
+            // 交给指针线程发：主线程不碰容器里的那次跨库调用。按钮必须排在对应的移动之后
+            // ——点击落在哪个位置取决于前面那条 motion——而移动也是在那条线程上发出去的，
+            // 放在一起才不用额外同步。所有按钮都汇聚到这里（触摸板控件、overlay 映射、
+            // 捕获流），拦在这一层比拦在 sendMouseButton 里更彻底。
+            pointerHandler.post(() -> {
+                synchronized (pointerLock) {
+                    WestonInput input = inputReady() ? westonInput : null;
+                    if (input == null)
+                        return;
+
+                    flushPointerLocked();
+                    input.performButton(code, state);
+                }
+            });
         }
 
         @Override
@@ -1648,6 +1872,9 @@ public class Launcher {
                 return;
 
             Log.d(TAG, event.toString());
+
+            // 滚轮也要排在攒着的指针移动之后：滚到哪儿取决于指针停在哪儿。
+            flushPointer();
 
             float value = event.getValue();
             if (value == 0 || !Float.isFinite(value))
@@ -1722,6 +1949,15 @@ public class Launcher {
         // 半格在第一次滚动时就吐出去。
         scrollAccumulatorX = 0;
         scrollAccumulatorY = 0;
+        // 攒着还没发的那一条指针移动也作废（见 queuePointer）：合成器马上就没了，
+        // 排着的那个 flush 任务再跑一次只会扑空，还会在容器退出后多留一个引用。
+        synchronized (pointerLock) {
+            pointerHandler.removeCallbacks(pointerFlushTask);
+            pointerFlushScheduled = false;
+            pendingPointerType = -1;
+            pendingPointerX = 0;
+            pendingPointerY = 0;
+        }
         if (helperExecutor != null) {
             try {
                 if (!helperExecutor.stopAndWait(true, 1, TimeUnit.SECONDS))
@@ -1787,6 +2023,11 @@ public class Launcher {
         shellExecutor = null;
         helperExecutor = null;
         executor = null;
+        // 指针线程到此没人用了，必须停掉：它是一个 Looper 线程，留着就是一个永不退出的
+        // native 线程，并且它的 Handler 一直强引用着这个 Launcher 与消息队列。容器反复进出
+        // 时会一份份攒下来。收尾之后即使还有人往里 post，postDelayed 也会返回 false，
+        // queuePointer 已经按"当场发"处理（那里再判不到输入通道，会直接丢掉）。
+        pointerThread.quitSafely();
 
         // 释放对页面视图与回调的引用，切断 Launcher → Activity 的持有链
         callback = null;
