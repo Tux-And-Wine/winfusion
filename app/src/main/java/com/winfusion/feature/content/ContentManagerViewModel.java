@@ -11,12 +11,14 @@ import androidx.lifecycle.ViewModel;
 
 import com.winfusion.R;
 import com.winfusion.application.WinfusionApplication;
+import com.winfusion.core.adrenotools.AdrenoToolsDriver;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.compression.exception.TarEntryNotFoundException;
 import com.winfusion.core.wfp.RemoteContent;
 import com.winfusion.core.wfp.Wfp;
 import com.winfusion.core.wfp.WfpParser;
 import com.winfusion.core.wfp.WfpType;
+import com.winfusion.feature.content.model.AdrenoToolsDriverModel;
 import com.winfusion.feature.content.model.BaseContentModel;
 import com.winfusion.feature.content.model.RemoteContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
@@ -191,10 +193,40 @@ public class ContentManagerViewModel extends ViewModel {
 
     /**
      * 把选中的组件写入容器/快捷方式配置并持久化。
+     * <p>
+     * 传模型而不是只传字符串：聚合页（「全部」/「DirectX 包装器」/「图形驱动」）没有对应的
+     * 单一设置项，只能按条目自身的类型分派。以前这些页面在 switch 里没有分支，选中只改了
+     * {@code selectedContentId}，配置里还是旧值 —— 表现就是「点了 dxvk-1.10.3，刷新后还是
+     * dxvk-2.4.1」。
+     * </p>
+     */
+    public void selectContent(@Nullable BaseContentModel model) {
+        if (model == null)
+            return;
+        String value = getContentId(model);
+        if (value == null)
+            return;
+        WfpType type = null;
+        if (model instanceof WfpModel wfpModel)
+            type = wfpModel.getWfp().getWfpType();
+        else if (model instanceof AdrenoToolsDriverModel)
+            // 导入的 adrenotools 驱动走 wrapper 链路，写「Vulkan 驱动」那一项
+            type = WfpType.MesaWrapper;
+        applySelection(value, type);
+    }
+
+    /**
+     * 已知值、不知道类型时的入口（远程组件安装完成后按当前页面语义写入）。
      */
     public void selectContent(@Nullable String value) {
+        applySelection(value, null);
+    }
+
+    private void applySelection(@Nullable String value, @Nullable WfpType type) {
         if (value == null || settingWrapper == null)
             return;
+
+        boolean resolved = true;
         switch (modeFilter) {
             case Box64 -> settingWrapper.setContainerBox64Version(value);
             case Wine -> settingWrapper.setContainerWineVersion(value);
@@ -203,12 +235,33 @@ public class ContentManagerViewModel extends ViewModel {
             case DirectX_12 -> settingWrapper.setContainerGraphicsDirectXWrapper12(value);
             case Vulkan_Driver -> settingWrapper.setContainerGraphicsDriverVulkan(value);
             case OpenGL_Driver -> settingWrapper.setContainerGraphicsDriverOpenGL(value);
-            // Soundfont 不走这里：容器加载的是<b>一组</b>音色库，单选表达不了，
+            // 以下三个是聚合过滤，没有一一对应的设置项，下面按条目类型分派
+            case All, DirectX_Wrapper, Graphics_Driver -> resolved = false;
+            // Soundfont 不走这里：容器加载的是一组音色库，单选表达不了，
             // 管理页里音色库也没有单选圆点（见 buildContentModels）。
             // 导入后自动加入加载列表走 addSoundfontToLoad()。
             case Soundfont -> {
             }
         }
+
+        if (!resolved && type != null) {
+            switch (type) {
+                case Box64 -> settingWrapper.setContainerBox64Version(value);
+                case Wine -> settingWrapper.setContainerWineVersion(value);
+                case FEX -> settingWrapper.setContainerFexVersion(value);
+                // wined3d（wine 自带实现）与 dxvk 同属 DirectX 8-11 这一组
+                case DXVK, WineD3D -> settingWrapper.setContainerGraphicsDirectXWrapper8_11(value);
+                case VKD3D -> settingWrapper.setContainerGraphicsDirectXWrapper12(value);
+                case Mesa, MesaZink, MesaVirGL ->
+                        settingWrapper.setContainerGraphicsDriverOpenGL(value);
+                case MesaTurnip, MesaVenus, MesaWrapper ->
+                        settingWrapper.setContainerGraphicsDriverVulkan(value);
+                case Unknown -> {
+                    return;
+                }
+            }
+        }
+
         selectedContentId = value;
         saveConfig();
     }
@@ -328,18 +381,29 @@ public class ContentManagerViewModel extends ViewModel {
                         installable = ContentManager.getInstance().installSoundfont(uri);
                         if (installable == null)
                             error = string(R.string.invalid_file_format_description);
-                    } else if (modeFilter != Filter.Soundfont
-                            && (lowerName.endsWith(".wfp") || lowerName.endsWith(".tar.xz")
-                            || lowerName.endsWith(".tar.zst") || lowerName.endsWith("tar.gz")
-                            || lowerName.endsWith(".zip"))) {
-                        try {
-                            installable = ContentManager.getInstance().installWfp(uri);
-                        } catch (TarEntryNotFoundException | WfpParser.BadWfpFormatException e) {
-                            error = string(R.string.wfp_broken_description);
-                        } catch (IOException | CompressorException e) {
-                            error = e.toString();
-                        } catch (ContentManager.WfpAlreadyExistsException e) {
-                            error = string(R.string.wfp_already_exists_description);
+                    } else if (modeFilter != Filter.Soundfont) {
+                        // 先按模拟器驱动包试（zip 内 meta.json）。刻意不看后缀：从浏览器/
+                        // 聊天软件下载下来的文件名经常被改，按后缀判会把包直接挡在门外。
+                        // 不是这种包时 install 返回 null（含「根本不是 zip」），继续走 WFP 判断。
+                        AdrenoToolsDriver.Meta adrenoTools = AdrenoToolsDriver.install(uri);
+                        if (adrenoTools != null) {
+                            Log.i(TAG, "Installed adrenotools driver: " + adrenoTools.id);
+                            toastData.postValue(R.string.install_success_description);
+                            refreshInternal();
+                        } else if (lowerName.endsWith(".wfp") || lowerName.endsWith(".tar.xz")
+                                || lowerName.endsWith(".tar.zst") || lowerName.endsWith("tar.gz")
+                                || lowerName.endsWith(".zip")) {
+                            try {
+                                installable = ContentManager.getInstance().installWfp(uri);
+                            } catch (TarEntryNotFoundException | WfpParser.BadWfpFormatException e) {
+                                error = string(R.string.wfp_broken_description);
+                            } catch (IOException | CompressorException e) {
+                                error = e.toString();
+                            } catch (ContentManager.WfpAlreadyExistsException e) {
+                                error = string(R.string.wfp_already_exists_description);
+                            }
+                        } else {
+                            error = string(R.string.invalid_file_format_description);
                         }
                     } else {
                         error = string(R.string.invalid_file_format_description);
@@ -381,7 +445,8 @@ public class ContentManagerViewModel extends ViewModel {
 
             if (!success)
                 return;
-            selectContent(contentId);
+            // 这里有明确的类型，聚合页也能落到正确的设置项上
+            applySelection(contentId, type);
             toastData.postValue(R.string.switch_content_success);
             refreshInternal();
         });
@@ -482,8 +547,19 @@ public class ContentManagerViewModel extends ViewModel {
             }
             models = kept;
             // 远程目录里只有组件，音色库页面用不上
-            if (!soundfontOnly)
+            if (!soundfontOnly) {
                 models.addAll(remoteModels);
+                // 导入的 adrenotools 驱动也列在这里：「组件管理」是导入入口之一，
+                // 导入后必须能在同一页看到、能卸载。它是独立模型，不参与 WFP 的版本切换。
+                if (modeFilter == Filter.All || modeFilter == Filter.Graphics_Driver
+                        || modeFilter == Filter.Vulkan_Driver || modeFilter == Filter.OpenGL_Driver) {
+                    for (AdrenoToolsDriver.Meta meta : AdrenoToolsDriver.list()) {
+                        AdrenoToolsDriverModel driverModel = new AdrenoToolsDriverModel(meta);
+                        driverModel.setTitle(meta.name);
+                        models.add(driverModel);
+                    }
+                }
+            }
         }
         if (mode == LaunchMode.Shortcut || mode == LaunchMode.Container) {
             // 音色库不设为可选中：容器加载的是<b>一组</b>音色库（配置里存的是逗号分隔的名字），
@@ -560,6 +636,34 @@ public class ContentManagerViewModel extends ViewModel {
             model.setSelectable(true);
             models.add(model);
         }
+
+        // Vulkan 驱动额外提供「Vulkan Wrapper」选项。它不是可安装的驱动包：
+        // libvulkan_wrapper.so 与 ICD json 由 bionic-rootfs 的
+        // projects/bionic-vulkan-wrapper 直接装进 rootfs 的 usr/lib 与
+        // usr/share/vulkan/icd.d，选中后不解压任何东西，启动时把 VK_ICD_FILENAMES
+        // 指到 rootfs 里那个 json。
+        if (modeFilter == Filter.Vulkan_Driver) {
+            Wfp wfp = new Wfp();
+            wfp.setName(Constants.BUILTIN_VULKAN_WRAPPER);
+            wfp.setWfpType(WfpType.MesaWrapper);
+
+            WfpModel model = new WfpModel(wfp);
+            model.setTitle(string(R.string.vulkan_wrapper));
+            model.setSelectable(true);
+            models.add(model);
+        }
+
+        // 导入的 adrenotools 驱动（模拟器格式 zip：meta.json + 驱动 .so）。
+        // 它们和上面的「Vulkan Wrapper」共用同一条加载链路，区别只是多下发三项
+        // ADRENOTOOLS_*，所以这里也放在 Vulkan 驱动列表里，选中值由 getContentId 拼前缀。
+        if (modeFilter == Filter.Vulkan_Driver) {
+            for (AdrenoToolsDriver.Meta meta : AdrenoToolsDriver.list()) {
+                AdrenoToolsDriverModel driverModel = new AdrenoToolsDriverModel(meta);
+                driverModel.setTitle(meta.name);
+                driverModel.setSelectable(true);
+                models.add(driverModel);
+            }
+        }
     }
 
     @NonNull
@@ -606,6 +710,9 @@ public class ContentManagerViewModel extends ViewModel {
             else if (model instanceof RemoteContentModel remoteContentModel &&
                     types.contains(remoteContentModel.getContent().getType()))
                 list.add(model);
+            else if (model instanceof AdrenoToolsDriverModel)
+                // 驱动包没有 WfpType，图形驱动相关的过滤里一律保留（挂载/卸载都要能选到）
+                list.add(model);
         }
     }
 
@@ -615,6 +722,9 @@ public class ContentManagerViewModel extends ViewModel {
             return soundfontModel.getFileName();
         else if (model instanceof WfpModel wfpModel)
             return wfpModel.getWfp().toIdentifier();
+        else if (model instanceof AdrenoToolsDriverModel driverModel)
+            // 配置里存「前缀 + 目录名」：LaunchPlan 据此展开 ADRENOTOOLS_*，与 WfpType 无关
+            return Constants.ADRENOTOOLS_DRIVER_PREFIX + driverModel.getMeta().id;
         else
             return null;
     }

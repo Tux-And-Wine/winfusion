@@ -16,6 +16,7 @@ import com.winfusion.R;
 import com.winfusion.adapter.common.ItemCallback;
 import com.winfusion.adapter.common.SelectableListAdapter;
 import com.winfusion.databinding.CardContentBinding;
+import com.winfusion.feature.content.model.AdrenoToolsDriverModel;
 import com.winfusion.feature.content.model.BaseContentModel;
 import com.winfusion.feature.content.model.RemoteContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
@@ -160,6 +161,9 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
                 };
             } else if (model instanceof SoundfontModel soundfontModel) {
                 iconId = R.drawable.ic_piano;
+            } else if (model instanceof AdrenoToolsDriverModel) {
+                // 模拟器格式的驱动包，和 mesa 驱动共用同一个图标
+                iconId = R.drawable.ic_mesa;
             }
 
             binding.imageIcon.setImageResource(iconId);

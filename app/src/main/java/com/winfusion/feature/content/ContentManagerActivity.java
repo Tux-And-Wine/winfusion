@@ -24,6 +24,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.adapter.common.ItemCallback;
+import com.winfusion.core.adrenotools.AdrenoToolsDriver;
 import com.winfusion.core.wfp.WfpType;
 import com.winfusion.databinding.ActivityContentManagerBinding;
 import com.winfusion.databinding.ListItemMenuBinding;
@@ -34,6 +35,7 @@ import com.winfusion.dialog.InfiniteProgressDialogFragmentArgs;
 import com.winfusion.dialog.MenuDialogFragment;
 import com.winfusion.dialog.MenuDialogFragmentArgs;
 import com.winfusion.dialog.WrappedDialogFragment;
+import com.winfusion.feature.content.model.AdrenoToolsDriverModel;
 import com.winfusion.feature.content.model.BaseContentModel;
 import com.winfusion.feature.content.model.RemoteContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
@@ -256,7 +258,7 @@ public class ContentManagerActivity extends AppCompatActivity {
                 if (model instanceof WfpModel wfpModel)
                     confirmSwitchWfp(wfpModel);
                 else
-                    selectContent(contentId);
+                    selectContent(model);
             }
         });
 
@@ -267,8 +269,8 @@ public class ContentManagerActivity extends AppCompatActivity {
         UiUtils.hideExtendedFloatingActionButtonOnScroll(binding.listContents, binding.buttonAdd);
     }
 
-    private void selectContent(@NonNull String value) {
-        viewModel.selectContent(value);
+    private void selectContent(@NonNull BaseContentModel model) {
+        viewModel.selectContent(model);
     }
 
     private void confirmSwitchWfp(@NonNull WfpModel model) {
@@ -291,7 +293,7 @@ public class ContentManagerActivity extends AppCompatActivity {
         WfpType type = model.getWfp().getWfpType();
         boolean lazyExtract = type == WfpType.DXVK || type == WfpType.VKD3D || type == WfpType.FEX;
         if (model.getWfp().getWfpHome() == null || lazyExtract) {
-            selectContent(contentId);
+            selectContent(model);
             UiUtils.showShortToast(this, R.string.switch_content_success);
             viewModel.refresh(false);
             return;
@@ -385,6 +387,10 @@ public class ContentManagerActivity extends AppCompatActivity {
         if (model instanceof RemoteContentModel remoteContentModel) {
             list.add(new MenuModel(R.drawable.ic_file_download, R.string.download_and_install, true, () ->
                     downloadRemoteContent(remoteContentModel)));
+        } else if (model instanceof AdrenoToolsDriverModel) {
+            // 驱动信息来自包内 meta.json，没有 WFP 那套详情页，只给卸载
+            list.add(new MenuModel(R.drawable.ic_delete_forever, R.string.uninstall, true, () ->
+                    showDeleteContentDialog(model)));
         } else {
             list.add(new MenuModel(R.drawable.ic_file, R.string.details, true, () ->
                     showContentDetailsDialog(model)));
@@ -424,7 +430,10 @@ public class ContentManagerActivity extends AppCompatActivity {
                         .setTitle(R.string.uninstall)
                         .setMessage(R.string.uninstall_content_description)
                         .setPositiveButton(android.R.string.ok, (dialog, which) -> {
-                            if (model instanceof SoundfontModel soundfontModel) {
+                            if (model instanceof AdrenoToolsDriverModel driverModel) {
+                                // 驱动目录在应用私有目录下，直接删；它不在 contents 里
+                                AdrenoToolsDriver.uninstall(driverModel.getMeta().id);
+                            } else if (model instanceof SoundfontModel soundfontModel) {
                                 ContentManager.getInstance().uninstallSoundfont(soundfontModel.getFileName());
                                 // 文件已经没了，还留在某个容器的「加载的音色库」里只会显示一个不存在的名字
                                 ContentManager.getInstance().removeSoundfontFromLoadLists(

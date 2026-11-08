@@ -24,6 +24,49 @@ public final class Constants {
      */
     public static final String BUILTIN_DX_WRAPPER = "builtin";
 
+    /**
+     * Vulkan 驱动选择中代表 wrapper 的标记。
+     * <p>
+     * 选此项不选任何驱动包：{@code libvulkan_wrapper.so} 与它的 ICD json 直接装在
+     * rootfs 的 {@code usr/lib} 与 {@code usr/share/vulkan/icd.d}（见 bionic-rootfs 的
+     * {@code projects/bionic-vulkan-wrapper}），底层驱动由 wrapper 自己找，
+     * 不在 {@code contents/builtin/drivers} 里解压任何东西。
+     * </p>
+     */
+    public static final String BUILTIN_VULKAN_WRAPPER = "vulkan-wrapper";
+
+    /**
+     * 导入的 adrenotools 驱动的取值前缀，后面接驱动目录名。
+     * <p>
+     * 这类驱动不是 WFP 包，也不生成 ICD json：它由 wrapper 内部的 adrenotools 直接
+     * dlopen，启动时展开成 {@code ADRENOTOOLS_DRIVER_PATH} /
+     * {@code ADRENOTOOLS_DRIVER_NAME} / {@code ADRENOTOOLS_HOOKS_PATH}，所以它和
+     * {@link #BUILTIN_VULKAN_WRAPPER} 一样走 wrapper 的加载链路，只是多注入这三项。
+     * 前缀让配置里一个字符串就能同时表达「用哪套 VK 链路」和「用哪个驱动」。
+     * </p>
+     */
+    public static final String ADRENOTOOLS_DRIVER_PREFIX = "adrenotools:";
+
+    /**
+     * wrapper 的 adrenotools hook 库在 rootfs 里的目录，对应 ADRENOTOOLS_HOOKS_PATH。
+     * <p>
+     * 由 bionic-rootfs 的 {@code projects/bionic-vulkan-wrapper} 在打包阶段安装；
+     * 目录不存在时不能下发这项环境变量 —— wrapper 只检查 hooks 变量非空与驱动目录存在，
+     * 不检查 hook 目录本身，缺了会直接走向加载失败而不再回落 vendor 驱动。
+     * </p>
+     */
+    public static final String ADRENOTOOLS_HOOKS_RELATIVE_PATH = "usr/lib/adrenotools";
+
+    /**
+     * wrapper 的 ICD 文件在 rootfs 里的相对路径。
+     * <p>
+     * 文件名里的架构由 meson 的 {@code host_machine.cpu()} 生成，本应用只出 arm64-v8a，
+     * 所以固定为 aarch64。换架构构建时必须同步这里。
+     * </p>
+     */
+    public static final String WRAPPER_ICD_RELATIVE_PATH =
+            "usr/share/vulkan/icd.d/wrapper_icd.aarch64.json";
+
     public static final String KEY_BUILTIN_ROOTFS_VERSION = "builtin_rootfs_version";
 
     /**
