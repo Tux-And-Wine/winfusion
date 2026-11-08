@@ -1,6 +1,7 @@
 package com.winfusion.feature.launcher.configure;
 
 import android.content.Context;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 
@@ -140,6 +141,18 @@ public class DirectXWrapperConfigure extends Configure {
             return false;
 
         Path wfpDir = ContentManager.getInstance().getWfpDirIfExtracted(selected, type);
+        if (wfpDir == null) {
+            // 包已经安装但还没解压（DXVK / VKD3D 走懒解压，选中时只落配置）：
+            // 这里按需解一次再取目录；不是 WFP 包（选的是内置版本号）时下面的 extract 会抛，
+            // 吞掉后照旧回落 BuiltinManager。
+            try {
+                ContentManager.getInstance().extractWfp(selected, type);
+            } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
+                Log.d("DirectXWrapper", "Not an installed WFP package, fallback to builtin: "
+                        + selected, e);
+            }
+            wfpDir = ContentManager.getInstance().getWfpDirIfExtracted(selected, type);
+        }
         if (wfpDir != null)
             ContentManager.getInstance().extractWfpTo(selected, type, windowsDir);
         else
