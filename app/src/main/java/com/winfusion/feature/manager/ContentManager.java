@@ -319,9 +319,8 @@ public final class ContentManager {
         if (isWfpReferenced(wfpIdentifier))
             throw new WfpInUseException(wfpIdentifier);
 
-        Path wfpHome = getWfpHomeByType(wfp.getWfpType(), wfpIdentifier);
-        if (Files.isDirectory(wfpHome))
-            FileUtils.deleteDirectories(wfpHome);
+        FileUtils.deletePath(getWfpProductsDir(wfp.getWfpType(), wfpIdentifier));
+        FileUtils.deletePath(getWfpSourceDir(wfp.getWfpType(), wfpIdentifier));
     }
 
     /**
@@ -369,8 +368,12 @@ public final class ContentManager {
      * 检查包是否可以安装：同名包已安装则拒绝。
      */
     public boolean checkWfpUnique(@NonNull Wfp wfp) {
-        return !Files.isRegularFile(
-                getWfpHomeByType(wfp.getWfpType(), wfp.toIdentifier()).resolve(WfpProfile));
+        if (Files.isRegularFile(
+                getWfpSourceDir(wfp.getWfpType(), wfp.toIdentifier()).resolve(WfpProfile)))
+            return false;
+        // wine 的产物目录与内置 wine 共用，重名会覆盖内置版本，卸载还会把它删掉
+        return wfp.getWfpType() != WfpType.Wine
+                || !Files.exists(getWfpProductsDir(WfpType.Wine, wfp.toIdentifier()));
     }
 
     /**
@@ -399,11 +402,24 @@ public final class ContentManager {
         return contentsPath.resolve(Wfp);
     }
 
+    /**
+     * wfp 包目录（压缩包与 info.json）。所有类型都在这里，包括 wine。
+     */
     @NonNull
-    private Path getWfpHomeByType(@NonNull WfpType type, @NonNull String id) {
+    private Path getWfpSourceDir(@NonNull WfpType type, @NonNull String id) {
+        return getWfpDir().resolve(type.getId()).resolve(id);
+    }
+
+    /**
+     * wfp 解压产物的存放位置，即启动链真正读取的地方。
+     * wine 必须落在 {@code rootfs/opt/wine/<id>}（{@code BuiltinManager#getWineVersionDir}），
+     * 其余类型就解在包目录里。
+     */
+    @NonNull
+    private Path getWfpProductsDir(@NonNull WfpType type, @NonNull String id) {
         if (type == WfpType.Wine)
             return Rootfs.INSTANCE.getRootfsDir().resolve("opt/wine").resolve(id);
-        return getWfpDir().resolve(type.getId()).resolve(id);
+        return getWfpSourceDir(type, id);
     }
 
     private void createContentDirs() {
@@ -532,17 +548,17 @@ public final class ContentManager {
      */
     public void extractWfp(@NonNull String id, @NonNull WfpType type)
             throws IOException, CompressorException, WfpParser.BadWfpFormatException {
-        Path home = getWfpHomeByType(type, id);
-        Path wfpFile = findWfpFile(home);
+        Path wfpFile = findWfpFile(getWfpSourceDir(type, id));
         if (wfpFile == null)
             throw new IOException("Wfp archive is not found: " + id);
 
-        clearWfpProducts(home);
+        Path productsDir = getWfpProductsDir(type, id);
+        clearWfpProducts(productsDir);
         try (InputStream inputStream = Files.newInputStream(wfpFile)) {
             ArchiveType archiveType = ArchiveTypeDetector.detect(wfpFile);
             if (archiveType == null)
                 throw new CompressorException("Unknown archive type.");
-            TarCompressor.extract(archiveType, inputStream, home, null);
+            TarCompressor.extract(archiveType, inputStream, productsDir, null);
         }
     }
 
@@ -557,8 +573,7 @@ public final class ContentManager {
     public void extractWfpTo(@NonNull String id, @NonNull WfpType type,
                              @NonNull Path targetDir)
             throws IOException, CompressorException, WfpParser.BadWfpFormatException {
-        Path home = getWfpHomeByType(type, id);
-        Path wfpFile = findWfpFile(home);
+        Path wfpFile = findWfpFile(getWfpSourceDir(type, id));
         if (wfpFile == null)
             throw new IOException("Wfp archive is not found: " + id);
 
@@ -579,14 +594,18 @@ public final class ContentManager {
      */
     @Nullable
     public Path getWfpDirIfExtracted(@NonNull String id, @NonNull WfpType type) {
-        Path home = getWfpHomeByType(type, id);
-        if (!Files.isDirectory(home) || !Files.isRegularFile(home.resolve(WfpProfile)))
+        Path sourceDir = getWfpSourceDir(type, id);
+        Path productsDir = getWfpProductsDir(type, id);
+        if (!Files.isRegularFile(sourceDir.resolve(WfpProfile))
+                || !Files.isDirectory(productsDir))
             return null;
-        try (DirectoryStream<Path> paths = Files.newDirectoryStream(home)) {
+        try (DirectoryStream<Path> paths = Files.newDirectoryStream(productsDir)) {
             for (Path path : paths) {
                 String name = path.getFileName().toString();
-                if (!name.equals(WfpProfile) && !name.endsWith(".wfp"))
-                    return home;
+                // 包目录与产物目录重合时，压缩包和 info.json 只是包本身
+                if (!productsDir.equals(sourceDir)
+                        || (!name.equals(WfpProfile) && !name.endsWith(".wfp")))
+                    return productsDir;
             }
         } catch (IOException e) {
             return null;
@@ -602,7 +621,7 @@ public final class ContentManager {
      */
     @Nullable
     public Wfp loadWfp(@NonNull String id, @NonNull WfpType type) {
-        Path profile = getWfpHomeByType(type, id).resolve(WfpProfile);
+        Path profile = getWfpSourceDir(type, id).resolve(WfpProfile);
         if (!Files.isRegularFile(profile))
             return null;
         try {
@@ -637,7 +656,7 @@ public final class ContentManager {
                     continue;
                 if (isWfpReferenced(id))
                     continue;
-                clearWfpProducts(path);
+                clearWfpProducts(getWfpProductsDir(type, id));
             }
         } catch (IOException e) {
             Log.d(TAG, "Failed to prune wfp products.", e);
@@ -648,6 +667,9 @@ public final class ContentManager {
      * 删除包目录下的解压产物，保留 .wfp 压缩包与 info.json。
      */
     private static void clearWfpProducts(@NonNull Path home) throws IOException {
+        // wine 的产物目录首次切换时还不存在
+        if (!Files.isDirectory(home))
+            return;
         try (DirectoryStream<Path> paths = Files.newDirectoryStream(home)) {
             for (Path path : paths) {
                 String name = path.getFileName().toString();
