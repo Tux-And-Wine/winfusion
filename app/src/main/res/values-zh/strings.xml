@@ -82,6 +82,9 @@
     <string name="choose_directx_12_wrapper">选择DirectX 12封装</string>
     <string name="wined3d">WineD3D</string>
 
+    <!-- 容器 -> 图形 -> Vulkan 驱动：rootfs 内置的 wrapper，不是可安装的驱动包 -->
+    <string name="vulkan_wrapper">Vulkan 包装层</string>
+
     <string name="choose_wine">选择Wine</string>
     <string name="choose_box64">选择Box64</string>
     <string name="choose_fex">选择FEX</string>
@@ -623,6 +626,13 @@
     <string name="reinstall_rootfs">重装 Rootfs</string>
     <string name="reinstall_rootfs_description">重新解压内置 rootfs。容器与 Wine 前缀会保留，内置 wine 需重新解压。</string>
     <string name="reinstall_rootfs_confirm_message">将重新解压内置 rootfs。容器与 Wine 前缀会保留，但内置 wine 需重新解压，耗时较长。是否继续？</string>
+    <string name="import_archive">导入 tar 包</string>
+    <string name="import_archive_description">把构建系统产出的 tar（pkgs/&lt;包名&gt;-&lt;版本&gt;-&lt;架构&gt;.tar）直接解到 rootfs 上。不用重打 rootfs.tzst，包内同名文件被替换，其余原样保留。</string>
+    <string name="import_archive_confirm_message">将用 %1$s 覆盖 rootfs 里的同名文件。容器与 Wine 前缀会保留，导入前请先退出正在运行的容器。是否继续？</string>
+    <string name="import_archive_progress">正在导入 tar 包…</string>
+    <string name="import_archive_done">tar 包已导入，重启容器后生效。</string>
+    <string name="import_archive_failed">导入失败：%1$s</string>
+    <string name="import_archive_unsupported">不支持这个归档。请选构建系统产出的 .tar、.tar.xz、.tar.zst 或 .tar.gz。</string>
     <string name="reinstall_wine">重装 wine</string>
     <string name="reinstall_wine_description">删除并重新解压内置 wine。容器与 Wine 前缀保留，rootfs 本体不受影响。</string>
     <string name="reinstall_wine_confirm_message">将删除并重新解压内置 wine。容器与 Wine 前缀会保留，是否继续？</string>

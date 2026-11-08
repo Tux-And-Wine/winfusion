@@ -3,6 +3,7 @@ package com.winfusion.fragment;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -10,6 +11,8 @@ import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.DialogFragment;
@@ -23,11 +26,16 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
+import com.winfusion.core.compression.ArchiveType;
+import com.winfusion.core.compression.ArchiveTypeDetector;
+import com.winfusion.core.compression.TarCompressor;
 import com.winfusion.databinding.FragmentSettingsBinding;
 import com.winfusion.dialog.EnvironmentProgressDialogFragment;
 import com.winfusion.dialog.InfiniteProgressDialogFragment;
 import com.winfusion.dialog.InfiniteProgressDialogFragmentArgs;
 import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.launcher.configure.RootfsInstaller;
+import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.launcher.configure.WinComponentsConfigure;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
@@ -48,20 +56,30 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * 全局调试设置页。
  * 提供 Wine 调试、Box64 日志、日志文件写入等全局调试设置，
- * 以及三个就地执行的动作入口：不必改版本号即可换 rootfs 的「重装 Rootfs」、
- * 只换内置 wine 的「重装 wine」，与按容器强制解包原生组件的「重新解包容器组件」。
+ * 以及四个就地执行的动作入口：不必改版本号即可换 rootfs 的「重装 Rootfs」、
+ * 把构建系统产出的 tar 直接解到 rootfs 上的「导入 tar 包」、只换内置 wine 的
+ * 「重装 wine」，与按容器强制解包原生组件的「重新解包容器组件」。
  */
 public class DebugSettingsFragment extends Fragment {
 
     /** 组件重装进度对话框的 tag，用于避免重复弹出并能在后台任务结束时关掉它。 */
     private static final String REEXTRACT_DIALOG_TAG =
             "DebugSettingsFragment.reextractWinComponents";
+
+    /** tar 包导入进度对话框的 tag，同上。 */
+    private static final String IMPORT_ARCHIVE_DIALOG_TAG =
+            "DebugSettingsFragment.importArchive";
+
+    /** 「导入 tar 包」的文件选择器，结果回到 {@link #onArchivePicked}。 */
+    private final ActivityResultLauncher<String[]> archivePicker = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), this::onArchivePicked);
 
     private FragmentSettingsBinding binding;
     private SettingAdapter adapter;
@@ -117,7 +135,7 @@ public class DebugSettingsFragment extends Fragment {
         layoutManager.setOrientation(LinearLayoutManager.VERTICAL);
         binding.listSettings.setLayoutManager(layoutManager);
         SettingsProvider provider = new DebugSettingsProvider(requireContext(),
-                this::confirmRootfsReinstall, this::confirmWineReinstall,
+                this::confirmRootfsReinstall, this::pickArchive, this::confirmWineReinstall,
                 this::chooseContainerForReextract);
         adapter = new SettingAdapter(provider.models(), provider.root().getLabelKey(),
                 createAgent());
@@ -160,6 +178,134 @@ public class DebugSettingsFragment extends Fragment {
             return;
 
         showInstallProgressDialog();
+    }
+
+    /**
+     * 选择要导入的 tar 包。
+     * <p>
+     * 不按 MIME 过滤：构建系统产出的包在不同文件管理器里可能被报成
+     * {@code application/x-tar}、{@code application/octet-stream}，甚至报不出类型，
+     * 按 MIME 过滤会把正常文件挡在门外；选完再按内容判类型（见 {@link ArchiveTypeDetector}）。
+     * </p>
+     */
+    private void pickArchive() {
+        archivePicker.launch(new String[]{"*/*"});
+    }
+
+    /**
+     * 选中文件后先确认再解压：导入会覆盖 rootfs 里的同名文件，不能一步走完。
+     */
+    private void onArchivePicked(@Nullable Uri uri) {
+        if (uri == null)
+            return;
+
+        String name = uri.getLastPathSegment();
+        if (name == null || name.isEmpty())
+            name = uri.toString();
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.import_archive)
+                .setMessage(getString(R.string.import_archive_confirm_message, name))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> startArchiveImport(uri))
+                .show();
+    }
+
+    /**
+     * 在后台把选中的 tar 覆盖解到 rootfs 根目录，并展示进度对话框。
+     * <p>
+     * 包内容与构建系统 {@code pkgs/} 下的布局一致（{@code ./opt/...}、{@code ./usr/...}），
+     * 所以解压目标是 rootfs 根而不是容器目录。结束只关对话框并提示，不动内置版本标记，
+     * 下次启动才不会因为版本不符把刚导入的内容重装掉。
+     * </p>
+     * <p>
+     * 与「重新解包容器组件」同一套写法：后台任务只带 application context 与 Uri，
+     * 收尾那一跳回到主线程按 tag 关对话框。
+     * </p>
+     */
+    private void startArchiveImport(@NonNull Uri uri) {
+        // 与「重装 Rootfs / 重装 wine」共用内置产物，两件事不能并行
+        if (isInstallDialogShowing())
+            return;
+
+        FragmentActivity activity = requireActivity();
+        FragmentManager fragmentManager = activity.getSupportFragmentManager();
+        if (fragmentManager.findFragmentByTag(IMPORT_ARCHIVE_DIALOG_TAG) != null)
+            return;
+
+        InfiniteProgressDialogFragment progressDialog = new InfiniteProgressDialogFragment();
+        progressDialog.setArguments(new InfiniteProgressDialogFragmentArgs
+                .Builder(R.string.import_archive_progress)
+                .build().toBundle());
+        progressDialog.show(fragmentManager, IMPORT_ARCHIVE_DIALOG_TAG);
+
+        Context appContext = requireContext().getApplicationContext();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        executor.execute(() -> {
+            String result;
+            try {
+                ArchiveType type = ArchiveTypeDetector.detect(appContext, uri);
+                if (type == null) {
+                    result = appContext.getString(R.string.import_archive_unsupported);
+                } else {
+                    TarCompressor.ExtractStats stats =
+                            RootfsInstaller.installFromArchive(appContext, uri, type, null);
+                    result = describeImport(appContext, stats);
+                }
+            } catch (Exception e) {
+                String reason = e.getMessage() == null ? e.toString() : e.getMessage();
+                result = appContext.getString(R.string.import_archive_failed, reason);
+            } finally {
+                executor.shutdown();
+            }
+
+            String message = result;
+            LifecycleUi.post(activity, () -> {
+                DialogFragment showing = (DialogFragment) activity.getSupportFragmentManager()
+                        .findFragmentByTag(IMPORT_ARCHIVE_DIALOG_TAG);
+                if (showing != null)
+                    showing.dismissAllowingStateLoss();
+                if (!isAdded())
+                    return;
+                // 结果里有条目数、剥掉的前缀、顶层目录与自检，Toast 一行放不下也留不住
+                new MaterialAlertDialogBuilder(activity)
+                        .setTitle(R.string.import_archive)
+                        .setMessage(message)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show();
+            });
+        });
+    }
+
+    /**
+     * 把导入结果拼成可读的一段：解了多少条目、剥掉了什么前缀、顶层目录、关键文件在不在。
+     * <p>
+     * 以前这里只弹一句「完成」：包内路径套娃（{@code data/data/<pkg>/files/rootfs/...}）时
+     * 也是「完成」，用户完全看不出实际上一个文件都没覆盖到 rootfs。
+     * </p>
+     */
+    @NonNull
+    private static String describeImport(@NonNull Context context,
+                                         @NonNull TarCompressor.ExtractStats stats) {
+        Path rootfs = Rootfs.INSTANCE.getRootfsDir();
+        StringBuilder sb = new StringBuilder(context.getString(R.string.import_archive_done));
+        sb.append("\n\nentries ").append(stats.entries)
+                .append(" / files ").append(stats.files)
+                .append(" / dirs ").append(stats.dirs)
+                .append(" / links ").append(stats.links)
+                .append(" / ").append(String.format(Locale.ROOT, "%.1f MB",
+                        stats.bytes / 1048576.0));
+        if (!stats.firstEntry.isEmpty())
+            sb.append("\nfrom: ").append(stats.firstEntry);
+        if (!stats.strippedPrefix.isEmpty())
+            sb.append("\nstripped: ").append(stats.strippedPrefix);
+        if (!stats.topLevels.isEmpty())
+            sb.append("\ntop: ").append(String.join(", ", stats.topLevels));
+        sb.append("\ncheck: usr/lib/libEGL.so=")
+                .append(Files.isRegularFile(rootfs.resolve("usr/lib/libEGL.so")))
+                .append(", usr/bin/wine=")
+                .append(Files.isRegularFile(rootfs.resolve("usr/bin/wine")));
+        return sb.toString();
     }
 
     /**

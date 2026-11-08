@@ -4,6 +4,7 @@ import static android.content.Context.MODE_PRIVATE;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -99,6 +100,30 @@ public final class RootfsInstaller {
         SharedPreferences.Editor editor = sp.edit();
         editor.putString(Constants.KEY_BUILTIN_ROOTFS_VERSION, Constants.BUILTIN_ROOTFS_VERSION);
         editor.apply();
+    }
+
+    /**
+     * 用外部 tar 包覆盖安装 rootfs。
+     * <p>
+     * 包内容就是构建系统 {@code pkgs/} 下那一层的布局（{@code ./opt/...}、{@code ./usr/...}，
+     * 相对 rootfs 根），所以直接解到 {@link Rootfs#getRootfsDir()} 上等于把包里那些文件
+     * 换掉，其余原样保留。用于「只重编了某个组件、不想重打 rootfs.tzst」的调试场景。
+     * </p>
+     * <p>
+     * 刻意不碰 {@code KEY_BUILTIN_ROOTFS_VERSION}：导入的是临时产物，写版本标记会让
+     * 下次启动按内置包重装一遍，把刚导入的东西冲掉。
+     * </p>
+     */
+    @NonNull
+    public static TarCompressor.ExtractStats installFromArchive(@NonNull Context context,
+                                                                @NonNull Uri source,
+                                                                @NonNull ArchiveType type,
+                                                                @Nullable CompressCallback callback)
+            throws IOException, CompressorException {
+        // 用带统计的解压：导入完要能说清解了多少条目、剥掉了什么前缀、关键文件在不在。
+        // 包内若是构建系统的 data/data/<pkg>/files/rootfs/ 前缀，TarCompressor 会自动剥掉。
+        return TarCompressor.extractWithStats(type, source, Rootfs.INSTANCE.getRootfsDir(),
+                callback, context);
     }
 
     /**

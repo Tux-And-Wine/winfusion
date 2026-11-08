@@ -81,6 +81,9 @@
     <string name="choose_directx_12_wrapper">Choose DirectX 12 wrapper</string>
     <string name="wined3d">WineD3D</string>
 
+    <!-- 容器 -> 图形 -> Vulkan 驱动：rootfs 内置的 wrapper，不是可安装的驱动包 -->
+    <string name="vulkan_wrapper">Vulkan Wrapper</string>
+
     <string name="choose_wine">Choose Wine</string>
     <string name="choose_box64">Choose Box64</string>
     <string name="choose_fex">Choose FEX</string>
@@ -632,6 +635,13 @@
     <string name="reinstall_rootfs">Reinstall rootfs</string>
     <string name="reinstall_rootfs_description">Re-extract the built-in rootfs. Containers and Wine prefixes are kept, but the built-in Wine is extracted again.</string>
     <string name="reinstall_rootfs_confirm_message">The built-in rootfs will be re-extracted. Containers and Wine prefixes are preserved, but the built-in Wine must be extracted again, which takes a while. Continue?</string>
+    <string name="import_archive">Import tar package</string>
+    <string name="import_archive_description">Extract a tar produced by the build system (pkgs/&lt;name&gt;-&lt;version&gt;-&lt;arch&gt;.tar) over the rootfs. No need to repack rootfs.tzst; files in the archive are replaced, everything else is kept.</string>
+    <string name="import_archive_confirm_message">Rootfs files will be overwritten by %1$s. Containers and Wine prefixes are kept. Close any running container first. Continue?</string>
+    <string name="import_archive_progress">Importing archive…</string>
+    <string name="import_archive_done">Archive imported. Restart the container to apply it.</string>
+    <string name="import_archive_failed">Import failed: %1$s</string>
+    <string name="import_archive_unsupported">Unsupported archive. Pick a .tar, .tar.xz, .tar.zst or .tar.gz produced by the build system.</string>
     <string name="reinstall_wine">Reinstall Wine</string>
     <string name="reinstall_wine_description">Delete and re-extract the built-in Wine. Containers and their Wine prefixes are kept, and the rootfs itself is left untouched.</string>
     <string name="reinstall_wine_confirm_message">The built-in Wine will be deleted and extracted again. Containers and their Wine prefixes are preserved. Continue?</string>

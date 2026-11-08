@@ -38,11 +38,62 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.LinkedHashSet;
 import java.util.Objects;
+import java.util.Set;
 
 public final class TarCompressor {
 
     private static final String X0755 = "rwxr-xr-x";
+
+    /** 构建系统打出来的 rootfs 包内前缀形如 {@code data/data/<pkg>/files/rootfs/}。 */
+    private static final String DATA_DATA_SEGMENT = "data/data/";
+
+    private static final String FILES_ROOTFS_SEGMENT = "files/rootfs/";
+
+    /**
+     * 一次解压的结果统计：导入 tar 之后靠它把「到底解了什么」显示出来，
+     * 而不是只给一句「完成」。
+     */
+    public static final class ExtractStats {
+
+        public long entries;
+        public long files;
+        public long dirs;
+        public long links;
+        public long bytes;
+
+        /** 被剥掉的套娃前缀；空串表示包内路径本来就是相对 rootfs 的。 */
+        @NonNull
+        public String strippedPrefix = "";
+
+        /** 包里第一条条目名（未处理的原始名字），用来判断包是从哪一层打的。 */
+        @NonNull
+        public String firstEntry = "";
+
+        /** 解压产物的顶层名字，最多保留 12 个。 */
+        @NonNull
+        public final Set<String> topLevels = new LinkedHashSet<>();
+
+        private void add(@NonNull TarArchiveEntry entry, @NonNull String relativePath) {
+            if (entries == 0)
+                firstEntry = entry.getName();
+            entries++;
+            if (entry.isSymbolicLink()) {
+                links++;
+            } else if (entry.isDirectory()) {
+                dirs++;
+            } else {
+                files++;
+                if (entry.getSize() > 0)
+                    bytes += entry.getSize();
+            }
+            if (topLevels.size() < 12 && !relativePath.isEmpty()) {
+                int slash = relativePath.indexOf('/');
+                topLevels.add(slash < 0 ? relativePath : relativePath.substring(0, slash));
+            }
+        }
+    }
 
     private TarCompressor() {
 
@@ -86,8 +137,30 @@ public final class TarCompressor {
         try (InputStream in = context.getContentResolver().openInputStream(source)) {
             if (in == null)
                 throw new FileNotFoundException("Failed to read uri: " + source);
-            extract(type, in, dest, recorder);
+            extract(type, in, dest, recorder, null);
         }
+    }
+
+    /**
+     * 解压并返回统计结果。给「导入 tar 覆盖 rootfs」这类要告诉用户解了什么的场景用：
+     * 只看一个进度条无法判断包对不对、前缀有没有套娃。
+     */
+    @NonNull
+    public static ExtractStats extractWithStats(@NonNull ArchiveType type, @NonNull Uri source,
+                                                @NonNull Path dest,
+                                                @Nullable CompressCallback callback,
+                                                @NonNull Context context)
+            throws IOException, CompressorException {
+
+        ProgressRecorder recorder = new ProgressRecorder(
+                source.getPath(), dest.toAbsolutePath().toString(), -1, 0, callback);
+        ExtractStats stats = new ExtractStats();
+        try (InputStream in = context.getContentResolver().openInputStream(source)) {
+            if (in == null)
+                throw new FileNotFoundException("Failed to read uri: " + source);
+            extract(type, in, dest, recorder, stats);
+        }
+        return stats;
     }
 
     public static void extract(@NonNull ArchiveType type, @NonNull Path source, @NonNull Path dest,
@@ -101,7 +174,7 @@ public final class TarCompressor {
         );
 
         try (InputStream in = internalGetBufferedFileInputStream(source)) {
-            extract(type, in, dest, recorder);
+            extract(type, in, dest, recorder, null);
         }
     }
 
@@ -120,7 +193,7 @@ public final class TarCompressor {
         ProgressRecorder recorder = new ProgressRecorder(
                 "null", dest.toAbsolutePath().toString(), totalSize, 0, callback);
 
-        extract(type, inputStream, dest, recorder);
+        extract(type, inputStream, dest, recorder, null);
     }
 
     @NonNull
@@ -146,7 +219,8 @@ public final class TarCompressor {
     }
 
     private static void extract(@NonNull ArchiveType type, @NonNull InputStream source,
-                                @NonNull Path dest, @NonNull ProgressRecorder recorder)
+                                @NonNull Path dest, @NonNull ProgressRecorder recorder,
+                                @Nullable ExtractStats stats)
             throws IOException {
 
         Files.createDirectories(dest);
@@ -161,28 +235,100 @@ public final class TarCompressor {
                 if (!ais.canReadEntryData(entry))
                     continue;
 
-                Path path = dest.resolve(entry.getName());
+                String name = normalizeEntryName(entry.getName(), stats);
+
+                /*
+                 * 目录条目一律不落地。
+                 *
+                 * 构建系统的包是 `cd ${destDir} && tar -cf ... .`，所以除了
+                 * `./data/data/<pkg>/files/rootfs/...` 这些真正的条目，还会带上
+                 * `./`、`./data`、`./data/data`…`./data/data/<pkg>` 这些**祖先目录**。
+                 * 祖先里没有 `files/rootfs/` 可剥，按名字解出来就在 rootfs 里造出一个
+                 * 假的 data 目录；而真正的文件都另有父目录。
+                 *
+                 * 需要的目录由下面每个文件/链接的父目录按需创建（createDirectories），
+                 * 所以只有"包里存在但一个文件都没有"的空目录会丢——对"覆盖导入 rootfs"
+                 * 这一用途没有影响。
+                 */
+                if (entry.isDirectory() || name.isEmpty()) {
+                    /* 只记账，不落地（见上）。firstEntry 仍留给第一个真正的文件，
+                     * 报告里那一行才看得出包是从哪一层打的。 */
+                    if (stats != null) {
+                        stats.entries++;
+                        stats.dirs++;
+                    }
+                    continue;
+                }
+
+                Path path = resolveEntryPath(dest, name);
+                if (path == null)
+                    continue;
+
+                if (stats != null)
+                    stats.add(entry, dest.relativize(path).toString());
 
                 recorder.dest = path.toAbsolutePath().toString();
 
                 if (entry.isSymbolicLink()) {
+                    // 覆盖导入（例如把重新编译的包 tar 解到已有 rootfs 上）时，
+                    // 同名链接/文件还在原地，不先删掉会抛 FileAlreadyExistsException。
+                    Path parent = path.getParent();
+                    if (parent != null)
+                        Files.createDirectories(parent);
+                    Files.deleteIfExists(path);
                     Path target = Paths.get(entry.getLinkName());
                     Files.createSymbolicLink(path, target);
-                } else if (entry.isDirectory()) {
-                    Files.createDirectories(path);
                 } else {
                     Path parent = path.getParent();
-                    Files.createDirectories(parent);
+                    if (parent != null)
+                        Files.createDirectories(parent);
+                    // 目标若是旧链接，直接写会顺着链接写到它的指向处，先断开。
+                    if (Files.isSymbolicLink(path))
+                        Files.delete(path);
                     try (OutputStream os = internalGetBufferedFileOutputStream(path)) {
                         StreamUtils.copyStream(ais, os);
                     }
-                }
-
-                if (!entry.isSymbolicLink())
                     Files.setPosixFilePermissions(path, PosixFilePermissions.fromString(X0755));
+                }
             }
         }
         recorder.complete();
+    }
+
+    /**
+     * 把已归一化的条目名解析成 dest 下的绝对路径；越界（{@code ../} 之类）时返回 null 跳过。
+     * <p>
+     * 导入的 tar 来自文件选择器，不能假定内容一定规矩：放任越界条目会把文件写到
+     * rootfs 之外（应用私有目录的其他位置甚至外部存储）。
+     * </p>
+     */
+    @Nullable
+    private static Path resolveEntryPath(@NonNull Path dest, @NonNull String normalizedName) {
+        Path resolved = dest.resolve(normalizedName).normalize();
+        return resolved.startsWith(dest.normalize()) ? resolved : null;
+    }
+
+    /**
+     * 去掉 {@code ./} 与构建系统打出来的套娃前缀。
+     * <p>
+     * bionic-rootfs 的 package() 是 {@code cd ${destDir} && tar -cf ... .}，而 ${prefix} 里含
+     * 绝对路径 {@code /data/data/<pkg>/files/rootfs/usr}，所以包内条目形如
+     * {@code ./data/data/com.winfusion/files/rootfs/usr/lib/...}。原样解到 rootfs 根会得到
+     * {@code files/rootfs/data/data/...}：导入「成功」，实际一个文件都没覆盖。
+     * </p>
+     */
+    @NonNull
+    private static String normalizeEntryName(@NonNull String entryName,
+                                             @Nullable ExtractStats stats) {
+        String name = entryName.startsWith("./") ? entryName.substring(2) : entryName;
+        int idx = name.indexOf(FILES_ROOTFS_SEGMENT);
+        if (idx > 0 && name.startsWith(DATA_DATA_SEGMENT)) {
+            if (stats != null && stats.strippedPrefix.isEmpty()) {
+                stats.strippedPrefix = name.substring(0, idx + FILES_ROOTFS_SEGMENT.length());
+            }
+            name = name.substring(idx + FILES_ROOTFS_SEGMENT.length());
+        }
+        return name;
     }
 
     @NonNull
@@ -296,7 +442,9 @@ public final class TarCompressor {
                                                                   @NonNull Path dest)
             throws IOException {
 
-        if (type == ArchiveType.TAR_XZ) {
+        if (type == ArchiveType.TAR) {
+            return internalGetBufferedFileOutputStream(dest);
+        } else if (type == ArchiveType.TAR_XZ) {
             return new XZCompressorOutputStream(internalGetBufferedFileOutputStream(dest), level);
         } else if (type == ArchiveType.TAR_ZST) {
             return new ZstdCompressorOutputStream(internalGetBufferedFileOutputStream(dest), level);
@@ -314,7 +462,9 @@ public final class TarCompressor {
                                                                 @NonNull InputStream source)
             throws IOException {
 
-        if (type == ArchiveType.TAR_XZ)
+        if (type == ArchiveType.TAR)
+            return source;
+        else if (type == ArchiveType.TAR_XZ)
             return new XZCompressorInputStream(source);
         else if (type == ArchiveType.TAR_ZST)
             return new ZstdCompressorInputStream(source);
