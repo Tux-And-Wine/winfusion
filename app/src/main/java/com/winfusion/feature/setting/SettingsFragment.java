@@ -74,9 +74,14 @@ public abstract class SettingsFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        int position = viewModel.lastItemPosition;
-        if (position >= 0 && position < adapter.getItemCount())
-            adapter.notifyItemChanged(position);
+        // 整表重绑，而不是只刷离开前点的那一项。
+        // 设置项的值不是一对一独立的：Vulkan 驱动与 OpenGL 驱动指向同一份 mesa 包、
+        // DirectX 8-11 与 12 共用前缀里的 DLL，改一处往往有两三行要跟着变；
+        // 而列表是 ListAdapter + AsyncListDiffer，子页切进切出时 submitList 过的
+        // position 与点击时记录的未必对得上，只刷单项会出现「选完了还显示旧值」。
+        // 设置页的项数是几十级，整表重绑的代价可以忽略。
+        if (adapter != null)
+            adapter.notifyAllItemsChanged();
     }
 
     @Override
@@ -96,8 +101,15 @@ public abstract class SettingsFragment extends Fragment {
                     // 手柄 API 搬进设置项之后，环境变量列表里升级前留下的那一行就是第二份
                     // 真相；设置项一旦存过值就把它删掉（没存过时删了会丢掉用户原来的选择，
                     // 所以由 wrapper 自己判断）。
-                    new SettingWrapper(container.getConfig()).pruneGamepadApiEnvVar();
-                    container.saveConfig();
+                    //
+                    // 存盘一律用管理器里**当前**那个对象：本页面 onCreate 时拿到的是当时的
+                    // 实例，之后容器页每次 resume 都会刷新缓存。万一实例被换过，读旧对象再
+                    // 整份写回就会把别处（例如组件管理页）刚存进去的改动覆盖掉，所以这里
+                    // 现取一次，取不到才退回手里这个。
+                    Container live = ContainerManager.getInstance().getContainerByUUID(getUUID());
+                    Container target = live != null ? live : container;
+                    new SettingWrapper(target.getConfig()).pruneGamepadApiEnvVar();
+                    target.saveConfig();
                     // 改名、换图标都在这个页面改，写完盘要让容器页立刻看到新样子：容器页在
                     // ViewPager2 里一直是 resumed 的，退回去不会触发 onResume，只靠生命周期
                     // 回调它永远不刷新。

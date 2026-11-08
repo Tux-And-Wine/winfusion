@@ -87,23 +87,59 @@ public final class ContainerManager {
 
     /**
      * 刷新缓存的容器对象。
+     *
+     * <p><b>已经在缓存里的容器对象必须原样复用，不能重建。</b>
+     * {@link Container#getConfig()} 是懒加载的，一个 {@code profile.json} 在这一层只对应
+     * 一个 {@code Config} 对象，而这个对象就是全 App 唯一的真源：设置页的每个模型拿着的
+     * 都是它，启动链路 {@code Profile} 拿着的也是它。
+     * 一旦换掉容器对象，旧对象还活在仍然打开的页面上，两边就各自持有一份同名的配置，
+     * 而且 <b>任何一方保存都是整份 json 覆盖写</b>：
+     *
+     * <ul>
+     *   <li>旧页面上改的项写进旧对象，界面上看着是对的，文件里却没有；</li>
+     *   <li>子页面里改的项写进新对象并存盘，可退出旧页面时它又把自己那份旧配置整份写回去，
+     *       新写入的值被静默覆盖 —— 进容器验证就是"没改成功"。</li>
+     * </ul>
+     *
+     * <p>这条路径的触发点很密：容器页在 {@code ViewPager2} 里一直 resumed，
+     * 每次 Activity resume / 集合变化都会调到这里。所以按 home 目录复用已有实例，
+     * 只有真正新出现的容器才建新对象；已经删掉的容器自然不再进入新的缓存表。
      */
     public void refreshContainers() {
-        containerMap.clear();
+        HashMap<String, Container> refreshed = new HashMap<>();
         try {
             FileUtils.checkDirectory(containersDir);
             FileUtils.listPaths(containersDir, path -> {
                 if (!Files.isDirectory(path))
                     return;
-                Container container = buildContainerByHome(path);
+                Container container = findContainerByHome(path);
+                if (container == null)
+                    container = buildContainerByHome(path);
                 if (container == null)
                     return;
-                containerMap.put(container.getUUID(), container);
+                refreshed.put(container.getUUID(), container);
                 checkContainerDirs(container);
             });
         } catch (IOException e) {
             Log.e(TAG, "Failed to refresh containers", e);
         }
+        containerMap.clear();
+        containerMap.putAll(refreshed);
+    }
+
+    /**
+     * 按容器 home 目录找缓存里已有的容器对象，见 {@link #refreshContainers()}。
+     *
+     * @param home 容器 home 目录
+     * @return 已有对象；没有时返回 {@code null}
+     */
+    @Nullable
+    private Container findContainerByHome(@NonNull Path home) {
+        for (Container container : containerMap.values()) {
+            if (container.getHomeDir().equals(home))
+                return container;
+        }
+        return null;
     }
 
     /**
