@@ -35,6 +35,7 @@ import com.winfusion.dialog.MenuDialogFragment;
 import com.winfusion.dialog.MenuDialogFragmentArgs;
 import com.winfusion.dialog.WrappedDialogFragment;
 import com.winfusion.feature.content.model.BaseContentModel;
+import com.winfusion.feature.content.model.BuiltinContentModel;
 import com.winfusion.feature.content.model.RemoteContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
 import com.winfusion.feature.content.model.WfpModel;
@@ -289,8 +290,9 @@ public class ContentManagerActivity extends AppCompatActivity {
         if (contentId == null)
             return;
         WfpType type = model.getWfp().getWfpType();
+        // 内置候选不会走到这里（它不是 WfpModel），所以 wfpHome 必然非空
         boolean lazyExtract = type == WfpType.DXVK || type == WfpType.VKD3D || type == WfpType.FEX;
-        if (model.getWfp().getWfpHome() == null || lazyExtract) {
+        if (lazyExtract) {
             selectContent(contentId);
             UiUtils.showShortToast(this, R.string.switch_content_success);
             viewModel.refresh(false);
@@ -368,12 +370,17 @@ public class ContentManagerActivity extends AppCompatActivity {
     private void showContentDetailsDialog(@NonNull BaseContentModel model) {
         ContentDetailsDialogFragment dialog;
 
-        if (model instanceof SoundfontModel soundfontModel)
+        if (model instanceof SoundfontModel soundfontModel) {
             dialog = new ContentDetailsDialogFragment(soundfontModel.getInfo(), null, null);
-        else if (model instanceof WfpModel wfpModel)
+        } else if (model instanceof WfpModel wfpModel) {
             dialog = new ContentDetailsDialogFragment(wfpModel.getWfp(), null, null);
-        else
+        } else if (model instanceof BuiltinContentModel builtinContentModel) {
+            // 内置组件没有 info.json，这里按已知字段拼一个只读条目
+            dialog = new ContentDetailsDialogFragment(
+                    builtinContentModel.getWfpType(), builtinContentModel.getTitle(), null, null);
+        } else {
             return;
+        }
 
         dialog.setArguments(new ContentDetailsDialogFragmentArgs.Builder().build().toBundle());
         dialog.show(getSupportFragmentManager(), null);
@@ -392,7 +399,8 @@ public class ContentManagerActivity extends AppCompatActivity {
             // 音色库以前只有「详情」：卸载项只对 WfpModel 加，导入的 .sf2 因此删不掉
             // （showDeleteContentDialog 早就支持 SoundfontModel 了，只是没人能点到）。
             // 内置那份不给删：删掉容器就没音色库可加载，而且下次启动会被重新解压回来。
-            if (model instanceof WfpModel wfpModel && wfpModel.getWfp().getWfpHome() != null)
+            // WfpModel 只表示真实安装的包；内置候选是 BuiltinContentModel，天然没有卸载项
+            if (model instanceof WfpModel)
                 list.add(new MenuModel(R.drawable.ic_delete_forever, R.string.uninstall, true, () ->
                         showDeleteContentDialog(model)));
             else if (model instanceof SoundfontModel soundfontModel && !soundfontModel.isBuiltin())

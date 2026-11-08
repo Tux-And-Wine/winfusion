@@ -19,6 +19,7 @@ import com.google.android.material.textview.MaterialTextView;
 import com.winfusion.R;
 import com.winfusion.core.soundfont.SoundFontInfo;
 import com.winfusion.core.wfp.Wfp;
+import com.winfusion.core.wfp.WfpType;
 import com.winfusion.databinding.DialogContentDetailsBinding;
 import com.winfusion.utils.DialogSizeUtils;
 import com.winfusion.utils.TextUtils;
@@ -30,6 +31,8 @@ public class ContentDetailsDialogFragment extends DialogFragment {
     private ContentDetailsDialogFragmentArgs args;
     private SoundFontInfo sfi = null;
     private Wfp wfp = null;
+    private WfpType builtinType = null;
+    private String builtinName = null;
     private Runnable positiveCallback = null;
     private Runnable negativeCallback = null;
 
@@ -53,13 +56,26 @@ public class ContentDetailsDialogFragment extends DialogFragment {
         this.negativeCallback = negativeCallback;
     }
 
+    /**
+     * 内置组件（随 APK 打包，没有 info.json）的只读详情。
+     */
+    public ContentDetailsDialogFragment(@NonNull WfpType builtinType, @Nullable String builtinName,
+                                        @Nullable Runnable positiveCallback,
+                                        @Nullable Runnable negativeCallback) {
+
+        this.builtinType = builtinType;
+        this.builtinName = builtinName;
+        this.positiveCallback = positiveCallback;
+        this.negativeCallback = negativeCallback;
+    }
+
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         args = ContentDetailsDialogFragmentArgs.fromBundle(getArguments());
 
-        if (sfi == null && wfp == null)
+        if (sfi == null && wfp == null && builtinType == null)
             dismissAllowingStateLoss();
     }
 
@@ -104,6 +120,8 @@ public class ContentDetailsDialogFragment extends DialogFragment {
             setupSoundfontUi();
         else if (wfp != null)
             setupWfpUi();
+        else if (builtinType != null)
+            setupBuiltinUi();
 
         return binding.getRoot();
     }
@@ -114,6 +132,8 @@ public class ContentDetailsDialogFragment extends DialogFragment {
         binding = null;
         sfi = null;
         wfp = null;
+        builtinType = null;
+        builtinName = null;
     }
 
     private void setupSoundfontUi() {
@@ -138,6 +158,11 @@ public class ContentDetailsDialogFragment extends DialogFragment {
         if (wfp.getUrl() != null)
             addRow(R.string.url, wfp.getUrl());
         addRow(R.string.details, wfp.getDetails());
+    }
+
+    private void setupBuiltinUi() {
+        addRow(R.string.type, builtinType.name());
+        addRow(R.string.name, builtinName);
     }
 
     @Nullable

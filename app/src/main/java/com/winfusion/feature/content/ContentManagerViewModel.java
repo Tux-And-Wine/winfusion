@@ -14,10 +14,10 @@ import com.winfusion.application.WinfusionApplication;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.compression.exception.TarEntryNotFoundException;
 import com.winfusion.core.wfp.RemoteContent;
-import com.winfusion.core.wfp.Wfp;
 import com.winfusion.core.wfp.WfpParser;
 import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.content.model.BaseContentModel;
+import com.winfusion.feature.content.model.BuiltinContentModel;
 import com.winfusion.feature.content.model.RemoteContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
 import com.winfusion.feature.content.model.WfpModel;
@@ -494,20 +494,11 @@ public class ContentManagerViewModel extends ViewModel {
             addBuiltinCandidates(modeFilter, models);
         }
         models.sort((a, b) -> {
-            // Wine 自带实现（wined3d）置顶，其余按标题排序。
-            int byWineD3D = Integer.compare(wineD3DRank(a), wineD3DRank(b));
-            if (byWineD3D != 0)
-                return byWineD3D;
             String titleA = a.getTitle() == null ? "" : a.getTitle();
             String titleB = b.getTitle() == null ? "" : b.getTitle();
             return String.CASE_INSENSITIVE_ORDER.compare(titleA, titleB);
         });
         return models;
-    }
-
-    private static int wineD3DRank(@NonNull BaseContentModel model) {
-        return model instanceof WfpModel wfpModel
-                && wfpModel.getWfp().getWfpType() == WfpType.WineD3D ? 0 : 1;
     }
 
     /**
@@ -538,25 +529,21 @@ public class ContentManagerViewModel extends ViewModel {
         };
 
         for (String version : BuiltinManager.getCandidateVersions(category)) {
-            Wfp wfp = new Wfp();
-            wfp.setName(version);
-            wfp.setWfpType(type);
-
-            WfpModel model = new WfpModel(wfp);
+            BuiltinContentModel model = new BuiltinContentModel(version, type);
             model.setTitle(version);
+            model.setBuiltin(true);
             model.setSelectable(true);
             models.add(model);
         }
 
         // DirectX 包装器额外提供「Wine 自带实现」选项：不需要任何原生 DLL，
         // 选中后把 Wine 本体的内置 d3d DLL 复制回前缀，由 Wine 使用内置 wined3d。
+        // 它不是组件包，只是配置里的一个特殊取值（Constants.BUILTIN_DX_WRAPPER）。
         if (modeFilter == Filter.DirectX_8_to_11 || modeFilter == Filter.DirectX_12) {
-            Wfp wfp = new Wfp();
-            wfp.setName(Constants.BUILTIN_DX_WRAPPER);
-            wfp.setWfpType(WfpType.WineD3D);
-
-            WfpModel model = new WfpModel(wfp);
+            BuiltinContentModel model =
+                    new BuiltinContentModel(Constants.BUILTIN_DX_WRAPPER, WfpType.DXVK);
             model.setTitle(string(R.string.wined3d));
+            model.setBuiltin(true);
             model.setSelectable(true);
             models.add(model);
         }
@@ -575,19 +562,14 @@ public class ContentManagerViewModel extends ViewModel {
         } else if (filter == Filter.FEX) {
             applyFilterWfp(list, models, Set.of(WfpType.FEX));
         } else if (filter == Filter.DirectX_Wrapper) {
-            applyFilterWfp(list, models, Set.of(WfpType.DXVK, WfpType.VKD3D, WfpType.WineD3D));
+            applyFilterWfp(list, models, Set.of(WfpType.DXVK, WfpType.VKD3D));
         } else if (filter == Filter.DirectX_8_to_11) {
-            applyFilterWfp(list, models, Set.of(WfpType.DXVK, WfpType.WineD3D));
+            applyFilterWfp(list, models, Set.of(WfpType.DXVK));
         } else if (filter == Filter.DirectX_12) {
-            applyFilterWfp(list, models, Set.of(WfpType.VKD3D, WfpType.WineD3D));
-        } else if (filter == Filter.Graphics_Driver) {
-            applyFilterWfp(list, models, Set.of(WfpType.Mesa, WfpType.MesaTurnip, WfpType.MesaVenus,
-                    WfpType.MesaWrapper, WfpType.MesaZink, WfpType.MesaVirGL));
-        } else if (filter == Filter.Vulkan_Driver) {
-            applyFilterWfp(list, models, Set.of(WfpType.Mesa, WfpType.MesaTurnip,
-                    WfpType.MesaVenus, WfpType.MesaWrapper));
-        } else if (filter == Filter.OpenGL_Driver) {
-            applyFilterWfp(list, models, Set.of(WfpType.Mesa, WfpType.MesaZink, WfpType.MesaVirGL));
+            applyFilterWfp(list, models, Set.of(WfpType.VKD3D));
+        } else if (filter == Filter.Graphics_Driver || filter == Filter.Vulkan_Driver
+                || filter == Filter.OpenGL_Driver) {
+            applyFilterWfp(list, models, Set.of(WfpType.Mesa));
         } else if (filter == Filter.Soundfont) {
             for (BaseContentModel model : models) {
                 if (model instanceof SoundfontModel)
@@ -603,6 +585,9 @@ public class ContentManagerViewModel extends ViewModel {
         for (BaseContentModel model : models) {
             if (model instanceof WfpModel wfpModel && types.contains(wfpModel.getWfp().getWfpType()))
                 list.add(model);
+            else if (model instanceof BuiltinContentModel builtinContentModel
+                    && types.contains(builtinContentModel.getWfpType()))
+                list.add(model);
             else if (model instanceof RemoteContentModel remoteContentModel &&
                     types.contains(remoteContentModel.getContent().getType()))
                 list.add(model);
@@ -615,6 +600,8 @@ public class ContentManagerViewModel extends ViewModel {
             return soundfontModel.getFileName();
         else if (model instanceof WfpModel wfpModel)
             return wfpModel.getWfp().toIdentifier();
+        else if (model instanceof BuiltinContentModel builtinContentModel)
+            return builtinContentModel.getId();
         else
             return null;
     }

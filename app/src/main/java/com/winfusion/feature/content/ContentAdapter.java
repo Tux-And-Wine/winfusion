@@ -17,6 +17,7 @@ import com.winfusion.adapter.common.ItemCallback;
 import com.winfusion.adapter.common.SelectableListAdapter;
 import com.winfusion.databinding.CardContentBinding;
 import com.winfusion.feature.content.model.BaseContentModel;
+import com.winfusion.feature.content.model.BuiltinContentModel;
 import com.winfusion.feature.content.model.RemoteContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
 import com.winfusion.feature.content.model.WfpModel;
@@ -138,14 +139,22 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
         private void updateIcon(@NonNull BaseContentModel model) {
             int iconId = 0;
 
-            if (model instanceof WfpModel wfpModel) {
+            if (model instanceof BuiltinContentModel builtinContentModel) {
+                iconId = switch (builtinContentModel.getWfpType()) {
+                    case Wine -> R.drawable.ic_winehq;
+                    case Box64 -> R.drawable.ic_box64;
+                    case FEX -> R.drawable.ic_fex;
+                    case DXVK, VKD3D -> R.drawable.ic_build;
+                    case Mesa -> R.drawable.ic_mesa;
+                    case Unknown -> 0;
+                };
+            } else if (model instanceof WfpModel wfpModel) {
                 iconId = switch (wfpModel.getWfp().getWfpType()) {
                     case Wine -> R.drawable.ic_winehq;
                     case Box64 -> R.drawable.ic_box64;
                     case FEX -> R.drawable.ic_fex;
-                    case DXVK, VKD3D, WineD3D -> R.drawable.ic_build;
-                    case Mesa, MesaTurnip, MesaVenus, MesaWrapper, MesaZink, MesaVirGL ->
-                            R.drawable.ic_mesa;
+                    case DXVK, VKD3D -> R.drawable.ic_build;
+                    case Mesa -> R.drawable.ic_mesa;
                     case Unknown -> 0;
                 };
             } else if (model instanceof RemoteContentModel remoteContentModel) {
@@ -153,9 +162,8 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
                     case Wine -> R.drawable.ic_winehq;
                     case Box64 -> R.drawable.ic_box64;
                     case FEX -> R.drawable.ic_fex;
-                    case DXVK, VKD3D, WineD3D -> R.drawable.ic_build;
-                    case Mesa, MesaTurnip, MesaVenus, MesaWrapper, MesaZink, MesaVirGL ->
-                            R.drawable.ic_mesa;
+                    case DXVK, VKD3D -> R.drawable.ic_build;
+                    case Mesa -> R.drawable.ic_mesa;
                     case Unknown -> 0;
                 };
             } else if (model instanceof SoundfontModel soundfontModel) {
