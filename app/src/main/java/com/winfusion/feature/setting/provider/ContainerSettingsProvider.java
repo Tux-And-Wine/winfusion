@@ -113,6 +113,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
     private final DetailsFormatter dxWrapperFormatter;
     private final DetailsFormatter vulkanDriverFormatter;
     private final DetailsFormatter adrenoToolsFormatter;
+    private final DetailsFormatter openglDriverFormatter;
     private final DetailsFormatter soundfontListFormatter;
     private final Runnable soundfontSelectRequest;
     private Container container;
@@ -159,6 +160,15 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 return context.getString(R.string.vulkan_adrenotools_none);
             AdrenoToolsDriver.Meta meta = AdrenoToolsDriver.readMeta(id);
             return meta != null ? meta.name : id;
+        };
+        // OpenGL 侧只有 zink，用哪一份 Mesa 完全由 Vulkan 驱动决定：选了 mesa 包就是那个
+        // 版本（启动链把 LD_LIBRARY_PATH / LIBGL_DRIVERS_PATH 指到它解压出来的 opt/mesa），
+        // 选了包装层则用 rootfs 自带的 usr/lib。所以这里绑定的是 Vulkan 驱动的值。
+        this.openglDriverFormatter = element -> {
+            String value = element.getAsString();
+            return Constants.BUILTIN_VULKAN_WRAPPER.equals(value)
+                    ? context.getString(R.string.opengl_driver_zink_rootfs)
+                    : context.getString(R.string.opengl_driver_zink_mesa, value);
         };
         // 音色库那一行显示的是勾中的一组文件名（配置里逗号分隔）；一个都没有时
         // 实际会落到内置音色库（见 SettingWrapper#setContainerAudioMIDISoundFonts）。
@@ -730,6 +740,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.LabelVulkan.key(),
                         SettingKeys.LabelVulkanChoose.key(),
                         SettingKeys.LabelVulkanAdrenoToolsChoose.key(),
+                        SettingKeys.LabelOpenGL.key(),
+                        SettingKeys.LabelOpenGLInfo.key(),
                         SettingKeys.LabelDirectXWrapper.key(),
                         SettingKeys.LabelDirectXWrapper8_11Choose.key(),
                         SettingKeys.LabelDirectXWrapper12Choose.key(),
@@ -799,6 +811,29 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                         ContentManagerActivity.class
                                 )
                         )
+                        .create()
+        );
+
+        // container -> graphics -> opengl driver（只读展示）
+        // OpenGL 侧只有 zink，没有可选项：它用的 Mesa 跟着上面的 Vulkan 驱动走，
+        // 所以这里不放进内容管理页，只把「现在到底是哪一份 Mesa」写清楚。
+        add(
+                new LabelModel.Builder(SettingKeys.LabelOpenGL.key(), R.string.opengl_driver)
+                        .create()
+        );
+
+        add(
+                new ActionModel.Builder(SettingKeys.LabelOpenGLInfo.key())
+                        .setTitle(R.string.opengl_driver)
+                        .setDescription(R.string.opengl_driver_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setSubModel(
+                                new SubModel.Builder(
+                                        SettingKeys.ContainerGraphicsDriverVulkan.key(), config)
+                                        .setDefaultSource(sourceType)
+                                        .create()
+                        )
+                        .setDetailsFormatter(openglDriverFormatter)
                         .create()
         );
 

@@ -90,6 +90,10 @@
     <string name="adrenotools_invalid_description">不是有效的 adrenotools 驱动包：zip 里需要 meta.json 与驱动库文件。</string>
     <string name="vulkan_adrenotools_driver_description">仅在 Vulkan 驱动选择「Vulkan 包装层」时生效。不选则由包装层直接调用系统 Vulkan 驱动。</string>
     <string name="vulkan_adrenotools_none">不使用（系统 Vulkan）</string>
+    <string name="opengl_driver">OpenGL 驱动</string>
+    <string name="opengl_driver_description">OpenGL 只提供 zink。它用哪一份 Mesa 跟随上面的 Vulkan 驱动：选 Mesa 包时用该版本，选 Vulkan 包装层时用 rootfs 自带的 Mesa。</string>
+    <string name="opengl_driver_zink_mesa">zink · Mesa %1$s</string>
+    <string name="opengl_driver_zink_rootfs">zink · rootfs 自带的 Mesa</string>
 
     <string name="choose_wine">选择Wine</string>
     <string name="choose_box64">选择Box64</string>

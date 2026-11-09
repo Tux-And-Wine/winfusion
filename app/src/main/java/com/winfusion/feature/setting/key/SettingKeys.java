@@ -440,6 +440,7 @@ public enum SettingKeys implements Key {
     LabelVulkanConfig(LabelVulkan, "Config"),
     LabelOpenGL(Label, "OpenGL"),
     LabelOpenGLChoose(LabelOpenGL, "Choose"),
+    LabelOpenGLInfo(LabelOpenGL, "Info"),
     LabelOpenGLConfig(LabelOpenGL, "Config"),
     LabelDirectXWrapper(Label, "DirectXWrapper"),
     LabelDirectXWrapper8_11(LabelDirectXWrapper, "8_11"),
