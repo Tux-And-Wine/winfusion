@@ -48,6 +48,76 @@ public enum SettingKeys implements Key {
     // 默认打开：容器里大多是在看画面而长时间不触屏，等系统按熄屏超时黑屏很反直觉；
     // 不想要的用户在设置页关掉即可。
     ContainerDisplayKeepScreenOn(ContainerDisplay, "KeepScreenOn", v(true)),
+    /**
+     * 安卓侧 HUD：在容器画面上方叠加显示帧率与图形 API。
+     * <p>
+     * 默认关。打开后启动这个容器时会额外下发 {@code WINFUSION_HUD} 与
+     * {@code WINFUSION_HELPER_SHM}，容器里的 MangoHud 节点据此把数据写进共享映射；
+     * 关掉时那两个环境变量都不下发，节点连文件都不会打开，不会白跑。
+     * </p>
+     * <p>
+     * 与 MangoHud 自己的 HUD（{@code MANGOHUD}）是两件事：那个画在游戏窗口里，
+     * 这个画在安卓这一层，两者可以各自开关、互不影响。
+     * </p>
+     * <p>
+     * 放在容器设置而不是全局设置：它是「这个容器运行时怎么显示」，跟分辨率、屏幕常亮
+     * 是同一层语义；不同容器用途不同（一个跑游戏要看帧率，一个跑办公软件不想被打扰）。
+     * </p>
+     */
+    ContainerDisplayAndroidHud(ContainerDisplay, "AndroidHud", v(false)),
+    /**
+     * 安卓侧 HUD 显示哪些项。逗号分隔的一组名字，与
+     * {@link com.winfusion.feature.hud.AndroidHudView} 支持的行一一对应：
+     * {@code cpu} / {@code gpu} / {@code ram} / {@code fps} / {@code api}。
+     * <p>
+     * 默认全显示（全部五行）。用户可以在二级菜单里自由勾选；空串或不含任何合法
+     * 项时按「全显示」处理 —— 免得配置损坏后 HUD 变成一片空白。
+     * </p>
+     * <p>
+     * 显示顺序固定为 cpu → gpu → ram → fps → api（与 HUD 视图里从上到下的布局一致），
+     * 勾选只决定「显不显示」，不决定先后。
+     * </p>
+     */
+    ContainerDisplayAndroidHudItems(ContainerDisplay, "AndroidHudItems",
+            v("cpu,gpu,ram,fps,api")),
+    /**
+     * 安卓 HUD 二级设置页的页面键（不是数据项）：显示组里的「安卓 HUD」条目点击后
+     * 进入这个页面，页内放总开关、显示项多选与预览。
+     */
+    ContainerDisplayAndroidHudPage(ContainerDisplay, "AndroidHudPage"),
+    /**
+     * 安卓 HUD 的布局样式：{@code vertical}（左上角卡片，从上到下逐行）或
+     * {@code horizontal}（顶部横条，从左到右一排）。默认竖式。
+     */
+    ContainerDisplayAndroidHudStyle(ContainerDisplay, "AndroidHudStyle", v("vertical")),
+    /**
+     * 安卓 HUD 背景不透明度（0~100，百分比）。默认 50（与当前硬编码 0x80 一致）。
+     */
+    ContainerDisplayAndroidHudBgAlpha(ContainerDisplay, "AndroidHudBgAlpha", v(50)),
+    /** 标签文字颜色（#RRGGBB 字符串）。 */
+    ContainerDisplayAndroidHudLabelCpuColor(ContainerDisplay, "AndroidHudLabelCpuColor", v("#B0B0B0")),
+    ContainerDisplayAndroidHudLabelGpuColor(ContainerDisplay, "AndroidHudLabelGpuColor", v("#B0B0B0")),
+    ContainerDisplayAndroidHudLabelRamColor(ContainerDisplay, "AndroidHudLabelRamColor", v("#B0B0B0")),
+    ContainerDisplayAndroidHudLabelFpsColor(ContainerDisplay, "AndroidHudLabelFpsColor", v("#B0B0B0")),
+    ContainerDisplayAndroidHudLabelApiColor(ContainerDisplay, "AndroidHudLabelApiColor", v("#B0B0B0")),
+    ContainerDisplayAndroidHudLabelBatteryColor(ContainerDisplay, "AndroidHudLabelBatteryColor", v("#B0B0B0")),
+    ContainerDisplayAndroidHudLabelTempColor(ContainerDisplay, "AndroidHudLabelTempColor", v("#B0B0B0")),
+    ContainerDisplayAndroidHudLabelTimeColor(ContainerDisplay, "AndroidHudLabelTimeColor", v("#B0B0B0")),
+    /** 内容文字颜色（#RRGGBB 字符串）。 */
+    ContainerDisplayAndroidHudValueCpuColor(ContainerDisplay, "AndroidHudValueCpuColor", v("#FFFFFF")),
+    ContainerDisplayAndroidHudValueGpuColor(ContainerDisplay, "AndroidHudValueGpuColor", v("#FFFFFF")),
+    ContainerDisplayAndroidHudValueRamColor(ContainerDisplay, "AndroidHudValueRamColor", v("#FFFFFF")),
+    ContainerDisplayAndroidHudValueFpsColor(ContainerDisplay, "AndroidHudValueFpsColor", v("#FFFFFF")),
+    ContainerDisplayAndroidHudValueApiColor(ContainerDisplay, "AndroidHudValueApiColor", v("#FFFFFF")),
+    ContainerDisplayAndroidHudValueBatteryColor(ContainerDisplay, "AndroidHudValueBatteryColor", v("#FFFFFF")),
+    ContainerDisplayAndroidHudValueTempColor(ContainerDisplay, "AndroidHudValueTempColor", v("#FFFFFF")),
+    ContainerDisplayAndroidHudValueTimeColor(ContainerDisplay, "AndroidHudValueTimeColor", v("#FFFFFF")),
+    /** 二级设置页底部的预览块（非数据项）。 */
+    ContainerDisplayAndroidHudPreview(ContainerDisplay, "AndroidHudPreview"),
+    /** 标签颜色三级页入口（页面键，非数据项）。 */
+    ContainerDisplayAndroidHudLabelColors(ContainerDisplay, "AndroidHudLabelColors"),
+    /** 内容颜色三级页入口（页面键，非数据项）。 */
+    ContainerDisplayAndroidHudValueColors(ContainerDisplay, "AndroidHudValueColors"),
 
     // network
     /**
@@ -108,6 +178,15 @@ public enum SettingKeys implements Key {
     ContainerGraphics(Container, "Graphics"),
     ContainerGraphicsDriver(ContainerGraphics, "Driver"),
     ContainerGraphicsDriverVulkan(ContainerGraphicsDriver, "Vulkan", v(Constants.BUILTIN_MESA_VERSION)),
+    /**
+     * wrapper 底下要 hook 的 adrenotools 驱动 id，空表示不 hook。
+     * <p>
+     * 只在 {@link #ContainerGraphicsDriverVulkan} 取值为
+     * {@code Constants.BUILTIN_VULKAN_WRAPPER} 时有意义：wrapper 不配这一项就直接调用
+     * 系统的 {@code libvulkan.so}。
+     * </p>
+     */
+    ContainerGraphicsAdrenoToolsDriver(ContainerGraphicsDriver, "AdrenoToolsDriver", v("")),
     ContainerGraphicsDriverOpenGL(ContainerGraphicsDriver, "OpenGL", v(Constants.BUILTIN_MESA_VERSION)),
     ContainerGraphicsDirectXWrapper(ContainerGraphics, "DirectXWrapper"),
     ContainerGraphicsDirectXWrapper8_11(ContainerGraphicsDirectXWrapper, "8_11", v(Constants.BUILTIN_DXVK_VERSION)),
@@ -298,7 +377,6 @@ public enum SettingKeys implements Key {
      */
     GlobalContainerLayout(Global, "ContainerLayout",
             v(SettingOptions.ContainerLayout.Grid.option())),
-
     // debug (global)
     Debug("Debug"),
     DebugWineChannels(Debug, "WineChannels", v("")),
@@ -357,6 +435,8 @@ public enum SettingKeys implements Key {
     LabelMIDISoundfontList(LabelMIDI, "SoundfontList"),
     LabelVulkan(Label, "Vulkan"),
     LabelVulkanChoose(LabelVulkan, "Choose"),
+    LabelVulkanAdrenoTools(LabelVulkan, "AdrenoTools"),
+    LabelVulkanAdrenoToolsChoose(LabelVulkanAdrenoTools, "Choose"),
     LabelVulkanConfig(LabelVulkan, "Config"),
     LabelOpenGL(Label, "OpenGL"),
     LabelOpenGLChoose(LabelOpenGL, "Choose"),
@@ -378,7 +458,9 @@ public enum SettingKeys implements Key {
     LabelDrives(Label, "Drives"),
     // 纯动作项：打开「Wine 函数库」页（选择结果写在 ContainerWinComponents 上）
     LabelWinComponents(Label, "WinComponents"),
-    LabelWallpaper(Label, "Wallpaper");
+    LabelWallpaper(Label, "Wallpaper"),
+    LabelOverlayProfiles(Label, "OverlayProfiles"),
+    LabelRegistryEditor(Label, "RegistryEditor");
 
     private final String key;
     private final ConfigElement defaultValue;

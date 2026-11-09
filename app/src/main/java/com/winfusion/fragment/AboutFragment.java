@@ -31,13 +31,11 @@ import androidx.navigation.fragment.NavHostFragment;
 import com.bumptech.glide.Glide;
 import com.winfusion.R;
 import com.winfusion.databinding.FragmentAboutBinding;
+import com.winfusion.utils.SystemUtils;
 import com.winfusion.databinding.ItemAboutContributorBinding;
 import com.winfusion.dialog.AcknowledgementsDialogFragment;
 import com.winfusion.dialog.LicenseDialogFragment;
 
-import java.io.BufferedReader;
-import java.io.FileReader;
-import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 
@@ -101,7 +99,7 @@ public class AboutFragment extends Fragment {
         String brand = Build.BRAND + " / " + Build.MANUFACTURER;
         String model = Build.MODEL;
         String architecture = String.join(", ", Build.SUPPORTED_ABIS);
-        String cpuName = queryCpuName();
+        String cpuName = SystemUtils.queryCpuName();
         String gpuName = queryGpuName();
         final String finalTargetSdk = String.valueOf(targetSdk);
         final String finalOsVersion = osVersion;
@@ -141,39 +139,6 @@ public class AboutFragment extends Fragment {
 
         binding.itemCopyInfo.setOnClickListener(v -> copySystemInfo(
                 finalVersionName, finalTargetSdk, finalCpuName, finalGpuName, architecture));
-    }
-
-    /**
-     * 查询设备 CPU 名称，依次尝试 {@code /proc/cpuinfo} 的 Hardware 字段、
-     * {@link Build#SOC_MODEL}（API 31+）与 {@link Build#HARDWARE}，失败返回 null。
-     */
-    @Nullable
-    private static String queryCpuName() {
-        try (BufferedReader reader = new BufferedReader(new FileReader("/proc/cpuinfo"))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (line.startsWith("Hardware")) {
-                    int index = line.indexOf(':');
-                    if (index >= 0) {
-                        String value = line.substring(index + 1).trim();
-                        if (!value.isEmpty())
-                            return value;
-                    }
-                }
-            }
-        } catch (IOException ignored) {
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            String socManufacturer = Build.SOC_MANUFACTURER;
-            String socModel = Build.SOC_MODEL;
-            if (socModel != null && !socModel.isEmpty()) {
-                return socManufacturer == null || socManufacturer.isEmpty()
-                        ? socModel : socManufacturer + " " + socModel;
-            }
-        }
-        if (!Build.HARDWARE.isEmpty())
-            return Build.HARDWARE;
-        return null;
     }
 
     /**

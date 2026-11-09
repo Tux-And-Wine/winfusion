@@ -32,7 +32,7 @@
                 android:layout_height="36dp"
                 android:layout_marginEnd="12dp"
                 tools:ignore="ContentDescription"
-                tools:src="@drawable/ic_mesa" />
+                tools:src="@drawable/ic_3d" />
 
             <LinearLayout
                 android:layout_width="0dp"

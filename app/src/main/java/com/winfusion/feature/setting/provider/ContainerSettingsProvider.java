@@ -19,6 +19,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.activity.Box64PresetEditorActivity;
 import com.winfusion.activity.FEXPresetEditorActivity;
+import com.winfusion.activity.RegistryEditorActivity;
+import com.winfusion.core.adrenotools.AdrenoToolsDriver;
 import com.winfusion.core.box64.Box64Preset;
 import com.winfusion.core.box64.Box64PresetManager;
 import com.winfusion.core.box64.exception.Box64ProfileBadFormatException;
@@ -40,6 +42,7 @@ import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.WineBinaryUtils;
 import com.winfusion.feature.setting.Config;
+import com.winfusion.feature.setting.dialog.ColorPickerDialogFragment;
 import com.winfusion.feature.setting.DrivesActivity;
 import com.winfusion.feature.setting.WallpaperActivity;
 import com.winfusion.feature.setting.EnvVarsActivity;
@@ -50,7 +53,9 @@ import com.winfusion.feature.setting.model.ActionModel;
 import com.winfusion.feature.setting.model.AutoTextModel;
 import com.winfusion.feature.setting.model.BaseModel;
 import com.winfusion.feature.setting.model.GroupModel;
+import com.winfusion.feature.setting.model.HudPreviewModel;
 import com.winfusion.feature.setting.model.LabelModel;
+import com.winfusion.feature.setting.model.MultiSelectModel;
 import com.winfusion.feature.setting.model.SingleChoiceModel;
 import com.winfusion.feature.setting.model.SliderModel;
 import com.winfusion.feature.setting.model.SubModel;
@@ -58,6 +63,7 @@ import com.winfusion.feature.setting.model.SwitchModel;
 import com.winfusion.feature.setting.model.TextModel;
 import com.winfusion.feature.setting.model.action.ActivityAction;
 import com.winfusion.feature.setting.model.action.ExecuteAction;
+import com.winfusion.feature.setting.model.action.FragmentAction;
 import com.winfusion.feature.setting.model.common.DetailsFormatter;
 import com.winfusion.feature.setting.model.common.IntegerElementCreator;
 import com.winfusion.utils.FileUtils;
@@ -86,6 +92,15 @@ public class ContainerSettingsProvider implements SettingsProvider {
     private static final int FLAG_NORMAL = FLAG_SHOW_ICON | FLAG_SHOW_TITLE | FLAG_SHOW_DESCRIPTION;
     private static final int FLAG_DETAIL = FLAG_NORMAL | FLAG_SHOW_DETAILS;
 
+    /** 安卓 HUD 显示项的勾选名（显示顺序固定，与数组顺序一致）。 */
+    private static final String[] ANDROID_HUD_ITEM_NAMES = {
+            "CPU", "GPU", "RAM", "Battery", "Temp", "FPS", "API", "Time"
+    };
+    /** 对应的存储值，与 {@code AndroidHudView} 支持的行名一一对应。 */
+    private static final String[] ANDROID_HUD_ITEM_VALUES = {
+            "cpu", "gpu", "ram", "battery", "temp", "fps", "api", "time"
+    };
+
     private GroupModel root;
     private final Context context;
     private final Config config;
@@ -97,6 +112,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
     private final boolean arm64ec;
     private final DetailsFormatter dxWrapperFormatter;
     private final DetailsFormatter vulkanDriverFormatter;
+    private final DetailsFormatter adrenoToolsFormatter;
     private final DetailsFormatter soundfontListFormatter;
     private final Runnable soundfontSelectRequest;
     private Container container;
@@ -133,6 +149,16 @@ public class ContainerSettingsProvider implements SettingsProvider {
             String value = element.getAsString();
             return Constants.BUILTIN_VULKAN_WRAPPER.equals(value)
                     ? context.getString(R.string.vulkan_wrapper) : value;
+        };
+        // adrenotools 驱动：配置里存的是驱动 id，显示时换成包内 meta.json 的 name；
+        // 空串表示不 hook，直接走系统 vulkan。驱动的目录被删掉时 meta 读不出来，
+        // 这时照原样显示 id —— 比显示「未选择」更接近现场，用户知道配的是哪一个。
+        this.adrenoToolsFormatter = element -> {
+            String id = element.getAsString();
+            if (id == null || id.isEmpty())
+                return context.getString(R.string.vulkan_adrenotools_none);
+            AdrenoToolsDriver.Meta meta = AdrenoToolsDriver.readMeta(id);
+            return meta != null ? meta.name : id;
         };
         // 音色库那一行显示的是勾中的一组文件名（配置里逗号分隔）；一个都没有时
         // 实际会落到内置音色库（见 SettingWrapper#setContainerAudioMIDISoundFonts）。
@@ -197,6 +223,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerNetwork.key(),
                         SettingKeys.LabelWinComponents.key(),
                         SettingKeys.LabelDrives.key(),
+                        SettingKeys.LabelRegistryEditor.key(),
                         SettingKeys.LabelWallpaper.key(),
                         SettingKeys.LabelEnvVars.key()
                 )
@@ -215,7 +242,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerDisplayScalingMode.key(),
                         SettingKeys.ContainerDisplayOrientation.key(),
                         SettingKeys.ContainerDisplayRendererBackend.key(),
-                        SettingKeys.ContainerDisplayKeepScreenOn.key()
+                        SettingKeys.ContainerDisplayKeepScreenOn.key(),
+                        SettingKeys.ContainerDisplayAndroidHudPage.key()
                 )
                 .create();
         displayModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
@@ -294,6 +322,141 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .create()
         );
 
+        // container -> display -> android hud（二级设置页入口）
+        // 点进一个子页面，页内放总开关、显示项多选与预览。这里用 GroupModel 而非
+        // SwitchModel：设置从「一个开关」扩展成了「一组设置」，条目本身只负责导航。
+        add(
+                new GroupModel.Builder(SettingKeys.ContainerDisplayAndroidHudPage.key())
+                        .setTitle(R.string.android_hud)
+                        .setDescription(R.string.android_hud_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChildrenKeys(
+                                SettingKeys.ContainerDisplayAndroidHud.key(),
+                                SettingKeys.ContainerDisplayAndroidHudItems.key(),
+                                SettingKeys.ContainerDisplayAndroidHudStyle.key(),
+                                SettingKeys.ContainerDisplayAndroidHudBgAlpha.key(),
+                                SettingKeys.ContainerDisplayAndroidHudLabelColors.key(),
+                                SettingKeys.ContainerDisplayAndroidHudValueColors.key(),
+                                SettingKeys.ContainerDisplayAndroidHudPreview.key()
+                        )
+                        .create()
+        );
+
+        // container -> display -> android hud -> 总开关
+        // 与「屏幕常亮」同理：这是这个容器运行时怎么显示，与虚拟显示器参数无关。打开后
+        // LaunchPlan 会给容器下发 WINFUSION_HUD / WINFUSION_HELPER_SHM，容器里的
+        // MangoHud 节点据此把帧率与图形 API 写进共享映射，宿主这边负责画。
+        add(
+                new SwitchModel.Builder(SettingKeys.ContainerDisplayAndroidHud.key(), config)
+                        .setTitle(R.string.android_hud_enable)
+                        .setDescription(R.string.android_hud_enable_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> display -> android hud -> 显示哪些项
+        add(
+                new MultiSelectModel.Builder(SettingKeys.ContainerDisplayAndroidHudItems.key(), config)
+                        .setTitle(R.string.android_hud_items)
+                        .setDescription(R.string.android_hud_items_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNames(ANDROID_HUD_ITEM_NAMES)
+                        .setChoiceValues(ANDROID_HUD_ITEM_VALUES)
+                        .setSimpleMode(true)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> display -> android hud -> 布局样式
+        add(
+                new SingleChoiceModel.Builder(SettingKeys.ContainerDisplayAndroidHudStyle.key(), config)
+                        .setTitle(R.string.android_hud_style)
+                        .setDescription(R.string.android_hud_style_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.androidHudStyleNames)
+                        .setChoiceValuesId(R.array.androidHudStyleValues)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> display -> android hud -> 背景不透明度
+        add(
+                new SliderModel.Builder(SettingKeys.ContainerDisplayAndroidHudBgAlpha.key(), config)
+                        .setTitle(R.string.android_hud_bg_alpha)
+                        .setDescription(R.string.android_hud_bg_alpha_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setValueFrom(0)
+                        .setValueTo(100)
+                        .setValueStep(1)
+                        .setDetailsFormatter(percentageFormatter)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> display -> android hud -> 标签颜色（三级页入口）
+        add(
+                new GroupModel.Builder(SettingKeys.ContainerDisplayAndroidHudLabelColors.key())
+                        .setTitle(R.string.android_hud_label_colors)
+                        .setDescription(R.string.android_hud_label_colors)
+                        .setFlags(FLAG_DETAIL)
+                        .setChildrenKeys(
+                                SettingKeys.ContainerDisplayAndroidHudLabelCpuColor.key(),
+                                SettingKeys.ContainerDisplayAndroidHudLabelGpuColor.key(),
+                                SettingKeys.ContainerDisplayAndroidHudLabelRamColor.key(),
+                                SettingKeys.ContainerDisplayAndroidHudLabelFpsColor.key(),
+                                SettingKeys.ContainerDisplayAndroidHudLabelApiColor.key(),
+                                SettingKeys.ContainerDisplayAndroidHudLabelBatteryColor.key(),
+                                SettingKeys.ContainerDisplayAndroidHudLabelTempColor.key(),
+                                SettingKeys.ContainerDisplayAndroidHudLabelTimeColor.key()
+                        )
+                        .create()
+        );
+
+        // container -> display -> android hud -> 内容颜色（三级页入口）
+        add(
+                new GroupModel.Builder(SettingKeys.ContainerDisplayAndroidHudValueColors.key())
+                        .setTitle(R.string.android_hud_value_colors)
+                        .setDescription(R.string.android_hud_value_colors)
+                        .setFlags(FLAG_DETAIL)
+                        .setChildrenKeys(
+                                SettingKeys.ContainerDisplayAndroidHudValueCpuColor.key(),
+                                SettingKeys.ContainerDisplayAndroidHudValueGpuColor.key(),
+                                SettingKeys.ContainerDisplayAndroidHudValueRamColor.key(),
+                                SettingKeys.ContainerDisplayAndroidHudValueFpsColor.key(),
+                                SettingKeys.ContainerDisplayAndroidHudValueApiColor.key(),
+                                SettingKeys.ContainerDisplayAndroidHudValueBatteryColor.key(),
+                                SettingKeys.ContainerDisplayAndroidHudValueTempColor.key(),
+                                SettingKeys.ContainerDisplayAndroidHudValueTimeColor.key()
+                        )
+                        .create()
+        );
+
+        // 两个三级页里的具体颜色项（放在这里，不进二级页的 children）
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudLabelCpuColor, R.string.android_hud_color_cpu_label);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudLabelGpuColor, R.string.android_hud_color_gpu_label);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudLabelRamColor, R.string.android_hud_color_ram_label);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudLabelFpsColor, R.string.android_hud_color_fps_label);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudLabelApiColor, R.string.android_hud_color_api_label);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudLabelBatteryColor, R.string.android_hud_color_battery_label);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudLabelTempColor, R.string.android_hud_color_temp_label);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudLabelTimeColor, R.string.android_hud_color_time_label);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudValueCpuColor, R.string.android_hud_color_cpu_value);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudValueGpuColor, R.string.android_hud_color_gpu_value);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudValueRamColor, R.string.android_hud_color_ram_value);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudValueFpsColor, R.string.android_hud_color_fps_value);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudValueApiColor, R.string.android_hud_color_api_value);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudValueBatteryColor, R.string.android_hud_color_battery_value);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudValueTempColor, R.string.android_hud_color_temp_value);
+        addColorItem(SettingKeys.ContainerDisplayAndroidHudValueTimeColor, R.string.android_hud_color_time_value);
+
+        // container -> display -> android hud -> 预览块
+        add(
+                new HudPreviewModel.Builder(SettingKeys.ContainerDisplayAndroidHudPreview.key(),
+                        config, sourceType)
+                        .create()
+        );
+
         // container -> input
         GroupModel inputModel = new GroupModel.Builder(SettingKeys.ContainerInput.key())
                 .setIcon(R.drawable.ic_gamepad)
@@ -301,6 +464,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .setDescription(R.string.container_input_description)
                 .setFlags(FLAG_NORMAL)
                 .setChildrenKeys(
+                        SettingKeys.LabelOverlayProfiles.key(),
                         SettingKeys.ContainerInputRumble.key(),
                         SettingKeys.ContainerInputGamepadApi.key(),
                         SettingKeys.ContainerInputStickCalibration.key(),
@@ -309,6 +473,20 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .create();
         inputModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(inputModel);
+
+        // container -> input -> custom overlay profiles (编辑虚拟控件)
+        Bundle overlayArgs = new Bundle();
+        overlayArgs.putString("mode", buildType.name());
+        overlayArgs.putString("uuid", uuid);
+        ActionModel overlayModel = new ActionModel.Builder(SettingKeys.LabelOverlayProfiles.key())
+                .setIcon(R.drawable.ic_gamepad)
+                .setTitle(R.string.controls_overlay)
+                .setDescription(R.string.cusom_overlay_description)
+                .setFlags(FLAG_NORMAL)
+                .setActions(new FragmentAction(R.id.nav_overlay_profiles, overlayArgs))
+                .create();
+        overlayModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(overlayModel);
 
         // container -> input -> rumble
         // 管的是手机振动器，与容器内的设备参数无关，所以是个普通开关（同「屏幕常亮」）。
@@ -544,15 +722,14 @@ public class ContainerSettingsProvider implements SettingsProvider {
 
         // container -> graphics
         GroupModel graphicsModel = new GroupModel.Builder(SettingKeys.ContainerGraphics.key())
-                .setIcon(R.drawable.ic_developer_board)
+                .setIcon(R.drawable.ic_3d)
                 .setTitle(R.string.graphics)
                 .setDescription(R.string.container_graphics_description)
                 .setFlags(FLAG_NORMAL)
                 .setChildrenKeys(
                         SettingKeys.LabelVulkan.key(),
                         SettingKeys.LabelVulkanChoose.key(),
-                        SettingKeys.LabelOpenGL.key(),
-                        SettingKeys.LabelOpenGLChoose.key(),
+                        SettingKeys.LabelVulkanAdrenoToolsChoose.key(),
                         SettingKeys.LabelDirectXWrapper.key(),
                         SettingKeys.LabelDirectXWrapper8_11Choose.key(),
                         SettingKeys.LabelDirectXWrapper12Choose.key(),
@@ -596,27 +773,28 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .create()
         );
 
+        // container -> graphics -> vulkan wrapper 的 adrenotools 驱动
+        // wrapper 本身不生成 ICD，底层驱动由它自己 dlopen：这一项为空时直接调用系统的
+        // libvulkan.so，非空则 hook 指定的 adrenotools 驱动。所以它是 Vulkan 驱动的
+        // 子项，不是与 mesa 版本并列的另一种驱动。
         add(
-                new LabelModel.Builder(SettingKeys.LabelOpenGL.key(), R.string.graphics_driver)
-                        .create()
-        );
-
-        add(
-                new ActionModel.Builder(SettingKeys.LabelOpenGLChoose.key())
-                        .setTitle(R.string.graphics_driver)
-                        .setDescription(R.string.graphics_driver_description)
+                new ActionModel.Builder(SettingKeys.LabelVulkanAdrenoToolsChoose.key())
+                        .setTitle(R.string.vulkan_adrenotools_driver)
+                        .setDescription(R.string.vulkan_adrenotools_driver_description)
                         .setFlags(FLAG_DETAIL)
                         .setSubModel(
-                                new SubModel.Builder(SettingKeys.ContainerGraphicsDriverOpenGL.key(), config)
+                                new SubModel.Builder(
+                                        SettingKeys.ContainerGraphicsAdrenoToolsDriver.key(), config)
                                         .setDefaultSource(sourceType)
                                         .create()
                         )
+                        .setDetailsFormatter(adrenoToolsFormatter)
                         .setActions(
                                 new ActivityAction(
                                         new ContentManagerActivityArgs.Builder(
                                                 getContentMode().name(),
                                                 uuid,
-                                                ContentManagerViewModel.Filter.OpenGL_Driver.name()
+                                                ContentManagerViewModel.Filter.AdrenoTools.name()
                                         ).build().toBundle(),
                                         ContentManagerActivity.class
                                 )
@@ -1025,6 +1203,21 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .create();
         drivesModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(drivesModel);
+
+        // container -> registry editor (注册表编辑器)
+        Bundle registryArgs = new Bundle();
+        registryArgs.putString("container_uuid", uuid);
+        ActionModel registryEditorModel = new ActionModel.Builder(SettingKeys.LabelRegistryEditor.key())
+                .setIcon(R.drawable.ic_registry)
+                .setTitle(R.string.registry_editor)
+                .setDescription(R.string.registry_editor_description)
+                .setFlags(FLAG_NORMAL)
+                .setActions(
+                        new ActivityAction(registryArgs, RegistryEditorActivity.class)
+                )
+                .create();
+        registryEditorModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(registryEditorModel);
 
         // container -> wallpaper
         Bundle wallpaperArgs = new Bundle();
@@ -1503,6 +1696,66 @@ public class ContainerSettingsProvider implements SettingsProvider {
     @NonNull
     private String getLocalizedFexPresetName(@NonNull String presetName) {
         return FEXPresetManager.getLocalizedPresetName(context, presetName);
+    }
+
+    /**
+     * 添加一个 HUD 颜色设置项：点击打开颜色选择对话框，确认后写配置并刷新列表。
+     *
+     * @param key       设置键（Label*Color / Value*Color 之一）
+     * @param titleRes  标题资源（「标签颜色」或「内容颜色」）
+     * @param itemName  项名（CPU / GPU / RAM / FPS / API），拼成标题与描述
+     */
+    private void addColorItem(@NonNull SettingKeys key, @StringRes int titleRes) {
+        String labelKey = key.key();
+        // 描述：显示当前色值（#RRGGBB）。
+        DetailsFormatter colorFormatter = element -> {
+            String value = element.getAsString();
+            return value.isEmpty() ? "—" : value;
+        };
+        add(
+                new ActionModel.Builder(labelKey)
+                        .setTitle(titleRes)
+                        .setDescription(R.string.android_hud_color_picker_title)
+                        .setFlags(FLAG_DETAIL)
+                        .setDetailsFormatter(colorFormatter)
+                        .setSubModel(
+                                new SubModel.Builder(labelKey, config)
+                                        .setDefaultSource(sourceType)
+                                        .create()
+                        )
+                        .setActions(new ExecuteAction(() -> openColorPicker(key)))
+                        .create()
+        );
+    }
+
+    /**
+     * 打开颜色选择对话框；确认后把 #RRGGBB 写进配置，并刷新整个列表（预览块会跟着变色）。
+     */
+    private void openColorPicker(@NonNull SettingKeys key) {
+        if (!(context instanceof androidx.fragment.app.FragmentActivity activity))
+            return;
+        SettingWrapper wrapper = new SettingWrapper(config);
+        String current = wrapper.getContainerDisplayAndroidHudColor(key);
+        int initial = parseColor(current);
+        new ColorPickerDialogFragment(initial, color -> {
+            String hex = String.format(java.util.Locale.US, "#%06X", 0xFFFFFF & color);
+            wrapper.setContainerDisplayAndroidHudColor(key, hex);
+            notifyModelsChanged();
+        }, () -> notifyModelsChanged())
+                .show(activity.getSupportFragmentManager(), "hud_color_picker");
+    }
+
+    /** 解析 #RRGGBB 字符串；非法值回退默认灰色。 */
+    private int parseColor(@NonNull String text) {
+        if (text.isEmpty())
+            text = "#808080";
+        if (!text.startsWith("#"))
+            text = "#" + text;
+        try {
+            return android.graphics.Color.parseColor(text);
+        } catch (IllegalArgumentException e) {
+            return 0xFF808080;
+        }
     }
 
     private void add(@NonNull BaseModel model) {

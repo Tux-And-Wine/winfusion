@@ -16,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
+import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
@@ -23,6 +24,7 @@ import androidx.navigation.NavBackStackEntry;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.GridLayoutManager;
 
+import com.google.android.material.chip.Chip;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.adapter.CommonPropertyAdapter;
@@ -39,7 +41,23 @@ import com.winfusion.feature.filemanager.FileManagerFragment;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.feature.manager.ShortcutManager;
+import com.winfusion.feature.setting.adapter.SettingAdapter;
+import com.winfusion.feature.setting.key.SettingKeys;
 import com.winfusion.feature.setting.key.SettingWrapper;
+import com.winfusion.feature.setting.model.BaseModel;
+import com.winfusion.feature.setting.model.ActionModel;
+import com.winfusion.feature.setting.model.GroupModel;
+import com.winfusion.feature.setting.model.LabelModel;
+import com.winfusion.feature.setting.model.SavableModel;
+import com.winfusion.feature.setting.model.SingleChoiceModel;
+import com.winfusion.feature.setting.model.TextModel;
+import com.winfusion.feature.setting.model.action.ActivityAction;
+import com.winfusion.feature.setting.model.action.BaseAction;
+import com.winfusion.feature.setting.model.action.DirectionAction;
+import com.winfusion.feature.setting.model.action.ExecuteAction;
+import com.winfusion.feature.setting.model.action.FragmentAction;
+import com.winfusion.feature.setting.provider.ContainerInfoProvider;
+import com.winfusion.feature.setting.provider.ContainerSettingsProvider;
 import com.winfusion.model.CommonPropertyModel;
 import com.winfusion.model.MenuModel;
 import com.winfusion.utils.FileNameChecker;
@@ -51,6 +69,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.ExecutorService;
@@ -130,26 +149,61 @@ public class ContainerPropertiesFragment extends Fragment {
 
         setupButtons();
         setupPropertyList();
+        setupAppBarLayout();
         setupLiveData();
         updateContainerName();
+        setupContainerInfo();
         updateContainerIcon();
-        binding.textTitle.setSelected(true);
-        UiUtils.hideExtendedFloatingActionButtonOnScroll(binding.listProperties, binding.buttonStart);
+        binding.appbar.setExpanded(true, false);
 
         return binding.getRoot();
     }
 
+    private void setupAppBarLayout() {
+        binding.appbar.addOnOffsetChangedListener((appBarLayout, verticalOffset) -> {
+            var totalScrollRange = appBarLayout.getTotalScrollRange();
+            var percentage = 0f;
+            if (totalScrollRange > 0) {
+                var absOffset = Math.abs(verticalOffset);
+                var minOffset = totalScrollRange * 0.25f;
+                var maxOffset = totalScrollRange * 0.75f;
+                if (absOffset <= minOffset) {
+                    percentage = 0f;
+                } else if (absOffset >= maxOffset) {
+                    percentage = 1f;
+                } else {
+                    percentage = (absOffset - minOffset) / (maxOffset - minOffset);
+                }
+            }
+
+            // 根据百分比动态改变自定义 View 的透明度
+            binding.expandedHeaderLayout.setAlpha(1.0f - percentage);
+            binding.collapsedHeaderLayout.setAlpha(percentage);
+        });
+    }
+
     private void setupButtons() {
-        binding.buttonBack.setOnClickListener(v ->
+        binding.toolbar.setNavigationOnClickListener(v ->
                 requireActivity().getOnBackPressedDispatcher().onBackPressed());
-        binding.buttonShortcut.setOnClickListener(v -> startPickFile());
-        binding.cardIcon.setOnClickListener(v -> showIconSelectMenu());
+        binding.buttonInfo.setOnClickListener(v -> binding.appbar.setExpanded(true, true));
+        binding.cardIconExpanded.setOnClickListener(v -> showIconSelectMenu());
         binding.buttonStart.setOnClickListener(v -> {
             ContainerPropertiesFragmentDirections.ActionToWine action =
                     ContainerPropertiesFragmentDirections.actionToWine(LaunchMode.Container.name(),
                             args.getContainerUuid());
             NavHostFragment.findNavController(this).navigate(action);
         });
+        binding.buttonFileManager.setOnClickListener(v -> openInFileManager());
+        binding.buttonShortcutAction.setOnClickListener(v -> startPickFile());
+        binding.buttonClearCache.setOnClickListener(v -> confirmClearCache());
+        binding.buttonDuplicate.setOnClickListener(v -> confirmDuplicateContainer());
+        binding.buttonDelete.setOnClickListener(v -> confirmDeleteContainer());
+    }
+
+    private void openInFileManager() {
+        ContainerPropertiesFragmentDirections.ActionToFileManager action =
+                ContainerPropertiesFragmentDirections.actionToFileManager(args.getContainerUuid());
+        NavHostFragment.findNavController(this).navigate(action);
     }
 
     private void setupPropertyList() {
@@ -164,20 +218,77 @@ public class ContainerPropertiesFragment extends Fragment {
     private void setupLiveData() {
         containerName = new MutableLiveData<>("");
         containerName.observe(getViewLifecycleOwner(),
-                s -> binding.textTitle.setText(s));
+                s -> binding.textTitleExpanded.setText(s));
     }
 
     private void updateContainerName() {
         SettingWrapper wrapper = new SettingWrapper(container.getConfig());
-        containerName.setValue(wrapper.getContainerInfoName());
+        String name = wrapper.getContainerInfoName();
+        containerName.setValue(name);
+        binding.textTitleExpanded.setText(name);
+    }
+
+    /**
+     * 把容器信息页（ContainerInfoProvider）的条目做成可点击 chip，点击后复用信息页同款对话框。
+     */
+    private void setupContainerInfo() {
+        ContainerInfoProvider provider = new ContainerInfoProvider(container.getConfig());
+        Map<String, BaseModel> models = provider.models();
+        bindInfoChip(binding.chipInfoRegion, models.get(SettingKeys.ContainerInfoRegion.key()));
+        bindInfoChip(binding.chipInfoCreatedTime, models.get(SettingKeys.ContainerInfoCreatedTime.key()));
+        bindInfoChip(binding.chipInfoWineVersion, models.get(SettingKeys.ContainerInfoWineVersionAtCreation.key()));
+        bindInfoChip(binding.chipInfoUuid, models.get(SettingKeys.ContainerInfoUUID.key()));
+        BaseModel nameModel = models.get(SettingKeys.ContainerInfoName.key());
+        binding.textTitleExpanded.setOnClickListener(v -> showInfoDialog(nameModel));
+        binding.buttonEditTitle.setOnClickListener(v -> showInfoDialog(nameModel));
+    }
+
+    private void bindInfoChip(@NonNull Chip chip, @Nullable BaseModel model) {
+        if (model == null) {
+            chip.setVisibility(View.GONE);
+            return;
+        }
+        chip.setVisibility(View.VISIBLE);
+        chip.setText(getString(model.getTitleId()) + ": "
+                + ((SavableModel) model).getValue().getAsString());
+        chip.setOnClickListener(v -> showInfoDialog(model));
+    }
+
+    /**
+     * 与 ContainerInfoFragment 的条目点击保持一致：文本项走编辑/查看对话框，单项选择走列表对话框。
+     */
+    private void showInfoDialog(@NonNull BaseModel model) {
+        DialogFragment dialog;
+        if (model instanceof SingleChoiceModel singleChoiceModel) {
+            dialog = new com.winfusion.feature.setting.dialog.SingleChoiceDialogFragment(
+                    singleChoiceModel, this::onInfoChanged);
+        } else if (model instanceof TextModel textModel) {
+            dialog = new com.winfusion.feature.setting.dialog.EditTextDialogFragment(
+                    textModel, this::onInfoChanged);
+        } else {
+            return;
+        }
+        dialog.show(getParentFragmentManager(), null);
+    }
+
+    /**
+     * 对话框关闭后把模型写入的配置落盘，并刷新 chip 文本与容器列表。
+     */
+    private void onInfoChanged() {
+        if (binding == null)
+            return;
+        container.saveConfig();
+        ContainerManager.getInstance().notifyContainersChanged();
+        updateContainerName();
+        setupContainerInfo();
     }
 
     private void updateContainerIcon() {
         Bitmap icon = container.getIconLoader().getIcon();
         if (icon != null)
-            binding.imageIcon.setImageBitmap(icon);
+            binding.imageIconExpanded.setImageBitmap(icon);
         else
-            binding.imageIcon.setImageResource(R.drawable.ic_container);
+            binding.imageIconExpanded.setImageResource(R.drawable.ic_container);
     }
 
     private void showIconSelectMenu() {
@@ -328,146 +439,93 @@ public class ContainerPropertiesFragment extends Fragment {
 
     private void setupModelList() {
         sourceList = new ArrayList<>();
-
-        // Container -> Info
-        sourceList.add(
-                new CommonPropertyModel.Builder()
-                        .setTitleId(R.string.info)
-                        .setDescriptionId(R.string.container_info_description)
-                        .setIconId(R.drawable.ic_info)
-                        .setClickTask(() -> {
-                            ContainerPropertiesFragmentDirections.ActionToContainerInfo action =
-                                    ContainerPropertiesFragmentDirections.actionToContainerInfo(
-                                            args.getContainerUuid(),
-                                            true
-                                    );
-                            NavHostFragment.findNavController(this).navigate(action);
-                        })
-                        .build()
+        var settingProvider = new ContainerSettingsProvider(
+                requireContext(), container.getConfig(), LaunchMode.Container, () -> {}
         );
+        Map<String, BaseModel> modelMap = settingProvider.models();
+        GroupModel root = settingProvider.root();
 
-        // Container -> Setting
-        sourceList.add(
-                new CommonPropertyModel.Builder()
-                        .setTitleId(R.string.settings)
-                        .setDescriptionId(R.string.container_settings_description)
-                        .setIconId(R.drawable.ic_settings_filled)
-                        .setClickTask(() -> {
-                            ContainerPropertiesFragmentDirections.ActionToContainerSettings action =
-                                    ContainerPropertiesFragmentDirections.actionToContainerSettings(
-                                            LaunchMode.Container.name(),
-                                            args.getContainerUuid(),
-                                            true
-                                    );
-                            NavHostFragment.findNavController(this).navigate(action);
-                        })
-                        .build()
-        );
+        for (String childKey : root.getChildrenKeys()) {
+            BaseModel model = modelMap.get(childKey);
+            if (model == null || model instanceof LabelModel)
+                continue;
 
-        // Container -> Controls overlay
-        sourceList.add(
-                new CommonPropertyModel.Builder()
-                        .setTitleId(R.string.controls_overlay)
-                        .setDescriptionId(R.string.cusom_overlay_description)
-                        .setIconId(R.drawable.ic_gamepad)
-                        .setClickTask(() -> {
-                            ContainerPropertiesFragmentDirections.ActionToOverlayProfiles action =
-                                    ContainerPropertiesFragmentDirections.actionToOverlayProfiles(
-                                            args.getContainerUuid(),
-                                            LaunchMode.Container.name()
-                                    );
-                            NavHostFragment.findNavController(this).navigate(action);
-                        }).build()
-        );
+            int titleId = model.getTitleId();
+            int descId = model.getDescriptionId();
+            int iconId = model.getIconId();
+            if (iconId == 0) {
+                iconId = R.drawable.ic_settings_filled;
+            }
 
-        // Container -> Registry editor
-        sourceList.add(
-                new CommonPropertyModel.Builder()
-                        .setTitleId(R.string.registry_editor)
-                        .setDescriptionId(R.string.registry_editor_description)
-                        .setIconId(R.drawable.ic_registry)
-                        .setClickTask(() -> {
-                            ContainerPropertiesFragmentDirections.ActionToRegistryEditor action =
-                                    ContainerPropertiesFragmentDirections.actionToRegistryEditor(
-                                            args.getContainerUuid()
-                                    );
-                            NavHostFragment.findNavController(this).navigate(action);
-                        })
-                        .build()
-        );
+            final int finalIconId = iconId;
+            final BaseModel finalModel = model;
 
-        // Container -> Open in file manager
-        sourceList.add(
-                new CommonPropertyModel.Builder()
-                        .setTitleId(R.string.open_in_file_manager)
-                        .setDescriptionId(R.string.open_in_file_manager_description)
-                        .setIconId(R.drawable.ic_folder_open)
-                        .setClickTask(() -> {
-                            ContainerPropertiesFragmentDirections.ActionToFileManager action =
-                                    ContainerPropertiesFragmentDirections.actionToFileManager(
-                                            args.getContainerUuid()
-                                    );
-                            NavHostFragment.findNavController(this).navigate(action);
-                        })
-                        .build()
-        );
+            // 与 ContainerSettingsFragment 的点击行为保持一致：
+            // 组（GroupModel）点击后进入设置页并直接定位到该分组；
+            // 动作（ActionModel）点击后就地执行其动作（打开对应 Activity / Fragment 等）。
+            Runnable clickTask;
+            if (finalModel instanceof GroupModel groupModel) {
+                String groupKey = groupModel.getLabelKey();
+                clickTask = () -> {
+                    var action = ContainerPropertiesFragmentDirections.actionToContainerSettings(
+                                    LaunchMode.Container.name(),
+                                    args.getContainerUuid(),
+                                    true
+                            )
+                            .setStartPageKey(groupKey);
+                    NavHostFragment.findNavController(ContainerPropertiesFragment.this).navigate(action);
+                };
+            } else if (finalModel instanceof ActionModel actionModel) {
+                clickTask = () -> dispatchActions(actionModel);
+            } else {
+                // 其它类型（未来扩展）退回原行为：进入设置根页
+                clickTask = () -> {
+                    var action = ContainerPropertiesFragmentDirections.actionToContainerSettings(
+                                    LaunchMode.Container.name(),
+                                    args.getContainerUuid(),
+                                    true
+                            );
+                    NavHostFragment.findNavController(ContainerPropertiesFragment.this).navigate(action);
+                };
+            }
 
-        // Container -> Create shortcut
-        sourceList.add(
-                new CommonPropertyModel.Builder()
-                        .setTitleId(R.string.create_shortcut)
-                        .setDescriptionId(R.string.create_shortcut_description)
-                        .setIconId(R.drawable.ic_shortcut)
-                        .setClickTask(this::startPickFile)
-                        .build()
-        );
+            sourceList.add(
+                    new CommonPropertyModel.Builder()
+                            .setTitleId(titleId)
+                            .setDescriptionId(descId)
+                            .setIconId(finalIconId)
+                            .setClickTask(clickTask)
+                            .build()
+            );
+        }
+    }
 
-        // Container -> Clear cache
-        sourceList.add(
-                new CommonPropertyModel.Builder()
-                        .setTitleId(R.string.clear_cache)
-                        .setDescriptionId(R.string.clear_cache_description)
-                        .setIconId(R.drawable.ic_cached)
-                        .setClickTask(this::confirmClearCache)
-                        .build()
-        );
-
-        // Container -> Duplicate
-        sourceList.add(
-                new CommonPropertyModel.Builder()
-                        .setTitleId(R.string.duplicate)
-                        .setDescriptionId(R.string.duplicate_container_description)
-                        .setIconId(R.drawable.ic_content_copy)
-                        .setClickTask(this::confirmDuplicateContainer)
-                        .build()
-        );
-
-        // Container -> Delete
-        sourceList.add(
-                new CommonPropertyModel.Builder()
-                        .setTitleId(R.string.delete)
-                        .setDescriptionId(R.string.delete_container_description)
-                        .setIconId(R.drawable.ic_delete_forever)
-                        .setClickTask(this::confirmDeleteContainer)
-                        .build()
-        );
-
-//        // 动态更新列表的方式
-//        sourceList.add(
-//                new ContainerPropertyModel.Builder()
-//                        .setTitleId(R.string.registry)
-//                        .setDescriptionId(R.string.container_registry_description)
-//                        .setIconId(R.drawable.ic_registry)
-//                        .setClickTask(new Runnable() {
-//                            final int position = sourceList.size();
-//
-//                            @Override
-//                            public void run() {
-//                                adapter.notifyItemChanged(position);
-//                            }
-//                        })
-//                        .build()
-//        );
+    /**
+     * 执行设置项的动作，与 {@link SettingAdapter} 中的分发逻辑保持一致。
+     * <p>
+     * {@link ActivityAction} 打开 Activity；{@link FragmentAction} 按 id 导航到 Fragment；
+     * {@link DirectionAction} 按 {@link androidx.navigation.NavDirections} 导航；
+     * {@link ExecuteAction} 就地执行（不跳转页面）。
+     * </p>
+     */
+    private void dispatchActions(@NonNull ActionModel actionModel) {
+        for (BaseAction action : actionModel.getActions()) {
+            if (action instanceof ActivityAction activityAction) {
+                Intent intent = new Intent(requireActivity(), activityAction.getActivityClass());
+                intent.putExtras(activityAction.getBundle());
+                startActivity(intent);
+            } else if (action instanceof FragmentAction fragmentAction) {
+                NavHostFragment.findNavController(this)
+                        .navigate(fragmentAction.getId(), fragmentAction.getBundle());
+            } else if (action instanceof DirectionAction directionAction) {
+                NavHostFragment.findNavController(this).navigate(directionAction.getDirections());
+            } else if (action instanceof ExecuteAction executeAction) {
+                // 就地执行、不跳转页面，直接在当前线程运行
+                executeAction.getCommand().run();
+            } else {
+                throw new IllegalArgumentException("Unsupported action: " + action);
+            }
+        }
     }
 
     /**

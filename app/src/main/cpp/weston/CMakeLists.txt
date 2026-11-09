@@ -201,6 +201,7 @@ set(WESTON_HEADERS
         ${WESTON_INCLUDE_DIR}/libweston/pipewire-plugin.h
         ${WESTON_INCLUDE_DIR}/libweston/shell-utils.h
         ${WESTON_INCLUDE_DIR}/libweston/backend-winfusion.h
+        ${WESTON_DIR}/repo/libweston/winfusion-ahb.h
 )
 foreach (HEADER_FILE IN LISTS WESTON_HEADERS)
     configure_file(
@@ -346,6 +347,7 @@ target_link_libraries(
         wayland-protocols-fifo-v1
         wayland-protocols-linux-dmabuf-unstable-v1
         wayland-protocols-linux-explicit-synchronization-unstable-v1
+        weston-winfusion-buffer-v1
         wayland-protocols-input-method-unstable-v1
         wayland-protocols-input-timestamps-unstable-v1
         wayland-protocols-presentation-time
@@ -362,7 +364,6 @@ target_link_libraries(
         weston-weston-debug
         weston-weston-direct-display
         weston-weston-output-capture
-        weston-winfusion-buffer-v1
         wayland-protocols-tablet-unstable-v2
         # libweston/desktop
         wayland-protocols-xdg-shell-unstable-v6

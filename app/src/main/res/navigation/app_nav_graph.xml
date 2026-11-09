@@ -46,6 +46,12 @@
             android:name="save_config_on_detach"
             app:argType="boolean" />
 
+        <argument
+            android:name="start_page_key"
+            app:argType="string"
+            app:nullable="true"
+            android:defaultValue="@null" />
+
     </fragment>
 
     <fragment

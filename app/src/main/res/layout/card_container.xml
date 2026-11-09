@@ -2,8 +2,9 @@
 <!--
   图标视图里的一个容器卡片。
 
-  「上次使用」标记是叠在图标右上角的一个小 chip，不占额外高度 —— 网格里每张卡片都是
-  wrap_content，多一行文字会让同一行里只有一张卡片变高、整排看着歪掉。
+  卡片宽度跟随网格列宽（match_parent），图标是边长等于可用宽度的正方形、封顶 144dp。
+  以前卡片和图标都写死成 wrap_content + 144dp：手机上两列还放得下，w600dp 四列时列宽只有
+  一百多 dp，卡片会溢出到右侧被裁掉，「上次使用」那半截就是这么没的，图标看着也偏右。
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -14,25 +15,27 @@
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/card_main"
         style="?attr/materialCardViewElevatedStyle"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center"
         android:layout_margin="12dp"
         app:cardCornerRadius="@dimen/radius_card"
         app:cardElevation="0dp">
 
         <androidx.constraintlayout.widget.ConstraintLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:padding="8dp">
 
             <com.google.android.material.imageview.ShapeableImageView
                 android:id="@+id/image_icon"
-                android:layout_width="144dp"
-                android:layout_height="144dp"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
                 android:layout_marginTop="8dp"
+                app:layout_constraintDimensionRatio="1:1"
+                app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintWidth_max="144dp"
                 app:shapeAppearance="?attr/shapeAppearanceCornerExtraSmall"
                 tools:src="@drawable/ic_container" />
 
@@ -51,6 +54,25 @@
                 app:layout_constraintStart_toStartOf="@+id/image_icon"
                 app:layout_constraintTop_toBottomOf="@+id/image_icon"
                 tools:text="Title" />
+
+            <!--
+              创建时间。与大图标卡片同一行的其它卡片高度一致（都有一行），
+              不会出现「只有一张卡片变高、整排看着歪掉」。
+            -->
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/text_details"
+                style="?attr/textAppearanceBodySmall"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAlignment="center"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                app:layout_constraintEnd_toEndOf="@+id/image_icon"
+                app:layout_constraintStart_toStartOf="@+id/image_icon"
+                app:layout_constraintTop_toBottomOf="@+id/text_title"
+                tools:text="2026-11-09 22:48:33" />
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/card_last_used"

@@ -5,6 +5,7 @@ import static android.view.View.VISIBLE;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
@@ -18,9 +19,11 @@ import com.winfusion.adapter.common.SelectableListAdapter;
 import com.winfusion.databinding.CardContentBinding;
 import com.winfusion.feature.content.model.AdrenoToolsDriverModel;
 import com.winfusion.feature.content.model.BaseContentModel;
+import com.winfusion.feature.content.model.BuiltinContentModel;
 import com.winfusion.feature.content.model.RemoteContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
 import com.winfusion.feature.content.model.WfpModel;
+import com.winfusion.utils.ThemeUtils;
 
 public class ContentAdapter extends SelectableListAdapter<BaseContentModel, ContentAdapter.ContentViewHolder> {
 
@@ -139,14 +142,22 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
         private void updateIcon(@NonNull BaseContentModel model) {
             int iconId = 0;
 
-            if (model instanceof WfpModel wfpModel) {
+            if (model instanceof BuiltinContentModel builtinContentModel) {
+                iconId = switch (builtinContentModel.getWfpType()) {
+                    case Wine -> R.drawable.ic_winehq;
+                    case Box64 -> R.drawable.ic_box64;
+                    case FEX -> R.drawable.ic_fex;
+                    case DXVK, VKD3D -> R.drawable.ic_dx;
+                    case Mesa -> R.drawable.ic_3d;
+                    case Unknown -> 0;
+                };
+            } else if (model instanceof WfpModel wfpModel) {
                 iconId = switch (wfpModel.getWfp().getWfpType()) {
                     case Wine -> R.drawable.ic_winehq;
                     case Box64 -> R.drawable.ic_box64;
                     case FEX -> R.drawable.ic_fex;
-                    case DXVK, VKD3D, WineD3D -> R.drawable.ic_build;
-                    case Mesa, MesaTurnip, MesaVenus, MesaWrapper, MesaZink, MesaVirGL ->
-                            R.drawable.ic_mesa;
+                    case DXVK, VKD3D -> R.drawable.ic_dx;
+                    case Mesa -> R.drawable.ic_3d;
                     case Unknown -> 0;
                 };
             } else if (model instanceof RemoteContentModel remoteContentModel) {
@@ -154,19 +165,30 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
                     case Wine -> R.drawable.ic_winehq;
                     case Box64 -> R.drawable.ic_box64;
                     case FEX -> R.drawable.ic_fex;
-                    case DXVK, VKD3D, WineD3D -> R.drawable.ic_build;
-                    case Mesa, MesaTurnip, MesaVenus, MesaWrapper, MesaZink, MesaVirGL ->
-                            R.drawable.ic_mesa;
+                    case DXVK, VKD3D -> R.drawable.ic_dx;
+                    case Mesa -> R.drawable.ic_3d;
                     case Unknown -> 0;
                 };
             } else if (model instanceof SoundfontModel soundfontModel) {
                 iconId = R.drawable.ic_piano;
             } else if (model instanceof AdrenoToolsDriverModel) {
-                // 模拟器格式的驱动包，和 mesa 驱动共用同一个图标
-                iconId = R.drawable.ic_mesa;
+                // 独立的组件类别，图标与下拉里的「Adrenotools 驱动」一致
+                iconId = R.drawable.ic_gpu;
             }
 
             binding.imageIcon.setImageResource(iconId);
+
+            // ic_3d / ic_dx 是单色矢量（其余图标自带品牌色，卡片里的 ImageView 不设 tint）。
+            // 不单独着色的话它们在浅色主题的卡片上就是一片白。
+            boolean monochrome = iconId == R.drawable.ic_3d || iconId == R.drawable.ic_dx
+                    || iconId == R.drawable.ic_gpu;
+            if (monochrome) {
+                binding.imageIcon.setImageTintList(ColorStateList.valueOf(
+                        ThemeUtils.getColorFromAttr(itemView.getContext(),
+                                com.google.android.material.R.attr.colorOnSurfaceVariant)));
+            } else {
+                binding.imageIcon.setImageTintList(null);
+            }
         }
     }
 }

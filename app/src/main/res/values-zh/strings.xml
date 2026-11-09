@@ -84,6 +84,12 @@
 
     <!-- 容器 -> 图形 -> Vulkan 驱动：rootfs 内置的 wrapper，不是可安装的驱动包 -->
     <string name="vulkan_wrapper">Vulkan 包装层</string>
+    <string name="vulkan_adrenotools_driver">Adrenotools 驱动</string>
+    <string name="adrenotools_driver">Adrenotools 驱动</string>
+    <string name="adrenotools_zip_only_description">这个分类只接受 adrenotools 驱动包（zip 格式）。</string>
+    <string name="adrenotools_invalid_description">不是有效的 adrenotools 驱动包：zip 里需要 meta.json 与驱动库文件。</string>
+    <string name="vulkan_adrenotools_driver_description">仅在 Vulkan 驱动选择「Vulkan 包装层」时生效。不选则由包装层直接调用系统 Vulkan 驱动。</string>
+    <string name="vulkan_adrenotools_none">不使用（系统 Vulkan）</string>
 
     <string name="choose_wine">选择Wine</string>
     <string name="choose_box64">选择Box64</string>
@@ -190,6 +196,8 @@
     <string name="value">值</string>
     <string name="type">类型</string>
     <string name="by">作者</string>
+    <string name="vendor">厂商</string>
+    <string name="driver_file">驱动文件</string>
     <string name="url">网址</string>
     <string name="decimal">十进制</string>
     <string name="hexadecimal">十六进制</string>
@@ -478,6 +486,14 @@
     <string name="container_default_name">容器%1$d</string>
     <string name="container_launch_hint">快速点击两次启动容器，长按进入容器设置</string>
     <string name="shortcut_launch_hint">快速点击两次启动快捷方式，长按进入快捷方式设置</string>
+
+    <!-- 把快捷方式发送到 Android 桌面 -->
+    <string name="pin_to_launcher">发送到桌面</string>
+    <string name="pin_to_launcher_description">在手机桌面上创建一个快捷方式，点一下就能直接启动。</string>
+    <string name="pin_to_launcher_unsupported">当前系统不支持添加桌面快捷方式。</string>
+    <string name="pin_to_launcher_requested">已请求添加到桌面，请在弹框中确认。</string>
+    <string name="pin_to_launcher_failed">添加桌面快捷方式失败。</string>
+    <string name="pin_to_launcher_pinned">这个快捷方式已经在桌面上了。</string>
     <string name="container_last_used">上次使用</string>
     <string name="container_view_switch_to_list">切换到列表视图</string>
     <string name="container_view_switch_to_grid">切换到图标视图</string>
@@ -654,6 +670,45 @@
     <string name="log_export_failed">日志导出失败。</string>
     <string name="wallpaper">桌面壁纸</string>
     <string name="container_wallpaper_description">桌面壁纸与配色主题。</string>
+    <!-- 安卓侧 HUD（与 MangoHud 自己的 HUD 无关） -->
+    <string name="android_hud">性能监控(HUD)</string>
+    <string name="android_hud_description">在容器画面叠加显示帧率、图形 API 等运行信息。</string>
+    <string name="android_hud_enable">启用性能监控</string>
+    <string name="android_hud_enable_description">开启后，容器运行时将在画面上方叠加显示所选的监控信息。</string>
+    <string name="android_hud_items">显示项目</string>
+    <string name="android_hud_items_description">设置 HUD 的显示内容。</string>
+    <string name="android_hud_preview">预览</string>
+    <string name="android_hud_style">布局样式</string>
+    <string name="android_hud_style_vertical">竖式</string>
+    <string name="android_hud_style_horizontal">横式</string>
+    <string name="android_hud_style_description">竖式：左上角卡片，逐行显示；横式：顶部通栏，横向排列。</string>
+    <string name="android_hud_bg_alpha">背景不透明度</string>
+    <string name="android_hud_bg_alpha_description">HUD 背景的透明度。</string>
+    <string name="android_hud_label_colors">标签颜色</string>
+    <string name="android_hud_value_colors">内容颜色</string>
+    <string name="android_hud_color_item">%1$s 颜色</string>
+    <string name="android_hud_color_picker_title">选择颜色</string>
+    <string name="hud_item_move_up">上移</string>
+    <string name="hud_item_move_down">下移</string>
+    <string name="android_hud_items_order_hint">已选项目按此顺序显示</string>
+    <string name="android_hud_items_reset_default">恢复默认</string>
+    <string name="android_hud_color_cpu_label">CPU 标签颜色</string>
+    <string name="android_hud_color_gpu_label">GPU 标签颜色</string>
+    <string name="android_hud_color_ram_label">RAM 标签颜色</string>
+    <string name="android_hud_color_fps_label">FPS 标签颜色</string>
+    <string name="android_hud_color_api_label">API 标签颜色</string>
+    <string name="android_hud_color_cpu_value">CPU 内容颜色</string>
+    <string name="android_hud_color_gpu_value">GPU 内容颜色</string>
+    <string name="android_hud_color_ram_value">RAM 内容颜色</string>
+    <string name="android_hud_color_fps_value">FPS 内容颜色</string>
+    <string name="android_hud_color_api_value">API 内容颜色</string>
+    <string name="android_hud_color_battery_label">电量标签颜色</string>
+    <string name="android_hud_color_temp_label">温度标签颜色</string>
+    <string name="android_hud_color_time_label">时间标签颜色</string>
+    <string name="android_hud_color_battery_value">电量内容颜色</string>
+    <string name="android_hud_color_temp_value">温度内容颜色</string>
+    <string name="android_hud_color_time_value">时间内容颜色</string>
+
     <string name="open_link">打开链接</string>
     <string name="open_link_description">容器里点开的链接（http / https / mailto）怎么处理。</string>
     <string name="open_link_ask">每次询问</string>

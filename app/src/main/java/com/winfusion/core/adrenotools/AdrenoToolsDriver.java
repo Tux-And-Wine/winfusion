@@ -17,12 +17,14 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipInputStream;
@@ -36,7 +38,7 @@ import java.util.zip.ZipInputStream;
  * {@code LaunchPlan} 展开成 {@code ADRENOTOOLS_DRIVER_PATH} /
  * {@code ADRENOTOOLS_DRIVER_NAME} / {@code ADRENOTOOLS_HOOKS_PATH} 三项。
  * <p>
- * 安装目录在应用私有目录下（{@code files/adrenotools-drivers/<id>/}），与容器共用同一个
+ * 安装目录在应用私有目录下（{@code files/contents/adrenotools/<id>/}），与容器共用同一个
  * uid，wine 进程能直接打开；不放进 rootfs，卸载或换驱动都不影响 rootfs 内容。
  */
 public final class AdrenoToolsDriver {
@@ -46,7 +48,16 @@ public final class AdrenoToolsDriver {
     /** 包内清单文件名，模拟器驱动包（KIMCHI 等）的约定。 */
     public static final String META_FILE = "meta.json";
 
-    private static final String ROOT_DIR = "adrenotools-drivers";
+    /** 内容根目录名，与 {@code feature.manager.Constants.Contents} 一致。 */
+    private static final String CONTENTS_DIR = "contents";
+
+    /** 驱动目录名，位于 contents 下，与 wfp / soundfont 同级。 */
+    private static final String ROOT_DIR = "adrenotools";
+
+    /** 更早的版本把驱动直接放在 files 根下，首次访问时搬到新位置。 */
+    private static final String LEGACY_ROOT_DIR = "adrenotools-drivers";
+
+    private static final AtomicBoolean MIGRATED = new AtomicBoolean(false);
 
     private AdrenoToolsDriver() {
     }
@@ -84,7 +95,48 @@ public final class AdrenoToolsDriver {
 
     @NonNull
     public static Path getRootDir() {
-        return WinfusionApplication.getInstance().getFilesDir().toPath().resolve(ROOT_DIR);
+        Path filesDir = WinfusionApplication.getInstance().getFilesDir().toPath();
+        migrateLegacyDir(filesDir);
+        return filesDir.resolve(CONTENTS_DIR).resolve(ROOT_DIR);
+    }
+
+    /**
+     * 把老位置的驱动搬进 contents。只跑一次，且只在老目录真的存在时动文件。
+     * <p>
+     * 新位置已有同名目录时保留新的、跳过老的：迁移只该补上「新位置还没有」的那些，
+     * 不能拿旧内容覆盖用户之后又装过的同名驱动。
+     * </p>
+     */
+    private static void migrateLegacyDir(@NonNull Path filesDir) {
+        if (!MIGRATED.compareAndSet(false, true))
+            return;
+
+        Path legacy = filesDir.resolve(LEGACY_ROOT_DIR);
+        if (!Files.isDirectory(legacy))
+            return;
+
+        Path target = filesDir.resolve(CONTENTS_DIR).resolve(ROOT_DIR);
+        try {
+            Files.createDirectories(target);
+            try (DirectoryStream<Path> children = Files.newDirectoryStream(legacy)) {
+                for (Path child : children) {
+                    String name = child.getFileName().toString();
+                    if (name.startsWith("."))
+                        continue;
+                    Path dest = target.resolve(name);
+                    if (Files.exists(dest, LinkOption.NOFOLLOW_LINKS))
+                        continue;
+                    Files.move(child, dest, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+            // 老的清空了就删掉；还有残留（搬不动、被占用）就留着，下次启动不再重试也无妨
+            try (DirectoryStream<Path> rest = Files.newDirectoryStream(legacy)) {
+                if (!rest.iterator().hasNext())
+                    Files.deleteIfExists(legacy);
+            }
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "Failed to migrate legacy driver dir: " + e.getMessage());
+        }
     }
 
     @NonNull

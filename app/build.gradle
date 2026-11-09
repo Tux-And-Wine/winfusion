@@ -10,7 +10,7 @@ apply from: rootProject.file('gradle/fetch-bundles.gradle')
 
 android {
     namespace = "com.winfusion"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.winfusion"

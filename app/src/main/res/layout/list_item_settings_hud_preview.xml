@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="16dp">
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/text_hud_preview_title"
+        style="@style/TextAppearance.Material3.LabelLarge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:textColor="?attr/colorPrimary"
+        android:text="@string/android_hud_preview" />
+
+    <!-- 预览窗口：壁纸铺满做背景，HUD 叠在其左上角。HUD 的缩小由
+         AndroidHudView.setPreviewScale 在它内部完成（布局尺寸与绘制同步缩放），
+         这里不再需要任何缩放容器。 -->
+    <FrameLayout
+        android:id="@+id/frame_hud_preview"
+        android:layout_width="match_parent"
+        android:layout_height="160dp"
+        android:background="?attr/colorSurfaceContainerLow">
+
+        <ImageView
+            android:id="@+id/image_wallpaper"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/android_hud_preview"
+            android:scaleType="centerCrop" />
+
+        <com.winfusion.feature.hud.AndroidHudView
+            android:id="@+id/view_hud_preview"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start" />
+
+    </FrameLayout>
+
+</LinearLayout>

@@ -376,4 +376,16 @@
         <item>disable</item>
         <item>force</item>
     </string-array>
+
+    <!-- 安卓 HUD 布局样式（选项值与 SettingKeys.ContainerDisplayAndroidHudStyle 对应） -->
+
+    <string-array name="androidHudStyleNames">
+        <item>@string/android_hud_style_vertical</item>
+        <item>@string/android_hud_style_horizontal</item>
+    </string-array>
+
+    <string-array name="androidHudStyleValues">
+        <item>vertical</item>
+        <item>horizontal</item>
+    </string-array>
 </resources>

@@ -129,6 +129,7 @@ public class ContainerAdapter
         public final void bind(@NonNull ContainerModel model) {
             setIcon(model);
             bindTitle(model);
+            bindDetails(model);
             bindLastUsed(lastUsedUuid != null
                     && lastUsedUuid.equals(model.getContainer().getUUID()));
             bindClicks(model);
@@ -137,6 +138,22 @@ public class ContainerAdapter
         abstract void setIcon(@NonNull ContainerModel model);
 
         abstract void bindTitle(@NonNull ContainerModel model);
+
+        /**
+         * 详情行：{@code Wine 10.10 · 2026-11-09 22:48:33}。两种视图都有这一行，
+         * 只是摆放位置不同（列表在标题下、网格在卡片底部）。取不到的项直接不出现。
+         */
+        abstract void bindDetails(@NonNull ContainerModel model);
+
+        @NonNull
+        static String buildDetails(@NonNull Context context, @NonNull ContainerModel model) {
+            ArrayList<String> parts = new ArrayList<>(2);
+            if (!model.getWineVersion().isEmpty())
+                parts.add(context.getString(R.string.wine) + " " + model.getWineVersion());
+            if (!model.getCreatedDate().isEmpty())
+                parts.add(model.getCreatedDate());
+            return String.join(" · ", parts);
+        }
 
         /**
          * 显示/隐藏「上次使用」标记。
@@ -212,6 +229,15 @@ public class ContainerAdapter
         }
 
         @Override
+        void bindDetails(@NonNull ContainerModel model) {
+            // 网格卡片只有图标那么宽，放「Wine 版本 · 时间」一定被截；
+            // 这里只留创建时间，Wine 版本去列表视图或设置页看。
+            String created = model.getCreatedDate();
+            binding.textDetails.setText(created);
+            binding.textDetails.setVisibility(created.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+
+        @Override
         void bindLastUsed(boolean lastUsed) {
             binding.cardLastUsed.setVisibility(lastUsed ? View.VISIBLE : View.GONE);
         }
@@ -244,6 +270,10 @@ public class ContainerAdapter
         @Override
         void bindTitle(@NonNull ContainerModel model) {
             binding.textTitle.setText(model.getName());
+        }
+
+        @Override
+        void bindDetails(@NonNull ContainerModel model) {
             String details = buildDetails(binding.getRoot().getContext(), model);
             binding.textDetails.setText(details);
             binding.textDetails.setVisibility(details.isEmpty() ? View.GONE : View.VISIBLE);
@@ -257,20 +287,6 @@ public class ContainerAdapter
         @Override
         void bindClicks(@NonNull ContainerModel model) {
             attachClicks(binding.cardMain, model);
-        }
-
-        /**
-         * 详情行：{@code Wine 10.10 · 2026-10-01}。取不到的项直接不出现。
-         */
-        @NonNull
-        private static String buildDetails(@NonNull Context context,
-                                           @NonNull ContainerModel model) {
-            ArrayList<String> parts = new ArrayList<>(2);
-            if (!model.getWineVersion().isEmpty())
-                parts.add(context.getString(R.string.wine) + " " + model.getWineVersion());
-            if (!model.getCreatedDate().isEmpty())
-                parts.add(model.getCreatedDate());
-            return String.join(" · ", parts);
         }
     }
 

@@ -268,6 +268,105 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取容器运行时是否显示安卓侧 HUD（帧率 + 图形 API）。
+     * 关联 {@link SettingKeys#ContainerDisplayAndroidHud}
+     *
+     * @return 是否显示
+     */
+    public boolean getContainerDisplayAndroidHud() {
+        return getFromLocalPriority(SettingKeys.ContainerDisplayAndroidHud).getAsBool();
+    }
+
+    /**
+     * 设定容器运行时是否显示安卓侧 HUD。
+     * 关联 {@link SettingKeys#ContainerDisplayAndroidHud}
+     *
+     * @param enabled 是否显示
+     */
+    public void setContainerDisplayAndroidHud(boolean enabled) {
+        setForLocalPriority(SettingKeys.ContainerDisplayAndroidHud,
+                new ConfigPrimitive(enabled));
+    }
+
+    /**
+     * 获取安卓侧 HUD 要显示哪些项（逗号分隔的名字列表）。
+     * 关联 {@link SettingKeys#ContainerDisplayAndroidHudItems}
+     *
+     * @return 如 {@code "cpu,gpu,ram,fps,api"}；空串或没有合法项时调用方按「全显示」处理
+     */
+    @NonNull
+    public String getContainerDisplayAndroidHudItems() {
+        return getFromLocalPriority(SettingKeys.ContainerDisplayAndroidHudItems).getAsString();
+    }
+
+    /**
+     * 设定安卓侧 HUD 要显示哪些项。
+     * 关联 {@link SettingKeys#ContainerDisplayAndroidHudItems}
+     *
+     * @param items 逗号分隔的名字列表
+     */
+    public void setContainerDisplayAndroidHudItems(@NonNull String items) {
+        setForLocalPriority(SettingKeys.ContainerDisplayAndroidHudItems,
+                new ConfigPrimitive(items));
+    }
+
+    /**
+     * 获取安卓 HUD 的布局样式（"vertical" / "horizontal"）。
+     * 关联 {@link SettingKeys#ContainerDisplayAndroidHudStyle}
+     *
+     * @return 样式名；未知值一律按竖式处理
+     */
+    @NonNull
+    public String getContainerDisplayAndroidHudStyle() {
+        return getFromLocalPriority(SettingKeys.ContainerDisplayAndroidHudStyle).getAsString();
+    }
+
+    /**
+     * 设定安卓 HUD 的布局样式。
+     * 关联 {@link SettingKeys#ContainerDisplayAndroidHudStyle}
+     *
+     * @param style "vertical" 或 "horizontal"
+     */
+    public void setContainerDisplayAndroidHudStyle(@NonNull String style) {
+        setForLocalPriority(SettingKeys.ContainerDisplayAndroidHudStyle,
+                new ConfigPrimitive(style));
+    }
+
+    /**
+     * 获取安卓 HUD 背景不透明度（0~100）。
+     * 关联 {@link SettingKeys#ContainerDisplayAndroidHudBgAlpha}
+     */
+    public int getContainerDisplayAndroidHudBgAlpha() {
+        return getFromLocalPriority(SettingKeys.ContainerDisplayAndroidHudBgAlpha).getAsInt();
+    }
+
+    /**
+     * 设定安卓 HUD 背景不透明度（0~100）。
+     * 关联 {@link SettingKeys#ContainerDisplayAndroidHudBgAlpha}
+     */
+    public void setContainerDisplayAndroidHudBgAlpha(int alpha) {
+        setForLocalPriority(SettingKeys.ContainerDisplayAndroidHudBgAlpha,
+                new ConfigPrimitive(alpha));
+    }
+
+    /**
+     * 获取安卓 HUD 某项文字的颜色（#RRGGBB）。
+     * 关联 {@link SettingKeys#ContainerDisplayAndroidHudLabelCpuColor} 等
+     */
+    @NonNull
+    public String getContainerDisplayAndroidHudColor(@NonNull SettingKeys key) {
+        return getFromLocalPriority(key).getAsString();
+    }
+
+    /**
+     * 设定安卓 HUD 某项文字的颜色（#RRGGBB）。
+     * 关联 {@link SettingKeys#ContainerDisplayAndroidHudLabelCpuColor} 等
+     */
+    public void setContainerDisplayAndroidHudColor(@NonNull SettingKeys key, @NonNull String color) {
+        setForLocalPriority(key, new ConfigPrimitive(color));
+    }
+
+    /**
      * 获取网卡伪装的总开关。
      * 关联 {@link SettingKeys#ContainerNetworkSpoof}
      *
@@ -691,6 +790,17 @@ public class SettingWrapper {
      */
     public void setContainerGraphicsDriverVulkan(@NonNull String driver) {
         setForLocalPriority(SettingKeys.ContainerGraphicsDriverVulkan, new ConfigPrimitive(driver));
+    }
+
+    /**
+     * wrapper 底下要 hook 的 adrenotools 驱动 id，空串表示不 hook（直接调用系统 vulkan）。
+     */
+    public String getContainerGraphicsAdrenoToolsDriver() {
+        return getFromLocalPriority(SettingKeys.ContainerGraphicsAdrenoToolsDriver).getAsString();
+    }
+
+    public void setContainerGraphicsAdrenoToolsDriver(@NonNull String id) {
+        setForLocalPriority(SettingKeys.ContainerGraphicsAdrenoToolsDriver, new ConfigPrimitive(id));
     }
 
     /**

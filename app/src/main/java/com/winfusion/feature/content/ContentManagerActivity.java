@@ -5,6 +5,7 @@ import static android.view.View.GONE;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
@@ -37,6 +38,7 @@ import com.winfusion.dialog.MenuDialogFragmentArgs;
 import com.winfusion.dialog.WrappedDialogFragment;
 import com.winfusion.feature.content.model.AdrenoToolsDriverModel;
 import com.winfusion.feature.content.model.BaseContentModel;
+import com.winfusion.feature.content.model.BuiltinContentModel;
 import com.winfusion.feature.content.model.RemoteContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
 import com.winfusion.feature.content.model.WfpModel;
@@ -49,6 +51,7 @@ import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.model.MenuModel;
 import com.winfusion.utils.LaunchMode;
+import com.winfusion.utils.ThemeUtils;
 import com.winfusion.utils.NoFilterArrayAdapter;
 import com.winfusion.utils.UiUtils;
 
@@ -127,6 +130,7 @@ public class ContentManagerActivity extends AppCompatActivity {
                 modeFilter != Filter.DirectX_12 &&
                 modeFilter != Filter.Vulkan_Driver &&
                 modeFilter != Filter.OpenGL_Driver &&
+                modeFilter != Filter.AdrenoTools &&
                 modeFilter != Filter.Soundfont) {
             return false;
         }
@@ -291,8 +295,9 @@ public class ContentManagerActivity extends AppCompatActivity {
         if (contentId == null)
             return;
         WfpType type = model.getWfp().getWfpType();
+        // 内置候选不会走到这里（它不是 WfpModel），所以 wfpHome 必然非空
         boolean lazyExtract = type == WfpType.DXVK || type == WfpType.VKD3D || type == WfpType.FEX;
-        if (model.getWfp().getWfpHome() == null || lazyExtract) {
+        if (lazyExtract) {
             selectContent(model);
             UiUtils.showShortToast(this, R.string.switch_content_success);
             viewModel.refresh(false);
@@ -350,10 +355,16 @@ public class ContentManagerActivity extends AppCompatActivity {
                 getString(R.string.box64)));
         items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_winehq, R.string.wine, Filter.Wine,
                 getString(R.string.wine)));
-        items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_developer_board,
+        items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_dx,
                 R.string.directx_wrapper, Filter.DirectX_Wrapper, getString(R.string.directx_wrapper)));
-        items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_mesa,
-                R.string.graphics_driver, Filter.Graphics_Driver, getString(R.string.graphics_driver)));
+        // 只留「Vulkan 驱动」这一个图形驱动入口：OpenGL 侧是 zink only，版本跟着 Vulkan
+        // 驱动走（选了 mesa 包就是那个包，选了包装层就用 rootfs 自带的 mesa），没有独立的
+        // 选项可选，单独开一页只会让人以为还要再选一次。
+        items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_3d,
+                R.string.vulkan, Filter.Vulkan_Driver, getString(R.string.vulkan)));
+        items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_gpu,
+                R.string.adrenotools_driver, Filter.AdrenoTools,
+                getString(R.string.adrenotools_driver)));
 
         ContentDropdownArrayAdapter adapter = new ContentDropdownArrayAdapter(this, items);
         binding.autoTextType.setAdapter(adapter);
@@ -370,12 +381,20 @@ public class ContentManagerActivity extends AppCompatActivity {
     private void showContentDetailsDialog(@NonNull BaseContentModel model) {
         ContentDetailsDialogFragment dialog;
 
-        if (model instanceof SoundfontModel soundfontModel)
+        if (model instanceof SoundfontModel soundfontModel) {
             dialog = new ContentDetailsDialogFragment(soundfontModel.getInfo(), null, null);
-        else if (model instanceof WfpModel wfpModel)
+        } else if (model instanceof WfpModel wfpModel) {
             dialog = new ContentDetailsDialogFragment(wfpModel.getWfp(), null, null);
-        else
+        } else if (model instanceof BuiltinContentModel builtinContentModel) {
+            // 内置组件没有 info.json，这里按已知字段拼一个只读条目
+            dialog = new ContentDetailsDialogFragment(
+                    builtinContentModel.getWfpType(), builtinContentModel.getTitle(), null, null);
+        } else if (model instanceof AdrenoToolsDriverModel driverModel) {
+            // 字段全部来自包内 meta.json
+            dialog = new ContentDetailsDialogFragment(driverModel.getMeta(), null, null);
+        } else {
             return;
+        }
 
         dialog.setArguments(new ContentDetailsDialogFragmentArgs.Builder().build().toBundle());
         dialog.show(getSupportFragmentManager(), null);
@@ -388,7 +407,9 @@ public class ContentManagerActivity extends AppCompatActivity {
             list.add(new MenuModel(R.drawable.ic_file_download, R.string.download_and_install, true, () ->
                     downloadRemoteContent(remoteContentModel)));
         } else if (model instanceof AdrenoToolsDriverModel) {
-            // 驱动信息来自包内 meta.json，没有 WFP 那套详情页，只给卸载
+            // 详情直接读包内 meta.json。这类包不是 wfp，没有 info.json 那套字段
+            list.add(new MenuModel(R.drawable.ic_file, R.string.details, true, () ->
+                    showContentDetailsDialog(model)));
             list.add(new MenuModel(R.drawable.ic_delete_forever, R.string.uninstall, true, () ->
                     showDeleteContentDialog(model)));
         } else {
@@ -398,7 +419,8 @@ public class ContentManagerActivity extends AppCompatActivity {
             // 音色库以前只有「详情」：卸载项只对 WfpModel 加，导入的 .sf2 因此删不掉
             // （showDeleteContentDialog 早就支持 SoundfontModel 了，只是没人能点到）。
             // 内置那份不给删：删掉容器就没音色库可加载，而且下次启动会被重新解压回来。
-            if (model instanceof WfpModel wfpModel && wfpModel.getWfp().getWfpHome() != null)
+            // WfpModel 只表示真实安装的包；内置候选是 BuiltinContentModel，天然没有卸载项
+            if (model instanceof WfpModel)
                 list.add(new MenuModel(R.drawable.ic_delete_forever, R.string.uninstall, true, () ->
                         showDeleteContentDialog(model)));
             else if (model instanceof SoundfontModel soundfontModel && !soundfontModel.isBuiltin())
@@ -431,7 +453,7 @@ public class ContentManagerActivity extends AppCompatActivity {
                         .setMessage(R.string.uninstall_content_description)
                         .setPositiveButton(android.R.string.ok, (dialog, which) -> {
                             if (model instanceof AdrenoToolsDriverModel driverModel) {
-                                // 驱动目录在应用私有目录下，直接删；它不在 contents 里
+                                // 驱动目录在 contents/adrenotools 下，与 rootfs 无关，直接删
                                 AdrenoToolsDriver.uninstall(driverModel.getMeta().id);
                             } else if (model instanceof SoundfontModel soundfontModel) {
                                 ContentManager.getInstance().uninstallSoundfont(soundfontModel.getFileName());
@@ -563,6 +585,8 @@ public class ContentManagerActivity extends AppCompatActivity {
             titleId = R.string.choose_vulkan_driver;
         else if (modeFilter == Filter.OpenGL_Driver)
             titleId = R.string.choose_opengl_driver;
+        else if (modeFilter == Filter.AdrenoTools)
+            titleId = R.string.adrenotools_driver;
 
         if (titleId != 0)
             binding.layoutAppbar.textTitle.setText(titleId);
@@ -624,6 +648,17 @@ public class ContentManagerActivity extends AppCompatActivity {
             if (item != null) {
                 binding.textTitle.setText(item.titleId);
                 binding.imageIcon.setImageResource(item.iconId);
+                // ic_3d / ic_dx / ic_gpu 是单色矢量，其余图标自带品牌色
+                boolean monochrome = item.iconId == R.drawable.ic_3d
+                        || item.iconId == R.drawable.ic_dx
+                        || item.iconId == R.drawable.ic_gpu;
+                if (monochrome) {
+                    binding.imageIcon.setImageTintList(ColorStateList.valueOf(
+                            ThemeUtils.getColorFromAttr(parent.getContext(),
+                                    com.google.android.material.R.attr.colorOnSurfaceVariant)));
+                } else {
+                    binding.imageIcon.setImageTintList(null);
+                }
             }
             return convertView;
         }

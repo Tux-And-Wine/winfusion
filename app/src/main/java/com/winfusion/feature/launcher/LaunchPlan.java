@@ -19,6 +19,7 @@ import com.winfusion.feature.launcher.audio.FluidSynthServer;
 import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.DebugSettingsConfig;
 import com.winfusion.feature.setting.key.SettingWrapper;
+import com.winfusion.feature.taskmanager.shm.WfHelperDriver;
 import com.winfusion.utils.LaunchMode;
 
 import java.nio.file.Files;
@@ -266,9 +267,19 @@ public final class LaunchPlan {
 
         String vulkanDriver = wrapper.getContainerGraphicsDriverVulkan();
         // 导入的 adrenotools 驱动（模拟器格式 zip）本身不生成 ICD json，它靠 wrapper
-        // 内部的 adrenotools 直接 dlopen，所以和 wrapper 走同一条加载链路。
-        boolean adrenoTools = vulkanDriver.startsWith(Constants.ADRENOTOOLS_DRIVER_PREFIX);
-        boolean vulkanWrapper = Constants.BUILTIN_VULKAN_WRAPPER.equals(vulkanDriver) || adrenoTools;
+        // 内部的 adrenotools 直接 dlopen，所以和 wrapper 走同一条加载链路：驱动 id 存在
+        // 独立设置项里，Vulkan 驱动那一项只管「用包装层还是用 mesa 包」。
+        //
+        // 旧配置把选中的 adrenotools 驱动整个存进了 Vulkan 驱动项（adrenotools:<id>）。
+        // 这里就地翻译成新结构，老的容器不用重新选一遍驱动。
+        String adrenoToolsDriverId = wrapper.getContainerGraphicsAdrenoToolsDriver();
+        if (vulkanDriver.startsWith(Constants.ADRENOTOOLS_DRIVER_PREFIX)) {
+            adrenoToolsDriverId = vulkanDriver.substring(
+                    Constants.ADRENOTOOLS_DRIVER_PREFIX.length());
+            vulkanDriver = Constants.BUILTIN_VULKAN_WRAPPER;
+        }
+        boolean adrenoTools = !adrenoToolsDriverId.isEmpty();
+        boolean vulkanWrapper = Constants.BUILTIN_VULKAN_WRAPPER.equals(vulkanDriver);
         if (vulkanWrapper) {
             // 不把 opt/mesa/lib 放进搜索路径：wrapper 要的是 rootfs 自带的 mesa 环境，
             // 混进驱动包的 libvulkan_freedreno / libgallium 只会让实际加载的东西不可预期。
@@ -285,20 +296,18 @@ public final class LaunchPlan {
                 // 三项一起下发才生效：wrapper 只检查 hooks 变量非空与驱动目录存在，
                 // 不检查 hook 目录本身 —— 缺 hook 库时会加载失败且不再回落 vendor 驱动。
                 // 所以 hook 目录必须真的在（rootfs 由 bionic-vulkan-wrapper 打包时安装）。
-                String driverId = vulkanDriver.substring(
-                        Constants.ADRENOTOOLS_DRIVER_PREFIX.length());
-                AdrenoToolsDriver.Meta meta = AdrenoToolsDriver.readMeta(driverId);
+                AdrenoToolsDriver.Meta meta = AdrenoToolsDriver.readMeta(adrenoToolsDriverId);
                 Path hooksDir = rootfsDir.resolve(Constants.ADRENOTOOLS_HOOKS_RELATIVE_PATH);
                 if (meta != null && Files.isDirectory(hooksDir)) {
                     // 驱动目录必须以 / 结尾：adrenotools 是直接 stat(dir + name) 拼路径
                     env.put("ADRENOTOOLS_DRIVER_PATH",
-                            AdrenoToolsDriver.getDriverDir(driverId).toString() + "/");
+                            AdrenoToolsDriver.getDriverDir(adrenoToolsDriverId).toString() + "/");
                     env.put("ADRENOTOOLS_DRIVER_NAME", meta.libraryName);
                     env.put("ADRENOTOOLS_HOOKS_PATH", hooksDir.toString());
                 } else {
                     // 驱动目录被删或 rootfs 还没装 hook 库：不注入这三项，wrapper 保持
                     // dlopen vendor 驱动，至少不会把 Vulkan 整个弄挂。
-                    Log.w(TAG, "adrenotools driver is unusable, id=" + driverId
+                    Log.w(TAG, "adrenotools driver is unusable, id=" + adrenoToolsDriverId
                             + ", meta=" + (meta != null) + ", hooks=" + Files.isDirectory(hooksDir));
                 }
             }
@@ -310,6 +319,16 @@ public final class LaunchPlan {
                     optMesa.resolve("share/vulkan/icd.d/freedreno_icd.aarch64.json").toString());
             env.put("LIBGL_DRIVERS_PATH", optMesa.resolve("lib/dri").toString());
         }
+        /* Vulkan 层的搜索路径。
+         *
+         * MangoHud 的层清单装在 rootfs 的 usr/share/vulkan/implicit_layer.d 下，而
+         * loader 只搜它内置的系统路径（/system/etc/... 之类），不会自己走进 rootfs——
+         * 不显式指这里，层就等于没装：清单文件在，但没人读。
+         *
+         * 这一条始终下发（不跟安卓 HUD 开关走）：MangoHud 自己的 HUD 也靠同一个路径，
+         * 那是它的开关（MANGOHUD）的事，不该被这边影响。 */
+        env.put("VK_LAYER_PATH",
+                rootfsDir.resolve("usr/share/vulkan/implicit_layer.d").toString());
         env.put("MESA_LOADER_DRIVER_OVERRIDE", "zink");
         env.put("GALLIUM_DRIVER", "zink");
 
@@ -331,6 +350,28 @@ public final class LaunchPlan {
                 .resolve(WfNetDriver.SHM_DIR_IN_PREFIX)
                 .resolve(WfNetDriver.SHM_FILE_NAME)
                 .toString());
+
+        /* 安卓侧 HUD 的数据出口。
+         *
+         * 与 MangoHud 自己的 HUD 完全独立：这里不下发 MANGOHUD。
+         *
+         * 加载层用 VK_INSTANCE_LAYERS 按层名强制启用（loader 的精确名匹配，与
+         * enable_environment 无关）。不用 enable_environment 的原因：rootfs 里那个
+         * Vulkan loader 是旧版，解析 enable_environment 时只认第一个键，并列两个
+         * 变量只会读到 MANGOHUD —— WINFUSION_HUD 单独开永远不会加载层。
+         *
+         * 节点（src/winfusion_hud.c）只认 WINFUSION_HUD；MangoHud 自己的绘制由
+         * no_display 强制关掉（见 overlay_params.cpp）—— 用户只想开安卓 HUD 时，
+         * 游戏窗口里不会出现 MangoHud 的 HUD；想开 MangoHud 的 HUD 照旧自己设
+         * MANGOHUD=1（或容器环境变量预设），两个开关互不干扰。 */
+        if (wrapper.getContainerDisplayAndroidHud()) {
+            env.put("VK_INSTANCE_LAYERS", "VK_LAYER_MANGOHUD_overlay_aarch64");
+            env.put("WINFUSION_HUD", "1");
+            env.put("WINFUSION_HELPER_SHM", profile.getContainer().getWinePrefixDir()
+                    .resolve(WfHelperDriver.SHM_DIR_IN_PREFIX)
+                    .resolve(WfHelperDriver.SHM_FILE_NAME)
+                    .toString());
+        }
 
         // ---- 5. 音频与 MIDI ----
         // PULSE_RUNTIME_PATH / PULSE_STATE_PATH 恒为 usr/tmp：守护进程的 unix socket 就在那里

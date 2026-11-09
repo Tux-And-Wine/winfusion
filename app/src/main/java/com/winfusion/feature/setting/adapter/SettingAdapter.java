@@ -12,10 +12,13 @@ import androidx.recyclerview.widget.ListAdapter;
 import androidx.viewbinding.ViewBinding;
 
 import com.winfusion.databinding.ListItemSettingsCommonBinding;
+import com.winfusion.databinding.ListItemSettingsHudPreviewBinding;
 import com.winfusion.databinding.ListItemSettingsLabelBinding;
 import com.winfusion.feature.setting.Config;
+import com.winfusion.feature.setting.key.SettingKeys;
 import com.winfusion.feature.setting.dialog.AutoTextDialogFragment;
 import com.winfusion.feature.setting.dialog.EditTextDialogFragment;
+import com.winfusion.feature.setting.dialog.HudItemsDialogFragment;
 import com.winfusion.feature.setting.dialog.MultiSelectDialogFragment;
 import com.winfusion.feature.setting.dialog.RestoreDefaultDialogFragment;
 import com.winfusion.feature.setting.dialog.SingleChoiceDialogFragment;
@@ -24,6 +27,7 @@ import com.winfusion.feature.setting.model.ActionModel;
 import com.winfusion.feature.setting.model.AutoTextModel;
 import com.winfusion.feature.setting.model.BaseModel;
 import com.winfusion.feature.setting.model.GroupModel;
+import com.winfusion.feature.setting.model.HudPreviewModel;
 import com.winfusion.feature.setting.model.LabelModel;
 import com.winfusion.feature.setting.model.MultiSelectModel;
 import com.winfusion.feature.setting.model.SavableModel;
@@ -42,6 +46,7 @@ import com.winfusion.feature.setting.viewholder.ActionViewHolder;
 import com.winfusion.feature.setting.viewholder.BaseViewHolder;
 import com.winfusion.feature.setting.viewholder.CommonSavableViewHolder;
 import com.winfusion.feature.setting.viewholder.CommonViewHolder;
+import com.winfusion.feature.setting.viewholder.HudPreviewViewHolder;
 import com.winfusion.feature.setting.viewholder.LabelViewHolder;
 import com.winfusion.feature.setting.viewholder.SwitchViewHolder;
 import com.winfusion.feature.setting.viewholder.ViewHolderCallback;
@@ -60,6 +65,7 @@ public class SettingAdapter
     private static final int VIEW_TYPE_SWITCH = 3;
     private static final int VIEW_TYPE_LABEL = 4;
     private static final int VIEW_TYPE_ACTION = 5;
+    private static final int VIEW_TYPE_HUD_PREVIEW = 6;
 
     private final SettingAdapterAgent agent;
     private final Deque<BackModel> backStack;
@@ -69,6 +75,15 @@ public class SettingAdapter
 
     public SettingAdapter(@NonNull Map<String, BaseModel> modelMap, @NonNull String rootPageKey,
                           @NonNull SettingAdapterAgent agent) {
+        this(modelMap, rootPageKey, agent, null);
+    }
+
+    /**
+     * @param startPageKey 进入设置页时直接打开的页面（组）键；为空时打开根页面。
+     *                     用于从容器属性页点击某一项后直接定位到对应分组。
+     */
+    public SettingAdapter(@NonNull Map<String, BaseModel> modelMap, @NonNull String rootPageKey,
+                          @NonNull SettingAdapterAgent agent, @Nullable String startPageKey) {
 
         super(new DiffCallback());
         this.agent = agent;
@@ -78,8 +93,9 @@ public class SettingAdapter
         updateModels();
         setupViewHolderCallback();
 
+        String initialKey = (startPageKey != null && !startPageKey.isEmpty()) ? startPageKey : rootPageKey;
         if (backStack.isEmpty())
-            setPageAndPush(rootPageKey);
+            setPageAndPush(initialKey);
         else
             peekAndSetPage();
     }
@@ -106,6 +122,11 @@ public class SettingAdapter
             return new LabelViewHolder(createLabelBinding(parent), viewHolderCallback);
         else if (viewType == VIEW_TYPE_ACTION)
             return new ActionViewHolder(createCommonBinding(parent), viewHolderCallback);
+        else if (viewType == VIEW_TYPE_HUD_PREVIEW)
+            return new HudPreviewViewHolder(
+                    ListItemSettingsHudPreviewBinding.inflate(LayoutInflater.from(parent.getContext()),
+                            parent, false),
+                    viewHolderCallback);
         throw new IllegalArgumentException("Unsupported ViewType: " + viewType);
     }
 
@@ -124,6 +145,8 @@ public class SettingAdapter
             return VIEW_TYPE_LABEL;
         } else if (model instanceof ActionModel) {
             return VIEW_TYPE_ACTION;
+        } else if (model instanceof HudPreviewModel) {
+            return VIEW_TYPE_HUD_PREVIEW;
         }
         throw new IllegalArgumentException("Unsupported model: " + model);
     }
@@ -184,11 +207,23 @@ public class SettingAdapter
                     agent.showDialogFragment(new SliderDialogFragment(sliderModel,
                             () -> notifyItemChanged(position)));
                 } else if (model instanceof SingleChoiceModel singleChoiceModel) {
+                    // 单选改完后全量重绘（而不是只刷自己）：页面里可能挂着预览块这类
+                    // 「内容跟随别的设置项走」的条目（如安卓 HUD 的预览要跟布局样式
+                    // 联动），只刷单项它们就永远是旧样子。全量 rebind 都是幂等操作，
+                    // 一屏列表的开销可以忽略。
                     agent.showDialogFragment(new SingleChoiceDialogFragment(singleChoiceModel,
-                            () -> notifyItemChanged(position)));
-                } else if (model instanceof MultiSelectModel multiSelectModel) {
-                    agent.showDialogFragment(new MultiSelectDialogFragment(multiSelectModel,
                             SettingAdapter.this::notifyAllItemsChanged));
+                } else if (model instanceof MultiSelectModel multiSelectModel) {
+                    // HUD「显示项目」用带排序的多选对话框（列表顺序=显示顺序）；
+                    // 其他多选（如 Wine 调试频道）保持通用对话框不变。
+                    if (SettingKeys.ContainerDisplayAndroidHudItems.key()
+                            .equals(multiSelectModel.getDataKey())) {
+                        agent.showDialogFragment(new HudItemsDialogFragment(multiSelectModel,
+                                SettingAdapter.this::notifyAllItemsChanged));
+                    } else {
+                        agent.showDialogFragment(new MultiSelectDialogFragment(multiSelectModel,
+                                SettingAdapter.this::notifyAllItemsChanged));
+                    }
                 } else if (model instanceof SwitchModel || model instanceof SwitchLinkModel) {
                     // 开关的值已由控件自身更新，这里无需处理
                 } else if (model instanceof GroupModel groupModel) {
@@ -338,6 +373,12 @@ public class SettingAdapter
 
         @Override
         public boolean areContentsTheSame(@NonNull BaseModel oldItem, @NonNull BaseModel newItem) {
+            // HUD 预览块的内容跟随「显示哪些项」的配置走：配置变了就算内容变了，
+            // 强制重新 bind，预览图随之刷新。其余模型只有唯一实例、键不变，内容视为不变。
+            if (oldItem instanceof HudPreviewModel oldPreview
+                    && newItem instanceof HudPreviewModel newPreview)
+                return Objects.equals(oldPreview.getItems(), newPreview.getItems())
+                        && Objects.equals(oldPreview.getStyle(), newPreview.getStyle());
             return Objects.equals(oldItem.getLabelKey(), newItem.getLabelKey());
         }
     }

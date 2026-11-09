@@ -16,7 +16,7 @@ public class ContainerModel implements Comparable<ContainerModel> {
         SettingWrapper wrapper = new SettingWrapper(container.getConfig());
         name = wrapper.getContainerInfoName();
         wineVersion = resolveWineVersion(wrapper);
-        createdDate = cutToDate(wrapper.getContainerInfoCreatedTime());
+        createdDate = wrapper.getContainerInfoCreatedTime();
         this.container = container;
     }
 
@@ -40,18 +40,6 @@ public class ContainerModel implements Comparable<ContainerModel> {
         }
     }
 
-    /**
-     * 创建时间只留日期。
-     * <p>
-     * 存的是 {@code yyyy-MM-dd HH:mm:ss}，列表行一行放不下这么多字符；而它在列表里的作用
-     * 只是「区分新旧容器」，精确到秒没有意义。
-     * </p>
-     */
-    @NonNull
-    private static String cutToDate(@NonNull String createdAt) {
-        return createdAt.length() >= 10 ? createdAt.substring(0, 10) : createdAt;
-    }
-
     @NonNull
     public Container getContainer() {
         return container;
@@ -73,9 +61,13 @@ public class ContainerModel implements Comparable<ContainerModel> {
     }
 
     /**
-     * 列表视图第二行用的创建日期；取不到时为空串。
+     * 创建时间，配置里存的原样：{@code yyyy-MM-dd HH:mm:ss}。
+     * <p>
+     * 以前这里只截到日期，理由是「区分新旧够用了」；但容器可能同一天建好几个，
+     * 只留日期就分不出先后，所以时分秒一并带出来，由界面按可用宽度自己截断。
+     * </p>
      *
-     * @return {@code yyyy-MM-dd}
+     * @return 创建时间；取不到时为空串
      */
     @NonNull
     public String getCreatedDate() {

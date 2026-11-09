@@ -4,6 +4,13 @@ import androidx.annotation.NonNull;
 
 import java.util.Objects;
 
+/**
+ * wfp 组件类型。
+ * <p>
+ * 只有五类可安装的组件。{@code Unknown} 仅用于兜底：{@code info.json} 里的 {@code type}
+ * 无法识别时落到这里，落盘路径会因为 id 为空串而缺少一级目录，因此安装阶段应直接拒绝。
+ * </p>
+ */
 public enum WfpType {
 
     Wine("wine"),
@@ -15,19 +22,9 @@ public enum WfpType {
     // directx wrapper
     DXVK("dxvk"),
     VKD3D("vkd3d"),
-    WineD3D("wined3d"),
 
     // graphics driver
     Mesa("mesa"),
-
-    // vulkan
-    MesaTurnip("mesa_turnip"),
-    MesaVenus("mesa_venus"),
-    MesaWrapper("mesa_wrapper"),
-
-    // opengl
-    MesaZink("mesa_zink"),
-    MesaVirGL("mesa_virgl"),
 
     Unknown("");
 

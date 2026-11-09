@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  DirectX 的字母标识，替代原来那个与图形驱动共用的通用图标。
+  与 Material Symbols Outlined 一致用 24dp 网格、2dp 线条描边，D 与 X 并排；
+  描边宽度和圆角在 24dp 下仍然清晰，不依赖 fill 以免小尺寸糊成一团。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- D -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M3.5,5 L7,5 C12.5,5 12.5,19 7,19 L3.5,19 Z"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
+
+    <!-- X -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M14,5 L20,19 M20,5 L14,19"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round"
+        android:strokeWidth="2" />
+</vector>

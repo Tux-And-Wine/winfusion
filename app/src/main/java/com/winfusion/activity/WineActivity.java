@@ -7,6 +7,9 @@ import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -44,6 +47,8 @@ import com.winfusion.feature.input.overlay.widget.WidgetProvider;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
+import com.winfusion.feature.taskmanager.shm.WfHelperDriver;
+import com.winfusion.feature.taskmanager.shm.WfHelperShm;
 import com.winfusion.utils.LifecycleUi;
 import com.winfusion.utils.UiUtils;
 
@@ -66,6 +71,31 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
 
     private ActivityWineBinding binding;
     private Launcher launcher;
+
+    /**
+     * 安卓 HUD 超过这么久没有新数据就收起（写方停了：游戏退出或切走）。
+     * <p>
+     * 容器里的节点每秒只发布一次采样，所以这个阈值必须大于 1 秒，否则游戏正常运行时
+     * 也会被误判成「写方停了」而闪烁。取 1150ms：留 150ms 余量吸收轮询与主线程延迟，
+     * 同时让「关闭后收起」的观感尽量贴近 1 秒。
+     * </p>
+     */
+    private static final long HUD_STALE_MS = 1150L;
+    /**
+     * 多久检查一次上面那个超时。
+     * <p>
+     * 100ms 与驱动的轮询步长一致：超时一到就能被发现，不额外拖一截检查间隔。
+     * </p>
+     */
+    private static final long HUD_STALE_CHECK_MS = 100L;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    /** 最近一次收到 HUD 数据的本机时刻；0 表示还没收到过。 */
+    private long lastHudAt;
+    @Nullable
+    private WfHelperDriver.Listener hudListener;
+    @Nullable
+    private Runnable hudStaleCheck;
     private LaunchMode mode;
     private String uuid;
     private String title;
@@ -97,7 +127,15 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
 
         switch (mode) {
             case Container -> container = ContainerManager.getInstance().getContainerByUUID(args.getUuid());
-            case Shortcut -> shortcut = ShortcutManager.getInstance().getShortcutByUUID(args.getUuid());
+            case Shortcut -> {
+                shortcut = ShortcutManager.getInstance().getShortcutByUUID(args.getUuid());
+                // 从桌面图标直接进来时进程是全新的，快捷方式缓存还是空的；
+                // 不补这一次刷新，getShortcutByUUID 必然返回 null，桌面图标就点了没反应。
+                if (shortcut == null) {
+                    ShortcutManager.getInstance().refreshShortcuts();
+                    shortcut = ShortcutManager.getInstance().getShortcutByUUID(args.getUuid());
+                }
+            }
         }
         if (container == null && shortcut == null) {
             showErrorDialog(getString(R.string.invalid_container_or_shortcut));
@@ -259,7 +297,155 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     protected void onStop() {
         if (launcher != null)
             launcher.stopControllerRouter();
+        // 页面离开就收起 HUD：后台不需要继续画，也省掉一次每秒的 invalidate
+        if (binding != null)
+            binding.androidHud.clear();
         super.onStop();
+    }
+
+    /**
+     * 订阅容器里的 HUD 数据。
+     *
+     * <p>数据由容器内的 MangoHud 节点写进 helper.shm，驱动在轮询线程上读出来回调到这里。
+     * 页面销毁时一定要注销 —— 驱动是 Launcher 持有的，活到容器结束，不注销就是把
+     * Activity 的引用挂在那上面。</p>
+     *
+     * <p>显示时机不看「有没有收到过数据」，只看「最近还在不在写」：写方停了（游戏退出
+     * 或切走）超过 {@link #HUD_STALE_MS} 就收起。判据用本地时刻，不比两侧的时间戳 ——
+     * 容器里是 CLOCK_MONOTONIC，宿主是 CLOCK_BOOTTIME，两者相差设备累计休眠时长。</p>
+     */
+    /** 组装 HUD 标签颜色表（小写行名 → 颜色）。 */
+    @NonNull
+    private static java.util.Map<String, Integer> hudLabelColors(@NonNull SettingWrapper wrapper) {
+        java.util.Map<String, Integer> map = new java.util.HashMap<>();
+        putColor(map, "cpu", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelCpuColor));
+        putColor(map, "gpu", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelGpuColor));
+        putColor(map, "ram", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelRamColor));
+        putColor(map, "fps", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelFpsColor));
+        putColor(map, "api", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelApiColor));
+        putColor(map, "battery", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelBatteryColor));
+        putColor(map, "temp", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelTempColor));
+        putColor(map, "time", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudLabelTimeColor));
+        return map;
+    }
+
+    /** 组装 HUD 内容颜色表（小写行名 → 颜色）。 */
+    @NonNull
+    private static java.util.Map<String, Integer> hudValueColors(@NonNull SettingWrapper wrapper) {
+        java.util.Map<String, Integer> map = new java.util.HashMap<>();
+        putColor(map, "cpu", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueCpuColor));
+        putColor(map, "gpu", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueGpuColor));
+        putColor(map, "ram", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueRamColor));
+        putColor(map, "fps", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueFpsColor));
+        putColor(map, "api", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueApiColor));
+        putColor(map, "battery", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueBatteryColor));
+        putColor(map, "temp", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueTempColor));
+        putColor(map, "time", wrapper.getContainerDisplayAndroidHudColor(
+                com.winfusion.feature.setting.key.SettingKeys.ContainerDisplayAndroidHudValueTimeColor));
+        return map;
+    }
+
+    /** 把 #RRGGBB 解析进颜色表；非法值跳过（用默认色）。 */
+    private static void putColor(@NonNull java.util.Map<String, Integer> map,
+                                 @NonNull String name, @NonNull String hex) {
+        if (hex.isEmpty())
+            return;
+        String text = hex.startsWith("#") ? hex : "#" + hex;
+        try {
+            map.put(name, android.graphics.Color.parseColor(text));
+        } catch (IllegalArgumentException ignored) {
+        }
+    }
+
+    private void startHudUpdates() {
+        // 幂等：理论上只会被 onHelperDriverReady 调一次，重复调用也没关系
+        if (hudListener != null)
+            return;
+        if (launcher == null)
+            return;
+        WfHelperDriver driver = launcher.getHelperDriver();
+        if (driver == null)
+            return;
+        Log.i(TAG, "Android HUD: subscribing to helper driver");
+
+        // HUD 显示哪些项：从容器/快捷方式的配置现读一次（进入页面时读，运行中改设置
+        // 不会热更新 —— 设置页和运行中的容器是两个界面，改完下次启动生效即可）。
+        String hudItems = "";
+        if (container != null)
+            hudItems = new SettingWrapper(container.getConfig()).getContainerDisplayAndroidHudItems();
+        else if (shortcut != null)
+            hudItems = new SettingWrapper(shortcut.getConfig()).getContainerDisplayAndroidHudItems();
+        if (binding != null) {
+            Config hudConfig = container != null ? container.getConfig()
+                    : shortcut != null ? shortcut.getConfig() : null;
+            SettingWrapper hudWrapper = hudConfig != null ? new SettingWrapper(hudConfig) : null;
+            binding.androidHud.setVisibleItems(hudItems);
+            binding.androidHud.setStyle(hudWrapper != null
+                    ? hudWrapper.getContainerDisplayAndroidHudStyle() : null);
+            if (hudWrapper != null) {
+                binding.androidHud.setBgAlpha(hudWrapper.getContainerDisplayAndroidHudBgAlpha());
+                binding.androidHud.setRowLabelColors(
+                        hudLabelColors(hudWrapper));
+                binding.androidHud.setRowValueColors(
+                        hudValueColors(hudWrapper));
+            }
+        }
+
+        hudListener = new WfHelperDriver.Listener() {
+            @Override
+            public void onHud(@NonNull WfHelperShm.Hud hud) {
+                LifecycleUi.post(WineActivity.this, () -> {
+                    lastHudAt = SystemClock.elapsedRealtime();
+                    if (binding == null) {
+                        Log.w(TAG, "Android HUD: binding is null, dropping sample");
+                        return;
+                    }
+                    binding.androidHud.update(hud);
+                });
+            }
+        };
+        driver.addListener(hudListener);
+
+        hudStaleCheck = new Runnable() {
+            @Override
+            public void run() {
+                if (binding == null)
+                    return;
+                if (lastHudAt == 0 || SystemClock.elapsedRealtime() - lastHudAt > HUD_STALE_MS)
+                    binding.androidHud.clear();
+                handler.postDelayed(this, HUD_STALE_CHECK_MS);
+            }
+        };
+        handler.postDelayed(hudStaleCheck, HUD_STALE_CHECK_MS);
+    }
+
+    private void stopHudUpdates() {
+        if (launcher != null) {
+            WfHelperDriver driver = launcher.getHelperDriver();
+            if (driver != null && hudListener != null)
+                driver.removeListener(hudListener);
+        }
+        hudListener = null;
+        if (hudStaleCheck != null) {
+            handler.removeCallbacks(hudStaleCheck);
+            hudStaleCheck = null;
+        }
+        lastHudAt = 0;
     }
 
     @Override
@@ -384,6 +570,8 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         // 退出容器时把捕获还回去：窗口销毁系统也会自己收走，但显式还一次能让状态立刻一致，
         // 免得重进容器前有一段时间鼠标还被"框"着。
         updatePointerCapture(false);
+        // 驱动活到容器结束，这里必须注销，否则它会一直挂着本 Activity
+        stopHudUpdates();
         if (launcher != null) {
             launcher.terminator();
             launcher = null;
@@ -681,6 +869,8 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
 
     private void startLauncher() {
         launcher = new Launcher(this, mode, uuid, execPath);
+        // HUD 的订阅不能放在这里：helperDriver 是 Launcher.launch() 在后台线程里才建的，
+        // 此刻还是 null。改由 onHelperDriverReady 回调订阅（见 startHudUpdates）。
         binding.textInput.setCallback(new WestonInputConnection.Callback() {
             @Override
             public void onTextUpdate(@Nullable byte[] preedit, int cursorBegin,
@@ -725,6 +915,13 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                     // 阶段开始先显示循环动画，等有真实进度数据时再切回百分比
                     dialog.setIndeterminate();
                 });
+            }
+
+            @Override
+            public void onHelperDriverReady() {
+                // 到这一步 helper.shm 已经建好，可以挂 HUD 监听了。
+                // 回调在启动线程上，订阅本身是线程安全的（驱动内部有锁）。
+                startHudUpdates();
             }
 
             @Override

@@ -10,7 +10,8 @@ public final class Constants {
     public static final String Overlay = "overlay";
     public static final String Wfp = "wfp";
     public static final String WfpProfile = "info.json";
+    public static final String AdrenoTools = "adrenotools";
     public static final String BuiltinSoundfont = "wt_210k_G.sf2";
     public static final String BuiltinSoundfontAsset = "builtin/" + BuiltinSoundfont;
-    public static final String[] contentDirs = {Soundfont, Wfp};
+    public static final String[] contentDirs = {Soundfont, Wfp, AdrenoTools};
 }

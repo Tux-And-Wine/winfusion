@@ -17,8 +17,10 @@ import androidx.fragment.app.DialogFragment;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textview.MaterialTextView;
 import com.winfusion.R;
+import com.winfusion.core.adrenotools.AdrenoToolsDriver;
 import com.winfusion.core.soundfont.SoundFontInfo;
 import com.winfusion.core.wfp.Wfp;
+import com.winfusion.core.wfp.WfpType;
 import com.winfusion.databinding.DialogContentDetailsBinding;
 import com.winfusion.utils.DialogSizeUtils;
 import com.winfusion.utils.TextUtils;
@@ -30,6 +32,9 @@ public class ContentDetailsDialogFragment extends DialogFragment {
     private ContentDetailsDialogFragmentArgs args;
     private SoundFontInfo sfi = null;
     private Wfp wfp = null;
+    private WfpType builtinType = null;
+    private String builtinName = null;
+    private AdrenoToolsDriver.Meta adrenoTools = null;
     private Runnable positiveCallback = null;
     private Runnable negativeCallback = null;
 
@@ -53,13 +58,38 @@ public class ContentDetailsDialogFragment extends DialogFragment {
         this.negativeCallback = negativeCallback;
     }
 
+    /**
+     * 内置组件（随 APK 打包，没有 info.json）的只读详情。
+     */
+    public ContentDetailsDialogFragment(@NonNull WfpType builtinType, @Nullable String builtinName,
+                                        @Nullable Runnable positiveCallback,
+                                        @Nullable Runnable negativeCallback) {
+
+        this.builtinType = builtinType;
+        this.builtinName = builtinName;
+        this.positiveCallback = positiveCallback;
+        this.negativeCallback = negativeCallback;
+    }
+
+    /**
+     * 已导入的 adrenotools 驱动详情，内容取自包内 {@code meta.json}。
+     */
+    public ContentDetailsDialogFragment(@NonNull AdrenoToolsDriver.Meta meta,
+                                        @Nullable Runnable positiveCallback,
+                                        @Nullable Runnable negativeCallback) {
+
+        this.adrenoTools = meta;
+        this.positiveCallback = positiveCallback;
+        this.negativeCallback = negativeCallback;
+    }
+
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         args = ContentDetailsDialogFragmentArgs.fromBundle(getArguments());
 
-        if (sfi == null && wfp == null)
+        if (sfi == null && wfp == null && builtinType == null && adrenoTools == null)
             dismissAllowingStateLoss();
     }
 
@@ -104,6 +134,10 @@ public class ContentDetailsDialogFragment extends DialogFragment {
             setupSoundfontUi();
         else if (wfp != null)
             setupWfpUi();
+        else if (builtinType != null)
+            setupBuiltinUi();
+        else if (adrenoTools != null)
+            setupAdrenoToolsUi();
 
         return binding.getRoot();
     }
@@ -114,6 +148,9 @@ public class ContentDetailsDialogFragment extends DialogFragment {
         binding = null;
         sfi = null;
         wfp = null;
+        builtinType = null;
+        builtinName = null;
+        adrenoTools = null;
     }
 
     private void setupSoundfontUi() {
@@ -138,6 +175,31 @@ public class ContentDetailsDialogFragment extends DialogFragment {
         if (wfp.getUrl() != null)
             addRow(R.string.url, wfp.getUrl());
         addRow(R.string.details, wfp.getDetails());
+    }
+
+    private void setupBuiltinUi() {
+        addRow(R.string.type, builtinType.name());
+        addRow(R.string.name, builtinName);
+    }
+
+    /**
+     * adrenotools 驱动的详情，全部来自包里的 {@code meta.json}。
+     * <p>
+     * 把它单独列出来而不是塞进 wfp 那套：这类包没有 {@code info.json}，
+     * 强行套只会显示一堆空行。{@code vendor} 与 {@code driverVersion} 在清单里是可选的，
+     * 缺失时整行不显示，留给用户的是「包里确实没写」而不是一个空值。
+     * </p>
+     */
+    private void setupAdrenoToolsUi() {
+        addRow(R.string.type, "AdrenoTools");
+        addRow(R.string.name, adrenoTools.name);
+        if (adrenoTools.vendor != null)
+            addRow(R.string.vendor, adrenoTools.vendor);
+        if (adrenoTools.driverVersion != null)
+            addRow(R.string.version, adrenoTools.driverVersion);
+        addRow(R.string.driver_file, adrenoTools.libraryName);
+        addRow(R.string.id, adrenoTools.id);
+        addRow(R.string.path, AdrenoToolsDriver.getDriverDir(adrenoTools.id).toString());
     }
 
     @Nullable

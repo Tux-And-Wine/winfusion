@@ -407,6 +407,8 @@ public class Launcher {
                 startControllerShmDriver();
                 startHelperDriver();
                 startNetShmDriver();
+                // 驱动建好之后再通知：挂在映射上的监听（安卓侧 HUD）要等这一刻
+                emit(cb -> cb.onHelperDriverReady());
                 if (!launched)
                     return;
                 startWeston();
@@ -2049,6 +2051,18 @@ public class Launcher {
         void onShellOutput(@NonNull String out);
 
         void onShellExit(int exitCode);
+
+        /**
+         * 辅助驱动已经建好，容器侧与宿主侧的那块共享映射可以用了。
+         *
+         * <p>与 {@link #onStageChanged} 分开：那个在 configure 结束时就发「完成」，
+         * 而驱动是之后在起桌面之前才建的（{@code startHelperDriver()}）。需要在这块映射
+         * 上挂监听的人（任务管理器、安卓侧 HUD）只能等这个回调。</p>
+         *
+         * <p>默认空实现：绝大多数回调方不关心驱动。</p>
+         */
+        default void onHelperDriverReady() {
+        }
 
         /**
          * 容器里点开了一条链接，且总设置是「每次询问」。

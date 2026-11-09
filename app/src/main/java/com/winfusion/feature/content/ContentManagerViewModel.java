@@ -15,11 +15,11 @@ import com.winfusion.core.adrenotools.AdrenoToolsDriver;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.compression.exception.TarEntryNotFoundException;
 import com.winfusion.core.wfp.RemoteContent;
-import com.winfusion.core.wfp.Wfp;
 import com.winfusion.core.wfp.WfpParser;
 import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.content.model.AdrenoToolsDriverModel;
 import com.winfusion.feature.content.model.BaseContentModel;
+import com.winfusion.feature.content.model.BuiltinContentModel;
 import com.winfusion.feature.content.model.RemoteContentModel;
 import com.winfusion.feature.content.model.SoundfontModel;
 import com.winfusion.feature.content.model.WfpModel;
@@ -67,9 +67,14 @@ public class ContentManagerViewModel extends ViewModel {
         DirectX_Wrapper,
         DirectX_8_to_11,    // for config
         DirectX_12,         // for config
-        Graphics_Driver,
+        Graphics_Driver,    // 旧的图形驱动聚合页，下拉里已不再提供
         Vulkan_Driver,      // for config
         OpenGL_Driver,      // for config
+        /**
+         * adrenotools 驱动。它不在 wfp 体系里：没有 info.json、没有 WfpType，
+         * 包格式是模拟器用的 zip（meta.json + 驱动 .so），所以单独成页。
+         */
+        AdrenoTools,
         Soundfont           // for config
     }
 
@@ -206,28 +211,42 @@ public class ContentManagerViewModel extends ViewModel {
         String value = getContentId(model);
         if (value == null)
             return;
+        // 导入的 adrenotools 驱动是「Vulkan 包装层」的子选项：选中它就必须让 Vulkan 驱动
+        // 走 wrapper，否则这个选择不生效。所以两项一起写，不走下面的类型分派。
+        if (model instanceof AdrenoToolsDriverModel driverModel) {
+            if (settingWrapper != null) {
+                settingWrapper.setContainerGraphicsDriverVulkan(Constants.BUILTIN_VULKAN_WRAPPER);
+                settingWrapper.setContainerGraphicsAdrenoToolsDriver(driverModel.getMeta().id);
+            }
+            selectedContentId = driverModel.getMeta().id;
+            saveConfig();
+            return;
+        }
         WfpType type = null;
         if (model instanceof WfpModel wfpModel)
             type = wfpModel.getWfp().getWfpType();
-        else if (model instanceof AdrenoToolsDriverModel)
-            // 导入的 adrenotools 驱动走 wrapper 链路，写「Vulkan 驱动」那一项
-            type = WfpType.MesaWrapper;
-        applySelection(value, type);
+        applySelection(value, type, null);
     }
 
     /**
      * 已知值、不知道类型时的入口（远程组件安装完成后按当前页面语义写入）。
      */
     public void selectContent(@Nullable String value) {
-        applySelection(value, null);
+        applySelection(value, null, null);
     }
 
-    private void applySelection(@Nullable String value, @Nullable WfpType type) {
+    /**
+     * @param target 明确的目标设置项；为 null 时按当前页 {@link #modeFilter} 判断。
+     *               两张聚合页（DirectX 包装器 / 图形驱动）没有一一对应的设置项，
+     *               这时才按条目自身的 {@code type} 分派。
+     */
+    private void applySelection(@Nullable String value, @Nullable WfpType type,
+                                @Nullable Filter target) {
         if (value == null || settingWrapper == null)
             return;
 
         boolean resolved = true;
-        switch (modeFilter) {
+        switch (target != null ? target : modeFilter) {
             case Box64 -> settingWrapper.setContainerBox64Version(value);
             case Wine -> settingWrapper.setContainerWineVersion(value);
             case FEX -> settingWrapper.setContainerFexVersion(value);
@@ -249,13 +268,15 @@ public class ContentManagerViewModel extends ViewModel {
                 case Box64 -> settingWrapper.setContainerBox64Version(value);
                 case Wine -> settingWrapper.setContainerWineVersion(value);
                 case FEX -> settingWrapper.setContainerFexVersion(value);
-                // wined3d（wine 自带实现）与 dxvk 同属 DirectX 8-11 这一组
-                case DXVK, WineD3D -> settingWrapper.setContainerGraphicsDirectXWrapper8_11(value);
+                // wined3d 不再是组件类型，它只是 DirectX 8-11 里的一个取值
+                // （BuiltinContentModel，类型记为 DXVK），所以这里只剩 DXVK / VKD3D。
+                case DXVK -> settingWrapper.setContainerGraphicsDirectXWrapper8_11(value);
                 case VKD3D -> settingWrapper.setContainerGraphicsDirectXWrapper12(value);
-                case Mesa, MesaZink, MesaVirGL ->
-                        settingWrapper.setContainerGraphicsDriverOpenGL(value);
-                case MesaTurnip, MesaVenus, MesaWrapper ->
-                        settingWrapper.setContainerGraphicsDriverVulkan(value);
+                // mesa 的五个子类型已并入 Mesa，聚合页上无从判断这个包该当 OpenGL
+                // 还是 Vulkan 驱动（两个设置项互相独立）。沿用收敛前裸 Mesa 的映射
+                // 写 OpenGL 项；要指定 Vulkan 驱动请从「Vulkan 驱动」页选，
+                // 那条路径由上面按 modeFilter 写对。
+                case Mesa -> settingWrapper.setContainerGraphicsDriverOpenGL(value);
                 case Unknown -> {
                     return;
                 }
@@ -381,6 +402,21 @@ public class ContentManagerViewModel extends ViewModel {
                         installable = ContentManager.getInstance().installSoundfont(uri);
                         if (installable == null)
                             error = string(R.string.invalid_file_format_description);
+                    } else if (modeFilter == Filter.AdrenoTools) {
+                        // 这个分类只收 adrenotools 驱动包：模拟器格式的 zip（meta.json + 驱动 so）。
+                        // 别的格式在这里没有意义，直接说清楚，不要再丢给 wfp 流程去猜。
+                        if (!lowerName.endsWith(".zip")) {
+                            error = string(R.string.adrenotools_zip_only_description);
+                        } else {
+                            AdrenoToolsDriver.Meta meta = AdrenoToolsDriver.install(uri);
+                            if (meta == null) {
+                                error = string(R.string.adrenotools_invalid_description);
+                            } else {
+                                Log.i(TAG, "Installed adrenotools driver: " + meta.id);
+                                toastData.postValue(R.string.install_success_description);
+                                refreshInternal();
+                            }
+                        }
                     } else if (modeFilter != Filter.Soundfont) {
                         // 先按模拟器驱动包试（zip 内 meta.json）。刻意不看后缀：从浏览器/
                         // 聊天软件下载下来的文件名经常被改，按后缀判会把包直接挡在门外。
@@ -446,7 +482,7 @@ public class ContentManagerViewModel extends ViewModel {
             if (!success)
                 return;
             // 这里有明确的类型，聚合页也能落到正确的设置项上
-            applySelection(contentId, type);
+            applySelection(contentId, type, null);
             toastData.postValue(R.string.switch_content_success);
             refreshInternal();
         });
@@ -516,6 +552,7 @@ public class ContentManagerViewModel extends ViewModel {
             case DirectX_12 -> settingWrapper.getContainerGraphicsDirectXWrapper12();
             case Vulkan_Driver -> settingWrapper.getContainerGraphicsDriverVulkan();
             case OpenGL_Driver -> settingWrapper.getContainerGraphicsDriverOpenGL();
+            case AdrenoTools -> settingWrapper.getContainerGraphicsAdrenoToolsDriver();
             case Soundfont -> settingWrapper.getContainerAudioMIDISoundFont();
         };
     }
@@ -547,19 +584,8 @@ public class ContentManagerViewModel extends ViewModel {
             }
             models = kept;
             // 远程目录里只有组件，音色库页面用不上
-            if (!soundfontOnly) {
+            if (!soundfontOnly)
                 models.addAll(remoteModels);
-                // 导入的 adrenotools 驱动也列在这里：「组件管理」是导入入口之一，
-                // 导入后必须能在同一页看到、能卸载。它是独立模型，不参与 WFP 的版本切换。
-                if (modeFilter == Filter.All || modeFilter == Filter.Graphics_Driver
-                        || modeFilter == Filter.Vulkan_Driver || modeFilter == Filter.OpenGL_Driver) {
-                    for (AdrenoToolsDriver.Meta meta : AdrenoToolsDriver.list()) {
-                        AdrenoToolsDriverModel driverModel = new AdrenoToolsDriverModel(meta);
-                        driverModel.setTitle(meta.name);
-                        models.add(driverModel);
-                    }
-                }
-            }
         }
         if (mode == LaunchMode.Shortcut || mode == LaunchMode.Container) {
             // 音色库不设为可选中：容器加载的是<b>一组</b>音色库（配置里存的是逗号分隔的名字），
@@ -569,21 +595,26 @@ public class ContentManagerViewModel extends ViewModel {
                 model.setSelectable(!(model instanceof SoundfontModel));
             addBuiltinCandidates(modeFilter, models);
         }
+
+        // 导入的 adrenotools 驱动：它不在 wfp 体系里，只在「全部」与它自己的分类页里出现。
+        // 这里与启动模式无关 —— 容器/快捷方式设置里的「Adrenotools 驱动」项也跳到这里来选，
+        // 而那条路径是 Container/Shortcut 模式。
+        if (modeFilter == Filter.All || modeFilter == Filter.AdrenoTools) {
+            boolean selectable = mode == LaunchMode.Shortcut || mode == LaunchMode.Container;
+            for (AdrenoToolsDriver.Meta meta : AdrenoToolsDriver.list()) {
+                AdrenoToolsDriverModel driverModel = new AdrenoToolsDriverModel(meta);
+                driverModel.setTitle(meta.name);
+                driverModel.setSelectable(selectable);
+                models.add(driverModel);
+            }
+        }
+
         models.sort((a, b) -> {
-            // Wine 自带实现（wined3d）置顶，其余按标题排序。
-            int byWineD3D = Integer.compare(wineD3DRank(a), wineD3DRank(b));
-            if (byWineD3D != 0)
-                return byWineD3D;
             String titleA = a.getTitle() == null ? "" : a.getTitle();
             String titleB = b.getTitle() == null ? "" : b.getTitle();
             return String.CASE_INSENSITIVE_ORDER.compare(titleA, titleB);
         });
         return models;
-    }
-
-    private static int wineD3DRank(@NonNull BaseContentModel model) {
-        return model instanceof WfpModel wfpModel
-                && wfpModel.getWfp().getWfpType() == WfpType.WineD3D ? 0 : 1;
     }
 
     /**
@@ -614,25 +645,21 @@ public class ContentManagerViewModel extends ViewModel {
         };
 
         for (String version : BuiltinManager.getCandidateVersions(category)) {
-            Wfp wfp = new Wfp();
-            wfp.setName(version);
-            wfp.setWfpType(type);
-
-            WfpModel model = new WfpModel(wfp);
+            BuiltinContentModel model = new BuiltinContentModel(version, type);
             model.setTitle(version);
+            model.setBuiltin(true);
             model.setSelectable(true);
             models.add(model);
         }
 
         // DirectX 包装器额外提供「Wine 自带实现」选项：不需要任何原生 DLL，
         // 选中后把 Wine 本体的内置 d3d DLL 复制回前缀，由 Wine 使用内置 wined3d。
+        // 它不是组件包，只是配置里的一个特殊取值（Constants.BUILTIN_DX_WRAPPER）。
         if (modeFilter == Filter.DirectX_8_to_11 || modeFilter == Filter.DirectX_12) {
-            Wfp wfp = new Wfp();
-            wfp.setName(Constants.BUILTIN_DX_WRAPPER);
-            wfp.setWfpType(WfpType.WineD3D);
-
-            WfpModel model = new WfpModel(wfp);
+            BuiltinContentModel model =
+                    new BuiltinContentModel(Constants.BUILTIN_DX_WRAPPER, WfpType.DXVK);
             model.setTitle(string(R.string.wined3d));
+            model.setBuiltin(true);
             model.setSelectable(true);
             models.add(model);
         }
@@ -642,28 +669,21 @@ public class ContentManagerViewModel extends ViewModel {
         // projects/bionic-vulkan-wrapper 直接装进 rootfs 的 usr/lib 与
         // usr/share/vulkan/icd.d，选中后不解压任何东西，启动时把 VK_ICD_FILENAMES
         // 指到 rootfs 里那个 json。
+        //
+        // 用 BuiltinContentModel 而不是伪造一个 WfpModel：它本来就不是 wfp 包，
+        // 收敛后也没有 mesa 子类型可以表达「wrapper」这个身份。
         if (modeFilter == Filter.Vulkan_Driver) {
-            Wfp wfp = new Wfp();
-            wfp.setName(Constants.BUILTIN_VULKAN_WRAPPER);
-            wfp.setWfpType(WfpType.MesaWrapper);
-
-            WfpModel model = new WfpModel(wfp);
+            BuiltinContentModel model =
+                    new BuiltinContentModel(Constants.BUILTIN_VULKAN_WRAPPER, WfpType.Mesa);
             model.setTitle(string(R.string.vulkan_wrapper));
+            model.setBuiltin(true);
             model.setSelectable(true);
             models.add(model);
         }
 
-        // 导入的 adrenotools 驱动（模拟器格式 zip：meta.json + 驱动 .so）。
-        // 它们和上面的「Vulkan Wrapper」共用同一条加载链路，区别只是多下发三项
-        // ADRENOTOOLS_*，所以这里也放在 Vulkan 驱动列表里，选中值由 getContentId 拼前缀。
-        if (modeFilter == Filter.Vulkan_Driver) {
-            for (AdrenoToolsDriver.Meta meta : AdrenoToolsDriver.list()) {
-                AdrenoToolsDriverModel driverModel = new AdrenoToolsDriverModel(meta);
-                driverModel.setTitle(meta.name);
-                driverModel.setSelectable(true);
-                models.add(driverModel);
-            }
-        }
+        // adrenotools 驱动不在这里列：它在自己的分类页（Filter.AdrenoTools）与「全部」里，
+        // 见 buildContentModels。Vulkan 驱动这一页只放 mesa 驱动包与「Vulkan 包装层」，
+        // 包装层要 hook 哪个 adrenotools 由容器设置里的子项决定。
     }
 
     @NonNull
@@ -679,19 +699,19 @@ public class ContentManagerViewModel extends ViewModel {
         } else if (filter == Filter.FEX) {
             applyFilterWfp(list, models, Set.of(WfpType.FEX));
         } else if (filter == Filter.DirectX_Wrapper) {
-            applyFilterWfp(list, models, Set.of(WfpType.DXVK, WfpType.VKD3D, WfpType.WineD3D));
+            applyFilterWfp(list, models, Set.of(WfpType.DXVK, WfpType.VKD3D));
         } else if (filter == Filter.DirectX_8_to_11) {
-            applyFilterWfp(list, models, Set.of(WfpType.DXVK, WfpType.WineD3D));
+            applyFilterWfp(list, models, Set.of(WfpType.DXVK));
         } else if (filter == Filter.DirectX_12) {
-            applyFilterWfp(list, models, Set.of(WfpType.VKD3D, WfpType.WineD3D));
-        } else if (filter == Filter.Graphics_Driver) {
-            applyFilterWfp(list, models, Set.of(WfpType.Mesa, WfpType.MesaTurnip, WfpType.MesaVenus,
-                    WfpType.MesaWrapper, WfpType.MesaZink, WfpType.MesaVirGL));
-        } else if (filter == Filter.Vulkan_Driver) {
-            applyFilterWfp(list, models, Set.of(WfpType.Mesa, WfpType.MesaTurnip,
-                    WfpType.MesaVenus, WfpType.MesaWrapper));
-        } else if (filter == Filter.OpenGL_Driver) {
-            applyFilterWfp(list, models, Set.of(WfpType.Mesa, WfpType.MesaZink, WfpType.MesaVirGL));
+            applyFilterWfp(list, models, Set.of(WfpType.VKD3D));
+        } else if (filter == Filter.Graphics_Driver || filter == Filter.Vulkan_Driver
+                || filter == Filter.OpenGL_Driver) {
+            applyFilterWfp(list, models, Set.of(WfpType.Mesa));
+        } else if (filter == Filter.AdrenoTools) {
+            for (BaseContentModel model : models) {
+                if (model instanceof AdrenoToolsDriverModel)
+                    list.add(model);
+            }
         } else if (filter == Filter.Soundfont) {
             for (BaseContentModel model : models) {
                 if (model instanceof SoundfontModel)
@@ -706,6 +726,9 @@ public class ContentManagerViewModel extends ViewModel {
                                        @NonNull Set<WfpType> types) {
         for (BaseContentModel model : models) {
             if (model instanceof WfpModel wfpModel && types.contains(wfpModel.getWfp().getWfpType()))
+                list.add(model);
+            else if (model instanceof BuiltinContentModel builtinContentModel
+                    && types.contains(builtinContentModel.getWfpType()))
                 list.add(model);
             else if (model instanceof RemoteContentModel remoteContentModel &&
                     types.contains(remoteContentModel.getContent().getType()))
@@ -723,8 +746,10 @@ public class ContentManagerViewModel extends ViewModel {
         else if (model instanceof WfpModel wfpModel)
             return wfpModel.getWfp().toIdentifier();
         else if (model instanceof AdrenoToolsDriverModel driverModel)
-            // 配置里存「前缀 + 目录名」：LaunchPlan 据此展开 ADRENOTOOLS_*，与 WfpType 无关
-            return Constants.ADRENOTOOLS_DRIVER_PREFIX + driverModel.getMeta().id;
+            // 存的是驱动 id：它与「Vulkan 包装层」是两个独立设置项，不再拼前缀
+            return driverModel.getMeta().id;
+        else if (model instanceof BuiltinContentModel builtinContentModel)
+            return builtinContentModel.getId();
         else
             return null;
     }
