@@ -2,6 +2,7 @@ name: Build APK
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -49,12 +50,24 @@ jobs:
         run: ./gradlew --no-daemon assembleDebug
 
       - name: Upload APK to Release
+        # PR 只编译、不发布：来自 fork 的 PR 拿不到写权限，这一步必然失败，
+        # 会把一次本来正常的构建结果拖红；而且 PR 的 ref_name 是 123/merge 这种，发出来也没意义。
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: latest-debug
-          name: Pre-release latest-debug
+          name: Debug APK · ${{ github.ref_name }}
+          # 说明固定写死，不用 generate_release_notes。
+          # 那个选项是让 GitHub 按「上一个发布点 → 当前 tag」算区间生成 What's Changed，
+          # 而这里的 tag 每次 push 都被移到最新提交上，区间只增不减，changelog 会一直堆积
+          # 到把整个仓库历史都列出来。这个 release 本来也只保留最新一份构建。
+          body: |
+            每次 push 自动构建的 debug APK，覆盖同一个 release，不保留历史说明。
+
+            - 分支：${{ github.ref_name }}
+            - 提交：${{ github.sha }}
+            - 运行：#${{ github.run_number }}
           files: app/build/outputs/apk/debug/*.apk
           prerelease: true
           draft: false
           overwrite_files: true
-          generate_release_notes: true
