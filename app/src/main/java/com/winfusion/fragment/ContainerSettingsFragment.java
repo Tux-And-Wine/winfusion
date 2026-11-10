@@ -5,6 +5,7 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.WineBinaryUtils;
 import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.setting.SettingsFragment;
@@ -22,6 +23,8 @@ public class ContainerSettingsFragment extends SettingsFragment {
     private SettingsProvider provider;
     private LaunchMode mode;
     private boolean builtArm64EC;
+    /** 上一次建列表时 Vulkan 驱动是不是包装层，即 adrenotools 子项当时在不在。 */
+    private boolean builtAdrenoToolsVisible;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -35,16 +38,31 @@ public class ContainerSettingsFragment extends SettingsFragment {
         super.onResume();
         // 从管理页等外部页面返回后，刷新动态下拉（导入/导出可能改变了自定义预设）
         if (provider instanceof ContainerSettingsProvider containerProvider) {
-            // Wine 架构（x86_64 / ARM64EC）变化时重建组结构，否则仅刷新动态选项
-            boolean current = WineBinaryUtils.isArm64ECVersion(
+            // 组结构依赖两项配置，任一项变了都要重建列表：
+            // Wine 架构决定部分组是否存在；Vulkan 驱动是不是包装层决定 adrenotools 子项
+            // 出不出现。只重绑值不够，那是条目的增删。
+            boolean arm64EC = WineBinaryUtils.isArm64ECVersion(
                     new SettingWrapper(getConfig()).getContainerWineVersion());
-            if (current != builtArm64EC) {
+            boolean adrenoToolsVisible = isVulkanWrapper();
+            if (arm64EC != builtArm64EC || adrenoToolsVisible != builtAdrenoToolsVisible) {
                 provider = null;
                 rebuildSettingList();
                 return;
             }
             containerProvider.refreshDynamicModels();
         }
+    }
+
+    /**
+     * 当前 Vulkan 驱动是不是「包装层」。adrenotools 那一项只在包装层下有意义。
+     * <p>
+     * 与 {@link ContainerSettingsProvider} 里的判据必须一致，否则会出现「列表按旧状态
+     * 建出来、这里却认为没变」而不重建。
+     * </p>
+     */
+    private boolean isVulkanWrapper() {
+        return Constants.BUILTIN_VULKAN_WRAPPER.equals(
+                new SettingWrapper(getConfig()).getContainerGraphicsDriverVulkan());
     }
 
     @NonNull
@@ -55,6 +73,7 @@ public class ContainerSettingsFragment extends SettingsFragment {
                     this::showSoundfontSelectDialog);
             builtArm64EC = WineBinaryUtils.isArm64ECVersion(
                     new SettingWrapper(getConfig()).getContainerWineVersion());
+            builtAdrenoToolsVisible = isVulkanWrapper();
         }
         return provider;
     }

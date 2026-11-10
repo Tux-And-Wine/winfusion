@@ -731,24 +731,32 @@ public class ContainerSettingsProvider implements SettingsProvider {
         );
 
         // container -> graphics
+        // adrenotools 是包装层的子选项：Vulkan 驱动不是包装层时它没有意义，整项不出现。
+        // 组结构在 provider 构造时就定下来，所以切完驱动由设置页比对状态后重建列表
+        // （见 ContainerSettingsFragment#onResume）。
+        boolean adrenoToolsVisible = Constants.BUILTIN_VULKAN_WRAPPER.equals(
+                new SettingWrapper(config).getContainerGraphicsDriverVulkan());
+
+        ArrayList<String> graphicsChildren = new ArrayList<>();
+        graphicsChildren.add(SettingKeys.LabelVulkan.key());
+        graphicsChildren.add(SettingKeys.LabelVulkanChoose.key());
+        if (adrenoToolsVisible)
+            graphicsChildren.add(SettingKeys.LabelVulkanAdrenoToolsChoose.key());
+        graphicsChildren.add(SettingKeys.LabelOpenGL.key());
+        graphicsChildren.add(SettingKeys.LabelOpenGLInfo.key());
+        graphicsChildren.add(SettingKeys.LabelDirectXWrapper.key());
+        graphicsChildren.add(SettingKeys.LabelDirectXWrapper8_11Choose.key());
+        graphicsChildren.add(SettingKeys.LabelDirectXWrapper12Choose.key());
+        graphicsChildren.add(SettingKeys.ContainerGraphicsGpuSpoof.key());
+        graphicsChildren.add(SettingKeys.ContainerGraphicsDxvkGpuSpoof.key());
+        graphicsChildren.add(SettingKeys.ContainerGraphicsGpuPreset.key());
+
         GroupModel graphicsModel = new GroupModel.Builder(SettingKeys.ContainerGraphics.key())
                 .setIcon(R.drawable.ic_3d)
                 .setTitle(R.string.graphics)
                 .setDescription(R.string.container_graphics_description)
                 .setFlags(FLAG_NORMAL)
-                .setChildrenKeys(
-                        SettingKeys.LabelVulkan.key(),
-                        SettingKeys.LabelVulkanChoose.key(),
-                        SettingKeys.LabelVulkanAdrenoToolsChoose.key(),
-                        SettingKeys.LabelOpenGL.key(),
-                        SettingKeys.LabelOpenGLInfo.key(),
-                        SettingKeys.LabelDirectXWrapper.key(),
-                        SettingKeys.LabelDirectXWrapper8_11Choose.key(),
-                        SettingKeys.LabelDirectXWrapper12Choose.key(),
-                        SettingKeys.ContainerGraphicsGpuSpoof.key(),
-                        SettingKeys.ContainerGraphicsDxvkGpuSpoof.key(),
-                        SettingKeys.ContainerGraphicsGpuPreset.key()
-                )
+                .setChildrenKeys(graphicsChildren.toArray(new String[0]))
                 .create();
         graphicsModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(graphicsModel);
@@ -785,34 +793,37 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .create()
         );
 
-        // container -> graphics -> vulkan wrapper 的 adrenotools 驱动
-        // wrapper 本身不生成 ICD，底层驱动由它自己 dlopen：这一项为空时直接调用系统的
-        // libvulkan.so，非空则 hook 指定的 adrenotools 驱动。所以它是 Vulkan 驱动的
-        // 子项，不是与 mesa 版本并列的另一种驱动。
-        add(
-                new ActionModel.Builder(SettingKeys.LabelVulkanAdrenoToolsChoose.key())
-                        .setTitle(R.string.vulkan_adrenotools_driver)
-                        .setDescription(R.string.vulkan_adrenotools_driver_description)
-                        .setFlags(FLAG_DETAIL)
-                        .setSubModel(
-                                new SubModel.Builder(
-                                        SettingKeys.ContainerGraphicsAdrenoToolsDriver.key(), config)
-                                        .setDefaultSource(sourceType)
-                                        .create()
-                        )
-                        .setDetailsFormatter(adrenoToolsFormatter)
-                        .setActions(
-                                new ActivityAction(
-                                        new ContentManagerActivityArgs.Builder(
-                                                getContentMode().name(),
-                                                uuid,
-                                                ContentManagerViewModel.Filter.AdrenoTools.name()
-                                        ).build().toBundle(),
-                                        ContentManagerActivity.class
-                                )
-                        )
-                        .create()
-        );
+        if (adrenoToolsVisible) {
+            // container -> graphics -> vulkan wrapper 的 adrenotools 驱动
+            // wrapper 本身不生成 ICD，底层驱动由它自己 dlopen：这一项为空时直接调用系统的
+            // libvulkan.so，非空则 hook 指定的 adrenotools 驱动。所以它是 Vulkan 驱动的
+            // 子项，不是与 mesa 版本并列的另一种驱动。
+            // Vulkan 驱动不是包装层时，这一项连条目都不加（见上面的 adrenoToolsVisible）。
+            add(
+                    new ActionModel.Builder(SettingKeys.LabelVulkanAdrenoToolsChoose.key())
+                            .setTitle(R.string.vulkan_adrenotools_driver)
+                            .setDescription(R.string.vulkan_adrenotools_driver_description)
+                            .setFlags(FLAG_DETAIL)
+                            .setSubModel(
+                                    new SubModel.Builder(
+                                            SettingKeys.ContainerGraphicsAdrenoToolsDriver.key(), config)
+                                            .setDefaultSource(sourceType)
+                                            .create()
+                            )
+                            .setDetailsFormatter(adrenoToolsFormatter)
+                            .setActions(
+                                    new ActivityAction(
+                                            new ContentManagerActivityArgs.Builder(
+                                                    getContentMode().name(),
+                                                    uuid,
+                                                    ContentManagerViewModel.Filter.AdrenoTools.name()
+                                            ).build().toBundle(),
+                                            ContentManagerActivity.class
+                                    )
+                            )
+                            .create()
+            );
+        }
 
         // container -> graphics -> opengl driver（只读展示）
         // OpenGL 侧只有 zink，没有可选项：它用的 Mesa 跟着上面的 Vulkan 驱动走，
