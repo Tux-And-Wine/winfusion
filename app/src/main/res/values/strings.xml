@@ -72,6 +72,9 @@
     <string name="reset_setting_to_default">Do you want to reset this setting to its default value?</string>
 
     <string name="choose_vulkan_driver">Choose vulkan driver</string>
+    <string name="mesa">Mesa</string>
+    <string name="choose_mesa_version">Choose Mesa version</string>
+    <string name="graphics_mesa_description">The upstream Mesa package: turnip provides Vulkan, zink provides OpenGL.</string>
     <string name="config_vulkan_driver">Configure vulkan driver</string>
 
     <string name="choose_opengl_driver">Choose opengl driver</string>
@@ -89,6 +92,11 @@
     <string name="adrenotools_invalid_description">Not a valid adrenotools driver package: the zip must contain meta.json and the driver library.</string>
     <string name="vulkan_adrenotools_driver_description">Only applies when the Vulkan driver is set to Vulkan Wrapper. Leave it unset to let the wrapper call the system Vulkan driver directly.</string>
     <string name="vulkan_adrenotools_none">Not used (system Vulkan)</string>
+    <!-- Graphics -> driver type（决定图形页出现哪些行） -->
+    <string name="driver_type">Driver type</string>
+    <string name="driver_type_description">Determines which driver stack this container uses. The two types swap the rows below.</string>
+    <string name="driver_type_mesa">Mesa</string>
+    <string name="driver_type_wrapper">Wrapper</string>
     <string name="opengl_driver">OpenGL driver</string>
     <string name="opengl_driver_description">OpenGL is limited to zink. Which Mesa it uses follows the Vulkan driver above: the selected Mesa package, or the Mesa bundled in the rootfs when Vulkan Wrapper is selected.</string>
     <string name="opengl_driver_zink_mesa">zink · Mesa %1$s</string>

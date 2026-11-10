@@ -177,6 +177,16 @@ public enum SettingKeys implements Key {
     // graphics
     ContainerGraphics(Container, "Graphics"),
     ContainerGraphicsDriver(ContainerGraphics, "Driver"),
+    /**
+     * 驱动类型：三选一，决定图形页里出现哪些行。
+     * <p>
+     * 默认值刻意留空串而不是 {@code "mesa"}：这是后加的字段，老容器的配置里没有它，
+     * 写死默认值会把原本用 wrapper / adrenotools 的容器读成 mesa。空串表示「按
+     * {@link #ContainerGraphicsDriverVulkan} 的现值推导」，见
+     * {@code SettingWrapper#getContainerGraphicsDriverType()}。
+     * </p>
+     */
+    ContainerGraphicsDriverType(ContainerGraphicsDriver, "Type", v("")),
     ContainerGraphicsDriverVulkan(ContainerGraphicsDriver, "Vulkan", v(Constants.BUILTIN_MESA_VERSION)),
     /**
      * wrapper 底下要 hook 的 adrenotools 驱动 id，空表示不 hook。

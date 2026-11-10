@@ -3,10 +3,14 @@
   Material Symbols Outlined 的 3d 图标，用作图形驱动的标识。
   原始 SVG 的 viewBox 是 0 -960 960 960（Y 轴向上为负），这里用 group 平移 960
   对齐到 Android 的 0..960 视口，路径数据保持官方原样。
+
+  fillColor 是纯白，必须由 android:tint 上色，否则浅色主题下白图标画在白底上完全看不见。
+  这里跟着 ic_monitor / ic_registry 等单色图标一起用 colorOnSurface 染色。
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
+    android:tint="?attr/colorOnSurface"
     android:viewportWidth="960"
     android:viewportHeight="960">
 

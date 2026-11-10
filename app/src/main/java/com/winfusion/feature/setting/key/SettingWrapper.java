@@ -8,6 +8,8 @@ import com.winfusion.core.env.EnvVars;
 import com.winfusion.core.env.WinComponentsSelection;
 import com.winfusion.core.net.WfNicIdentity;
 import com.winfusion.core.net.WfNicPreset;
+// 驱动类型推导要用到 wrapper / adrenotools 的标记常量
+import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.Key;
 import com.winfusion.feature.setting.value.ConfigElement;
@@ -769,6 +771,65 @@ public class SettingWrapper {
      */
     public void setContainerAudioMIDIDriver(@NonNull String driver) {
         setForLocalPriority(SettingKeys.ContainerAudioMIDIDriver, new ConfigPrimitive(driver));
+    }
+
+    // ---- 驱动类型（图形页的顶层开关）----
+
+    /**
+     * Mesa 上游官方栈：turnip + zink 打成整包，只能整体换版本。
+     */
+    public static final String DRIVER_TYPE_MESA = "mesa";
+    /**
+     * Vulkan 包装层：调用系统 Vulkan，zink 由 rootfs 提供，可与 Vulkan 分开设置。
+     * <p>
+     * Adrenotools 社区驱动不是第三种类型，而是这一类的子选项（见
+     * {@link #getContainerGraphicsAdrenoToolsDriver()}）：两者都经包装层加载，
+     * 区别只在包装层去 dlopen 系统驱动还是 dlopen 导入的 zip 驱动。
+     * </p>
+     */
+    public static final String DRIVER_TYPE_WRAPPER = "wrapper";
+
+    /**
+     * 获取容器的驱动类型。
+     * 关联 {@link SettingKeys#ContainerGraphicsDriverType}
+     * <p>
+     * 该字段是后加的，老容器的配置里没有它（读出空串）。此时按
+     * {@link #getContainerGraphicsDriverVulkan()} 的现值推导，保证升级后界面显示的是
+     * 用户实际在用的那一套，而不是一律回到 Mesa。
+     * </p>
+     * <p>
+     * 只有两类：{@link #DRIVER_TYPE_MESA} 与 {@link #DRIVER_TYPE_WRAPPER}。
+     * adrenotools 一律归到 wrapper —— 它本来就是包装层下面的子选项。配置里若还留着
+     * 旧的三类取值 {@code "adrenotools"}，这里同样折回 wrapper，避免单选行匹配不到选项。
+     * </p>
+     *
+     * @return {@link #DRIVER_TYPE_MESA} 或 {@link #DRIVER_TYPE_WRAPPER}
+     */
+    @NonNull
+    public String getContainerGraphicsDriverType() {
+        String type = getFromLocalPriority(SettingKeys.ContainerGraphicsDriverType).getAsString();
+        // 旧取值 "adrenotools" 不再是一个类型，落到 wrapper 上（它经包装层加载）。
+        if (DRIVER_TYPE_WRAPPER.equals(type) || "adrenotools".equals(type))
+            return DRIVER_TYPE_WRAPPER;
+        if (DRIVER_TYPE_MESA.equals(type))
+            return DRIVER_TYPE_MESA;
+
+        String vulkan = getContainerGraphicsDriverVulkan();
+        // 包装层与 adrenotools 都是包装层链路（旧配置可能是 adrenotools:<id> 前缀）。
+        if (Constants.BUILTIN_VULKAN_WRAPPER.equals(vulkan)
+                || vulkan.startsWith(Constants.ADRENOTOOLS_DRIVER_PREFIX))
+            return DRIVER_TYPE_WRAPPER;
+        return DRIVER_TYPE_MESA;
+    }
+
+    /**
+     * 设定容器的驱动类型。
+     * 关联 {@link SettingKeys#ContainerGraphicsDriverType}
+     *
+     * @param type 驱动类型
+     */
+    public void setContainerGraphicsDriverType(@NonNull String type) {
+        setForLocalPriority(SettingKeys.ContainerGraphicsDriverType, new ConfigPrimitive(type));
     }
 
     /**

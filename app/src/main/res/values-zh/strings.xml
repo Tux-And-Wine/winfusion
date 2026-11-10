@@ -73,6 +73,9 @@
     <string name="reset_setting_to_default">是否将此设置重置为默认值？</string>
 
     <string name="choose_vulkan_driver">选择Vulkan驱动</string>
+    <string name="mesa">Mesa</string>
+    <string name="choose_mesa_version">选择 Mesa 版本</string>
+    <string name="graphics_mesa_description">Mesa 上游官方包：turnip 提供 Vulkan，zink 提供 OpenGL，两者版本绑定。</string>
     <string name="config_vulkan_driver">配置Vulkan驱动</string>
 
     <string name="choose_opengl_driver">选择OpenGL驱动</string>
@@ -90,6 +93,11 @@
     <string name="adrenotools_invalid_description">不是有效的 adrenotools 驱动包：zip 里需要 meta.json 与驱动库文件。</string>
     <string name="vulkan_adrenotools_driver_description">仅在 Vulkan 驱动选择「Vulkan 包装层」时生效。不选则由包装层直接调用系统 Vulkan 驱动。</string>
     <string name="vulkan_adrenotools_none">不使用（系统 Vulkan）</string>
+    <!-- 容器 -> 图形 -> 驱动类型（决定图形页出现哪些行） -->
+    <string name="driver_type">驱动类型</string>
+    <string name="driver_type_description">决定这个容器用哪一套图形驱动。两种类型的区别在于下面出现的行不同。</string>
+    <string name="driver_type_mesa">Mesa</string>
+    <string name="driver_type_wrapper">Wrapper</string>
     <string name="opengl_driver">OpenGL 驱动</string>
     <string name="opengl_driver_description">OpenGL 只提供 zink。它用哪一份 Mesa 跟随上面的 Vulkan 驱动：选 Mesa 包时用该版本，选 Vulkan 包装层时用 rootfs 自带的 Mesa。</string>
     <string name="opengl_driver_zink_mesa">zink · Mesa %1$s</string>

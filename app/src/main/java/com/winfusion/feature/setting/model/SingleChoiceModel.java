@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.model.common.DetailsFormatter;
 import com.winfusion.feature.setting.model.common.ElementCreator;
+import com.winfusion.feature.setting.value.ConfigElement;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,29 @@ public class SingleChoiceModel extends SavableModel {
     private String[] choiceNames;
     private String[] choiceValues;
     private final List<TrailingButton> trailingButtons;
+    private boolean rebuildPageOnChange;
+    private Runnable afterValueChange;
+
+    /**
+     * 设置改值后的回调。对话框写入新值后立即调用，用于把同一页面里其它相关联的
+     * 设置项一起调到合法状态（例如切换驱动类型后 Vulkan 字段要落到该类型的取值）。
+     *
+     * @param afterValueChange 回调，可为 null
+     */
+    public void setAfterValueChange(@Nullable Runnable afterValueChange) {
+        this.afterValueChange = afterValueChange;
+    }
+
+    /**
+     * 判断改值后是否需要重建整个页面。
+     * <p>
+     * 默认 false（只重绑可见项）。图形页的「驱动类型」要把值改成 true：
+     * 换类型等于换一整套行，重绑只能更新已有行的内容，行本身不会增减。
+     * </p>
+     */
+    public boolean isRebuildPageOnChange() {
+        return rebuildPageOnChange;
+    }
 
     protected SingleChoiceModel(@NonNull String labelKey, int iconId, int titleId, int descriptionId,
                                 int flags, @NonNull Config config, @NonNull String dataKey,
@@ -43,6 +67,13 @@ public class SingleChoiceModel extends SavableModel {
         this.choiceNames = choiceNames;
         this.choiceValues = choiceValues;
         this.trailingButtons = trailingButtons;
+    }
+
+    @Override
+    public void setValue(@NonNull ConfigElement value) {
+        super.setValue(value);
+        if (afterValueChange != null)
+            afterValueChange.run();
     }
 
     /**
@@ -147,6 +178,19 @@ public class SingleChoiceModel extends SavableModel {
         private String[] choiceNames;
         private String[] choiceValues;
         private List<TrailingButton> trailingButtons = new ArrayList<>();
+        private boolean rebuildPageOnChange;
+
+        /**
+         * 设置改值后是否重建整个页面（用于「改一项换一整套行」的开关型选项）。
+         *
+         * @param rebuildPageOnChange 是否重建
+         * @return 构造器自身
+         */
+        @NonNull
+        public Builder setRebuildPageOnChange(boolean rebuildPageOnChange) {
+            this.rebuildPageOnChange = rebuildPageOnChange;
+            return self();
+        }
 
         /**
          * @see SavableModel.Builder#Builder(String, String, Config)
@@ -227,9 +271,11 @@ public class SingleChoiceModel extends SavableModel {
         @NonNull
         @Override
         public SingleChoiceModel create() {
-            return new SingleChoiceModel(labelKey, iconId, titleId, descriptionId, flags, config,
-                    dataKey, defaultSourceType, detailsFormatter, elementCreator, choiceNamesId,
-                    choiceValuesId, choiceNames, choiceValues, trailingButtons);
+            SingleChoiceModel model = new SingleChoiceModel(labelKey, iconId, titleId, descriptionId,
+                    flags, config, dataKey, defaultSourceType, detailsFormatter, elementCreator,
+                    choiceNamesId, choiceValuesId, choiceNames, choiceValues, trailingButtons);
+            model.rebuildPageOnChange = rebuildPageOnChange;
+            return model;
         }
 
         @NonNull

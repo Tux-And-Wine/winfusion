@@ -215,6 +215,10 @@ public class ContentManagerViewModel extends ViewModel {
         // 走 wrapper，否则这个选择不生效。所以两项一起写，不走下面的类型分派。
         if (model instanceof AdrenoToolsDriverModel driverModel) {
             if (settingWrapper != null) {
+                // 驱动类型一并切到 Wrapper：Adrenotools 是包装层的子选项，不是独立类型。
+                // 只改 Vulkan 字段会让类型停在 Mesa，用户回到设置页看到的仍是 Mesa 界面。
+                settingWrapper.setContainerGraphicsDriverType(
+                        SettingWrapper.DRIVER_TYPE_WRAPPER);
                 settingWrapper.setContainerGraphicsDriverVulkan(Constants.BUILTIN_VULKAN_WRAPPER);
                 settingWrapper.setContainerGraphicsAdrenoToolsDriver(driverModel.getMeta().id);
             }
@@ -254,6 +258,9 @@ public class ContentManagerViewModel extends ViewModel {
             case DirectX_12 -> settingWrapper.setContainerGraphicsDirectXWrapper12(value);
             case Vulkan_Driver -> settingWrapper.setContainerGraphicsDriverVulkan(value);
             case OpenGL_Driver -> settingWrapper.setContainerGraphicsDriverOpenGL(value);
+            // Adrenotools 页里的「不使用」项：值是空串，表示由包装层直接调用系统 Vulkan。
+            // 导入的 zip 驱动走 selectContent 里的 AdrenoToolsDriverModel 分支，不到这里。
+            case AdrenoTools -> settingWrapper.setContainerGraphicsAdrenoToolsDriver(value);
             // 以下三个是聚合过滤，没有一一对应的设置项，下面按条目类型分派
             case All, DirectX_Wrapper, Graphics_Driver -> resolved = false;
             // Soundfont 不走这里：容器加载的是一组音色库，单选表达不了，
@@ -614,6 +621,18 @@ public class ContentManagerViewModel extends ViewModel {
             String titleB = b.getTitle() == null ? "" : b.getTitle();
             return String.CASE_INSENSITIVE_ORDER.compare(titleA, titleB);
         });
+
+        // 「不使用」放在排序之后插到最前：它是 Adrenotools 的默认状态，也是选过某个
+        // 驱动之后唯一能退回去的路径（容器下没有清除按钮，清除按钮只在本地配置时有）。
+        // 取值是空串，与配置里的默认值一致。只有在能选的地方才加，管理页不加。
+        if (modeFilter == Filter.AdrenoTools
+                && (mode == LaunchMode.Shortcut || mode == LaunchMode.Container)) {
+            BuiltinContentModel noneModel = new BuiltinContentModel("", WfpType.Unknown);
+            noneModel.setTitle(string(R.string.vulkan_adrenotools_none));
+            noneModel.setBuiltin(true);
+            noneModel.setSelectable(true);
+            models.add(0, noneModel);
+        }
         return models;
     }
 
@@ -664,26 +683,12 @@ public class ContentManagerViewModel extends ViewModel {
             models.add(model);
         }
 
-        // Vulkan 驱动额外提供「Vulkan Wrapper」选项。它不是可安装的驱动包：
-        // libvulkan_wrapper.so 与 ICD json 由 bionic-rootfs 的
-        // projects/bionic-vulkan-wrapper 直接装进 rootfs 的 usr/lib 与
-        // usr/share/vulkan/icd.d，选中后不解压任何东西，启动时把 VK_ICD_FILENAMES
-        // 指到 rootfs 里那个 json。
+        // 「Vulkan Wrapper」不再作为这里的一个选项：包装层不是驱动包，而是和
+        // mesa / adrenotools 平级的一整套驱动类型，由设置页「驱动类型」选择。
+        // 放在这个列表里会让用户在「Mesa 版本」里看到包装层，两处各选一次是矛盾的。
         //
-        // 用 BuiltinContentModel 而不是伪造一个 WfpModel：它本来就不是 wfp 包，
-        // 收敛后也没有 mesa 子类型可以表达「wrapper」这个身份。
-        if (modeFilter == Filter.Vulkan_Driver) {
-            BuiltinContentModel model =
-                    new BuiltinContentModel(Constants.BUILTIN_VULKAN_WRAPPER, WfpType.Mesa);
-            model.setTitle(string(R.string.vulkan_wrapper));
-            model.setBuiltin(true);
-            model.setSelectable(true);
-            models.add(model);
-        }
-
-        // adrenotools 驱动不在这里列：它在自己的分类页（Filter.AdrenoTools）与「全部」里，
-        // 见 buildContentModels。Vulkan 驱动这一页只放 mesa 驱动包与「Vulkan 包装层」，
-        // 包装层要 hook 哪个 adrenotools 由容器设置里的子项决定。
+        // adrenotools 驱动也不在这里列：它在自己的分类页（Filter.AdrenoTools）与「全部」里，
+        // 见 buildContentModels。这一页只列 mesa 驱动包。
     }
 
     @NonNull
@@ -709,7 +714,9 @@ public class ContentManagerViewModel extends ViewModel {
             applyFilterWfp(list, models, Set.of(WfpType.Mesa));
         } else if (filter == Filter.AdrenoTools) {
             for (BaseContentModel model : models) {
-                if (model instanceof AdrenoToolsDriverModel)
+                // 「不使用」用 BuiltinContentModel（取值为空串）表达，别在这里筛掉。
+                if (model instanceof AdrenoToolsDriverModel
+                        || model instanceof BuiltinContentModel)
                     list.add(model);
             }
         } else if (filter == Filter.Soundfont) {

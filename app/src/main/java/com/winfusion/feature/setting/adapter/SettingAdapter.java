@@ -165,6 +165,27 @@ public class SettingAdapter
     }
 
     /**
+     * 重新组装当前页面。
+     * <p>
+     * 与 {@link #notifyAllItemsChanged()} 的区别：那个只重绑已有行，这个会重新读
+     * {@link GroupModel#getChildrenKeys()} 并提交新列表，行的数量与顺序都可以变。
+     * 用于「改一项设置就换一整套行」的场景（图形页切换驱动类型）。
+     * </p>
+     * <p>
+     * 提交完成后必须再强制重绑一次。原因见 {@link DiffCallback#areContentsTheSame}：
+     * 模型是唯一实例、键不变，DiffUtil 会认为每一行「内容没变」，于是新列表里位置不变
+     * 的行（例如「驱动类型」自己）不会被重新 bind，显示的还是切换前的值；只有被插入 /
+     * 删除的行才因为 ViewHolder 换绑而更新。表现就是「下面的行变了、上面那一行还是旧的」。
+     * </p>
+     */
+    public void refreshCurrentPage() {
+        if (currentPageKey == null)
+            return;
+        // commitCallback 在 diff 应用完成、列表已提交后于主线程执行，此时重绑是安全的。
+        setPage(currentPageKey, this::notifyAllItemsChanged);
+    }
+
+    /**
      * 强制重绘全部可见项（不走 diff，用于模型数据变更后刷新）。
      */
     public void notifyAllItemsChanged() {
@@ -211,8 +232,14 @@ public class SettingAdapter
                     // 「内容跟随别的设置项走」的条目（如安卓 HUD 的预览要跟布局样式
                     // 联动），只刷单项它们就永远是旧样子。全量 rebind 都是幂等操作，
                     // 一屏列表的开销可以忽略。
+                    //
+                    // 例外：标记了 rebuildPageOnChange 的项（图形页的驱动类型）改的是
+                    // 「这一页该有哪些行」，重绑只能更新已有行的内容，行本身不会增减，
+                    // 所以必须重新组装页面。
                     agent.showDialogFragment(new SingleChoiceDialogFragment(singleChoiceModel,
-                            SettingAdapter.this::notifyAllItemsChanged));
+                            singleChoiceModel.isRebuildPageOnChange()
+                                    ? SettingAdapter.this::refreshCurrentPage
+                                    : SettingAdapter.this::notifyAllItemsChanged));
                 } else if (model instanceof MultiSelectModel multiSelectModel) {
                     // HUD「显示项目」用带排序的多选对话框（列表顺序=显示顺序）；
                     // 其他多选（如 Wine 调试频道）保持通用对话框不变。
