@@ -138,8 +138,9 @@ public final class LaunchPlan {
      *     <li>wine 本体：前缀与网络映射的绝对路径；</li>
      *     <li>音频与 MIDI：PulseAudio 的运行时目录、延迟、合成器三件套；</li>
      *     <li>宿主建的两条通道：SHM socket 与 Wayland display；</li>
-     *     <li>用户在容器设置里自己加的环境变量；</li>
-     *     <li>调试开关与「设置里有专门一项」的值 —— 最后落，保证一处真相。</li>
+     *     <li>设置项与调试开关；</li>
+     *     <li>用户在容器设置里自己加的环境变量 —— 最后落，同名项覆盖上面所有值，
+     *         便于在设备上直接改调试开关（例如换 GL 后端）而不必重新出包。</li>
      * </ol>
      */
     @NonNull
@@ -407,25 +408,28 @@ public final class LaunchPlan {
         env.put(SHM_KEY, tmpDir.resolve(SHM_SOCKET_NAME + "-" + SHM_SOCKET_ID).toString());
         env.put("WAYLAND_DISPLAY", WAYLAND_SOCKET_NAME + "-" + WAYLAND_SOCKET_ID);
 
-        // ---- 7. 用户自己加的环境变量 ----
-        EnvVars userVars = new EnvVars(wrapper.getContainerEnvVars());
-        for (String name : userVars)
-            env.put(name, userVars.get(name));
-
-        // ---- 8. 设置项与调试开关 ----
+        // ---- 7. 设置项与调试开关 ----
         // 手柄走哪条 API 是容器设置里的一项（设置 → 输入），不再是环境变量行。
-        // wine 侧只认这个名字，所以在这里注回去；放在用户列表之后 put，保证设置项
-        // （或老容器里那一行的兜底值）一定盖过列表里的同名项 —— 只有一处真相。
+        // wine 侧只认这个名字，所以在这里注回去。老容器里可能还留着一行同名环境变量，
+        // 那一行属于用户列表，会在最后覆盖这里，仍然有效。
         env.put(EnvVarPresets.GAMEPAD_API, wrapper.getContainerInputGamepadApi().option());
 
         // 未选择任何调试频道时不注入 WINEDEBUG：让 Wine 用它自身的默认值（err / warn / fixme
         // 级别的消息照常输出）。注入 -all 会把包括 err / fixme 在内的输出全部静音，
         // 日志弹窗与日志文件就永远是空的，用户看到的现象正是"日志功能坏了"。
-        // 容器环境变量里自己设过 WINEDEBUG 的，这里覆盖不掉 —— 它排在上面那一层。
         String wineDebug = DebugSettingsConfig.getInstance().getWineDebugValue();
         if (wineDebug != null)
             env.put("WINEDEBUG", wineDebug);
         env.put("BOX64_LOG", String.valueOf(DebugSettingsConfig.getInstance().getBox64LogLevel()));
+
+        // ---- 8. 用户自己加的环境变量 ----
+        // 放在最后：容器设置里的同名项覆盖上面 app 下发的所有值（包括 WINEDEBUG、
+        // MESA_LOADER_DRIVER_OVERRIDE 这类调试开关），现场改一个变量就能换行为，
+        // 不用重新出包。代价是 HOME、WINEPREFIX、WAYLAND_DISPLAY 这些也能被覆盖，
+        // 设置的人自己承担。
+        EnvVars userVars = new EnvVars(wrapper.getContainerEnvVars());
+        for (String name : userVars)
+            env.put(name, userVars.get(name));
 
         return env;
     }

@@ -56,7 +56,8 @@ public class Container {
     /**
      * 获取容器的数据目录。
      * <p>
-     * 即 {@code rootfs/home/containers/container<N>/home}。
+     * 即 {@code rootfs/home/containers/tux<N>/home}（{@code ContainerManager.CONTAINER_BASENAME}
+     * 是 {@code tux}，N 为容器序号）。
      * </p>
      *
      * @return 数据目录路径

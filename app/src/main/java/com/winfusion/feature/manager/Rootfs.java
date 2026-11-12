@@ -78,7 +78,7 @@ public class Rootfs {
      * 获取用户主目录（symlink 路径）。
      * <p>
      * {@code rootfs/home/tux} 是一个符号链接，启动容器时指向当前容器的
-     * {@code rootfs/home/containers/container<N>/home} 目录。
+     * {@code rootfs/home/containers/tux<N>/home} 目录（N 为容器序号）。
      * </p>
      *
      * @return 用户主目录路径
@@ -92,7 +92,7 @@ public class Rootfs {
      * 获取容器数据根目录。
      * <p>
      * 所有容器的数据目录位于 {@code rootfs/home/containers/} 下，
-     * 每个容器对应一个 {@code container<N>/home} 子目录。
+     * 每个容器对应一个 {@code tux<N>/home} 子目录。
      * </p>
      *
      * @return 容器数据根目录路径

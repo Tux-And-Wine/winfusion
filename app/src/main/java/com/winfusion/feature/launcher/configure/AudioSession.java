@@ -290,20 +290,37 @@ public class AudioSession extends Configure {
     }
 
     /**
-     * 找 {@code wineaaudio.drv}：wine 装在自己的 prefix 下（{@code usr/opt/<包名>/lib/wine}），
-     * 也可能是 {@code usr/lib/wine}，两种都试。只用来打日志，找不到不影响启动。
+     * 找 {@code wineaaudio.drv}。rootfs 里 wine 有三种落点，按顺序都试：
+     * <ul>
+     *     <li>{@code usr/lib/wine} —— 系统级安装；</li>
+     *     <li>{@code opt/wine/<版本>/lib/wine} —— 内置 wine 与 wfp 包，即
+     *         {@code BuiltinManager#getWineDir()}，本工程实际用的就是这一处；</li>
+     *     <li>{@code usr/opt/<前缀>/lib/wine} —— 单包自带前缀的发行版布局。</li>
+     * </ul>
+     * 只用来打日志，找不到不影响启动。
      */
     private Path findAaudioModule(@NonNull Path rootfsDir) {
         Path driver = findAaudioModuleIn(rootfsDir.resolve("usr/lib/wine"));
         if (driver != null)
             return driver;
 
-        Path optDir = rootfsDir.resolve("usr/opt");
-        if (!Files.isDirectory(optDir))
+        driver = findAaudioModuleUnderVersions(rootfsDir.resolve("opt/wine"));
+        if (driver != null)
+            return driver;
+
+        return findAaudioModuleUnderVersions(rootfsDir.resolve("usr/opt"));
+    }
+
+    /**
+     * 在「父目录下每个子目录各是一份 wine 安装」的布局里找驱动，例如
+     * {@code opt/wine/wine-10.10_x86_64/lib/wine/<arch>-windows/wineaaudio.drv}。
+     */
+    private Path findAaudioModuleUnderVersions(@NonNull Path parent) {
+        if (!Files.isDirectory(parent))
             return null;
-        try (DirectoryStream<Path> prefixes = Files.newDirectoryStream(optDir)) {
-            for (Path prefix : prefixes) {
-                driver = findAaudioModuleIn(prefix.resolve("lib/wine"));
+        try (DirectoryStream<Path> versions = Files.newDirectoryStream(parent)) {
+            for (Path version : versions) {
+                Path driver = findAaudioModuleIn(version.resolve("lib/wine"));
                 if (driver != null)
                     return driver;
             }
