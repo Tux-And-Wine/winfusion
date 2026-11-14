@@ -7,7 +7,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.view.WindowManager;
 import android.widget.ArrayAdapter;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -46,7 +45,6 @@ public class DriveEditDialogFragment extends DialogFragment {
     private static final String ARG_LETTER = "letter";
     private static final String ARG_PATH = "path";
     private static final String ARG_USED_LETTERS = "used_letters";
-    private static final int MAX_DIALOG_WIDTH_DP = 560;
 
     /** 不允许作为挂载盘盘符的字母。 */
     private static final Set<String> EXCLUDED_LETTERS =
@@ -197,27 +195,7 @@ public class DriveEditDialogFragment extends DialogFragment {
         return ALLOWED_LETTERS.contains(upper);
     }
 
-    @Override
-    public void onStart() {
-        super.onStart();
-        adaptDialogWidth();
-    }
 
-    private void adaptDialogWidth() {
-        Dialog dialog = getDialog();
-        if (dialog == null || dialog.getWindow() == null)
-            return;
-        Context context = getContext();
-        if (context == null)
-            return;
-        int screenWidth = context.getResources().getDisplayMetrics().widthPixels;
-        int horizontalMargin = UiUtils.dpToPx(context, 48f);
-        int maxWidth = UiUtils.dpToPx(context, MAX_DIALOG_WIDTH_DP);
-        int width = Math.min(screenWidth - horizontalMargin, maxWidth);
-        if (width <= 0)
-            return;
-        dialog.getWindow().setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
-    }
 
     @Override
     public void onDestroyView() {

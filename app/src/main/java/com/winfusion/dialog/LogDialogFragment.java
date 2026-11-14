@@ -2,16 +2,14 @@ package com.winfusion.dialog;
 
 import android.app.Dialog;
 import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.BackgroundColorSpan;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -51,7 +49,6 @@ public class LogDialogFragment extends DialogFragment {
 
     private static final String TAG = "LogDialogFragment";
     private static final int MAX_RENDERED_LINES = 2000;
-    private static final int MAX_DIALOG_DP = 560;
     /** 我们自己往日志里写的行（启动 banner、写文件失败提示等）的行首标记。 */
     private static final String SELF_PREFIX = "[winfusion]";
     /** 行首时间戳 {@code [HH:mm:ss] } 的长度上限，用于快速跳过它。 */
@@ -63,7 +60,6 @@ public class LogDialogFragment extends DialogFragment {
     private boolean showingHint;
     private int renderedLines;
     private ExecutorService exportExecutor;
-    private int targetWidthPx;
 
     // 日志行按类别区分的底色（0 表示该类不上色）。
     // 只在 onCreateDialog 里读一次：这些是静态资源，逐行 getColor 会拖慢输出高峰时的渲染。
@@ -172,7 +168,6 @@ public class LogDialogFragment extends DialogFragment {
         binding = DialogLogBinding.inflate(getLayoutInflater());
         loadLogColors(binding.getRoot().getContext());
         setupButtons();
-        sizeToScreen();
         return new MaterialAlertDialogBuilder(requireContext())
                 .setView(binding.getRoot())
                 .create();
@@ -188,11 +183,7 @@ public class LogDialogFragment extends DialogFragment {
         // 明确设计：点击空白处不关闭弹窗，只能通过"取消"按钮关闭
         if (dialog != null)
             dialog.setCanceledOnTouchOutside(false);
-        if (dialog != null && dialog.getWindow() != null && targetWidthPx > 0) {
-            dialog.getWindow().setLayout(targetWidthPx,
-                    android.view.WindowManager.LayoutParams.WRAP_CONTENT);
-            applyDialogColors();
-        }
+        applyDialogColors();
         renderSnapshot();
     }
 
@@ -426,65 +417,34 @@ public class LogDialogFragment extends DialogFragment {
         });
     }
 
-    /**
-     * 弹窗尺寸一开始就固定为屏幕内尽可能大的大小。
-     * 日志文本框（ScrollView）使用固定像素高度，不随日志内容变化；
-     * 根布局宽度显式指定，保证底部按钮的 layout_weight 正常分配。
-     */
-    private void sizeToScreen() {
-        android.content.res.Resources resources = requireContext().getResources();
-        float density = resources.getDisplayMetrics().density;
-        int widthDp = Math.round(resources.getDisplayMetrics().widthPixels / density);
-        int heightDp = Math.round(resources.getDisplayMetrics().heightPixels / density);
-
-        // 日志文本框固定高度：横屏竖屏都按屏幕自适应，但一旦确定就是固定值。
-        // 小标题+文字操作栏占位更少，日志区能获得更大高度。
-        int scrollDp = Math.max(140, Math.min(480, heightDp - 170));
-        int scrollHeightPx = Math.round(scrollDp * density);
-        ViewGroup.LayoutParams scrollParams = binding.scrollLog.getLayoutParams();
-        scrollParams.height = scrollHeightPx;
-        binding.scrollLog.setLayoutParams(scrollParams);
-
-        targetWidthPx = Math.round(Math.min(MAX_DIALOG_DP, widthDp - 16) * density);
-
-        // 注意：ViewBinding 根视图未挂载时 getLayoutParams() 为 null，必须新建 LayoutParams
-        LinearLayout.LayoutParams rootParams =
-                new LinearLayout.LayoutParams(targetWidthPx, ViewGroup.LayoutParams.WRAP_CONTENT);
-        binding.getRoot().setLayoutParams(rootParams);
-    }
 
     /**
-     * 按当前深色/浅色模式选择中性背景色（不用主题色，避免偏蓝），
-     * 并显式锁定日志文字颜色，保证深色模式下白字配深底、浅色模式下黑字配浅底。
+     * 日志区配色走 MD3 color role。
+     *
+     * <p>以前这里按明暗模式硬编码了一组中性色（#242424 / #E9E9E9 / #D6D6D6），
+     * 还自己画了窗口背景（半透明 + 28dp 圆角）。那是 MD2 时代的固定色思路：
+     * 窗口背景应当由 {@code materialAlertDialogTheme} 提供，自绘会和主题的圆角、层级、
+     * 动态取色全部打架。现在只给日志区上色，窗口外观交回主题。</p>
      */
     private void applyDialogColors() {
-        Dialog dialog = getDialog();
-        if (dialog == null || dialog.getWindow() == null || binding == null)
+        if (binding == null)
             return;
-        boolean dark = isDarkMode();
-        // 窗口背景约 75% 不透明度，日志区保持完全不透明以保证日志可读性
-        int windowColor = dark ? 0xC01C1C1C : 0xC0F0F0F0;
-        int logAreaColor = dark ? 0xFF242424 : 0xFFE9E9E9;
-        int textColor = dark ? 0xFFD6D6D6 : 0xFF1F1F1F;
-
-        binding.scrollLog.setBackgroundColor(logAreaColor);
-        binding.textLog.setTextColor(textColor);
-
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(windowColor);
-        background.setCornerRadius(dp(28));
-        dialog.getWindow().setBackgroundDrawable(background);
+        Context context = requireContext();
+        binding.scrollLog.setBackgroundColor(resolveColor(context,
+                com.google.android.material.R.attr.colorSurfaceVariant));
+        binding.textLog.setTextColor(resolveColor(context,
+                com.google.android.material.R.attr.colorOnSurfaceVariant));
     }
 
-    private boolean isDarkMode() {
-        int mode = requireContext().getResources().getConfiguration().uiMode
-                & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
-        return mode == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    /** 解析主题属性对应的颜色值。 */
+    private static int resolveColor(@NonNull Context context, int attr) {
+        TypedValue value = new TypedValue();
+        if (context.getTheme().resolveAttribute(attr, value, true))
+            return value.data;
+        return 0;
     }
 
-    private int dp(int value) {
-        return Math.round(value * requireContext().getResources().getDisplayMetrics().density);
-    }
+
 
     private void exportLog() {
         if (wineLog == null) {

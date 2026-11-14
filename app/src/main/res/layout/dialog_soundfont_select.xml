@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
+    android:layout_height="wrap_content"
     android:orientation="vertical"
     android:padding="16dp">
 
@@ -30,11 +30,14 @@
 
     </com.google.android.material.textfield.TextInputLayout>
 
+    <!-- 高度 wrap_content，与参考项目（AppManager）里所有列表型对话框一致：
+         对话框按内容撑开，列表过长时由 RecyclerView 自己滚动。
+         不要改回 0dp + weight —— setView 的自定义视图挂在 wrap_content 容器里，
+         拿不到确定高度，weight 会被量成 0 高。 -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/list_soundfonts"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:clipToPadding="false"
         android:fadeScrollbars="false"

@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  叠加层编辑器里的键盘选择弹窗。
+
+  底色走 ?attr/colorOverlayEditorSecondary —— 叠加层编辑器固定使用深色浮窗配色
+  （深底浅字，不随明暗主题反转），这套色由 attrs.xml 声明、在 themes.xml 里赋静态值。
+  不要改成 ?attr/colorSurface 之类的 MD3 role：浅色主题下会变成浅底，
+  而 KeyboardSelectorView 的绘制颜色是按深底设计的，会看不清。
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:layout_gravity="center_vertical"
-    android:background="#3C4850"
+    android:background="?attr/colorOverlayEditorSecondary"
     android:padding="12dp">
 
     <com.winfusion.feature.input.overlay.KeyboardSelectorView

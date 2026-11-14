@@ -6,7 +6,6 @@ import android.view.LayoutInflater;
 import android.widget.LinearLayout;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -102,17 +101,6 @@ public class HudItemsDialogFragment extends BaseDialogFragment {
                 .create();
     }
 
-    @Override
-    public void onStart() {
-        super.onStart();
-        Dialog dialog = getDialog();
-        if (dialog == null || dialog.getWindow() == null)
-            return;
-        int screenH = requireContext().getResources().getDisplayMetrics().heightPixels;
-        int maxH = Math.round(screenH * 0.85f);
-        dialog.getWindow().setLayout(WindowManager.LayoutParams.WRAP_CONTENT,
-                Math.min(maxH, screenH));
-    }
 
     /** 一行候选项。 */
     private static final class Item {

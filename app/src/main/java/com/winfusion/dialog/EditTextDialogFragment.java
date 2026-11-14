@@ -16,7 +16,6 @@ import androidx.fragment.app.DialogFragment;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.databinding.DialogEditTextBinding;
-import com.winfusion.utils.DialogSizeUtils;
 import com.winfusion.utils.TextChecker;
 
 import java.util.function.Consumer;
@@ -74,11 +73,6 @@ public class EditTextDialogFragment extends DialogFragment {
                 .create();
     }
 
-    @Override
-    public void onStart() {
-        super.onStart();
-        DialogSizeUtils.fitToScreen(this);
-    }
 
     @Nullable
     @Override

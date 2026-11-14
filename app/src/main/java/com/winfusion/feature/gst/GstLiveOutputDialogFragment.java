@@ -1,14 +1,12 @@
 package com.winfusion.feature.gst;
 
 import android.app.Dialog;
-import android.content.res.Configuration;
+import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.TypedValue;
 import android.view.View;
-import android.view.ViewGroup;
-import android.view.WindowManager;
-import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -42,10 +40,6 @@ public class GstLiveOutputDialogFragment extends DialogFragment {
     /** 刷新间隔：够「实时」，又不至于把主线程占满。 */
     private static final long REFRESH_INTERVAL_MS = 250;
 
-    private static final int MAX_DIALOG_DP = 560;
-    private static final int MIN_SCROLL_DP = 140;
-    private static final int MAX_SCROLL_DP = 480;
-    private static final int CHROME_DP = 170;
 
     /** 距底部不超过这个距离就认为用户在「跟随最新输出」。 */
     private static final int FOLLOW_THRESHOLD_DP = 48;
@@ -59,7 +53,6 @@ public class GstLiveOutputDialogFragment extends DialogFragment {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean paused;
     private long renderedCount = -1;
-    private int targetWidthPx;
 
     public GstLiveOutputDialogFragment() {
         super();
@@ -96,7 +89,6 @@ public class GstLiveOutputDialogFragment extends DialogFragment {
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         binding = DialogGstLiveOutputBinding.inflate(getLayoutInflater());
-        sizeToScreen();
         setupActions();
         return new MaterialAlertDialogBuilder(requireContext())
                 .setView(binding.getRoot())
@@ -110,9 +102,6 @@ public class GstLiveOutputDialogFragment extends DialogFragment {
         // 与容器日志弹窗一致：点空白不关闭，避免误触丢掉正在滚动的现场
         if (dialog != null)
             dialog.setCanceledOnTouchOutside(false);
-        if (dialog != null && dialog.getWindow() != null && targetWidthPx > 0)
-            dialog.getWindow().setLayout(targetWidthPx,
-                    WindowManager.LayoutParams.WRAP_CONTENT);
         applyLogAreaColors();
 
         GstSelfTestSession current = session;
@@ -298,37 +287,30 @@ public class GstLiveOutputDialogFragment extends DialogFragment {
         });
     }
 
-    /**
-     * 弹窗尺寸一次算好：日志区用固定像素高度（内容再长也不改变弹窗大小），
-     * 根布局显式给宽度，底部按钮的排布才正常。
-     */
-    private void sizeToScreen() {
-        float density = getResources().getDisplayMetrics().density;
-        int widthDp = Math.round(getResources().getDisplayMetrics().widthPixels / density);
-        int heightDp = Math.round(getResources().getDisplayMetrics().heightPixels / density);
-
-        int scrollDp = Math.max(MIN_SCROLL_DP,
-                Math.min(MAX_SCROLL_DP, heightDp - CHROME_DP));
-        ViewGroup.LayoutParams scrollParams = binding.scrollLog.getLayoutParams();
-        scrollParams.height = Math.round(scrollDp * density);
-        binding.scrollLog.setLayoutParams(scrollParams);
-
-        targetWidthPx = Math.round(Math.min(MAX_DIALOG_DP, widthDp - 16) * density);
-        // ViewBinding 的根视图此时还没挂载，getLayoutParams() 为 null，必须新建
-        binding.getRoot().setLayoutParams(new LinearLayout.LayoutParams(targetWidthPx,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-    }
 
     /**
-     * 日志区按当前明暗模式给一组中性配色，保证等宽文字在任何主题下都清晰。
+     * 日志区配色走 MD3 color role：底色用 surfaceVariant，文字用 onSurfaceVariant。
+     *
+     * <p>以前这里按明暗模式硬编码了一组中性色（#242424 / #E9E9E9），那是 MD2 时代的
+     * 固定色思路。MD3 下背景与文字都由主题 token 提供，动态取色、对比度主题都能自动跟随，
+     * 不需要（也不应该）在代码里判断明暗。</p>
      */
     private void applyLogAreaColors() {
         if (binding == null)
             return;
-        boolean dark = (getResources().getConfiguration().uiMode
-                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        binding.scrollLog.setBackgroundColor(dark ? 0xFF242424 : 0xFFE9E9E9);
-        binding.textLog.setTextColor(dark ? 0xFFD6D6D6 : 0xFF1F1F1F);
+        Context context = requireContext();
+        binding.scrollLog.setBackgroundColor(resolveColor(context,
+                com.google.android.material.R.attr.colorSurfaceVariant));
+        binding.textLog.setTextColor(resolveColor(context,
+                com.google.android.material.R.attr.colorOnSurfaceVariant));
+    }
+
+    /** 解析主题属性对应的颜色值。 */
+    private static int resolveColor(@NonNull Context context, int attr) {
+        TypedValue value = new TypedValue();
+        if (context.getTheme().resolveAttribute(attr, value, true))
+            return value.data;
+        return 0;
     }
 
     @NonNull
