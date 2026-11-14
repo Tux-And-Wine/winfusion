@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  容器卡片上的「上次使用」角标背景。
+
+  用 primaryContainer 而不是 surfaceContainerHighest：
+  角标是「状态标记」，需要一点色彩把自己和卡片底区分开，否则在 filled 卡片的底色上
+  几乎看不见。文字配 onPrimaryContainer 保证对比度。
+
+  圆角取 MD3 shape scale 的 extraSmall（4dp）—— 角标是小元素，配 12dp 会显得过于圆润。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="?attr/colorPrimaryContainer" />
+    <corners android:radius="4dp" />
+</shape>

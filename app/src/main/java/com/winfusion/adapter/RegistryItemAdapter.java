@@ -73,7 +73,6 @@ public class RegistryItemAdapter
         @Override
         protected void update(@NonNull RegistryItemModel model) {
             binding.textItemName.setText(model.getItemName());
-            binding.textItemName.setSelected(true);
         }
     }
 }

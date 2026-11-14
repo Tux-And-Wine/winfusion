@@ -311,8 +311,8 @@ public class RegistryEditorActivity extends AppCompatActivity {
         binding.listValue.setAdapter(valueAdapter);
         binding.listValue.setLayoutManager(new LinearLayoutManager(this,
                 LinearLayoutManager.VERTICAL, false));
-        UiUtils.hideExtendedFloatingActionButtonOnScroll(binding.listValue, binding.buttonImport,
-                binding.buttonCreate);
+        // 工具条随列表滚动淡出/淡入
+        UiUtils.fadeViewsOnScroll(binding.listValue, binding.floatingToolbar);
     }
 
     private void setupButtons() {

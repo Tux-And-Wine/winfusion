@@ -2,13 +2,11 @@
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    style="?attr/materialCardViewOutlinedStyle"
+    style="@style/WinfusionTheme.CardView.Outlined"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="12dp"
-    android:minHeight="68dp"
-    app:cardCornerRadius="@dimen/radius_card"
-    app:cardElevation="0dp">
+    android:minHeight="68dp">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
@@ -67,7 +65,7 @@
                         android:background="@drawable/bg_status_installed"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="2dp"
-                        android:textColor="#1A1A1A"
+                        android:textColor="?attr/colorOnPrimaryContainer"
                         tools:text="Installed" />
 
                 </LinearLayout>

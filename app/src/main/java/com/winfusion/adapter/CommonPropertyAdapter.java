@@ -49,7 +49,6 @@ public class CommonPropertyAdapter extends BaseListAdapter<CommonPropertyModel,
             else
                 binding.textDetails.setVisibility(View.VISIBLE);
             binding.textDetails.setText(details);
-            binding.textDetails.setSelected(true);
 
             binding.getRoot().setOnClickListener(v -> model.getClickTask().run());
         }

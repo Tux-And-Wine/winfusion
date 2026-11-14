@@ -7,13 +7,11 @@
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/card_main"
-        style="?attr/materialCardViewElevatedStyle"
+        style="@style/WinfusionTheme.CardView.Filled"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:layout_margin="12dp"
-        app:cardCornerRadius="@dimen/radius_card"
-        app:cardElevation="0dp">
+        android:layout_margin="12dp">
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="wrap_content"
@@ -45,8 +43,7 @@
                 style="?attr/textAppearanceTitleSmall"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:ellipsize="marquee"
-                android:marqueeRepeatLimit="marquee_forever"
+                android:ellipsize="end"
                 android:maxLines="1"
                 android:singleLine="true"
                 android:textAlignment="center"

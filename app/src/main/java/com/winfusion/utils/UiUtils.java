@@ -226,4 +226,39 @@ public final class UiUtils {
             }
         });
     }
+
+    /**
+     * 列表滚动时淡出/淡入任意视图（用于 FloatingToolbarLayout 这类不是
+     * ExtendedFloatingActionButton 的悬浮元素）。
+     *
+     * <p>MD3 本身推荐用 CoordinatorLayout + {@code HideViewOnScrollBehavior} 做随滚隐藏，
+     * 但那是 CoordinatorLayout 的能力；页面根布局不是 CoordinatorLayout 时，用这个等效实现。
+     * 用透明度而不是 show()/hide()：工具条内部是 MaterialButton，没有 FAB 那套收起动画。</p>
+     *
+     * @param recyclerView 列表对象
+     * @param views        需要随滚淡出的视图
+     */
+    public static void fadeViewsOnScroll(@NonNull RecyclerView recyclerView,
+                                         @NonNull View... views) {
+
+        recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            private boolean visible = true;
+
+            @Override
+            public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
+                super.onScrollStateChanged(recyclerView, newState);
+                boolean shouldShow = newState == RecyclerView.SCROLL_STATE_IDLE;
+                if (shouldShow == visible)
+                    return;
+
+                visible = shouldShow;
+                for (View view : views) {
+                    view.animate()
+                            .alpha(shouldShow ? 1f : 0f)
+                            .setDuration(200L)
+                            .start();
+                }
+            }
+        });
+    }
 }
