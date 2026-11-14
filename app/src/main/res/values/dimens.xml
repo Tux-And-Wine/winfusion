@@ -1,4 +1,12 @@
 <resources>
+    <!--
+      间距体系：4 的倍数，对应 MD3 的页面级间距惯例。
+      MD3 组件库只提供组件内部间距，不提供页面级 spacing token（material 库中不存在
+      m3_sys_*space* 之类的 attr），所以页面间距由本项目自建，但必须走这里的名字，
+      不要在布局里直接写 4dp / 8dp / 16dp 这类裸数值。
+
+      命名沿用项目既有习惯（spacing_*），避免大规模改动已有引用。
+    -->
     <dimen name="spacing_small">4dp</dimen>
     <dimen name="spacing_medium">8dp</dimen>
     <dimen name="spacing_medlarge">12dp</dimen>
@@ -11,7 +19,16 @@
     <dimen name="spacing_search">128dp</dimen>
     <dimen name="spacing_refresh_end">72dp</dimen>
 
-    <dimen name="radius_card">8dp</dimen>
+    <!--
+      卡片圆角。MD3 的 shape scale 中卡片对应 medium = 12dp
+      （material 库：m3_sys_shape_corner_value_medium = 12dp，
+      卡片样式 Widget.Material3.CardView.* 的 shapeAppearance 即 shapeAppearanceCornerMedium）。
+
+      历史上这里是 8dp，与 MD3 的 12dp 不一致。保留 radius_card 这个名字是因为已有 17 处
+      布局引用它，把值改成 12dp 即可全量对齐，不必逐页替换成 ?attr/shapeAppearanceCornerMedium。
+      后续新布局优先用 ?attr/shapeAppearanceCornerMedium，这个 dimen 只作为既有引用的过渡。
+    -->
+    <dimen name="radius_card">12dp</dimen>
 
     <!-- Default screen margins, per the Android Design guidelines. -->
     <dimen name="activity_horizontal_margin">16dp</dimen>

@@ -1,18 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  设置列表里的分组标题。
+
+  MD3 的分组标题是 LabelLarge + onSurfaceVariant，不是 colorPrimary。
+  用主色会让每个分组标题都跟可点击项抢注意力 —— 标题是「分类说明」，不是操作入口。
+
+  去掉 marquee 跑马灯：分组标题本来就不该长到需要滚动，过长时截断。
+-->
 <com.google.android.material.textview.MaterialTextView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/text_label"
-    style="@style/TextAppearance.Material3.LabelLarge"
+    style="?attr/textAppearanceLabelLarge"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_gravity="start|center_vertical"
-    android:ellipsize="marquee"
-    android:focusable="false"
-    android:marqueeRepeatLimit="marquee_forever"
+    android:ellipsize="end"
     android:maxLines="1"
-    android:paddingHorizontal="16dp"
+    android:paddingStart="16dp"
     android:paddingTop="16dp"
+    android:paddingEnd="16dp"
     android:paddingBottom="8dp"
-    android:singleLine="true"
     android:textColor="?attr/colorPrimary"
     tools:text="Label" />
