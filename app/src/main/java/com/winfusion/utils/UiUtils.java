@@ -3,6 +3,7 @@ package com.winfusion.utils;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.util.TypedValue;
 import android.view.Display;
@@ -127,6 +128,66 @@ public final class UiUtils {
             window.setAttributes(params);
         }
         return best.getRefreshRate();
+    }
+
+    /**
+     * 取物理显示屏在当前分辨率下的最高刷新率，取不到时返回 0。
+     *
+     * <p>虚拟屏幕的刷新率必须钳在这个值以内：容器里的 weston 用它排 repaint
+     * 节拍，超过面板能力时每个节拍都兑现不了，合成器的采样时刻会散掉。只在和
+     * 当前模式同分辨率的模式里挑，口径与
+     * {@link #setWindowRefreshRate(Activity, float)} 一致，避免顺带换分辨率。
+     *
+     * @param context 任意上下文，内部按默认显示屏取模式表
+     * @return 最高刷新率，取不到返回 0
+     */
+    public static float getDisplayMaxRefreshRate(@Nullable Context context) {
+        if (context == null)
+            return 0f;
+
+        DisplayManager manager =
+                (DisplayManager) context.getSystemService(Context.DISPLAY_SERVICE);
+        if (manager == null)
+            return 0f;
+
+        Display display = manager.getDisplay(Display.DEFAULT_DISPLAY);
+        if (display == null)
+            return 0f;
+
+        Display.Mode current = display.getMode();
+        if (current == null)
+            return 0f;
+
+        float max = 0f;
+        for (Display.Mode mode : display.getSupportedModes()) {
+            if (mode.getPhysicalWidth() != current.getPhysicalWidth() ||
+                    mode.getPhysicalHeight() != current.getPhysicalHeight())
+                continue;
+            if (mode.getRefreshRate() > max)
+                max = mode.getRefreshRate();
+        }
+
+        return max > 0f ? max : current.getRefreshRate();
+    }
+
+    /**
+     * 把目标刷新率钳到显示屏能兑现的上限。
+     *
+     * <p>取不到显示屏信息、或者目标本来就不是正数时原样返回——读不到能力不能
+     * 变成「一律按 60 跑」。
+     *
+     * @param context  任意上下文
+     * @param targetHz 期望刷新率
+     * @return 不超过物理上限的刷新率
+     */
+    public static int clampToDisplayRefreshRate(@Nullable Context context, int targetHz) {
+        float max = getDisplayMaxRefreshRate(context);
+        if (max <= 0f || targetHz <= 0)
+            return targetHz;
+
+        // 59.94 这类上报四舍五入成 60，避免把 60 钳成 59
+        int limit = (int) (max + 0.5f);
+        return Math.min(targetHz, limit);
     }
 
     /**

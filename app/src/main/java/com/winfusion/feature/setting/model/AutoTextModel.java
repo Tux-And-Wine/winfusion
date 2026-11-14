@@ -15,6 +15,10 @@ public class AutoTextModel extends BaseTextModel {
 
     protected final int autoNamesId;
     protected final int autoValuesId;
+    /**
+     * 预设值上限，超过它的预设不展示；默认 {@link Integer#MAX_VALUE} 表示不过滤。
+     */
+    protected final int autoMaxValue;
 
     protected AutoTextModel(@NonNull String labelKey, int iconId, int titleId, int descriptionId,
                             int flags, @NonNull Config config, @NonNull String dataKey,
@@ -22,12 +26,13 @@ public class AutoTextModel extends BaseTextModel {
                             @NonNull DetailsFormatter detailsFormatter,
                             @NonNull ElementCreator elementCreator, boolean editable,
                             @NonNull TextChecker textChecker, @ArrayRes int autoNamesId,
-                            @ArrayRes int autoValuesId) {
+                            @ArrayRes int autoValuesId, int autoMaxValue) {
 
         super(labelKey, iconId, titleId, descriptionId, flags, config, dataKey, defaultSourceType,
                 detailsFormatter, elementCreator, editable, textChecker);
         this.autoNamesId = autoNamesId;
         this.autoValuesId = autoValuesId;
+        this.autoMaxValue = autoMaxValue;
     }
 
     /**
@@ -52,10 +57,23 @@ public class AutoTextModel extends BaseTextModel {
         return autoValuesId;
     }
 
+    /**
+     * 获取预设值上限。
+     *
+     * <p>超过它的预设不会出现在下拉框里，因为选了也兑现不了。默认
+     * {@link Integer#MAX_VALUE}，表示不做任何过滤。
+     *
+     * @return 上限值
+     */
+    public int getAutoMaxValue() {
+        return autoMaxValue;
+    }
+
     public static class Builder extends BaseTextModel.Builder<AutoTextModel, Builder> {
 
         private int autoNamesId;
         private int autoValuesId;
+        private int autoMaxValue = Integer.MAX_VALUE;
 
         /**
          * @see SavableModel.Builder#Builder(String, String, Config)
@@ -97,12 +115,26 @@ public class AutoTextModel extends BaseTextModel {
             return self();
         }
 
+        /**
+         * 设置预设值的上限，超过它的预设在对话框里不展示。
+         *
+         * <p>用来把选项限制在设备真能做到的范围里，例如刷新率不能高于面板能力。
+         *
+         * @param autoMaxValue 上限值
+         * @return 构造器自身
+         */
+        @NonNull
+        public Builder setAutoMaxValue(int autoMaxValue) {
+            this.autoMaxValue = autoMaxValue;
+            return self();
+        }
+
         @NonNull
         @Override
         public AutoTextModel create() {
             return new AutoTextModel(labelKey, iconId, titleId, descriptionId, flags, config, dataKey,
                     defaultSourceType, detailsFormatter, elementCreator, editable, textChecker,
-                    autoNamesId, autoValuesId);
+                    autoNamesId, autoValuesId, autoMaxValue);
         }
 
         @NonNull

@@ -180,10 +180,20 @@ public class WestonSurfaceView extends GLSurfaceView {
      *
      * <p>直接呈现路径下合成器的节拍完全由 eglSwapBuffers() 的 vsync 决定，
      * 窗口停在 60 Hz 就意味着容器无论配置多高都只能跑到 60 fps。
+     *
+     * <p>容器配置可能高于这块屏的能力（自定义值、或者换了设备），先钳到物理
+     * 上限再申请：申请一个做不到的模式只会一直失败。
      */
     private void requestRefreshRate(int refreshRate) {
         if (refreshRate <= 0)
             return;
+
+        int capped = UiUtils.clampToDisplayRefreshRate(getContext(), refreshRate);
+        if (capped != refreshRate) {
+            Log.w(TAG, "Refresh rate " + refreshRate + " Hz is above this display, using " +
+                    capped + " Hz instead.");
+            refreshRate = capped;
+        }
 
         Activity activity = UiUtils.findActivity(getContext());
         if (activity == null) {

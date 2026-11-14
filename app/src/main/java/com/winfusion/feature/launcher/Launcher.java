@@ -74,6 +74,7 @@ import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.feature.taskmanager.shm.WfHelperDriver;
 import com.winfusion.utils.FileUtils;
 import com.winfusion.utils.LaunchMode;
+import com.winfusion.utils.UiUtils;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -1645,7 +1646,12 @@ public class Launcher {
         westonConfig.setSocketPath(rootfs.getTmpDir().resolve(waylandDisplay).toString());
         westonConfig.setXkbConfigRootPath(rootfs.getXkbDir().toString());
         westonConfig.setXdgRuntimePath(rootfs.getTmpDir().toString());
-        westonConfig.setRenderRefreshRate(wrapper.getContainerDisplayRefreshRate());
+        /* 容器配置的刷新率只作为「想要多高」的输入，真正下发给合成器的必须钳在
+         * 这块屏能兑现的上限以内：weston 用它排 repaint 定时器，设得比面板高时
+         * 每个节拍都兑现不了，合成器的采样时刻会散掉。自定义值和老容器的存量值
+         * 都从这条路上过一遍，不用改数据。 */
+        westonConfig.setRenderRefreshRate(
+                UiUtils.clampToDisplayRefreshRate(context, wrapper.getContainerDisplayRefreshRate()));
         westonConfig.setRendererType(mapDisplayRenderer(wrapper.getContainerDisplayRendererBackend()));
         String[] resolution = wrapper.getContainerDisplayResolution().toLowerCase().split("x");
         westonConfig.setScreenWidth(Integer.parseInt(resolution[0]));

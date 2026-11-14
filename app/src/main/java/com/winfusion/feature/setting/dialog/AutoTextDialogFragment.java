@@ -22,6 +22,9 @@ import com.winfusion.utils.SimpleTextWatcher;
 import com.winfusion.utils.TextChecker;
 import com.winfusion.utils.TextUtils;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class AutoTextDialogFragment extends BaseDialogFragment {
 
     private AutoTextModel model;
@@ -74,6 +77,13 @@ public class AutoTextDialogFragment extends BaseDialogFragment {
             s = String.valueOf(primitive.getAsString());
         else
             throw new IllegalArgumentException("Unsupported value: " + primitive);
+
+        // 存量值可能超过设备现在的上限（换过设备、或者旧版本写过更大的值）。
+        // 直接按上限显示，用户确认时自然存成合法值——否则一打开就是一个红框，
+        // 看起来像坏了，而那个值其实在设备上兑现不了。
+        int maxValue = model.getAutoMaxValue();
+        if (isAboveLimit(s, maxValue))
+            s = String.valueOf(maxValue);
         binding.autoText.setText(s);
 
         binding.autoText.addTextChangedListener(new SimpleTextWatcher() {
@@ -98,15 +108,28 @@ public class AutoTextDialogFragment extends BaseDialogFragment {
 
         // FIXME: 使用AutoTextView.setListSelection设置下拉菜单的位置
 
+        // 超过上限的预设不展示：这些值在设备上兑现不了（例如刷新率高于面板能力），
+        // 选了只会让实际行为和配置对不上
+        String[] names = getResources().getStringArray(model.getAutoNamesId());
+        String[] values = getResources().getStringArray(model.getAutoValuesId());
+        List<String> nameList = new ArrayList<>();
+        List<String> valueList = new ArrayList<>();
+        for (int i = 0; i < Math.min(names.length, values.length); i++) {
+            if (isAboveLimit(values[i], maxValue))
+                continue;
+            nameList.add(names[i]);
+            valueList.add(values[i]);
+        }
+
         ArrayAdapter<String> adapter = new NoFilterArrayAdapter<>(
                 requireContext(),
                 android.R.layout.simple_dropdown_item_1line,
-                getResources().getStringArray(model.getAutoNamesId())
+                nameList
         );
         binding.autoText.setAdapter(adapter);
         binding.autoText.setThreshold(0);
 
-        autoValues = getResources().getStringArray(model.getAutoValuesId());
+        autoValues = valueList.toArray(new String[0]);
         binding.autoText.setOnItemClickListener((parent, view, position, id) ->
                 binding.autoText.setText(autoValues[position]));
 
@@ -114,11 +137,7 @@ public class AutoTextDialogFragment extends BaseDialogFragment {
             if (hasFocus) {
                 binding.autoText.showDropDown();
                 binding.autoText.setListSelection(
-                        TextUtils.tryGetStringPosInArrayRes(
-                                requireContext(),
-                                model.getAutoValuesId(),
-                                binding.autoText.getText().toString()
-                        )
+                        valueList.indexOf(binding.autoText.getText().toString())
                 );
             } else {
                 binding.autoText.dismissDropDown();
@@ -126,6 +145,19 @@ public class AutoTextDialogFragment extends BaseDialogFragment {
         });
 
         return binding.getRoot();
+    }
+
+    /**
+     * 预设值是否超过上限。
+     *
+     * <p>不是整数的预设（浮点、字符串之类的项）一律保留，本过滤器只管能比较大小的。
+     */
+    private static boolean isAboveLimit(@NonNull String value, int limit) {
+        try {
+            return Integer.parseInt(value) > limit;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     @Override

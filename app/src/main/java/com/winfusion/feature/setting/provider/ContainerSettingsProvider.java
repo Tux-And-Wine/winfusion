@@ -69,6 +69,7 @@ import com.winfusion.feature.setting.model.common.IntegerElementCreator;
 import com.winfusion.utils.FileUtils;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.TextChecker;
+import com.winfusion.utils.UiUtils;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -281,6 +282,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setTextChecker(refreshRateTextChecker)
                         .setAutoNamesId(R.array.displayRefreshRateNames)
                         .setAutoValuesId(R.array.displayRefreshRateValues)
+                        .setAutoMaxValue(
+                                UiUtils.clampToDisplayRefreshRate(context, Integer.MAX_VALUE))
                         .setElementCreator(IntegerElementCreator.INSTANCE)
                         .setDefaultSource(sourceType)
                         .create()
@@ -1836,7 +1839,15 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 return false;
             }
 
-            return rate >= 30 && rate <= 1000;
+            if (rate < 30)
+                return false;
+
+            /* 上限是这块屏当前分辨率下能兑现的最高刷新率。容器里的 weston 用它排
+             * repaint 节拍，配得比面板高时每个节拍都兑现不了，合成器的采样时刻会散掉，
+             * 表现为画面抽搐。读不到显示屏能力时 clamp 会原样返回 Integer.MAX_VALUE，
+             * 等于不做这项限制。 */
+            int limit = UiUtils.clampToDisplayRefreshRate(context, Integer.MAX_VALUE);
+            return rate <= limit;
         }
 
         @Override
