@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  列表卡片行 —— 全项目唯一的一份实现。
+
+  设置入口、关于页（详情 / 贡献者 / 社区 / 开源）都用它。各页只在 ViewHolder 里
+  填内容，不再各写一份布局；改一次间距只改这里。
+
+  尺寸（唯一出处）：
+    卡片 margin        左右 8dp / 上下 1dp（行间靠 1dp 细缝分隔，不画分隔线）
+    卡片内 padding     起始 16dp、上下 12dp、尾部 16dp
+    图标               24dp，与文字间隔 16dp
+    行高               minHeight 64dp，内容多了自然撑开
+
+  注意：宽高这类 layout_* 属性必须直接写在视图上，不能只写在 <style> 里 ——
+  某些控件（如 ImageView）在 inflate 时若布局参数来自 style，可能拿不到值，
+  表现为图标不显示、行高失控。样式里只放 textAppearance / 颜色这类绘制属性。
+-->
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/WinfusionTheme.CardView.ListItem"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="8dp"
+    android:layout_marginVertical="1dp"
+    android:clickable="true"
+    android:focusable="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:minHeight="64dp"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="12dp">
+
+        <!--
+          图标 tint 必须在布局里给。项目里的矢量图标统一是 fillColor="@android:color/white"，
+          靠 tint 上色；一旦漏掉 tint 就会显示成白色（在白底卡片上等于看不见）。
+          这里固定跟上 onSurfaceVariant，与 MD3 列表图标的规格一致。
+        -->
+        <ImageView
+            android:id="@+id/image_icon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginEnd="16dp"
+            android:importantForAccessibility="no"
+            android:tint="?attr/colorOnSurfaceVariant"
+            tools:src="@drawable/ic_info" />
+
+        <!--
+          头像：贡献者/社区成员行用它替代图标。
+          圆形（Glide circleCrop 也做了同样裁剪），默认隐藏，由适配器按 avatarUrl 决定显隐。
+        -->
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/image_avatar"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="16dp"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:visibility="gone"
+            app:shapeAppearance="@style/ShapeAppearance.Material3.Corner.Full"
+            tools:visibility="visible" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/text_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textAppearance="?attr/textAppearanceBodyLarge"
+                android:textColor="?attr/colorOnSurface"
+                tools:text="Title" />
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/text_value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:visibility="gone"
+                tools:text="Value"
+                tools:visibility="visible" />
+
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/image_chevron"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="16dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_chevron_right"
+            android:tint="?attr/colorOnSurfaceVariant"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
+    </LinearLayout>
+
+</com.google.android.material.card.MaterialCardView>

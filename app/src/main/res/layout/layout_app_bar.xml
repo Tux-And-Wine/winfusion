@@ -1,16 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  二级页面的顶部标题栏。被 14 个页面包含，改这里等于全站换标题栏。
+
+  MD3 top app bar 规格：
+  - 高度 64dp（有副标题时是 112dp 的两行变体），标题 TitleLarge
+  - 导航图标与标题之间 16dp
+  - 标题与副标题之间不额外加空隙，靠行高自带的行距
+
+  保持 text_title / text_description 两个 ID 不变 —— 14 个页面在 Java 里靠它们
+  setText，改 ID 等于改 14 个文件。没有 description 的页面，Java 侧不设置文本，
+  副标题会自动塌陷，不会留下空白行。
+-->
 <com.google.android.material.appbar.AppBarLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/appbar"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:fitsSystemWindows="true">
+    android:fitsSystemWindows="true"
+    app:liftOnScroll="true">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
+        app:contentInsetStartWithNavigation="16dp"
         app:navigationIcon="@drawable/ic_arrow_back"
         tools:title="Contents Manager">
 
@@ -21,17 +35,22 @@
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/text_title"
-                style="?attr/textAppearanceTitleMedium"
-                android:layout_width="wrap_content"
+                style="?attr/textAppearanceTitleLarge"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="?attr/colorOnSurface"
                 tools:text="Title" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/text_description"
-                style="?attr/textAppearanceBodySmall"
-                android:layout_width="wrap_content"
+                style="?attr/textAppearanceBodyMedium"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 tools:text="description" />
 
         </LinearLayout>

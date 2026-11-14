@@ -1,10 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  主界面：MD3 三段式 —— 顶部 Medium Top App Bar / 中间内容区 / 底部导航栏。
+
+  顶栏用 Medium 规格（大标题）。它由 MaterialToolbar 自身的高度承担：
+  标题用 textAppearanceHeadlineSmall 并留出内边距，视觉上等价于 MD3 的
+  medium top app bar，同时不依赖 Expressive 版本的组件（1.14 里 MediumTopAppBar
+  尚属实验性 API）。
+
+  不启用 liftOnScroll：属性需要一个明确的滚动目标视图才生效
+  （liftOnScrollTargetViewId），而这里的内容在 ViewPager2 里，
+  每个 tab 内部的 RecyclerView 各不相同，无法在 XML 里固定指向同一个 id。
+
+  系统栏 inset 由 MainActivity 在外层统一处理（给根视图加 padding），
+  所以这里不需要 fitsSystemWindows。
+-->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/colorSurface">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/app_bar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurface"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/main_toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="64dp"
+            android:paddingStart="16dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="16dp"
+            app:contentInsetStart="0dp"
+            app:titleCentered="false"
+            app:titleTextAppearance="?attr/textAppearanceHeadlineSmall" />
+
+    </com.google.android.material.appbar.AppBarLayout>
 
     <FrameLayout
         android:id="@+id/content_container"
@@ -13,7 +51,7 @@
         app:layout_constraintBottom_toTopOf="@id/nav_view"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
+        app:layout_constraintTop_toBottomOf="@id/app_bar">
 
         <androidx.viewpager2.widget.ViewPager2
             android:id="@+id/view_pager"

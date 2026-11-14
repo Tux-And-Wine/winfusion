@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <integer name="setting_list_grid_columns">1</integer>
     <integer name="container_list_grid_columns">2</integer>
     <integer name="container_property_list_grid_columns">1</integer>
     <integer name="shortcut_list_grid_columns">2</integer>

@@ -50,13 +50,31 @@ public class ContainersFragment extends Fragment implements ContainerManager.Lis
             binding.swipeRefresh.setRefreshing(false);
         });
         binding.buttonCreate.setOnClickListener(v -> showCreateContainerDialog());
-        binding.buttonViewMode.setOnClickListener(v -> applyLayoutMode(!listMode, true));
         applyLayoutMode(
                 GlobalSettingsConfig.getInstance().getContainerLayout()
                         == SettingOptions.ContainerLayout.List,
                 false);
 
         return binding.getRoot();
+    }
+
+    /**
+     * 当前是否处于列表视图。
+     *
+     * <p>供 MainActivity 决定顶栏「切换视图」按钮该显示哪个图标。</p>
+     */
+    public boolean isListMode() {
+        return listMode;
+    }
+
+    /**
+     * 切换图标 / 列表视图，并把选择写进全局设置。
+     *
+     * <p>入口在顶栏（MainActivity 的 {@code action_view_mode}），
+     * 由 Activity 转发到这里，不再由页面内的悬浮按钮触发。</p>
+     */
+    public void toggleLayoutMode() {
+        applyLayoutMode(!listMode, true);
     }
 
     @Override
@@ -143,11 +161,6 @@ public class ContainersFragment extends Fragment implements ContainerManager.Lis
                 : new GridLayoutManager(requireContext(),
                 getResources().getInteger(R.integer.container_list_grid_columns)));
         containerAdapter.setListMode(list);
-        binding.buttonViewMode.setImageResource(
-                list ? R.drawable.ic_view_grid : R.drawable.ic_view_list);
-        binding.buttonViewMode.setContentDescription(getString(list
-                ? R.string.container_view_switch_to_grid
-                : R.string.container_view_switch_to_list));
         if (persist) {
             GlobalSettingsConfig.getInstance().setContainerLayout(list
                     ? SettingOptions.ContainerLayout.List
