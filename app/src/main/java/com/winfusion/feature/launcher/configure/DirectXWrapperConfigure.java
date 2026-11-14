@@ -53,8 +53,20 @@ public class DirectXWrapperConfigure extends Configure {
             throws LauncherException {
 
         SettingWrapper wrapper = profile.getSettingWrapper();
-        String dx8_11 = wrapper.getContainerGraphicsDirectXWrapper8_11();
-        String dx12 = wrapper.getContainerGraphicsDirectXWrapper12();
+
+        // 封装类型优先于版本字段：「DX 封装类型」选 WineD3D 时，无论两个版本字段里存着
+        // 什么（可能是之前选 DXVK 时留下的），都必须走 wine 内置实现。
+        // 不看这个类型的话，界面上选 WineD3D 只是藏起了两行，实际启动照旧装 DXVK ——
+        // 设置界面的选择等于没生效。
+        String dx8_11;
+        String dx12;
+        if (SettingWrapper.DIRECTX_TYPE_WINED3D.equals(wrapper.getContainerGraphicsDirectXType())) {
+            dx8_11 = Constants.BUILTIN_DX_WRAPPER;
+            dx12 = Constants.BUILTIN_DX_WRAPPER;
+        } else {
+            dx8_11 = wrapper.getContainerGraphicsDirectXWrapper8_11();
+            dx12 = wrapper.getContainerGraphicsDirectXWrapper12();
+        }
 
         WineDllOverrides dllOverrides;
         try {

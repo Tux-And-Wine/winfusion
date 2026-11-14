@@ -5,7 +5,6 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.WineBinaryUtils;
 import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.setting.SettingsFragment;
@@ -23,8 +22,14 @@ public class ContainerSettingsFragment extends SettingsFragment {
     private SettingsProvider provider;
     private LaunchMode mode;
     private boolean builtArm64EC;
-    /** 上一次建列表时 Vulkan 驱动是不是包装层，即 adrenotools 子项当时在不在。 */
-    private boolean builtAdrenoToolsVisible;
+    /**
+     * 上一次建列表时的驱动类型。
+     * <p>
+     * 图形页的行集合整段由驱动类型决定（mesa 只有整包版本；另外两类是 Vulkan + OpenGL），
+     * 类型一变就是条目的增删，只重绑值不够。
+     * </p>
+     */
+    private String builtDriverType;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -39,12 +44,12 @@ public class ContainerSettingsFragment extends SettingsFragment {
         // 从管理页等外部页面返回后，刷新动态下拉（导入/导出可能改变了自定义预设）
         if (provider instanceof ContainerSettingsProvider containerProvider) {
             // 组结构依赖两项配置，任一项变了都要重建列表：
-            // Wine 架构决定部分组是否存在；Vulkan 驱动是不是包装层决定 adrenotools 子项
-            // 出不出现。只重绑值不够，那是条目的增删。
+            // Wine 架构决定部分组是否存在；驱动类型决定图形页出现哪几行驱动设置。
+            // 只重绑值不够，那是条目的增删。
             boolean arm64EC = WineBinaryUtils.isArm64ECVersion(
                     new SettingWrapper(getConfig()).getContainerWineVersion());
-            boolean adrenoToolsVisible = isVulkanWrapper();
-            if (arm64EC != builtArm64EC || adrenoToolsVisible != builtAdrenoToolsVisible) {
+            String driverType = currentDriverType();
+            if (arm64EC != builtArm64EC || !driverType.equals(builtDriverType)) {
                 provider = null;
                 rebuildSettingList();
                 return;
@@ -54,15 +59,16 @@ public class ContainerSettingsFragment extends SettingsFragment {
     }
 
     /**
-     * 当前 Vulkan 驱动是不是「包装层」。adrenotools 那一项只在包装层下有意义。
+     * 当前驱动类型。
      * <p>
-     * 与 {@link ContainerSettingsProvider} 里的判据必须一致，否则会出现「列表按旧状态
-     * 建出来、这里却认为没变」而不重建。
+     * 与 {@link com.winfusion.feature.setting.provider.ContainerSettingsProvider} 里
+     * 组装图形页时用的判据是同一个方法，否则会出现「列表按旧状态建出来、这里却认为没变」
+     * 而不重建。
      * </p>
      */
-    private boolean isVulkanWrapper() {
-        return Constants.BUILTIN_VULKAN_WRAPPER.equals(
-                new SettingWrapper(getConfig()).getContainerGraphicsDriverVulkan());
+    @NonNull
+    private String currentDriverType() {
+        return new SettingWrapper(getConfig()).getContainerGraphicsDriverType();
     }
 
     @NonNull
@@ -73,7 +79,7 @@ public class ContainerSettingsFragment extends SettingsFragment {
                     this::showSoundfontSelectDialog);
             builtArm64EC = WineBinaryUtils.isArm64ECVersion(
                     new SettingWrapper(getConfig()).getContainerWineVersion());
-            builtAdrenoToolsVisible = isVulkanWrapper();
+            builtDriverType = currentDriverType();
         }
         return provider;
     }

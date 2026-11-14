@@ -7,6 +7,7 @@ import static android.view.View.VISIBLE;
 import android.Manifest;
 import android.os.Bundle;
 import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 
 import androidx.activity.OnBackPressedCallback;
@@ -18,6 +19,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
@@ -31,6 +33,9 @@ import com.winfusion.databinding.ActivityMainBinding;
 import com.winfusion.dialog.EnvironmentProgressDialogFragment;
 import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.feature.launcher.configure.RootfsInstaller;
+import com.winfusion.feature.setting.GlobalSettingsConfig;
+import com.winfusion.feature.setting.key.SettingOptions;
+import com.winfusion.fragment.ContainersFragment;
 import com.winfusion.model.EnvironmentInstallViewModel;
 import com.winfusion.utils.UiUtils;
 
@@ -53,6 +58,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(binding.getRoot());
         UiUtils.setActivityNotFullscreen(this);
         setupSystemBarInsets();
+        setupToolbar();
         setupNavController();
         setupEnvironmentInstall();
         requestStoragePermissionIfNeeded();
@@ -173,6 +179,26 @@ public class MainActivity extends AppCompatActivity {
      * 让内容避开系统状态栏和导航栏（含横屏时位于左右两侧的导航栏），
      * 从全屏容器返回后系统栏重新出现时也会随 inset 变化自动重新避让。
      */
+    /**
+     * 主界面顶栏的菜单点击处理。
+     *
+     * <p>菜单项本身由 {@link #updateToolbarMenu(int)} 按 tab 动态填充，
+     * 这里只负责把点击转发给对应的页面。</p>
+     */
+    private void setupToolbar() {
+        binding.mainToolbar.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == R.id.action_view_mode) {
+                ContainersFragment fragment = findContainersFragment();
+                if (fragment != null) {
+                    fragment.toggleLayoutMode();
+                    updateToolbarMenu(binding.viewPager.getCurrentItem());
+                }
+                return true;
+            }
+            return false;
+        });
+    }
+
     private void setupSystemBarInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (view, windowInsets) -> {
             Insets insets = windowInsets.getInsets(
@@ -216,10 +242,16 @@ public class MainActivity extends AppCompatActivity {
             if (destination.getId() == R.id.nav_placeholder) {
                 showTabs();
                 binding.navView.setVisibility(VISIBLE);
+                // 回到主界面：顶栏整体恢复，标题与操作菜单跟随当前 tab
+                binding.appBar.setVisibility(VISIBLE);
+                updateToolbarTitle(binding.viewPager.getCurrentItem());
             } else {
                 binding.viewPager.setVisibility(GONE);
                 binding.fragmentContainer.setVisibility(VISIBLE);
                 binding.navView.setVisibility(GONE);
+                // 子页面自带标题栏（layout_app_bar），主界面顶栏整体隐藏 ——
+                // 不能只把标题置空：那样菜单项会留在右上角，侵入子页面。
+                binding.appBar.setVisibility(GONE);
             }
         });
 
@@ -243,13 +275,15 @@ public class MainActivity extends AppCompatActivity {
                 int tabId = tabIdFromPosition(position);
                 if (tabId >= 0 && navigationBarView.getSelectedItemId() != tabId)
                     navigationBarView.setSelectedItemId(tabId);
+                updateToolbarTitle(position);
             }
         });
 
-        // 初始化时同步底栏选中态
+        // 初始化时同步底栏选中态与顶栏标题
         int initialTabId = tabIdFromPosition(binding.viewPager.getCurrentItem());
         if (initialTabId >= 0)
             navigationBarView.setSelectedItemId(initialTabId);
+        updateToolbarTitle(binding.viewPager.getCurrentItem());
 
         // 返回键处理
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -274,6 +308,73 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    /**
+     * 按当前 tab 更新主界面顶栏标题。
+     *
+     * <p>三个顶层页面分别是容器 / 快捷方式 / 设置，顶栏用 Medium 规格的大标题承载，
+     * 与底部导航的选中项保持同步。子页面有自己的标题栏，由
+     * {@code layout_app_bar} 负责，此时主顶栏置空让位。</p>
+     */
+    private void updateToolbarTitle(int position) {
+        if (binding == null)
+            return;
+        int titleRes = switch (position) {
+            case TAB_CONTAINERS -> R.string.containers;
+            case TAB_SHORTCUTS -> R.string.shortcuts;
+            case TAB_SETTINGS -> R.string.settings;
+            default -> 0;
+        };
+        if (titleRes != 0)
+            binding.mainToolbar.setTitle(titleRes);
+
+        updateToolbarMenu(position);
+    }
+
+    /**
+     * 顶栏操作菜单跟随当前 tab 变化。
+     *
+     * <p>只有「容器」tab 有图标 / 列表两种排布，其余 tab 不显示切换按钮，
+     * 所以这里直接重设菜单而不是显隐单项 —— 菜单项在 tab 之间不会残留。</p>
+     */
+    private void updateToolbarMenu(int position) {
+        if (binding == null)
+            return;
+
+        if (position != TAB_CONTAINERS) {
+            binding.mainToolbar.getMenu().clear();
+            return;
+        }
+
+        binding.mainToolbar.getMenu().clear();
+        binding.mainToolbar.inflateMenu(R.menu.menu_main);
+        // 图标反映「点一下会切成什么」：当前是网格就显示列表图标
+        boolean listMode = isContainersListView();
+        MenuItem item = binding.mainToolbar.getMenu().findItem(R.id.action_view_mode);
+        if (item != null) {
+            item.setIcon(listMode ? R.drawable.ic_view_grid : R.drawable.ic_view_list);
+            item.setTitle(listMode
+                    ? R.string.container_view_switch_to_grid
+                    : R.string.container_view_switch_to_list);
+        }
+    }
+
+    /** 容器 tab 当前是否为列表视图；Fragment 尚未创建时按全局设置的默认值判断。 */
+    private boolean isContainersListView() {
+        ContainersFragment fragment = findContainersFragment();
+        if (fragment != null)
+            return fragment.isListMode();
+        return GlobalSettingsConfig.getInstance().getContainerLayout()
+                == SettingOptions.ContainerLayout.List;
+    }
+
+    /** 从 ViewPager2 里取当前挂载的 {@link ContainersFragment}。 */
+    @Nullable
+    private ContainersFragment findContainersFragment() {
+        Fragment fragment = getSupportFragmentManager()
+                .findFragmentByTag("f" + TAB_CONTAINERS);
+        return fragment instanceof ContainersFragment ? (ContainersFragment) fragment : null;
     }
 
     /** 切换到 tab 页面（ViewPager2），隐藏子页面（NavHostFragment） */

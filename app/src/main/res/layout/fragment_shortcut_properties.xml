@@ -51,12 +51,10 @@
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/card_icon"
-                style="?attr/materialCardViewElevatedStyle"
+                style="@style/WinfusionTheme.CardView.Filled"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                app:cardCornerRadius="@dimen/radius_card"
-                app:cardElevation="4dp">
+                android:layout_marginTop="8dp">
 
                 <ImageView
                     android:id="@+id/image_icon"
@@ -73,8 +71,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:ellipsize="marquee"
-                android:marqueeRepeatLimit="marquee_forever"
+                android:ellipsize="end"
                 android:maxWidth="172dp"
                 android:maxLines="1"
                 android:singleLine="true"
@@ -86,8 +83,7 @@
                 style="?attr/textAppearanceTitleMedium"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:ellipsize="marquee"
-                android:marqueeRepeatLimit="marquee_forever"
+                android:ellipsize="end"
                 android:maxLines="1"
                 android:singleLine="true"
                 android:textAlignment="center"

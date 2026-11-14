@@ -37,6 +37,7 @@ import com.winfusion.dialog.InfiniteProgressDialogFragmentArgs;
 import com.winfusion.dialog.MenuDialogFragment;
 import com.winfusion.dialog.MenuDialogFragmentArgs;
 import com.winfusion.dialog.WrappedDialogFragment;
+import com.google.android.material.appbar.AppBarLayout;
 import com.winfusion.feature.filemanager.FileManagerFragment;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
@@ -87,6 +88,15 @@ public class ContainerPropertiesFragment extends Fragment {
     private static final String DUPLICATE_PROGRESS_DIALOG_TAG = "ContainerDuplicateProgressDialog";
 
     private FragmentContainerPropertiesBinding binding;
+
+    /**
+     * AppBarLayout 的折叠进度回调。
+     *
+     * <p>必须保存引用并在 {@link #onDestroyView()} 里注销：CollapsingToolbarLayout 的折叠
+     * 有惯性，页面退出后仍可能再回调一两次。回调里要读 binding 去改标题透明度，
+     * 那时 binding 已经是 null，会直接 NPE 崩在点击卡片进设置页后返回的瞬间。</p>
+     */
+    private AppBarLayout.OnOffsetChangedListener appBarOffsetListener;
     private ContainerPropertiesFragmentArgs args;
     private CommonPropertyAdapter adapter;
     private ArrayList<CommonPropertyModel> sourceList;
@@ -153,6 +163,15 @@ public class ContainerPropertiesFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+
+        // 先注销折叠进度监听，再释放 binding。
+        // CollapsingToolbarLayout 的折叠带惯性，视图销毁后仍可能再回调一次；
+        // 回调里要读 binding 改标题透明度，那时 binding 已是 null 就会 NPE。
+        // 顺序不能反：binding 置空后就拿不到 AppBarLayout 的引用了。
+        if (binding != null && appBarOffsetListener != null)
+            binding.appbar.removeOnOffsetChangedListener(appBarOffsetListener);
+        appBarOffsetListener = null;
+
         for (Future<?> task : activeTasks)
             task.cancel(true);
         activeTasks.clear();
@@ -196,7 +215,11 @@ public class ContainerPropertiesFragment extends Fragment {
     }
 
     private void setupAppBarLayout() {
-        binding.appbar.addOnOffsetChangedListener((appBarLayout, verticalOffset) -> {
+        appBarOffsetListener = (appBarLayout, verticalOffset) -> {
+            // 视图可能已经销毁（折叠有惯性，退出后仍会再回调几次），此时不能碰 binding
+            if (binding == null)
+                return;
+
             var totalScrollRange = appBarLayout.getTotalScrollRange();
             var percentage = 0f;
             if (totalScrollRange > 0) {
@@ -215,7 +238,8 @@ public class ContainerPropertiesFragment extends Fragment {
             // 根据百分比动态改变自定义 View 的透明度
             binding.expandedHeaderLayout.setAlpha(1.0f - percentage);
             binding.collapsedHeaderLayout.setAlpha(percentage);
-        });
+        };
+        binding.appbar.addOnOffsetChangedListener(appBarOffsetListener);
     }
 
     private void setupButtons() {
@@ -268,12 +292,16 @@ public class ContainerPropertiesFragment extends Fragment {
      * 把容器信息页（ContainerInfoProvider）的条目做成可点击 chip，点击后复用信息页同款对话框。
      */
     private void setupContainerInfo() {
-        ContainerInfoProvider provider = new ContainerInfoProvider(container.getConfig());
+        ContainerInfoProvider provider = new ContainerInfoProvider(requireContext(), container.getConfig());
         Map<String, BaseModel> models = provider.models();
         bindInfoChip(binding.chipInfoRegion, models.get(SettingKeys.ContainerInfoRegion.key()));
         bindInfoChip(binding.chipInfoCreatedTime, models.get(SettingKeys.ContainerInfoCreatedTime.key()));
-        bindInfoChip(binding.chipInfoWineVersion, models.get(SettingKeys.ContainerInfoWineVersionAtCreation.key()));
-        bindInfoChip(binding.chipInfoUuid, models.get(SettingKeys.ContainerInfoUUID.key()));
+        // Wine 版本这一项只显示值本身（版本号，或「未创建 Wine 前缀」），
+        // 不加「Wine 版本:」前缀 —— chip 本身就是个信息块，标签属于重复。
+        bindInfoChipNoTitle(binding.chipInfoWineVersion,
+                models.get(SettingKeys.ContainerInfoWineVersionAtCreation.key()));
+        // UUID 是内部标识，对用户没有可读意义，这里不显示（信息页同样已移除）
+        binding.chipInfoUuid.setVisibility(View.GONE);
         BaseModel nameModel = models.get(SettingKeys.ContainerInfoName.key());
         binding.textTitleExpanded.setOnClickListener(v -> showInfoDialog(nameModel));
         binding.buttonEditTitle.setOnClickListener(v -> showInfoDialog(nameModel));
@@ -285,8 +313,24 @@ public class ContainerPropertiesFragment extends Fragment {
             return;
         }
         chip.setVisibility(View.VISIBLE);
-        chip.setText(getString(model.getTitleId()) + ": "
-                + ((SavableModel) model).getValue().getAsString());
+        // 取值走模型自带的 detailsFormatter，与信息页列表保持同一套显示规则；
+        // 直接读 getValue() 会绕过格式化，空值就成了一片空白（例如还没启动过、
+        // Wine 前缀尚未创建时，「创建时的Wine版本」本来该显示一句状态说明）。
+        String value = ((SavableModel) model).getDetailsFormatter()
+                .getFormattedValue(((SavableModel) model).getValue());
+        chip.setText(getString(model.getTitleId()) + ": " + value);
+        chip.setOnClickListener(v -> showInfoDialog(model));
+    }
+
+    /** 只显示值、不拼标题的 chip（用于「Wine 版本」这类标签本身没有信息量的项）。 */
+    private void bindInfoChipNoTitle(@NonNull Chip chip, @Nullable BaseModel model) {
+        if (model == null) {
+            chip.setVisibility(View.GONE);
+            return;
+        }
+        chip.setVisibility(View.VISIBLE);
+        chip.setText(((SavableModel) model).getDetailsFormatter()
+                .getFormattedValue(((SavableModel) model).getValue()));
         chip.setOnClickListener(v -> showInfoDialog(model));
     }
 

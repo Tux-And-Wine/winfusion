@@ -8,6 +8,7 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.google.android.material.color.DynamicColors;
 import com.winfusion.utils.ProcessCleanup;
 
 import java.util.concurrent.CopyOnWriteArraySet;
@@ -37,6 +38,9 @@ public class WinfusionApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        // Android 12+（API 31+）由系统壁纸取色改写 MD3 color role；低版本自动跳过，
+        // 继续使用父主题的 Theme.Material3 基线色板。必须在任何 Activity 创建之前调用。
+        DynamicColors.applyToActivitiesIfAvailable(this);
         registerActivityLifecycleCallbacks(mActivityLifecycleCallbacks);
         mThreadPoolExecutor = new ThreadPoolExecutor(4, 16, 10,
                 TimeUnit.SECONDS, new LinkedBlockingQueue<>(), new ThreadPoolExecutor.CallerRunsPolicy());

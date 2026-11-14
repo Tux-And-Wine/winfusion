@@ -8,11 +8,14 @@ import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_ICON;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_TITLE;
 import static com.winfusion.feature.setting.model.Constants.INVALID_RES_ID;
 
+import android.content.res.ColorStateList;
+
 import androidx.annotation.NonNull;
 
 import com.winfusion.R;
 import com.winfusion.databinding.ListItemSettingsCommonBinding;
 import com.winfusion.feature.setting.model.BaseModel;
+import com.winfusion.utils.ThemeUtils;
 
 public class CommonViewHolder<T extends BaseModel>
         extends BaseViewHolder<T, ListItemSettingsCommonBinding> {
@@ -27,12 +30,16 @@ public class CommonViewHolder<T extends BaseModel>
     public void bind(@NonNull T model) {
         if (model.hasFlag(FLAG_SHOW_ICON) && model.getIconId() != INVALID_RES_ID) {
             binding.imageSettingIcon.setImageResource(model.getIconId());
+            // 图标本身是白色填充（自绘矢量），必须染色，否则浅色主题下就是一片白。
+            //
+            // getIconTintAttr() 返回的是主题属性 id（如 colorOnSurfaceVariant），不是颜色资源 id：
+            // 不能传给 Context.getColorStateList()，那个方法会按「颜色资源」去解析，
+            // 遇到复杂类型的属性会抛 Resources$NotFoundException 直接崩溃。
+            // 必须先用主题解析成 ARGB 值，再包成 ColorStateList。
             if (model.getIconTintAttr() != 0) {
-                android.util.TypedValue value = new android.util.TypedValue();
-                binding.getRoot().getContext().getTheme()
-                        .resolveAttribute(model.getIconTintAttr(), value, true);
-                binding.imageSettingIcon.setImageTintList(
-                        android.content.res.ColorStateList.valueOf(value.data));
+                binding.imageSettingIcon.setImageTintList(ColorStateList.valueOf(
+                        ThemeUtils.getColorFromAttr(binding.getRoot().getContext(),
+                                model.getIconTintAttr())));
             } else {
                 binding.imageSettingIcon.setImageTintList(null);
             }

@@ -66,6 +66,8 @@ import com.winfusion.feature.setting.model.action.ExecuteAction;
 import com.winfusion.feature.setting.model.action.FragmentAction;
 import com.winfusion.feature.setting.model.common.DetailsFormatter;
 import com.winfusion.feature.setting.model.common.IntegerElementCreator;
+import com.winfusion.feature.setting.value.ConfigElement;
+import com.winfusion.feature.setting.value.ConfigPrimitive;
 import com.winfusion.utils.FileUtils;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.TextChecker;
@@ -162,14 +164,17 @@ public class ContainerSettingsProvider implements SettingsProvider {
             AdrenoToolsDriver.Meta meta = AdrenoToolsDriver.readMeta(id);
             return meta != null ? meta.name : id;
         };
-        // OpenGL 侧只有 zink，用哪一份 Mesa 完全由 Vulkan 驱动决定：选了 mesa 包就是那个
-        // 版本（启动链把 LD_LIBRARY_PATH / LIBGL_DRIVERS_PATH 指到它解压出来的 opt/mesa），
-        // 选了包装层则用 rootfs 自带的 usr/lib。所以这里绑定的是 Vulkan 驱动的值。
+        // OpenGL 侧只有 zink，用哪一份 Mesa 由驱动类型决定：
+        //   mesa        跟着整包走，显示包版本（启动链把 LD_LIBRARY_PATH /
+        //               LIBGL_DRIVERS_PATH 指到它解压出来的 opt/mesa）；
+        //   wrapper     rootfs 自带的 usr/lib；
+        //   adrenotools 同样是 rootfs 自带的 Mesa（社区驱动只管 Vulkan 侧）。
         this.openglDriverFormatter = element -> {
             String value = element.getAsString();
-            return Constants.BUILTIN_VULKAN_WRAPPER.equals(value)
-                    ? context.getString(R.string.opengl_driver_zink_rootfs)
-                    : context.getString(R.string.opengl_driver_zink_mesa, value);
+            if (Constants.BUILTIN_VULKAN_WRAPPER.equals(value)
+                    || value.startsWith(Constants.ADRENOTOOLS_DRIVER_PREFIX))
+                return context.getString(R.string.opengl_driver_zink_rootfs);
+            return context.getString(R.string.opengl_driver_zink_mesa, value);
         };
         // 音色库那一行显示的是勾中的一组文件名（配置里逗号分隔）；一个都没有时
         // 实际会落到内置音色库（见 SettingWrapper#setContainerAudioMIDISoundFonts）。
@@ -223,18 +228,21 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .setTitle(R.string.container_settings)
                 .setChildrenKeys(
                         SettingKeys.ContainerDisplay.key(),
-                        SettingKeys.ContainerAudio.key(),
                         SettingKeys.ContainerGraphics.key(),
-                        // 与「图形」并列：上面那组是「装什么驱动/封装」，这一组是「往注册表里写什么」，
-                        // 混在一起会让人以为改了 DXVK 也会跟着变。
-                        SettingKeys.ContainerRegistry.key(),
+                        // 这一组是「容器跑什么」：图形栈（驱动/封装）、Wine 本体、CPU 转译层、音频栈，
+                        // 四项都是运行组件，放在一起。
                         SettingKeys.ContainerWine.key(),
                         arm64ec ? SettingKeys.ContainerFEX.key() : SettingKeys.ContainerBox64.key(),
+                        SettingKeys.ContainerAudio.key(),
                         SettingKeys.ContainerInput.key(),
+                        // 与上面并列：那组是「装什么组件」，这一组是「往注册表里写什么」，
+                        // 混在一起会让人以为改了 DXVK 也会跟着变。
+                        SettingKeys.ContainerRegistry.key(),
                         SettingKeys.ContainerNetwork.key(),
                         SettingKeys.LabelWinComponents.key(),
                         SettingKeys.LabelDrives.key(),
-                        SettingKeys.LabelRegistryEditor.key(),
+                        // 注册表编辑器不再是根级卡片，收进「注册表设置」组内 ——
+                        // 它改的就是同一个 user.reg，和组里的开关是同一件事的两面。
                         SettingKeys.LabelWallpaper.key(),
                         SettingKeys.LabelEnvVars.key()
                 )
@@ -555,7 +563,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
         // 容器里看到的网卡身份。不做这一层的话，Windows 侧是 wlan0 这种一眼假的接口名，
         // WMI 还会报 QEMU 的 e1000 加 "The Wine Project"。
         GroupModel networkModel = new GroupModel.Builder(SettingKeys.ContainerNetwork.key())
-                .setIcon(R.drawable.ic_developer_board)
+                .setIcon(R.drawable.ic_rss_feed)
                 .setTitle(R.string.network)
                 .setDescription(R.string.container_network_description)
                 .setFlags(FLAG_NORMAL)
@@ -734,48 +742,70 @@ public class ContainerSettingsProvider implements SettingsProvider {
         );
 
         // container -> graphics
-        // adrenotools 是包装层的子选项：Vulkan 驱动不是包装层时它没有意义，整项不出现。
-        // 组结构在 provider 构造时就定下来，所以切完驱动由设置页比对状态后重建列表
-        // （见 ContainerSettingsFragment#onResume）。
-        boolean adrenoToolsVisible = Constants.BUILTIN_VULKAN_WRAPPER.equals(
-                new SettingWrapper(config).getContainerGraphicsDriverVulkan());
-
-        ArrayList<String> graphicsChildren = new ArrayList<>();
-        graphicsChildren.add(SettingKeys.LabelVulkan.key());
-        graphicsChildren.add(SettingKeys.LabelVulkanChoose.key());
-        if (adrenoToolsVisible)
-            graphicsChildren.add(SettingKeys.LabelVulkanAdrenoToolsChoose.key());
-        graphicsChildren.add(SettingKeys.LabelOpenGL.key());
-        graphicsChildren.add(SettingKeys.LabelOpenGLInfo.key());
-        graphicsChildren.add(SettingKeys.LabelDirectXWrapper.key());
-        graphicsChildren.add(SettingKeys.LabelDirectXWrapper8_11Choose.key());
-        graphicsChildren.add(SettingKeys.LabelDirectXWrapper12Choose.key());
-        graphicsChildren.add(SettingKeys.ContainerGraphicsGpuSpoof.key());
-        graphicsChildren.add(SettingKeys.ContainerGraphicsDxvkGpuSpoof.key());
-        graphicsChildren.add(SettingKeys.ContainerGraphicsGpuPreset.key());
-
+        //
+        // 驱动相关的前几行按「驱动类型」成套替换，所以交给动态提供者（切换驱动类型后
+        // 当场重新组装，不必等设置页 resume）：
+        //   mesa        驱动类型 + 整包版本（turnip 与 zink 同包，拆不开）
+        //   wrapper     驱动类型 + Vulkan（锁定）+ OpenGL（只读）
+        //   adrenotools 驱动类型 + Adrenotools 驱动（可选）+ OpenGL（只读）
+        // DirectX 封装与显卡伪装与驱动类型无关，三种界面都跟在后面。
+        //
+        // 注意：三种界面的行都是 modelMap 里的同一个模型，所以每一项都必须无条件 add。
+        // 例如 adrenotools 那一项在 mesa 界面下不出现，但模型仍要在 modelMap 里，
+        // 否则用户切到 adrenotools 类型时会直接抛 Model not found。
         GroupModel graphicsModel = new GroupModel.Builder(SettingKeys.ContainerGraphics.key())
-                .setIcon(R.drawable.ic_3d)
+                .setIcon(R.drawable.ic_gpu)
                 .setTitle(R.string.graphics)
                 .setDescription(R.string.container_graphics_description)
                 .setFlags(FLAG_NORMAL)
-                .setChildrenKeys(graphicsChildren.toArray(new String[0]))
                 .create();
+        graphicsModel.setChildrenKeysProvider(() -> {
+            SettingWrapper wrapper = new SettingWrapper(config);
+            return buildGraphicsChildren(
+                    wrapper.getContainerGraphicsDriverType(),
+                    wrapper.getContainerGraphicsDirectXType());
+        });
         graphicsModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(graphicsModel);
 
-        // container -> graphics -> vulkan driver
-        // 这一项此前只存在于 SettingKeys 里，从未注册进 graphics 组，所以界面上一直没有
-        // Vulkan 驱动的入口：选驱动只能改个默认值，或者靠手写环境变量。
+        // container -> graphics -> driver type（三种界面共有的一行）
+        // 先把类型落盘：这个键是后加的，老容器里没有它，读出来是空串。空串在
+        // 「单选摘要」里匹配不到任何选项名，那一行就只剩标题、看不到当前选的是哪个
+        // （选择框里的勾选也会错位到第一项）。按 Vulkan 现值推导一次并写回，
+        // 以后都走正常取值。
+        ensureGraphicsDriverTypeStored(config, sourceType);
+        SingleChoiceModel driverTypeModel =
+                new SingleChoiceModel.Builder(SettingKeys.ContainerGraphicsDriverType.key(), config)
+                        .setTitle(R.string.driver_type)
+                        .setDescription(R.string.driver_type_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.driverTypeNames)
+                        .setChoiceValuesId(R.array.driverTypeValues)
+                        .setDefaultSource(sourceType)
+                        .setRebuildPageOnChange(true)
+                        .create();
+        // 换类型后 Vulkan 字段必须落在该类型的合法取值上，否则下一页会显示错：
+        //   mesa        需要是一个真实的 Mesa 包版本，否则「整包版本」那行会显示成
+        //               包装层 / adrenotools 一类的内部标记；
+        //   wrapper     固定写包装层标记；
+        //   adrenotools 驱动 id 单独存，Vulkan 字段保持包装层标记（走同一条加载链路）。
+        driverTypeModel.setAfterValueChange(
+                () -> normalizeGraphicsDriverFields(config, sourceType));
+        add(driverTypeModel);
+
+        // container -> graphics -> 分节标题（当前三个界面都不用：驱动类型那一行已经
+        // 说明了这一组是什么，再加一个标题只是白占一行）。保留模型是因为 SettingKeys
+        // 里还在用它，删掉会让「键存在但没有模型」的关系反过来了。
         add(
-                new LabelModel.Builder(SettingKeys.LabelVulkan.key(), R.string.vulkan)
+                new LabelModel.Builder(SettingKeys.LabelVulkan.key(), R.string.mesa)
                         .create()
         );
 
+        // mesa 类型下的「整包版本」入口：列的本来就是 Mesa 驱动包，复用这一行。
         add(
                 new ActionModel.Builder(SettingKeys.LabelVulkanChoose.key())
-                        .setTitle(R.string.choose_vulkan_driver)
-                        .setDescription(R.string.graphics_vulkan_driver_description)
+                        .setTitle(R.string.choose_mesa_version)
+                        .setDescription(R.string.graphics_mesa_description)
                         .setFlags(FLAG_DETAIL)
                         .setSubModel(
                                 new SubModel.Builder(SettingKeys.ContainerGraphicsDriverVulkan.key(), config)
@@ -796,37 +826,37 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .create()
         );
 
-        if (adrenoToolsVisible) {
-            // container -> graphics -> vulkan wrapper 的 adrenotools 驱动
-            // wrapper 本身不生成 ICD，底层驱动由它自己 dlopen：这一项为空时直接调用系统的
-            // libvulkan.so，非空则 hook 指定的 adrenotools 驱动。所以它是 Vulkan 驱动的
-            // 子项，不是与 mesa 版本并列的另一种驱动。
-            // Vulkan 驱动不是包装层时，这一项连条目都不加（见上面的 adrenoToolsVisible）。
-            add(
-                    new ActionModel.Builder(SettingKeys.LabelVulkanAdrenoToolsChoose.key())
-                            .setTitle(R.string.vulkan_adrenotools_driver)
-                            .setDescription(R.string.vulkan_adrenotools_driver_description)
-                            .setFlags(FLAG_DETAIL)
-                            .setSubModel(
-                                    new SubModel.Builder(
-                                            SettingKeys.ContainerGraphicsAdrenoToolsDriver.key(), config)
-                                            .setDefaultSource(sourceType)
-                                            .create()
-                            )
-                            .setDetailsFormatter(adrenoToolsFormatter)
-                            .setActions(
-                                    new ActivityAction(
-                                            new ContentManagerActivityArgs.Builder(
-                                                    getContentMode().name(),
-                                                    uuid,
-                                                    ContentManagerViewModel.Filter.AdrenoTools.name()
-                                            ).build().toBundle(),
-                                            ContentManagerActivity.class
-                                    )
-                            )
-                            .create()
-            );
-        }
+        // container -> graphics -> Adrenotools 驱动（wrapper 类型下的 Vulkan 入口）
+        // 包装层不生成 ICD，底层驱动由它自己 dlopen：这一项为空时直接调用系统的
+        // libvulkan.so（「不使用」），非空则 hook 指定的 adrenotools 驱动。
+        // 所以它占的就是 wrapper 界面里「Vulkan 驱动」那一行的位置，两种状态都在这行表达。
+        //
+        // 「加不加」由 buildGraphicsChildren 按类型决定；模型本身必须无条件注册，
+        // 否则切到 wrapper 类型时 modelMap 里找不到这个键。
+        add(
+                new ActionModel.Builder(SettingKeys.LabelVulkanAdrenoToolsChoose.key())
+                        .setTitle(R.string.vulkan_adrenotools_driver)
+                        .setDescription(R.string.vulkan_adrenotools_driver_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setSubModel(
+                                new SubModel.Builder(
+                                        SettingKeys.ContainerGraphicsAdrenoToolsDriver.key(), config)
+                                        .setDefaultSource(sourceType)
+                                        .create()
+                        )
+                        .setDetailsFormatter(adrenoToolsFormatter)
+                        .setActions(
+                                new ActivityAction(
+                                        new ContentManagerActivityArgs.Builder(
+                                                getContentMode().name(),
+                                                uuid,
+                                                ContentManagerViewModel.Filter.AdrenoTools.name()
+                                        ).build().toBundle(),
+                                        ContentManagerActivity.class
+                                )
+                        )
+                        .create()
+        );
 
         // container -> graphics -> opengl driver（只读展示）
         // OpenGL 侧只有 zink，没有可选项：它用的 Mesa 跟着上面的 Vulkan 驱动走，
@@ -836,32 +866,45 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .create()
         );
 
-        add(
-                new ActionModel.Builder(SettingKeys.LabelOpenGLInfo.key())
-                        .setTitle(R.string.opengl_driver)
-                        .setDescription(R.string.opengl_driver_description)
-                        .setFlags(FLAG_DETAIL)
-                        .setSubModel(
-                                new SubModel.Builder(
-                                        SettingKeys.ContainerGraphicsDriverVulkan.key(), config)
-                                        .setDefaultSource(sourceType)
-                                        .create()
-                        )
-                        .setDetailsFormatter(openglDriverFormatter)
-                        .create()
-        );
+        ActionModel openglInfoModel = new ActionModel.Builder(SettingKeys.LabelOpenGLInfo.key())
+                .setTitle(R.string.opengl_driver)
+                .setDescription(R.string.opengl_driver_description)
+                .setFlags(FLAG_DETAIL)
+                .setSubModel(
+                        new SubModel.Builder(
+                                SettingKeys.ContainerGraphicsDriverVulkan.key(), config)
+                                .setDefaultSource(sourceType)
+                                .create()
+                )
+                .setDetailsFormatter(openglDriverFormatter)
+                .create();
+        // 只读行：zink 没有可选的独立包，摘要已经说明用的是哪一份 Mesa，点击不做事。
+        openglInfoModel.setOnClickInterceptor(() -> {
+        });
+        add(openglInfoModel);
 
-        // container -> graphics -> label directx wrapper
-        add(
-                new LabelModel.Builder(SettingKeys.LabelDirectXWrapper.key(), R.string.directx_wrapper)
-                        .create()
-        );
+        // container -> graphics -> DirectX 封装类型
+        //
+        // 与「驱动类型」平行的第二组选择：决定 DirectX 侧出现哪些行。
+        //   dxvk    → 下面两行（DX 8-11 / DX 12）各有一个版本入口
+        //   wined3d → 不出现任何封装行
+        // 切换后重建页面（和驱动类型一样），行数会随之变化。
+        SingleChoiceModel directXTypeModel =
+                new SingleChoiceModel.Builder(SettingKeys.ContainerGraphicsDirectXType.key(), config)
+                        .setTitle(R.string.directx_type)
+                        .setDescription(R.string.directx_type_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.directXTypeNames)
+                        .setChoiceValuesId(R.array.directXTypeValues)
+                        .setDefaultSource(sourceType)
+                        .setRebuildPageOnChange(true)
+                        .create();
+        add(directXTypeModel);
 
         // container -> graphics -> choose directx8_11 wrapper
         add(
                 new ActionModel.Builder(SettingKeys.LabelDirectXWrapper8_11Choose.key())
                         .setTitle(R.string.choose_directx_8_11_wrapper)
-                        .setDescription(R.string.graphics_directx8_11_description)
                         .setFlags(FLAG_DETAIL)
                         .setSubModel(
                                 new SubModel.Builder(SettingKeys.ContainerGraphicsDirectXWrapper8_11.key(), config)
@@ -886,7 +929,6 @@ public class ContainerSettingsProvider implements SettingsProvider {
         add(
                 new ActionModel.Builder(SettingKeys.LabelDirectXWrapper12Choose.key())
                         .setTitle(R.string.choose_directx_12_wrapper)
-                        .setDescription(R.string.graphics_directx12_description)
                         .setFlags(FLAG_DETAIL)
                         .setSubModel(
                                 new SubModel.Builder(SettingKeys.ContainerGraphicsDirectXWrapper12.key(), config)
@@ -968,7 +1010,10 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerRegistryVideoMemory.key(),
                         SettingKeys.ContainerRegistryStrictShaderMath.key(),
                         SettingKeys.ContainerRegistryWindowsVersion.key(),
-                        SettingKeys.ContainerRegistryMouseWarp.key()
+                        SettingKeys.ContainerRegistryMouseWarp.key(),
+                        // 直接打开注册表编辑器：上面几项只是常用的几个键，
+                        // 这里给个入口进完整编辑器改剩下的。
+                        SettingKeys.LabelRegistryEditor.key()
                 )
                 .create();
         registryModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
@@ -1226,7 +1271,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
         winComponentsArgs.putString(WinComponentsActivity.EXTRA_MODE, buildType.name());
         winComponentsArgs.putString(WinComponentsActivity.EXTRA_UUID, uuid);
         ActionModel winComponentsModel = new ActionModel.Builder(SettingKeys.LabelWinComponents.key())
-                .setIcon(R.drawable.ic_widgets)
+                .setIcon(R.drawable.ic_add_notes)
                 .setTitle(R.string.win_components)
                 .setDescription(R.string.container_win_components_description)
                 .setFlags(FLAG_NORMAL)
@@ -1805,6 +1850,168 @@ public class ContainerSettingsProvider implements SettingsProvider {
         } catch (IllegalArgumentException e) {
             return 0xFF808080;
         }
+    }
+
+    /**
+     * 按驱动类型组装图形页的驱动段。
+     * <p>
+     * 两类共用同一个页面键（标题仍是「图形」），但驱动相关的行不同：
+     * <ul>
+     *   <li>mesa：驱动类型 + 整包版本。turnip 与 zink 是一次构建的产物，拆不开；</li>
+     *   <li>wrapper：驱动类型 + Adrenotools 驱动 + OpenGL（只读）。</li>
+     * </ul>
+     * Adrenotools 不是独立的类型，而是 wrapper 的 Vulkan 子选项：不选就是包装层直接
+     * 调用系统 Vulkan，选了就 dlopen 导入的 zip 驱动。所以 wrapper 界面里它占的正是
+     * 「Vulkan 驱动」那一行的位置。
+     * </p>
+     * <p>
+     * DirectX 封装与显卡伪装与驱动类型无关，两类界面都跟在后面。
+     * </p>
+     *
+     * @param type 当前驱动类型
+     * @return 该类型对应的行键
+     */
+    @NonNull
+    private static String[] buildGraphicsChildren(@NonNull String type,
+                                                  @NonNull String directXType) {
+        String[] driverRows = switch (type) {
+            // wrapper：Vulkan 侧分「不使用」与「用导入的驱动包」两种，都在这一行里表达；
+            // OpenGL 侧沿用现状的只读展示。
+            case SettingWrapper.DRIVER_TYPE_WRAPPER -> new String[]{
+                    SettingKeys.LabelVulkanAdrenoToolsChoose.key(),
+                    SettingKeys.LabelOpenGLInfo.key()
+            };
+            // mesa：turnip 与 zink 同包，只有「整包版本」这一个入口。
+            default -> new String[]{
+                    SettingKeys.LabelVulkanChoose.key()
+            };
+        };
+
+        // DirectX 侧：先是一行「封装类型」选择，再按类型决定下面出现哪些版本入口。
+        //   dxvk    → DX 8-11（DXVK）+ DX 12（VKD3D）两个版本行
+        //   wined3d → 不加任何封装行，直接对接后面的伪装开关
+        String[] directXRows = SettingWrapper.DIRECTX_TYPE_WINED3D.equals(directXType)
+                ? new String[0]
+                : new String[]{
+                        SettingKeys.LabelDirectXWrapper8_11Choose.key(),
+                        SettingKeys.LabelDirectXWrapper12Choose.key()
+                };
+
+        String[] tail = {
+                SettingKeys.ContainerGraphicsGpuSpoof.key(),
+                SettingKeys.ContainerGraphicsDxvkGpuSpoof.key(),
+                SettingKeys.ContainerGraphicsGpuPreset.key()
+        };
+
+        int size = 2 + driverRows.length + directXRows.length + tail.length;
+        String[] keys = new String[size];
+        int i = 0;
+        keys[i++] = SettingKeys.ContainerGraphicsDriverType.key();
+        System.arraycopy(driverRows, 0, keys, i, driverRows.length);
+        i += driverRows.length;
+        keys[i++] = SettingKeys.ContainerGraphicsDirectXType.key();
+        System.arraycopy(directXRows, 0, keys, i, directXRows.length);
+        i += directXRows.length;
+        System.arraycopy(tail, 0, keys, i, tail.length);
+        return keys;
+    }
+
+    /**
+     * 确保驱动类型已经落盘。
+     * <p>
+     * {@code ContainerGraphicsDriverType} 是后加的键，老容器里没有它，读出来是空串。
+     * 空串本身能靠 {@code SettingWrapper#getContainerGraphicsDriverType()} 推导出正确的
+     * 类型，但那是 getter 内部的事：设置行显示摘要时读的是配置里的原始值，空串匹配不到
+     * 任何选项名，于是「驱动类型」那一行只有标题、看不到当前值；选择框里的勾选也会错位。
+     * </p>
+     * <p>
+     * 所以进页时按推导结果补写一次。只写一次：写完下次读到就是显式值。
+     * </p>
+     *
+     * @param config     配置对象
+     * @param sourceType 写入的配置来源
+     */
+    private static void ensureGraphicsDriverTypeStored(@NonNull Config config,
+                                                       @NonNull Config.SourceType sourceType) {
+        Config.Source source = config.get(sourceType);
+        // 未加载的源不能写（Source#set 会抛 IllegalStateException）
+        if (!source.isLoaded())
+            return;
+        ConfigElement stored = source.get(SettingKeys.ContainerGraphicsDriverType.key());
+        if (stored != null && !stored.getAsString().isEmpty())
+            return;
+        String type = new SettingWrapper(config).getContainerGraphicsDriverType();
+        source.set(SettingKeys.ContainerGraphicsDriverType.key(), new ConfigPrimitive(type));
+        // 类型落盘后顺手把 Vulkan / OpenGL 字段归位：老容器可能是「类型被推导成 mesa，
+        // 但 Vulkan 字段还停在 vulkan-wrapper」这种不一致状态，那样「选择 Mesa 版本」
+        // 那一行的摘要会显示成包装层标记。
+        normalizeGraphicsDriverFields(config, sourceType);
+    }
+
+    /**
+     * 切换驱动类型后，把 Vulkan 字段归到该类型的合法取值上。
+     * <p>
+     * 三个类型共用 {@code ContainerGraphicsDriverVulkan} 这一个字段来表示「Vulkan 侧用哪套」，
+     * 但合法取值各不相同：mesa 是包版本号、wrapper 是包装层标记、adrenotools 是包装层标记
+     * （驱动 id 另存在 {@code AdrenoToolsDriver} 项里）。从一种类型切到另一种时若不清掉旧值，
+     * 「整包版本」那行就会把 {@code vulkan-wrapper} 当成版本号显示出来。
+     * </p>
+     * <p>
+     * 这里只做「不合法的值落回该类型的默认」，用户在同一类型里选过的版本不动。
+     * </p>
+     *
+     * @param config     配置对象
+     * @param sourceType 写入的配置来源（容器是 Global，快捷方式是 Local），
+     *                   与设置项本身写入的位置保持一致
+     */
+    private static void normalizeGraphicsDriverFields(@NonNull Config config,
+                                                      @NonNull Config.SourceType sourceType) {
+        Config.Source source = config.get(sourceType);
+        if (!source.isLoaded())
+            return;
+
+        String type = getString(config, sourceType, SettingKeys.ContainerGraphicsDriverType,
+                SettingWrapper.DRIVER_TYPE_MESA);
+        String vulkan = getString(config, sourceType, SettingKeys.ContainerGraphicsDriverVulkan,
+                Constants.BUILTIN_MESA_VERSION);
+
+        boolean isPackageVersion = !vulkan.isEmpty()
+                && !Constants.BUILTIN_VULKAN_WRAPPER.equals(vulkan)
+                && !vulkan.startsWith(Constants.ADRENOTOOLS_DRIVER_PREFIX);
+
+        switch (type) {
+            case SettingWrapper.DRIVER_TYPE_MESA -> {
+                // 要求一个真实的包版本；原值是包装层一类标记时落回内置 Mesa。
+                if (!isPackageVersion)
+                    vulkan = Constants.BUILTIN_MESA_VERSION;
+                source.set(SettingKeys.ContainerGraphicsDriverVulkan.key(),
+                        new ConfigPrimitive(vulkan));
+                // Mesa 包里 zink 与 turnip 同版本，OpenGL 字段跟着走。
+                source.set(SettingKeys.ContainerGraphicsDriverOpenGL.key(),
+                        new ConfigPrimitive(vulkan));
+            }
+            case SettingWrapper.DRIVER_TYPE_WRAPPER -> {
+                // 包装层（含 adrenotools 子选项）经包装层加载，Vulkan 字段存包装层标记；
+                // 具体用哪个 adrenotools 驱动 id 另存于 AdrenoToolsDriver 项，不受这里影响。
+                if (!Constants.BUILTIN_VULKAN_WRAPPER.equals(vulkan))
+                    source.set(SettingKeys.ContainerGraphicsDriverVulkan.key(),
+                            new ConfigPrimitive(Constants.BUILTIN_VULKAN_WRAPPER));
+            }
+            default -> {
+            }
+        }
+    }
+
+    /**
+     * 读一个字符串设置项，缺失时返回给定默认值（不抛异常）。
+     */
+    @NonNull
+    private static String getString(@NonNull Config config, @NonNull Config.SourceType sourceType,
+                                    @NonNull SettingKeys key, @NonNull String fallback) {
+        ConfigElement element = config.get(sourceType).get(key.key());
+        if (element == null)
+            element = config.getDefault().get(key.key());
+        return element == null ? fallback : element.getAsString();
     }
 
     private void add(@NonNull BaseModel model) {

@@ -1,10 +1,8 @@
 package com.winfusion.feature.setting.dialog;
 
 import android.app.Dialog;
-import android.content.Context;
 import android.os.Bundle;
 import android.text.Editable;
-import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -28,7 +26,6 @@ public class EnvVarEditDialogFragment extends DialogFragment {
 
     private static final String ARG_NAME = "name";
     private static final String ARG_VALUE = "value";
-    private static final int MAX_DIALOG_WIDTH_DP = 560;
 
     public interface EnvVarEditListener {
         void onEnvVarEdited(@NonNull String name, @NonNull String value);
@@ -82,27 +79,7 @@ public class EnvVarEditDialogFragment extends DialogFragment {
                 .create();
     }
 
-    @Override
-    public void onStart() {
-        super.onStart();
-        adaptDialogWidth();
-    }
 
-    private void adaptDialogWidth() {
-        Dialog dialog = getDialog();
-        if (dialog == null || dialog.getWindow() == null)
-            return;
-        Context context = getContext();
-        if (context == null)
-            return;
-        int screenWidth = context.getResources().getDisplayMetrics().widthPixels;
-        int horizontalMargin = UiUtils.dpToPx(context, 48f);
-        int maxWidth = UiUtils.dpToPx(context, MAX_DIALOG_WIDTH_DP);
-        int width = Math.min(screenWidth - horizontalMargin, maxWidth);
-        if (width <= 0)
-            return;
-        dialog.getWindow().setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
-    }
 
     @Override
     public void onDestroyView() {

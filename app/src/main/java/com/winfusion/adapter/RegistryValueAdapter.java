@@ -167,9 +167,7 @@ public class RegistryValueAdapter
             binding.imageValueIcon.setImageResource(iconId);
             binding.textValueType.setText(typeName);
             binding.textValueName.setText(model.getValueName());
-            binding.textValueName.setSelected(true);
             binding.textValueData.setText(flatData);
-            binding.textValueData.setSelected(true);
         }
 
         @NonNull

@@ -31,12 +31,14 @@
 
     </LinearLayout>
 
+    <!-- 高度 wrap_content + maxHeight，与参考项目（AppManager）的列表型对话框一致：
+         内容多时由 ScrollView 自己滚动，对话框按内容撑开，不写死高度。 -->
     <ScrollView
         android:id="@+id/scroll_log"
         android:layout_width="match_parent"
-        android:layout_height="240dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:background="@android:color/transparent"
+        android:background="?attr/colorSurfaceVariant"
         android:fillViewport="true"
         android:padding="8dp"
         android:scrollbars="vertical">

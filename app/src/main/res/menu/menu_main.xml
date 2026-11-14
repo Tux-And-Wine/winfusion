@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  主界面顶栏的操作菜单。
+
+  只有一个「切换视图」项，仅在「容器」tab 可见（其余 tab 没有网格/列表两种排布）。
+  由 MainActivity 根据当前 tab 动态显隐，见 updateToolbarMenu()。
+-->
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_view_mode"
+        android:icon="@drawable/ic_view_list"
+        android:title="@string/container_view_switch_to_list"
+        app:showAsAction="always" />
+
+</menu>

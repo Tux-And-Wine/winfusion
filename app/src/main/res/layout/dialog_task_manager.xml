@@ -2,20 +2,12 @@
 <!--
   任务管理器。
 
-  信息密度照 dialog_log.xml 的做法：
-  1) 标题用 TitleMedium + 20dp 图标，不用 HeadlineSmall；
-  2) 计数并到标题行右侧，省掉独立一行；
-  3) 操作按钮自己在布局底部放一排文字按钮，不用 MaterialAlertDialog 自带的
-     按钮栏 —— 那条栏左右各留一大块 padding、按钮又有最小宽度，整个占掉五十多 dp，
-     而这里只需要两个词；
-  4) 提示语放底部行左侧，也不单独占一行。
+  布局按参考项目（AppManager）的列表型对话框形态组织：
+  根布局 wrap_content，列表 wrap_content，过长时由 RecyclerView 自己滚动。
+  不在布局里写死高度，也不需要代码按屏幕算高度 —— 参考项目里所有列表型对话框
+  都是这个形态（见 dialog_checksums.xml / dialog_open_with.xml）。
 
-  高度策略：根布局 wrap_content，列表与空状态塞进同一个 container_list，由
-  TaskManagerDialogFragment.applyListHeight() 按屏幕可见区域算出这个容器该多高。
-  这里不要给列表写死高度，也不要指望 layout_weight 撑高 —— 自定义视图是挂在
-  AlertDialog 的 customPanel / custom 两层 wrap_content 的 FrameLayout 里的，
-  整条链只从窗口拿到 AT_MOST 规格，LinearLayout 在这种规格下 delta 为 0，
-  0dp + weight=1 的子项会被量成 0 高，列表一行都看不见。
+  标题、计数、系统状态条都是 wrap_content 的一行，随内容自适应。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -23,7 +15,9 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="20dp">
+    android:paddingStart="24dp"
+    android:paddingTop="16dp"
+    android:paddingEnd="24dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -31,42 +25,33 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <ImageView
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_tune"
-            app:tint="?attr/colorPrimary" />
-
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/task_manager"
-            android:textAppearance="?attr/textAppearanceTitleMedium" />
+            android:textAppearance="?attr/textAppearanceHeadlineSmall" />
 
         <TextView
             android:id="@+id/text_process_count"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
-            android:textAppearance="?attr/textAppearanceLabelLarge"
+            android:textAppearance="?attr/textAppearanceLabelMedium"
             android:textColor="?attr/colorOnSurfaceVariant"
             tools:text="Processes: 12" />
 
     </LinearLayout>
 
     <!-- 系统状态条：CPU 占用 / 整机内存 / 电池 / SoC 温度，四项都不需要 root。
-         单行拼起来是最省高度的做法 —— 拆成四个块要占两行，还会把列表挤掉近一行。
          取不到的项目由 SystemStats 返回哨兵值，代码里直接跳过、不占位。 -->
     <TextView
         android:id="@+id/text_system"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:ellipsize="end"
         android:maxLines="1"
         android:textAppearance="?attr/textAppearanceBodySmall"
@@ -75,22 +60,20 @@
         tools:text="CPU 23% · RAM 4.1/7.8G · 电池 85% 32℃ · SoC 48℃"
         tools:visibility="visible" />
 
-    <!-- 列表与空状态共用这一块地方：两者互斥可见，高度只由代码算一次，空状态不会把
-         对话框缩成一个矮条、非空状态也不会因为多一个视图而算错。240dp 只是拿到真实
-         预算之前的占位值，onStart() 之后会被覆盖。 -->
+    <!-- 列表与空状态互斥可见，共用一块容器 -->
     <FrameLayout
         android:id="@+id/container_list"
         android:layout_width="match_parent"
-        android:layout_height="240dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="8dp">
 
         <LinearLayout
             android:id="@+id/layout_empty"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="16dp"
+            android:paddingVertical="24dp"
             android:visibility="gone"
             tools:visibility="visible">
 
@@ -116,58 +99,14 @@
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/list_processes"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:clipToPadding="false"
             android:fadeScrollbars="false"
             android:paddingBottom="4dp"
             android:scrollbars="vertical"
+            tools:itemCount="6"
             tools:listitem="@layout/list_item_process" />
 
     </FrameLayout>
-
-    <!-- 提示语与操作按钮同一行，按钮不带 MaterialAlertDialog 按钮栏那圈留白。 -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/text_hint"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/task_manager_hint"
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:textColor="?attr/colorOnSurfaceVariant" />
-
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/text_new_task"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:background="?attr/selectableItemBackground"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="8dp"
-            android:text="@string/new_task"
-            android:textAppearance="?attr/textAppearanceLabelLarge"
-            android:textColor="?attr/colorPrimary" />
-
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/text_cancel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:background="?attr/selectableItemBackground"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="8dp"
-            android:text="@android:string/cancel"
-            android:textAppearance="?attr/textAppearanceLabelLarge"
-            android:textColor="?attr/colorPrimary" />
-
-    </LinearLayout>
 
 </LinearLayout>

@@ -23,7 +23,6 @@ import com.google.android.material.textfield.TextInputLayout;
 import com.winfusion.R;
 import com.winfusion.databinding.DialogGstSelfTestBinding;
 import com.winfusion.feature.launcher.Constants;
-import com.winfusion.utils.DialogSizeUtils;
 import com.winfusion.utils.SimpleTextWatcher;
 import com.winfusion.utils.UiUtils;
 
@@ -121,11 +120,6 @@ public class GstSelfTestDialogFragment extends DialogFragment {
                 .create();
     }
 
-    @Override
-    public void onStart() {
-        super.onStart();
-        DialogSizeUtils.fitToScreen(this);
-    }
 
     @Override
     public void onDestroyView() {

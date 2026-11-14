@@ -6,7 +6,6 @@ import android.text.Editable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -127,18 +126,6 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
                 .show();
     }
 
-    @Override
-    public void onStart() {
-        super.onStart();
-        Dialog dialog = getDialog();
-        if (dialog == null || dialog.getWindow() == null)
-            return;
-        int screenH = requireContext().getResources().getDisplayMetrics().heightPixels;
-        int maxH = Math.round(screenH * 0.85f);
-        dialog.getWindow().setLayout(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                Math.min(maxH, screenH));
-    }
 
     /**
      * 汇总最终选中值：+all / -all 单独作为唯一值，否则为频道列表。

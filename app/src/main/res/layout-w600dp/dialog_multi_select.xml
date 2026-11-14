@@ -1,9 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  多选对话框的宽屏版本（w600dp / 横屏）。
+
+  与主布局（layout/dialog_multi_select.xml）只有一处刻意的结构差异：
+  列表用双列 GridLayoutManager，减少留白、一屏显示更多频道。
+  其余属性（根高度、列表高度策略、id）必须与主布局保持一致。
+
+  高度策略必须与主布局相同：根 wrap_content + 列表 wrap_content。
+  不要改回 match_parent / 0dp + weight —— setView 的自定义视图挂在 wrap_content
+  容器里，拿不到确定高度，weight 会被量成 0 高，列表一行都看不见。
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
+    android:layout_height="wrap_content"
     android:orientation="vertical"
     android:padding="16dp">
 
@@ -32,6 +43,7 @@
     </com.google.android.material.textfield.TextInputLayout>
 
     <LinearLayout
+        android:id="@+id/layout_special"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
@@ -55,12 +67,11 @@
 
     </LinearLayout>
 
-    <!-- 宽屏（sw600dp / 横屏）使用双列网格，减少留白、一屏显示更多频道 -->
+    <!-- 宽屏用双列网格：这是本文件与主布局唯一的结构差异 -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/list_choices"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="wrap_content"
         android:clipToPadding="false"
         android:fadeScrollbars="false"
         android:minHeight="80dp"

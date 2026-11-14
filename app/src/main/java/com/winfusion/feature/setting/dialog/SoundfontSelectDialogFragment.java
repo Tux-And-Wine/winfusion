@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
-import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -16,7 +15,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.DialogSoundfontSelectBinding;
 import com.winfusion.databinding.ListItemMultiSelectBinding;
-import com.winfusion.utils.DialogSizeUtils;
 import com.winfusion.utils.SimpleTextWatcher;
 
 import java.util.ArrayList;
@@ -46,7 +44,6 @@ import java.util.function.Consumer;
 public class SoundfontSelectDialogFragment extends BaseDialogFragment {
 
     /** 对话框高度占屏幕的比例：列表要靠这个确定的高度才有得撑。 */
-    private static final float WINDOW_HEIGHT_RATIO = 0.85f;
 
     // 不能是 final：进程被回收后系统会用无参构造函数重建这个 Fragment，
     // 那时这些字段只能是 null（与 MultiSelectDialogFragment 的写法一致）。
@@ -107,22 +104,6 @@ public class SoundfontSelectDialogFragment extends BaseDialogFragment {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .create();
-    }
-
-    @Override
-    public void onStart() {
-        super.onStart();
-        DialogSizeUtils.fitToScreen(this);
-
-        Dialog dialog = getDialog();
-        if (dialog == null || dialog.getWindow() == null)
-            return;
-        // fitToScreen 只定了宽度，高度是 WRAP_CONTENT；而布局里的列表靠 weight 撑开，
-        // 需要一个确定的高度才有意义，否则会被量成 0
-        int screenHeight = requireContext().getResources().getDisplayMetrics().heightPixels;
-        WindowManager.LayoutParams params = dialog.getWindow().getAttributes();
-        params.height = Math.round(screenHeight * WINDOW_HEIGHT_RATIO);
-        dialog.getWindow().setAttributes(params);
     }
 
     private static final class Choice {

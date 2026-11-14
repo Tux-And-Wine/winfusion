@@ -18,7 +18,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.databinding.DialogMenuBinding;
 import com.winfusion.databinding.ListItemMenuBinding;
 import com.winfusion.model.MenuModel;
-import com.winfusion.utils.DialogSizeUtils;
 
 import java.util.List;
 import java.util.Objects;
@@ -60,11 +59,6 @@ public class MenuDialogFragment extends DialogFragment {
                 .create();
     }
 
-    @Override
-    public void onStart() {
-        super.onStart();
-        DialogSizeUtils.fitToScreen(this);
-    }
 
     @Nullable
     @Override

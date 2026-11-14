@@ -2,8 +2,6 @@ package com.winfusion.dialog;
 
 import android.app.Dialog;
 import android.content.Context;
-import android.content.res.Configuration;
-import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -37,7 +35,6 @@ import com.winfusion.databinding.ListItemProcessBinding;
 import com.winfusion.feature.taskmanager.SystemStats;
 import com.winfusion.feature.taskmanager.shm.WfHelperDriver;
 import com.winfusion.feature.taskmanager.shm.WfHelperShm;
-import com.winfusion.utils.DialogSizeUtils;
 import com.winfusion.utils.LifecycleUi;
 import com.winfusion.utils.ThemeUtils;
 
@@ -65,17 +62,8 @@ public class TaskManagerDialogFragment extends DialogFragment {
 
     private static final long REFRESH_MS = 1000L;
 
-    /** 对话框上下各留的边距：列表预算 = 可见区域高度 − 这个值 × 2 − 列表以外的部分。 */
-    private static final int DIALOG_VERTICAL_MARGIN_DP = 12;
 
-    /**
-     * 列表绝对最小高度（约一行半）。正常屏幕的预算远大于它，只有小到放不下的屏幕
-     * 才会用到 —— 那时宁可列表只露一行，也不能把按钮栏顶出屏幕（那样连关都关不掉）。
-     */
-    private static final int LIST_MIN_DP = 96;
 
-    /** 布局还没完成时最多重试几次，避免无限自我 post。 */
-    private static final int LIST_HEIGHT_RETRIES = 5;
 
     /** 电池温度超过这个值就标红（℃）。到这个温度说明机身已经开始烫手。 */
     private static final float BATTERY_TEMP_WARN_C = 45f;
@@ -166,25 +154,18 @@ public class TaskManagerDialogFragment extends DialogFragment {
         adapter = new ProcessAdapter(this::showProcessMenu);
         binding.listProcesses.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.listProcesses.setAdapter(adapter);
-        // 操作按钮在布局里（见 dialog_task_manager.xml 的说明）：MaterialAlertDialog 自带的
-        // 按钮栏左右各留一大块 padding、按钮还有最小宽度，为两个词占掉五十多 dp。
-        binding.textNewTask.setOnClickListener(v -> showNewTaskPrompt());
-        binding.textCancel.setOnClickListener(v -> dismiss());
         showUnavailable();
+        // 操作按钮走 MD3 标准按钮栏，与参考项目一致
         return new MaterialAlertDialogBuilder(requireContext())
                 .setView(binding.getRoot())
+                .setPositiveButton(R.string.new_task, (dialog, which) -> showNewTaskPrompt())
+                .setNegativeButton(android.R.string.cancel, null)
                 .create();
     }
 
     @Override
     public void onStart() {
         super.onStart();
-        DialogSizeUtils.fitToScreen(this);
-        // 宽度由 fitToScreen 定（屏宽上限 560dp）。高度不设窗口高度，让它保持
-        // WRAP_CONTENT，改由 applyListHeight 把列表撑到「可见区域减掉其它部分」——
-        // 自定义视图挂在 wrap_content 的容器里，靠 layout_weight 是分不到高度的。
-        if (binding != null)
-            binding.getRoot().post(() -> applyListHeight(0));
         startStatsSampling();
         if (driver != null)
             driver.addListener(listener);
@@ -233,75 +214,7 @@ public class TaskManagerDialogFragment extends DialogFragment {
         stats = null;
     }
 
-    /**
-     * 按屏幕可见区域算出列表容器该多高，让一屏能放下十来行进程。
-     *
-     * <p>为什么高度只能在代码里设：{@code setView()} 塞进去的自定义视图是挂在 AlertDialog
-     * 的 customPanel / custom 两层 {@code wrap_content} 的 FrameLayout 里的（并不在
-     * ScrollView 里），整条链只从窗口拿到 AT_MOST 规格。{@code LinearLayout} 在 AT_MOST
-     * 下 {@code delta} 为 0，{@code 0dp + weight=1} 的子项分不到任何空间，量出来就是
-     * 0 高 —— 列表一行都看不见。所以只能先量出「标题行、计数行、按钮栏」占了多少，再把
-     * 剩下的全给列表。
-     *
-     * <p>原先布局里写 320dp、代码里再夹到 96~320dp；320dp 除以 56dp 的行高只够四行，
-     * 而这个屏幕本来放得下十二行。
-     *
-     * @param tries 已经重试过的次数，布局还没完成时用来兜底
-     */
-    private void applyListHeight(int tries) {
-        Dialog dialog = getDialog();
-        if (binding == null || dialog == null || dialog.getWindow() == null)
-            return;
 
-        View root = binding.getRoot();
-        View list = binding.containerList;
-        View decor = dialog.getWindow().getDecorView();
-        int rootHeight = root.getHeight();
-        int containerHeight = list.getHeight();
-        int decorHeight = decor.getHeight();
-        // 首次 layout 之前这些都还是 0，算出来会是负数，等下一帧再试。
-        if (rootHeight <= 0 || containerHeight <= 0 || decorHeight <= 0) {
-            if (tries < LIST_HEIGHT_RETRIES)
-                root.post(() -> applyListHeight(tries + 1));
-            return;
-        }
-
-        Rect frame = new Rect();
-        decor.getWindowVisibleDisplayFrame(frame);
-        // 极少数情况下（窗口还没真正挂上）这里拿到 0，退回屏幕高度，
-        // 否则预算会算成负值，列表直接塌掉。
-        int available = frame.height() > 0
-                ? frame.height()
-                : getResources().getDisplayMetrics().heightPixels;
-
-        // 列表以外的一切：上下 padding、标题行、计数行，再加上窗口里不属于本布局的
-        // 按钮栏（decor 比根布局高的那部分就是它，不用猜 52dp 之类的常数）。
-        int chrome = rootHeight - containerHeight;
-        int windowExtra = Math.max(0, decorHeight - rootHeight);
-        int budget = available - dp(DIALOG_VERTICAL_MARGIN_DP) * 2 - chrome - windowExtra;
-        int height = Math.max(dp(LIST_MIN_DP), budget);
-
-        // 已经量对就别反复设：这是每秒都会刷新的页面，无谓的重排会让列表闪。
-        ViewGroup.LayoutParams params = list.getLayoutParams();
-        if (params.height != height) {
-            params.height = height;
-            list.setLayoutParams(params);
-        }
-    }
-
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
-    }
-
-    @Override
-    public void onConfigurationChanged(@NonNull Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
-        // Activity 声明了 configChanges，屏幕尺寸变了（分屏、折叠屏展开、改显示分辨率）
-        // 不会重建本对话框；不重算的话列表高度会停在按旧屏幕算出来的值上 —— 变大就留一片
-        // 空白，变小就把按钮栏顶出屏幕。
-        if (binding != null)
-            binding.getRoot().post(() -> applyListHeight(0));
-    }
 
     @Override
     public void onStop() {
@@ -388,11 +301,6 @@ public class TaskManagerDialogFragment extends DialogFragment {
         int wanted = show ? View.VISIBLE : View.GONE;
         if (binding.textSystem.getVisibility() != wanted) {
             binding.textSystem.setVisibility(wanted);
-            // 状态条占的高度也算「列表以外的部分」，它出现或消失之后列表得让回/让出这一行。
-            // post 两次：第一次 post 排在下一趟 layout 之前，那时新高度还没量出来；
-            // 第二次才落在那趟 layout 之后。
-            View root = binding.getRoot();
-            root.post(() -> root.post(() -> applyListHeight(0)));
         }
     }
 

@@ -2,20 +2,23 @@
 <!--
   列表视图里的一行容器：左边图标，右边标题 + 一行详情，标题行右侧是「上次使用」标记。
 
-  高度用 minHeight 兜住（44dp 图标 + 上下 10dp），不写死：字体放大时行要跟着长，
+  行高用 minHeight 兜住（44dp 图标 + 上下内边距），不写死：字体放大时行要跟着长，
   写死的话标题会被裁掉。行高比图标视图小得多，一屏能多看六七个容器。
+
+  本次改的是参数：样式换成 outlined（列表行之间需要边界感，filled 会让连续多行粘成一片），
+  删掉内联的 cardElevation / cardCornerRadius，间距走 dimens。
 -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/card_main"
-    style="?attr/materialCardViewElevatedStyle"
+    style="@style/WinfusionTheme.CardView.Outlined"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="12dp"
-    android:layout_marginVertical="4dp"
-    app:cardCornerRadius="@dimen/radius_card"
-    app:cardElevation="0dp">
+    android:layout_marginHorizontal="@dimen/spacing_medlarge"
+    android:layout_marginVertical="@dimen/spacing_small"
+    android:clickable="true"
+    android:focusable="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -23,8 +26,8 @@
         android:gravity="center_vertical"
         android:minHeight="64dp"
         android:orientation="horizontal"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="10dp">
+        android:paddingHorizontal="@dimen/spacing_medlarge"
+        android:paddingVertical="@dimen/spacing_medium">
 
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/image_icon"
@@ -36,7 +39,7 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
+            android:layout_marginStart="@dimen/spacing_medlarge"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -54,6 +57,7 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="1"
+                    android:textColor="?attr/colorOnSurface"
                     tools:text="Container" />
 
                 <com.google.android.material.textview.MaterialTextView
@@ -61,9 +65,12 @@
                     style="?attr/textAppearanceLabelSmall"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
+                    android:layout_marginStart="@dimen/spacing_medium"
+                    android:background="@drawable/bg_container_badge"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="2dp"
                     android:text="@string/container_last_used"
-                    android:textColor="?attr/colorPrimary"
+                    android:textColor="?attr/colorOnPrimaryContainer"
                     android:visibility="gone"
                     tools:visibility="visible" />
 
@@ -74,7 +81,7 @@
                 style="?attr/textAppearanceBodySmall"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="@dimen/spacing_small"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="?attr/colorOnSurfaceVariant"

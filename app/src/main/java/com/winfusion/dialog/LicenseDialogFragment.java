@@ -4,7 +4,6 @@ import android.app.Dialog;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -13,7 +12,6 @@ import androidx.fragment.app.DialogFragment;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.DialogLicenseBinding;
-import com.winfusion.utils.DialogSizeUtils;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -54,11 +52,6 @@ public class LicenseDialogFragment extends DialogFragment {
                 .create();
     }
 
-    @Override
-    public void onStart() {
-        super.onStart();
-        DialogSizeUtils.fitToScreen(this);
-    }
 
     @Override
     public void onDestroyView() {

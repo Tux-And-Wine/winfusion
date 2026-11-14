@@ -357,11 +357,10 @@ public class ContentManagerActivity extends AppCompatActivity {
                 getString(R.string.wine)));
         items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_dx,
                 R.string.directx_wrapper, Filter.DirectX_Wrapper, getString(R.string.directx_wrapper)));
-        // 只留「Vulkan 驱动」这一个图形驱动入口：OpenGL 侧是 zink only，版本跟着 Vulkan
-        // 驱动走（选了 mesa 包就是那个包，选了包装层就用 rootfs 自带的 mesa），没有独立的
-        // 选项可选，单独开一页只会让人以为还要再选一次。
-        items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_3d,
-                R.string.vulkan, Filter.Vulkan_Driver, getString(R.string.vulkan)));
+        // 这一页是 Mesa 包页面：只列 Mesa 驱动包，用来换 turnip + zink 这一整包。
+        // 包装层与社区驱动已经不是这里的选项 —— 它们是「驱动类型」，在容器设置里选。
+        items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_mesa,
+                R.string.mesa, Filter.Vulkan_Driver, getString(R.string.mesa)));
         items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_gpu,
                 R.string.adrenotools_driver, Filter.AdrenoTools,
                 getString(R.string.adrenotools_driver)));
@@ -581,8 +580,10 @@ public class ContentManagerActivity extends AppCompatActivity {
             titleId = R.string.choose_directx_8_11_wrapper;
         else if (modeFilter == Filter.DirectX_12)
             titleId = R.string.choose_directx_12_wrapper;
+        // 这一页只列 Mesa 驱动包（包装层已改为驱动类型、不再是这里的一项），
+        // 标题跟着叫「选择 Mesa 版本」，免得用户以为还能在这里选包装层。
         else if (modeFilter == Filter.Vulkan_Driver)
-            titleId = R.string.choose_vulkan_driver;
+            titleId = R.string.choose_mesa_version;
         else if (modeFilter == Filter.OpenGL_Driver)
             titleId = R.string.choose_opengl_driver;
         else if (modeFilter == Filter.AdrenoTools)
@@ -648,11 +649,14 @@ public class ContentManagerActivity extends AppCompatActivity {
             if (item != null) {
                 binding.textTitle.setText(item.titleId);
                 binding.imageIcon.setImageResource(item.iconId);
-                // ic_3d / ic_dx / ic_gpu 是单色矢量，其余图标自带品牌色
-                boolean monochrome = item.iconId == R.drawable.ic_3d
-                        || item.iconId == R.drawable.ic_dx
-                        || item.iconId == R.drawable.ic_gpu;
-                if (monochrome) {
+                // 只有自带配色、不该被染色的品牌 logo 才跳过 tint。
+                // 其余图标（含自带 android:tint 的单色矢量，如 ic_widgets / ic_gpu）一律显式染色：
+                // 这里若调用 setImageTintList(null)，会把 Drawable 自带的 tint 一并抹掉，
+                // 白色填充的图标就变成白板 —— 「全部」那一项曾经就是这么白的。
+                boolean keepsOwnColor = item.iconId == R.drawable.ic_box64
+                        || item.iconId == R.drawable.ic_winehq
+                        || item.iconId == R.drawable.ic_mesa;
+                if (!keepsOwnColor) {
                     binding.imageIcon.setImageTintList(ColorStateList.valueOf(
                             ThemeUtils.getColorFromAttr(parent.getContext(),
                                     com.google.android.material.R.attr.colorOnSurfaceVariant)));

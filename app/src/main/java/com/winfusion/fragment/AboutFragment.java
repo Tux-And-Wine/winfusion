@@ -19,33 +19,36 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.StringRes;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
-import com.bumptech.glide.Glide;
 import com.winfusion.R;
+import com.winfusion.adapter.AboutRowAdapter;
 import com.winfusion.databinding.FragmentAboutBinding;
-import com.winfusion.utils.SystemUtils;
-import com.winfusion.databinding.ItemAboutContributorBinding;
 import com.winfusion.dialog.AcknowledgementsDialogFragment;
 import com.winfusion.dialog.LicenseDialogFragment;
+import com.winfusion.utils.CardGroupDecoration;
+import com.winfusion.utils.SystemUtils;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 /**
  * 关于界面。
- * <p>
- * 展示应用图标、版本信息（版本 / 目标 SDK / CPU / GPU），
- * 支持点击复制详情或复制完整系统信息，并提供项目成员、鸣谢、
- * 开源协议与问题反馈入口。
- * </p>
+ *
+ * <p>所有列表行都由同一个 {@link AboutRowAdapter} 驱动，行布局只有一份
+ * （{@code item_about_row.xml}）。以前这里用 XML 把同一段 30 行的卡片结构手抄了 13 遍，
+ * 改一次间距要同步 13 处，漏一处就错位；现在只维护一份。</p>
+ *
+ * <p>分组圆角（首行上圆角、末行下圆角、中间接近方角）由 {@link CardGroupDecoration}
+ * 在运行时按分组位置计算，与参考项目 M3PreferenceGroupDecoration 的做法一致。</p>
  */
 public class AboutFragment extends Fragment {
 
@@ -81,6 +84,8 @@ public class AboutFragment extends Fragment {
                 NavHostFragment.findNavController(this).popBackStack());
     }
 
+    // ---------------------------------------------------------------- 详情
+
     private void setupDetails() {
         Context context = requireContext();
         PackageManager packageManager = context.getPackageManager();
@@ -94,51 +99,136 @@ public class AboutFragment extends Fragment {
         }
         final String finalVersionName = versionName;
 
-        int targetSdk = context.getApplicationInfo().targetSdkVersion;
-        String osVersion = "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")";
-        String brand = Build.BRAND + " / " + Build.MANUFACTURER;
-        String model = Build.MODEL;
-        String architecture = String.join(", ", Build.SUPPORTED_ABIS);
+        final String finalTargetSdk = String.valueOf(context.getApplicationInfo().targetSdkVersion);
+        final String finalOsVersion =
+                "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")";
+        final String finalBrand = Build.BRAND + " / " + Build.MANUFACTURER;
+        final String finalModel = Build.MODEL;
+        final String finalArchitecture = String.join(", ", Build.SUPPORTED_ABIS);
+
         String cpuName = SystemUtils.queryCpuName();
         String gpuName = queryGpuName();
-        final String finalTargetSdk = String.valueOf(targetSdk);
-        final String finalOsVersion = osVersion;
-        final String finalBrand = brand;
-        final String finalModel = model;
         final String finalCpuName = cpuName == null || cpuName.isEmpty()
                 ? context.getString(R.string.about_unknown) : cpuName;
         final String finalGpuName = gpuName == null || gpuName.isEmpty()
                 ? context.getString(R.string.about_unknown) : gpuName;
-        final String finalArchitecture = architecture;
 
-        binding.textVersionValue.setText(finalVersionName);
-        binding.textTargetSdkValue.setText(finalTargetSdk);
-        binding.textOsValue.setText(finalOsVersion);
-        binding.textBrandValue.setText(finalBrand);
-        binding.textModelValue.setText(finalModel);
-        binding.textCpuValue.setText(finalCpuName);
-        binding.textGpuValue.setText(finalGpuName);
-        binding.textArchitectureValue.setText(finalArchitecture);
+        List<AboutRowAdapter.Row> rows = Arrays.asList(
+                detailRow(R.drawable.ic_info, R.string.about_version, finalVersionName),
+                detailRow(R.drawable.ic_extension, R.string.about_target_sdk, finalTargetSdk),
+                detailRow(R.drawable.ic_android, R.string.about_os, finalOsVersion),
+                detailRow(R.drawable.ic_smartphone, R.string.about_brand, finalBrand),
+                detailRow(R.drawable.ic_perm_device_information, R.string.about_model, finalModel),
+                detailRow(R.drawable.ic_cpu, R.string.about_cpu, finalCpuName),
+                detailRow(R.drawable.ic_gpu, R.string.about_gpu, finalGpuName),
+                detailRow(R.drawable.ic_architecture, R.string.about_architecture, finalArchitecture),
+                new AboutRowAdapter.Row(R.drawable.ic_content_copy,
+                        getString(R.string.about_copy_system_info), null, false, 0,
+                        () -> copySystemInfo(finalVersionName, finalTargetSdk,
+                                finalCpuName, finalGpuName, finalArchitecture))
+        );
 
-        binding.itemVersion.setOnClickListener(v -> copyToClipboard(
-                getString(R.string.about_version), finalVersionName));
-        binding.itemTargetSdk.setOnClickListener(v -> copyToClipboard(
-                getString(R.string.about_target_sdk), finalTargetSdk));
-        binding.itemOs.setOnClickListener(v -> copyToClipboard(
-                getString(R.string.about_os), finalOsVersion));
-        binding.itemBrand.setOnClickListener(v -> copyToClipboard(
-                getString(R.string.about_brand), finalBrand));
-        binding.itemModel.setOnClickListener(v -> copyToClipboard(
-                getString(R.string.about_model), finalModel));
-        binding.itemCpu.setOnClickListener(v -> copyToClipboard(
-                getString(R.string.about_cpu), finalCpuName));
-        binding.itemGpu.setOnClickListener(v -> copyToClipboard(
-                getString(R.string.about_gpu), finalGpuName));
-        binding.itemArchitecture.setOnClickListener(v -> copyToClipboard(
-                getString(R.string.about_architecture), finalArchitecture));
+        bindGroupedList(binding.listDetails, rows);
+    }
 
-        binding.itemCopyInfo.setOnClickListener(v -> copySystemInfo(
-                finalVersionName, finalTargetSdk, finalCpuName, finalGpuName, architecture));
+    /** 详情行：点击复制该行的值。 */
+    @NonNull
+    private AboutRowAdapter.Row detailRow(int iconRes, int titleRes, @NonNull String value) {
+        return new AboutRowAdapter.Row(iconRes, getString(titleRes), value, false, 0,
+                () -> copyToClipboard(getString(titleRes), value));
+    }
+
+    // ---------------------------------------------------------------- 贡献者 / 社区
+
+    private void setupContributors() {
+        String[] names = {"moze30", "longjunyu2", "ewt45", "nostalgia296", "Waim908"};
+        List<AboutRowAdapter.Row> rows = new ArrayList<>();
+        for (String name : names)
+            rows.add(personRow(name, R.string.about_contributor));
+        bindGroupedList(binding.listContributors, rows);
+    }
+
+    private void setupCommunity() {
+        String[] names = {"afeimod", "ewt45", "hostei33", "longjunyu2",
+                "moze30", "nostalgia296", "Waim908"};
+        List<AboutRowAdapter.Row> rows = new ArrayList<>();
+        for (String name : names)
+            rows.add(personRow(name, R.string.about_member));
+        rows.add(new AboutRowAdapter.Row(R.drawable.ic_star_outlined,
+                getString(R.string.about_organization_url), GITHUB_ORGANIZATION, true, 0,
+                GITHUB_ORGANIZATION + ".png",
+                () -> openUrl(GITHUB_ORGANIZATION)));
+        bindGroupedList(binding.listCommunity, rows);
+    }
+
+    /**
+     * 人员行：标题是用户名，值为角色，左侧显示从 GitHub 拉取的圆形头像，
+     * 点击打开其 GitHub 主页。
+     */
+    @NonNull
+    private AboutRowAdapter.Row personRow(@NonNull String name, int roleResId) {
+        String url = "https://github.com/" + name;
+        String avatarUrl = "https://github.com/" + name + ".png";
+        return new AboutRowAdapter.Row(R.drawable.ic_star_outlined, name,
+                getString(roleResId), true, 0, avatarUrl, () -> openUrl(url));
+    }
+
+    // ---------------------------------------------------------------- 开源相关
+
+    private void setupActions() {
+        List<AboutRowAdapter.Row> rows = Arrays.asList(
+                new AboutRowAdapter.Row(R.drawable.ic_favorite,
+                        getString(R.string.about_acknowledgements),
+                        getString(R.string.about_acknowledgements_description), true, 0,
+                        () -> new AcknowledgementsDialogFragment()
+                                .show(getParentFragmentManager(), null)),
+                new AboutRowAdapter.Row(R.drawable.ic_gavel,
+                        getString(R.string.about_license),
+                        getString(R.string.about_license_description), true, 0,
+                        () -> new LicenseDialogFragment()
+                                .show(getParentFragmentManager(), null)),
+                new AboutRowAdapter.Row(R.drawable.ic_star_filled,
+                        getString(R.string.about_github),
+                        getString(R.string.about_github_description), true, 0,
+                        () -> openUrl(GITHUB_ORGANIZATION)),
+                new AboutRowAdapter.Row(R.drawable.ic_build,
+                        getString(R.string.about_report_issue),
+                        getString(R.string.about_report_issue_description), true, 0,
+                        () -> openUrl(GITHUB_ISSUES))
+        );
+        bindGroupedList(binding.listActions, rows);
+    }
+
+    // ---------------------------------------------------------------- 列表装配
+
+    /**
+     * 把一个列表接到统一的卡片行上，并挂上分组圆角装饰。
+     *
+     * <p>每个列表内部自成一个分组，因此分组区间就是 [0, itemCount)。
+     * 圆角数值与参考项目一致：外侧 24dp、相邻侧 4dp。</p>
+     */
+    private void bindGroupedList(@NonNull RecyclerView list,
+                                 @NonNull List<AboutRowAdapter.Row> rows) {
+        Context context = requireContext();
+        float density = getResources().getDisplayMetrics().density;
+        float outer = 24f * density;
+        float inner = 4f * density;
+
+        AboutRowAdapter adapter = new AboutRowAdapter();
+        list.setLayoutManager(new LinearLayoutManager(context));
+        list.setAdapter(adapter);
+
+        // 分组区间直接用传入数据的长度，不依赖 adapter.getItemCount()。
+        // ListAdapter.submitList() 是异步的（走 DiffUtil 后台线程），
+        // 立即或在 post 里读 getItemCount() 都可能还是 0，装饰器就挂不上、
+        // 表现为卡片完全没有圆角。
+        int count = rows.size();
+        if (count > 0) {
+            list.addItemDecoration(new CardGroupDecoration(outer, inner,
+                    new int[]{0}, new int[]{count}));
+        }
+
+        adapter.submitList(rows);
     }
 
     /**
@@ -200,77 +290,6 @@ public class AboutFragment extends Fragment {
         }
     }
 
-    private void setupContributors() {
-        List<Contributor> contributors = Arrays.asList(
-                new Contributor("moze30", R.string.about_contributor,
-                        "https://github.com/moze30"),
-                new Contributor("longjunyu2", R.string.about_contributor,
-                        "https://github.com/longjunyu2"),
-                new Contributor("ewt45", R.string.about_contributor, "https://github.com/ewt45"),
-                new Contributor("nostalgia296", R.string.about_contributor,
-                        "https://github.com/nostalgia296"),
-                new Contributor("Waim908", R.string.about_contributor,
-                        "https://github.com/Waim908")
-        );
-        addContributors(binding.containerContributors, contributors);
-    }
-
-    private void setupCommunity() {
-        Glide.with(this)
-                .load("https://github.com/Tux-And-Wine.png")
-                .circleCrop()
-                .into(binding.imageOrganizationAvatar);
-        binding.buttonOrganization.setOnClickListener(v -> openUrl(GITHUB_ORGANIZATION));
-
-        List<Contributor> members = Arrays.asList(
-                new Contributor("afeimod", R.string.about_member, "https://github.com/afeimod"),
-                new Contributor("ewt45", R.string.about_member, "https://github.com/ewt45"),
-                new Contributor("hostei33", R.string.about_member, "https://github.com/hostei33"),
-                new Contributor("longjunyu2", R.string.about_member,
-                        "https://github.com/longjunyu2"),
-                new Contributor("moze30", R.string.about_member, "https://github.com/moze30"),
-                new Contributor("nostalgia296", R.string.about_member,
-                        "https://github.com/nostalgia296"),
-                new Contributor("Waim908", R.string.about_member, "https://github.com/Waim908")
-        );
-        addContributors(binding.containerCommunity, members);
-    }
-
-    private void addContributors(@NonNull LinearLayout container,
-                                 @NonNull List<Contributor> contributors) {
-        LayoutInflater inflater = LayoutInflater.from(requireContext());
-        int spacing = (int) (4 * getResources().getDisplayMetrics().density);
-        for (int i = 0; i < contributors.size(); i++) {
-            Contributor contributor = contributors.get(i);
-            ItemAboutContributorBinding item = ItemAboutContributorBinding.inflate(inflater);
-            item.textName.setText(contributor.name);
-            item.textRole.setText(contributor.roleResId);
-            item.getRoot().setOnClickListener(v -> openUrl(contributor.url));
-            Glide.with(this)
-                    .load("https://github.com/" + contributor.name + ".png")
-                    .circleCrop()
-                    .placeholder(R.drawable.ic_star_outlined)
-                    .error(R.drawable.ic_star_outlined)
-                    .into(item.imageAvatar);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
-            if (i > 0) {
-                params.topMargin = spacing;
-            }
-            container.addView(item.getRoot(), params);
-        }
-    }
-
-    private void setupActions() {
-        binding.itemAcknowledgements.setOnClickListener(v ->
-                new AcknowledgementsDialogFragment().show(getParentFragmentManager(), null));
-        binding.itemLicense.setOnClickListener(v ->
-                new LicenseDialogFragment().show(getParentFragmentManager(), null));
-        binding.itemGithub.setOnClickListener(v -> openUrl(GITHUB_ORGANIZATION));
-        binding.itemReportIssue.setOnClickListener(v -> openUrl(GITHUB_ISSUES));
-    }
-
     private void copySystemInfo(@NonNull String versionName,
                                 @NonNull String targetSdk, @NonNull String cpuName,
                                 @NonNull String gpuName, @NonNull String architecture) {
@@ -298,23 +317,8 @@ public class AboutFragment extends Fragment {
 
     private void openUrl(@NonNull String url) {
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-            startActivity(intent);
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (ActivityNotFoundException ignored) {
-        }
-    }
-
-    private static class Contributor {
-
-        final String name;
-        @StringRes
-        final int roleResId;
-        final String url;
-
-        Contributor(@NonNull String name, @StringRes int roleResId, @NonNull String url) {
-            this.name = name;
-            this.roleResId = roleResId;
-            this.url = url;
         }
     }
 }

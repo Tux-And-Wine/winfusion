@@ -388,4 +388,28 @@
         <item>vertical</item>
         <item>horizontal</item>
     </string-array>
+
+    <!-- 图形驱动类型（二选一，决定图形页出现哪些行） -->
+
+    <string-array name="driverTypeNames">
+        <item>@string/driver_type_mesa</item>
+        <item>@string/driver_type_wrapper</item>
+    </string-array>
+
+    <string-array name="driverTypeValues">
+        <item>mesa</item>
+        <item>wrapper</item>
+    </string-array>
+
+    <!-- DirectX 封装类型（二选一，决定 DirectX 页出现哪些行） -->
+
+    <string-array name="directXTypeNames">
+        <item>@string/directx_type_dxvk</item>
+        <item>@string/wined3d</item>
+    </string-array>
+
+    <string-array name="directXTypeValues">
+        <item>dxvk</item>
+        <item>wined3d</item>
+    </string-array>
 </resources>

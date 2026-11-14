@@ -41,10 +41,11 @@
         android:textIsSelectable="true"
         tools:text="运行中… 已接收 1284 行（界面只保留最后 400 行）" />
 
+    <!-- 高度 wrap_content，与参考项目一致：内容多时由 ScrollView 自己滚动 -->
     <ScrollView
         android:id="@+id/scroll_log"
         android:layout_width="match_parent"
-        android:layout_height="240dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:background="?attr/colorSurfaceVariant"
         android:fillViewport="true"

@@ -52,7 +52,6 @@ public class ShortcutAdapter extends BaseListAdapter<ShortcutModel, ShortcutAdap
         @Override
         public void bind(@NonNull ShortcutModel model) {
             binding.textTitle.setText(model.getShortcutName());
-            binding.textTitle.setSelected(true);
             binding.textDescription.setText(model.getContainerName());
 
             Bitmap icon = model.getShortcut().getIconLoader().getIcon();

@@ -1,16 +1,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:tint="?attr/colorOnSurface"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-
-    <path
-        android:fillColor="@android:color/white"
-        android:pathData="M16.24,11.51l1.57,-1.57l-3.75,-3.75l-1.57,1.57L8.35,3.63c-0.78,-0.78 -2.05,-0.78 -2.83,0l-1.9,1.9c-0.78,0.78 -0.78,2.05 0,2.83l4.13,4.13L3,17.25V21h3.75l4.76,-4.76l4.13,4.13c0.95,0.95 2.23,0.6 2.83,0l1.9,-1.9c0.78,-0.78 0.78,-2.05 0,-2.83L16.24,11.51zM9.18,11.07L5.04,6.94l1.89,-1.9c0,0 0,0 0,0l1.27,1.27L7.02,7.5l1.41,1.41l1.19,-1.19l1.45,1.45L9.18,11.07zM17.06,18.96l-4.13,-4.13l1.9,-1.9l1.45,1.45l-1.19,1.19l1.41,1.41l1.19,-1.19l1.27,1.27L17.06,18.96z" />
-
-    <path
-        android:fillColor="@android:color/white"
-        android:pathData="M20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.47,-0.47 -1.12,-0.29 -1.41,0l-1.83,1.83l3.75,3.75L20.71,7.04z" />
-
+    android:viewportWidth="960"
+    android:viewportHeight="960"
+    android:tint="?attr/colorOnSurface">
+  <path
+      android:fillColor="@android:color/white"
+      android:pathData="M352,438L438,351L382,294L338,338L282,282L325,238L280,193L193,280L352,438ZM680,767L767,680L722,635L678,678L622,622L665,578L608,522L522,608L680,767ZM704,200L761,257L761,257L704,200L704,200ZM290,840L120,840L120,670L295,495L80,280L280,80L496,296L647,144Q659,132 674,126Q689,120 705,120Q721,120 736,126Q751,132 763,144L816,198Q828,210 834,225Q840,240 840,256Q840,272 834,286.5Q828,301 816,313L665,465L880,680L680,880L465,665L290,840ZM200,760L256,760L648,369L591,312L200,704L200,760ZM620,341L591,312L591,312L648,369L648,369L620,341Z"/>
 </vector>

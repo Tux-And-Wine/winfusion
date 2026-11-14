@@ -223,9 +223,9 @@ public class ContainerAdapter
 
         @Override
         void bindTitle(@NonNull ContainerModel model) {
+            // 名字过长时截断加省略号，不再跑马灯滚动。
+            // 卡片标题在网格里一排好几个，逐个滚动会互相干扰。
             binding.textTitle.setText(model.getName());
-            // 名字长了要能跑马灯：TextView 只有 selected 时才会滚动
-            binding.textTitle.setSelected(true);
         }
 
         @Override

@@ -1,9 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  宽屏（w600dp 及以上 / 横屏平板）的主界面。
+
+  与竖屏版（layout/activity_main.xml）的差异只有底部导航：宽屏把
+  BottomNavigationView 换成左侧的 NavigationRailView，内容区右移让出竖栏宽度。
+
+  其余结构与 id 必须与竖屏版完全一致 —— MainActivity 用同一份代码操作两个版本，
+  缺任何一个 id（曾经漏了 main_toolbar）都会在旋转到平板布局时空指针闪退：
+    app_bar / main_toolbar / content_container / view_pager / fragment_container / nav_view
+
+  NavigationRailView 继承自 NavigationBarView，所以 Activity 里的
+  (NavigationBarView) binding.navView 转换对两个版本都成立。
+-->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/colorSurface">
+
+    <!-- 左侧导航竖栏：贯穿整个高度，包含顶栏所在的区域 -->
+    <com.google.android.material.navigationrail.NavigationRailView
+        android:id="@+id/nav_view"
+        android:layout_width="72dp"
+        android:layout_height="0dp"
+        android:background="?attr/colorSurfaceContainer"
+        app:itemIconTint="@color/nav_item_icon"
+        app:itemTextColor="@color/nav_item_text"
+        app:labelVisibilityMode="selected"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:menu="@menu/menu_navigation" />
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/app_bar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurface"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@id/nav_view"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/main_toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="64dp"
+            android:paddingStart="16dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="16dp"
+            app:contentInsetStart="0dp"
+            app:titleCentered="false"
+            app:titleTextAppearance="?attr/textAppearanceHeadlineSmall" />
+
+    </com.google.android.material.appbar.AppBarLayout>
 
     <FrameLayout
         android:id="@+id/content_container"
@@ -12,7 +62,7 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toEndOf="@id/nav_view"
-        app:layout_constraintTop_toTopOf="parent">
+        app:layout_constraintTop_toBottomOf="@id/app_bar">
 
         <androidx.viewpager2.widget.ViewPager2
             android:id="@+id/view_pager"
@@ -29,18 +79,5 @@
             app:navGraph="@navigation/app_nav_graph" />
 
     </FrameLayout>
-
-    <com.google.android.material.navigationrail.NavigationRailView
-        android:id="@+id/nav_view"
-        android:layout_width="72dp"
-        android:layout_height="match_parent"
-        android:background="?attr/colorSurfaceContainer"
-        app:itemIconTint="@color/nav_item_icon"
-        app:itemTextColor="@color/nav_item_text"
-        app:labelVisibilityMode="selected"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:menu="@menu/menu_navigation" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

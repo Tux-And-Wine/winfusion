@@ -21,6 +21,9 @@
     <string name="vulkan">Vulkan</string>
     <string name="opengl">OpenGL</string>
     <string name="directx_wrapper">DirectX 封装</string>
+    <string name="directx_type">DX 封装类型</string>
+    <string name="directx_type_description">DirectX 翻译层设置。</string>
+    <string name="directx_type_dxvk">DXVK &amp; VKD3D</string>
     <string name="win_components">Wine 函数库</string>
     <string name="yes">是</string>
     <string name="no">否</string>
@@ -32,7 +35,7 @@
     <string name="shortcut_name">快捷方式名称</string>
     <string name="container_work_dir">容器工作目录</string>
     <string name="creation_date">创建日期</string>
-    <string name="wine_version_at_creation">创建时的Wine版本</string>
+    <string name="wine_version_at_creation">Wine 版本</string>
     <string name="lnk_name">Lnk名称</string>
     <string name="uuid">UUID</string>
     <string name="region">区域</string>
@@ -73,13 +76,16 @@
     <string name="reset_setting_to_default">是否将此设置重置为默认值？</string>
 
     <string name="choose_vulkan_driver">选择Vulkan驱动</string>
+    <string name="mesa">Mesa</string>
+    <string name="choose_mesa_version">选择 Mesa 版本</string>
+    <string name="graphics_mesa_description">Mesa 上游官方包：turnip 提供 Vulkan，zink 提供 OpenGL，两者版本绑定。</string>
     <string name="config_vulkan_driver">配置Vulkan驱动</string>
 
     <string name="choose_opengl_driver">选择OpenGL驱动</string>
     <string name="config_opengl_driver">配置OpenGL驱动</string>
 
-    <string name="choose_directx_8_11_wrapper" tools:ignore="TypographyDashes">选择DirectX 8-11封装</string>
-    <string name="choose_directx_12_wrapper">选择DirectX 12封装</string>
+    <string name="choose_directx_8_11_wrapper">DXVK 版本设置</string>
+    <string name="choose_directx_12_wrapper">VKD3D 版本设置</string>
     <string name="wined3d">WineD3D</string>
 
     <!-- 容器 -> 图形 -> Vulkan 驱动：rootfs 内置的 wrapper，不是可安装的驱动包 -->
@@ -90,6 +96,11 @@
     <string name="adrenotools_invalid_description">不是有效的 adrenotools 驱动包：zip 里需要 meta.json 与驱动库文件。</string>
     <string name="vulkan_adrenotools_driver_description">仅在 Vulkan 驱动选择「Vulkan 包装层」时生效。不选则由包装层直接调用系统 Vulkan 驱动。</string>
     <string name="vulkan_adrenotools_none">不使用（系统 Vulkan）</string>
+    <!-- 容器 -> 图形 -> 驱动类型（决定图形页出现哪些行） -->
+    <string name="driver_type">驱动类型</string>
+    <string name="driver_type_description">决定这个容器用哪一套图形驱动。两种类型的区别在于下面出现的行不同。</string>
+    <string name="driver_type_mesa">Mesa</string>
+    <string name="driver_type_wrapper">Wrapper</string>
     <string name="opengl_driver">OpenGL 驱动</string>
     <string name="opengl_driver_description">OpenGL 只提供 zink。它用哪一份 Mesa 跟随上面的 Vulkan 驱动：选 Mesa 包时用该版本，选 Vulkan 包装层时用 rootfs 自带的 Mesa。</string>
     <string name="opengl_driver_zink_mesa">zink · Mesa %1$s</string>
@@ -307,6 +318,7 @@
     <string name="container_name_description">菜单中显示的容器名称。</string>
     <string name="container_creation_time_description">容器配置文件的创建时间。</string>
     <string name="container_wine_version_at_creation_description">容器首次启动时使用的Wine版本。</string>
+    <string name="wine_prefix_not_created">未创建 Wine 前缀</string>
     <string name="container_uuid_description">容器的唯一标识符。</string>
 
     <string name="container_display_description">分辨率、刷新率、缩放模式、方向</string>
@@ -316,8 +328,8 @@
     <string name="refresh_rate_warning_description">刷新率必须在 30 Hz 到本机屏幕支持的最高刷新率之间。</string>
     <string name="keep_screen_on">屏幕长亮</string>
     <string name="keep_screen_on_description">容器运行期间不让屏幕熄灭。</string>
-    <string name="container_input">输入</string>
-    <string name="container_input_description">来自宿主的手柄输入。</string>
+    <string name="container_input">控件</string>
+    <string name="container_input_description">虚拟控件设置。</string>
     <string name="container_input_rumble">震动</string>
     <string name="container_input_rumble_description">游戏让手柄震动时震动设备。不想被震或想省电可以关掉。</string>
     <string name="container_input_gamepad_api">手柄 API</string>
@@ -346,7 +358,7 @@
     <string name="midi_soundfont_none">未勾选</string>
     <string name="midi_soundfont_selected">已勾选 %1$d 个 · 加载顺序 %2$s</string>
     <string name="midi_soundfont_manager">MIDI 音色库管理</string>
-    <string name="midi_soundfont_manager_description">导入与删除音色库文件（.sf2）。某个容器要加载哪几个，在它自己的音频设置里勾选。</string>
+    <string name="midi_soundfont_manager_description">导入与删除音色库文件（.sf2）。</string>
 
     <string name="exec_args">执行参数</string>
 
@@ -880,7 +892,7 @@
 
     <!-- 容器 -> 网络 -->
     <string name="network">网络</string>
-    <string name="container_network_description">Windows 里看到的网卡长什么样。</string>
+    <string name="container_network_description">容器内网络设置。</string>
     <string name="nic_spoof">伪装网卡</string>
     <string name="nic_spoof_description">把网卡呈现成一块常见的有线网卡，而不是直接暴露 unix 接口名。</string>
     <string name="nic_preset">型号</string>

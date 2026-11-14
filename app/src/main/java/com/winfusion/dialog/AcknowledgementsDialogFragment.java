@@ -20,7 +20,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.DialogAcknowledgementsBinding;
 import com.winfusion.databinding.ListItemAcknowledgementBinding;
-import com.winfusion.utils.DialogSizeUtils;
 
 import java.util.Arrays;
 import java.util.List;
@@ -58,7 +57,7 @@ public class AcknowledgementsDialogFragment extends DialogFragment {
         adapter.submitList(Arrays.asList(
                 new Acknowledgement(R.drawable.ic_winehq, "Wine", "LGPL-2.1",
                         "winehq.org", "https://www.winehq.org/"),
-                new Acknowledgement(R.drawable.ic_3d, "Mesa 3D", "MIT",
+                new Acknowledgement(R.drawable.ic_mesa, "Mesa 3D", "MIT",
                         "mesa3d.org", "https://www.mesa3d.org/"),
                 new Acknowledgement(R.drawable.ic_box64, "Box64", "MIT",
                         "box64.org", "https://box64.org/"),
@@ -83,7 +82,6 @@ public class AcknowledgementsDialogFragment extends DialogFragment {
     @Override
     public void onStart() {
         super.onStart();
-        DialogSizeUtils.fitToScreen(this);
         adjustListHeight();
     }
 
