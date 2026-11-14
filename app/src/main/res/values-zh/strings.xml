@@ -21,6 +21,9 @@
     <string name="vulkan">Vulkan</string>
     <string name="opengl">OpenGL</string>
     <string name="directx_wrapper">DirectX 封装</string>
+    <string name="directx_type">DX 封装类型</string>
+    <string name="directx_type_description">DirectX 翻译层设置。</string>
+    <string name="directx_type_dxvk">DXVK &amp; VKD3D</string>
     <string name="win_components">Wine 函数库</string>
     <string name="yes">是</string>
     <string name="no">否</string>
@@ -32,7 +35,7 @@
     <string name="shortcut_name">快捷方式名称</string>
     <string name="container_work_dir">容器工作目录</string>
     <string name="creation_date">创建日期</string>
-    <string name="wine_version_at_creation">创建时的Wine版本</string>
+    <string name="wine_version_at_creation">Wine 版本</string>
     <string name="lnk_name">Lnk名称</string>
     <string name="uuid">UUID</string>
     <string name="region">区域</string>
@@ -81,8 +84,8 @@
     <string name="choose_opengl_driver">选择OpenGL驱动</string>
     <string name="config_opengl_driver">配置OpenGL驱动</string>
 
-    <string name="choose_directx_8_11_wrapper" tools:ignore="TypographyDashes">选择DirectX 8-11封装</string>
-    <string name="choose_directx_12_wrapper">选择DirectX 12封装</string>
+    <string name="choose_directx_8_11_wrapper">DXVK 版本设置</string>
+    <string name="choose_directx_12_wrapper">VKD3D 版本设置</string>
     <string name="wined3d">WineD3D</string>
 
     <!-- 容器 -> 图形 -> Vulkan 驱动：rootfs 内置的 wrapper，不是可安装的驱动包 -->
@@ -315,6 +318,7 @@
     <string name="container_name_description">菜单中显示的容器名称。</string>
     <string name="container_creation_time_description">容器配置文件的创建时间。</string>
     <string name="container_wine_version_at_creation_description">容器首次启动时使用的Wine版本。</string>
+    <string name="wine_prefix_not_created">未创建 Wine 前缀</string>
     <string name="container_uuid_description">容器的唯一标识符。</string>
 
     <string name="container_display_description">分辨率、刷新率、缩放模式、方向</string>
@@ -324,8 +328,8 @@
     <string name="refresh_rate_warning_description">刷新率必须在30到1000之间。</string>
     <string name="keep_screen_on">屏幕长亮</string>
     <string name="keep_screen_on_description">容器运行期间不让屏幕熄灭。</string>
-    <string name="container_input">输入</string>
-    <string name="container_input_description">来自宿主的手柄输入。</string>
+    <string name="container_input">控件</string>
+    <string name="container_input_description">虚拟控件设置。</string>
     <string name="container_input_rumble">震动</string>
     <string name="container_input_rumble_description">游戏让手柄震动时震动设备。不想被震或想省电可以关掉。</string>
     <string name="container_input_gamepad_api">手柄 API</string>
@@ -354,7 +358,7 @@
     <string name="midi_soundfont_none">未勾选</string>
     <string name="midi_soundfont_selected">已勾选 %1$d 个 · 加载顺序 %2$s</string>
     <string name="midi_soundfont_manager">MIDI 音色库管理</string>
-    <string name="midi_soundfont_manager_description">导入与删除音色库文件（.sf2）。某个容器要加载哪几个，在它自己的音频设置里勾选。</string>
+    <string name="midi_soundfont_manager_description">导入与删除音色库文件（.sf2）。</string>
 
     <string name="exec_args">执行参数</string>
 
@@ -887,7 +891,7 @@
 
     <!-- 容器 -> 网络 -->
     <string name="network">网络</string>
-    <string name="container_network_description">Windows 里看到的网卡长什么样。</string>
+    <string name="container_network_description">容器内网络设置。</string>
     <string name="nic_spoof">伪装网卡</string>
     <string name="nic_spoof_description">把网卡呈现成一块常见的有线网卡，而不是直接暴露 unix 接口名。</string>
     <string name="nic_preset">型号</string>

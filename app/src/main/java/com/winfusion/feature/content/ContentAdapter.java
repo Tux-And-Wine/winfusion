@@ -148,7 +148,7 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
                     case Box64 -> R.drawable.ic_box64;
                     case FEX -> R.drawable.ic_fex;
                     case DXVK, VKD3D -> R.drawable.ic_dx;
-                    case Mesa -> R.drawable.ic_3d;
+                    case Mesa -> R.drawable.ic_mesa;
                     case Unknown -> 0;
                 };
             } else if (model instanceof WfpModel wfpModel) {
@@ -157,7 +157,7 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
                     case Box64 -> R.drawable.ic_box64;
                     case FEX -> R.drawable.ic_fex;
                     case DXVK, VKD3D -> R.drawable.ic_dx;
-                    case Mesa -> R.drawable.ic_3d;
+                    case Mesa -> R.drawable.ic_mesa;
                     case Unknown -> 0;
                 };
             } else if (model instanceof RemoteContentModel remoteContentModel) {
@@ -166,7 +166,7 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
                     case Box64 -> R.drawable.ic_box64;
                     case FEX -> R.drawable.ic_fex;
                     case DXVK, VKD3D -> R.drawable.ic_dx;
-                    case Mesa -> R.drawable.ic_3d;
+                    case Mesa -> R.drawable.ic_mesa;
                     case Unknown -> 0;
                 };
             } else if (model instanceof SoundfontModel soundfontModel) {
@@ -178,11 +178,15 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
 
             binding.imageIcon.setImageResource(iconId);
 
-            // ic_3d / ic_dx 是单色矢量（其余图标自带品牌色，卡片里的 ImageView 不设 tint）。
-            // 不单独着色的话它们在浅色主题的卡片上就是一片白。
-            boolean monochrome = iconId == R.drawable.ic_3d || iconId == R.drawable.ic_dx
-                    || iconId == R.drawable.ic_gpu;
-            if (monochrome) {
+            // 只有自带配色、不该被染色的品牌 logo 才跳过 tint。
+            // 其余图标全部显式染色：项目里的单色图标是白色填充，靠 tint 上色；
+            // 这里若调用 setImageTintList(null)，会把 Drawable 自带的 android:tint 也抹掉，
+            // 白色填充的图标就变成白板。
+            boolean keepsOwnColor = iconId == R.drawable.ic_box64
+                    || iconId == R.drawable.ic_winehq
+                    || iconId == R.drawable.ic_fex
+                    || iconId == R.drawable.ic_mesa;
+            if (!keepsOwnColor) {
                 binding.imageIcon.setImageTintList(ColorStateList.valueOf(
                         ThemeUtils.getColorFromAttr(itemView.getContext(),
                                 com.google.android.material.R.attr.colorOnSurfaceVariant)));

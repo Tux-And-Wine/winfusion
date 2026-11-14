@@ -20,6 +20,9 @@
     <string name="vulkan">Vulkan</string>
     <string name="opengl">OpenGL</string>
     <string name="directx_wrapper">DirectX Wrapper</string>
+    <string name="directx_type">DX wrapper type</string>
+    <string name="directx_type_description">DirectX translation layer.</string>
+    <string name="directx_type_dxvk">DXVK &amp; VKD3D</string>
     <string name="win_components">Wine Libraries</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
@@ -31,7 +34,7 @@
     <string name="shortcut_name">Shortcut name</string>
     <string name="container_work_dir">Container working directory</string>
     <string name="creation_date">Creation date</string>
-    <string name="wine_version_at_creation">Wine version at creation</string>
+    <string name="wine_version_at_creation">Wine version</string>
     <string name="lnk_name">Lnk name</string>
     <string name="uuid">UUID</string>
     <string name="region">Region</string>
@@ -80,8 +83,8 @@
     <string name="choose_opengl_driver">Choose opengl driver</string>
     <string name="config_opengl_driver">Configure opengl driver</string>
 
-    <string name="choose_directx_8_11_wrapper" tools:ignore="TypographyDashes">Choose DirectX 8-11 wrapper</string>
-    <string name="choose_directx_12_wrapper">Choose DirectX 12 wrapper</string>
+    <string name="choose_directx_8_11_wrapper">DXVK version</string>
+    <string name="choose_directx_12_wrapper">VKD3D version</string>
     <string name="wined3d">WineD3D</string>
 
     <!-- 容器 -> 图形 -> Vulkan 驱动：rootfs 内置的 wrapper，不是可安装的驱动包 -->
@@ -324,6 +327,7 @@
     <string name="container_name_description">Name of the container displayed in the menu.</string>
     <string name="container_creation_time_description">The time when the container\'s configuration file was created.</string>
     <string name="container_wine_version_at_creation_description">Version of Wine used when the container was first startup.</string>
+    <string name="wine_prefix_not_created">Wine prefix not created</string>
     <string name="container_uuid_description">Unique identifier of the container.</string>
 
     <string name="container_display_description">Resolution, refresh rate, scaling mode, orientation</string>
@@ -333,8 +337,8 @@
     <string name="refresh_rate_warning_description">The refresh rate must be between 30 and 1000.</string>
     <string name="keep_screen_on">Keep screen on</string>
     <string name="keep_screen_on_description">Keep the screen on while the container is running.</string>
-    <string name="container_input">Input</string>
-    <string name="container_input_description">Gamepad input coming from the host.</string>
+    <string name="container_input">Controls</string>
+    <string name="container_input_description">Virtual control settings.</string>
     <string name="container_input_rumble">Rumble</string>
     <string name="container_input_rumble_description">Vibrate the device when the game makes the gamepad rumble. Turn it off to save battery or if vibration is unwanted.</string>
     <string name="container_input_gamepad_api">Gamepad API</string>
@@ -363,7 +367,7 @@
     <string name="midi_soundfont_none">Nothing checked</string>
     <string name="midi_soundfont_selected">%1$d checked · load order %2$s</string>
     <string name="midi_soundfont_manager">MIDI SoundFont manager</string>
-    <string name="midi_soundfont_manager_description">Import and delete SoundFont files (.sf2). Which SoundFonts a container loads is set in its own audio settings.</string>
+    <string name="midi_soundfont_manager_description">Import and delete SoundFont files (.sf2).</string>
 
     <string name="exec_args">Exec arguments</string>
 
@@ -896,7 +900,7 @@
 
     <!-- 容器 -> 网络 -->
     <string name="network">Network</string>
-    <string name="container_network_description">How the adapter appears to Windows.</string>
+    <string name="container_network_description">Network settings inside the container.</string>
     <string name="nic_spoof">Spoof adapter</string>
     <string name="nic_spoof_description">Present the adapter as a common wired NIC instead of exposing the unix interface name.</string>
     <string name="nic_preset">Model</string>

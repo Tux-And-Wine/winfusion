@@ -671,17 +671,14 @@ public class ContentManagerViewModel extends ViewModel {
             models.add(model);
         }
 
-        // DirectX 包装器额外提供「Wine 自带实现」选项：不需要任何原生 DLL，
-        // 选中后把 Wine 本体的内置 d3d DLL 复制回前缀，由 Wine 使用内置 wined3d。
-        // 它不是组件包，只是配置里的一个特殊取值（Constants.BUILTIN_DX_WRAPPER）。
-        if (modeFilter == Filter.DirectX_8_to_11 || modeFilter == Filter.DirectX_12) {
-            BuiltinContentModel model =
-                    new BuiltinContentModel(Constants.BUILTIN_DX_WRAPPER, WfpType.DXVK);
-            model.setTitle(string(R.string.wined3d));
-            model.setBuiltin(true);
-            model.setSelectable(true);
-            models.add(model);
-        }
+        // 这里不再提供「Wine 自带实现（wined3d）」选项。
+        //
+        // wined3d 已经提升为图形页的「DX 封装类型」这一级选择（与 DXVK & VKD3D 并列）：
+        // 在那里选 WineD3D 就完全不使用任何封装。如果这里再列一遍，用户在
+        // 「DXVK 版本设置」里也能选到 wined3d，两处各选一次、含义还会打架 ——
+        // 和当初把 Vulkan Wrapper 放进 Mesa 版本列表是同一类问题。
+        //
+        // 这两个列表现在只列真正的封装包：DXVK（DX 8-11）与 VKD3D（DX 12）。
 
         // 「Vulkan Wrapper」不再作为这里的一个选项：包装层不是驱动包，而是和
         // mesa / adrenotools 平级的一整套驱动类型，由设置页「驱动类型」选择。

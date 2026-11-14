@@ -400,4 +400,16 @@
         <item>mesa</item>
         <item>wrapper</item>
     </string-array>
+
+    <!-- DirectX 封装类型（二选一，决定 DirectX 页出现哪些行） -->
+
+    <string-array name="directXTypeNames">
+        <item>@string/directx_type_dxvk</item>
+        <item>@string/wined3d</item>
+    </string-array>
+
+    <string-array name="directXTypeValues">
+        <item>dxvk</item>
+        <item>wined3d</item>
+    </string-array>
 </resources>

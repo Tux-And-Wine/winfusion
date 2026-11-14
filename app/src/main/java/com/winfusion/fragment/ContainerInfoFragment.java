@@ -25,7 +25,7 @@ public class ContainerInfoFragment extends SettingsFragment {
     @Override
     protected SettingsProvider getProvider() {
         if (provider == null)
-            provider = new ContainerInfoProvider(getConfig());
+            provider = new ContainerInfoProvider(requireContext(), getConfig());
         return provider;
     }
 

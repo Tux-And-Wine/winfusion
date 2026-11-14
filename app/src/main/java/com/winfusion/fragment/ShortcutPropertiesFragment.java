@@ -93,8 +93,6 @@ public class ShortcutPropertiesFragment extends Fragment {
         setupLiveData();
         updateShortcutName();
         updateShortcutIcon();
-        binding.textTitle.setSelected(true);
-        binding.textDescription.setSelected(true);
         return binding.getRoot();
     }
 

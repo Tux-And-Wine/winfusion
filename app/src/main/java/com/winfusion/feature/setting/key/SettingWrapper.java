@@ -885,6 +885,53 @@ public class SettingWrapper {
         setForLocalPriority(SettingKeys.ContainerGraphicsDriverOpenGL, new ConfigPrimitive(driver));
     }
 
+    /** 用 DXVK（DX 8-11）+ VKD3D（DX 12）作为 DirectX 封装。 */
+    public static final String DIRECTX_TYPE_DXVK = "dxvk";
+
+    /** 用 Wine 内置的 WineD3D，不需要任何封装版本。 */
+    public static final String DIRECTX_TYPE_WINED3D = "wined3d";
+
+    /**
+     * 获取容器的 DirectX 封装类型。
+     * 关联 {@link SettingKeys#ContainerGraphicsDirectXType}
+     *
+     * <p>老容器里没有这个键，读出来是空串；空串按 {@link #DIRECTX_TYPE_DXVK} 处理 ——
+     * 这与历史行为一致：以前没有类型概念，DX 8-11 / DX 12 两行一直在，
+     * 也就是一直是 DXVK + VKD3D 这套组合。</p>
+     *
+     * @return {@link #DIRECTX_TYPE_DXVK} 或 {@link #DIRECTX_TYPE_WINED3D}
+     */
+    @NonNull
+    public String getContainerGraphicsDirectXType() {
+        // 这个键在 SettingKeys 里带默认值 "dxvk"，所以 local / global 都没有时
+        // 会从 default 源取到值，不会抛 "Failed to get value"。
+        // 缺省按 DXVK 处理与历史行为一致：以前没有类型概念，DX 8-11 / DX 12 两行一直在。
+        String type = getFromLocalPriority(SettingKeys.ContainerGraphicsDirectXType).getAsString();
+        if (DIRECTX_TYPE_WINED3D.equals(type))
+            return DIRECTX_TYPE_WINED3D;
+        if (DIRECTX_TYPE_DXVK.equals(type))
+            return DIRECTX_TYPE_DXVK;
+
+        // 存量兼容：这个键是后加的，老容器读出来是默认值 dxvk，但它们的 DX 8-11 / DX 12
+        // 版本字段可能存着 Constants.BUILTIN_DX_WRAPPER（旧版「Wine 自带实现」选项）。
+        // 那种情况按 WineD3D 呈现，避免「类型显示 DXVK、版本却写着 Wine 自带实现」的矛盾。
+        if (Constants.BUILTIN_DX_WRAPPER.equals(getContainerGraphicsDirectXWrapper8_11())
+                || Constants.BUILTIN_DX_WRAPPER.equals(getContainerGraphicsDirectXWrapper12()))
+            return DIRECTX_TYPE_WINED3D;
+
+        return DIRECTX_TYPE_DXVK;
+    }
+
+    /**
+     * 设定容器的 DirectX 封装类型。
+     * 关联 {@link SettingKeys#ContainerGraphicsDirectXType}
+     *
+     * @param type DirectX 封装类型
+     */
+    public void setContainerGraphicsDirectXType(@NonNull String type) {
+        setForLocalPriority(SettingKeys.ContainerGraphicsDirectXType, new ConfigPrimitive(type));
+    }
+
     /**
      * 获取容器的 DX8_11 包装器名。
      * 关联 {@link SettingKeys#ContainerGraphicsDirectXWrapper8_11}

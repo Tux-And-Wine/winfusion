@@ -227,18 +227,21 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .setTitle(R.string.container_settings)
                 .setChildrenKeys(
                         SettingKeys.ContainerDisplay.key(),
-                        SettingKeys.ContainerAudio.key(),
                         SettingKeys.ContainerGraphics.key(),
-                        // 与「图形」并列：上面那组是「装什么驱动/封装」，这一组是「往注册表里写什么」，
-                        // 混在一起会让人以为改了 DXVK 也会跟着变。
-                        SettingKeys.ContainerRegistry.key(),
+                        // 这一组是「容器跑什么」：图形栈（驱动/封装）、Wine 本体、CPU 转译层、音频栈，
+                        // 四项都是运行组件，放在一起。
                         SettingKeys.ContainerWine.key(),
                         arm64ec ? SettingKeys.ContainerFEX.key() : SettingKeys.ContainerBox64.key(),
+                        SettingKeys.ContainerAudio.key(),
                         SettingKeys.ContainerInput.key(),
+                        // 与上面并列：那组是「装什么组件」，这一组是「往注册表里写什么」，
+                        // 混在一起会让人以为改了 DXVK 也会跟着变。
+                        SettingKeys.ContainerRegistry.key(),
                         SettingKeys.ContainerNetwork.key(),
                         SettingKeys.LabelWinComponents.key(),
                         SettingKeys.LabelDrives.key(),
-                        SettingKeys.LabelRegistryEditor.key(),
+                        // 注册表编辑器不再是根级卡片，收进「注册表设置」组内 ——
+                        // 它改的就是同一个 user.reg，和组里的开关是同一件事的两面。
                         SettingKeys.LabelWallpaper.key(),
                         SettingKeys.LabelEnvVars.key()
                 )
@@ -557,7 +560,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
         // 容器里看到的网卡身份。不做这一层的话，Windows 侧是 wlan0 这种一眼假的接口名，
         // WMI 还会报 QEMU 的 e1000 加 "The Wine Project"。
         GroupModel networkModel = new GroupModel.Builder(SettingKeys.ContainerNetwork.key())
-                .setIcon(R.drawable.ic_developer_board)
+                .setIcon(R.drawable.ic_rss_feed)
                 .setTitle(R.string.network)
                 .setDescription(R.string.container_network_description)
                 .setFlags(FLAG_NORMAL)
@@ -748,13 +751,17 @@ public class ContainerSettingsProvider implements SettingsProvider {
         // 例如 adrenotools 那一项在 mesa 界面下不出现，但模型仍要在 modelMap 里，
         // 否则用户切到 adrenotools 类型时会直接抛 Model not found。
         GroupModel graphicsModel = new GroupModel.Builder(SettingKeys.ContainerGraphics.key())
-                .setIcon(R.drawable.ic_3d)
+                .setIcon(R.drawable.ic_gpu)
                 .setTitle(R.string.graphics)
                 .setDescription(R.string.container_graphics_description)
                 .setFlags(FLAG_NORMAL)
                 .create();
-        graphicsModel.setChildrenKeysProvider(() -> buildGraphicsChildren(
-                new SettingWrapper(config).getContainerGraphicsDriverType()));
+        graphicsModel.setChildrenKeysProvider(() -> {
+            SettingWrapper wrapper = new SettingWrapper(config);
+            return buildGraphicsChildren(
+                    wrapper.getContainerGraphicsDriverType(),
+                    wrapper.getContainerGraphicsDirectXType());
+        });
         graphicsModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(graphicsModel);
 
@@ -873,17 +880,28 @@ public class ContainerSettingsProvider implements SettingsProvider {
         });
         add(openglInfoModel);
 
-        // container -> graphics -> label directx wrapper
-        add(
-                new LabelModel.Builder(SettingKeys.LabelDirectXWrapper.key(), R.string.directx_wrapper)
-                        .create()
-        );
+        // container -> graphics -> DirectX 封装类型
+        //
+        // 与「驱动类型」平行的第二组选择：决定 DirectX 侧出现哪些行。
+        //   dxvk    → 下面两行（DX 8-11 / DX 12）各有一个版本入口
+        //   wined3d → 不出现任何封装行
+        // 切换后重建页面（和驱动类型一样），行数会随之变化。
+        SingleChoiceModel directXTypeModel =
+                new SingleChoiceModel.Builder(SettingKeys.ContainerGraphicsDirectXType.key(), config)
+                        .setTitle(R.string.directx_type)
+                        .setDescription(R.string.directx_type_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.directXTypeNames)
+                        .setChoiceValuesId(R.array.directXTypeValues)
+                        .setDefaultSource(sourceType)
+                        .setRebuildPageOnChange(true)
+                        .create();
+        add(directXTypeModel);
 
         // container -> graphics -> choose directx8_11 wrapper
         add(
                 new ActionModel.Builder(SettingKeys.LabelDirectXWrapper8_11Choose.key())
                         .setTitle(R.string.choose_directx_8_11_wrapper)
-                        .setDescription(R.string.graphics_directx8_11_description)
                         .setFlags(FLAG_DETAIL)
                         .setSubModel(
                                 new SubModel.Builder(SettingKeys.ContainerGraphicsDirectXWrapper8_11.key(), config)
@@ -908,7 +926,6 @@ public class ContainerSettingsProvider implements SettingsProvider {
         add(
                 new ActionModel.Builder(SettingKeys.LabelDirectXWrapper12Choose.key())
                         .setTitle(R.string.choose_directx_12_wrapper)
-                        .setDescription(R.string.graphics_directx12_description)
                         .setFlags(FLAG_DETAIL)
                         .setSubModel(
                                 new SubModel.Builder(SettingKeys.ContainerGraphicsDirectXWrapper12.key(), config)
@@ -990,7 +1007,10 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         SettingKeys.ContainerRegistryVideoMemory.key(),
                         SettingKeys.ContainerRegistryStrictShaderMath.key(),
                         SettingKeys.ContainerRegistryWindowsVersion.key(),
-                        SettingKeys.ContainerRegistryMouseWarp.key()
+                        SettingKeys.ContainerRegistryMouseWarp.key(),
+                        // 直接打开注册表编辑器：上面几项只是常用的几个键，
+                        // 这里给个入口进完整编辑器改剩下的。
+                        SettingKeys.LabelRegistryEditor.key()
                 )
                 .create();
         registryModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
@@ -1248,7 +1268,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
         winComponentsArgs.putString(WinComponentsActivity.EXTRA_MODE, buildType.name());
         winComponentsArgs.putString(WinComponentsActivity.EXTRA_UUID, uuid);
         ActionModel winComponentsModel = new ActionModel.Builder(SettingKeys.LabelWinComponents.key())
-                .setIcon(R.drawable.ic_widgets)
+                .setIcon(R.drawable.ic_add_notes)
                 .setTitle(R.string.win_components)
                 .setDescription(R.string.container_win_components_description)
                 .setFlags(FLAG_NORMAL)
@@ -1849,7 +1869,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
      * @return 该类型对应的行键
      */
     @NonNull
-    private static String[] buildGraphicsChildren(@NonNull String type) {
+    private static String[] buildGraphicsChildren(@NonNull String type,
+                                                  @NonNull String directXType) {
         String[] driverRows = switch (type) {
             // wrapper：Vulkan 侧分「不使用」与「用导入的驱动包」两种，都在这一行里表达；
             // OpenGL 侧沿用现状的只读展示。
@@ -1863,19 +1884,32 @@ public class ContainerSettingsProvider implements SettingsProvider {
             };
         };
 
+        // DirectX 侧：先是一行「封装类型」选择，再按类型决定下面出现哪些版本入口。
+        //   dxvk    → DX 8-11（DXVK）+ DX 12（VKD3D）两个版本行
+        //   wined3d → 不加任何封装行，直接对接后面的伪装开关
+        String[] directXRows = SettingWrapper.DIRECTX_TYPE_WINED3D.equals(directXType)
+                ? new String[0]
+                : new String[]{
+                        SettingKeys.LabelDirectXWrapper8_11Choose.key(),
+                        SettingKeys.LabelDirectXWrapper12Choose.key()
+                };
+
         String[] tail = {
-                SettingKeys.LabelDirectXWrapper.key(),
-                SettingKeys.LabelDirectXWrapper8_11Choose.key(),
-                SettingKeys.LabelDirectXWrapper12Choose.key(),
                 SettingKeys.ContainerGraphicsGpuSpoof.key(),
                 SettingKeys.ContainerGraphicsDxvkGpuSpoof.key(),
                 SettingKeys.ContainerGraphicsGpuPreset.key()
         };
 
-        String[] keys = new String[1 + driverRows.length + tail.length];
-        keys[0] = SettingKeys.ContainerGraphicsDriverType.key();
-        System.arraycopy(driverRows, 0, keys, 1, driverRows.length);
-        System.arraycopy(tail, 0, keys, 1 + driverRows.length, tail.length);
+        int size = 2 + driverRows.length + directXRows.length + tail.length;
+        String[] keys = new String[size];
+        int i = 0;
+        keys[i++] = SettingKeys.ContainerGraphicsDriverType.key();
+        System.arraycopy(driverRows, 0, keys, i, driverRows.length);
+        i += driverRows.length;
+        keys[i++] = SettingKeys.ContainerGraphicsDirectXType.key();
+        System.arraycopy(directXRows, 0, keys, i, directXRows.length);
+        i += directXRows.length;
+        System.arraycopy(tail, 0, keys, i, tail.length);
         return keys;
     }
 

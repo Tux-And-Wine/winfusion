@@ -203,6 +203,17 @@ public enum SettingKeys implements Key {
     ContainerGraphicsDirectXWrapper12(ContainerGraphicsDirectXWrapper, "12", v(Constants.BUILTIN_VKD3D_VERSION)),
 
     /**
+     * DirectX 封装类型：决定图形页出现哪些 DirectX 行。
+     *
+     * <p>{@code dxvk}：用 DXVK（DX 8-11）+ VKD3D（DX 12），两项各有一个版本选择入口；
+     * {@code wined3d}：用 Wine 内置的 WineD3D，不需要任何封装版本。</p>
+     *
+     * <p>与 {@link #ContainerGraphicsDriverType} 平行：那个决定 Vulkan / OpenGL 侧出现什么，
+     * 这个决定 DirectX 侧出现什么。两者互不影响。</p>
+     */
+    ContainerGraphicsDirectXType(ContainerGraphics, "DirectXType", v("dxvk")),
+
+    /**
      * 显卡伪装总开关，决定要不要伪装，以及要不要给 wined3d 写注册表。
      *
      * <p>打开时把 {@link #ContainerGraphicsGpuPreset} 选中的型号写进前缀的 {@code user.reg}
