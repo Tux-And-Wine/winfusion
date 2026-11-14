@@ -500,10 +500,17 @@ public class LogDialogFragment extends DialogFragment {
             exportExecutor = Executors.newSingleThreadExecutor(newThreadFactory());
         exportExecutor.execute(() -> {
             boolean success = writeExportFile(appContext, snapshot);
-            LifecycleUi.post(LogDialogFragment.this, () ->
-                    Toast.makeText(requireContext().getApplicationContext(),
-                            success ? R.string.log_exported : R.string.log_export_failed,
-                            Toast.LENGTH_SHORT).show());
+            LifecycleUi.post(LogDialogFragment.this, () -> {
+                /* 回调回来时对话框可能已经关掉（容器退出、用户返回），fragment 处于
+                 * detached 状态，这时 requireContext() 会抛 IllegalStateException，
+                 * 直接把整个 App 打崩。所以只用前面取好的 application context。 */
+                Context context = getContext();
+                if (context == null)
+                    return;
+                Toast.makeText(context.getApplicationContext(),
+                        success ? R.string.log_exported : R.string.log_export_failed,
+                        Toast.LENGTH_SHORT).show();
+            });
         });
     }
 

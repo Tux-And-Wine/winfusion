@@ -144,13 +144,29 @@ public final class ContainerManager {
 
     /**
      * 获取 UUID 对应的容器对象。
-     * 使用该方法前请至少执行一次 {@link #refreshContainers()} 来创建对象缓存。
+     *
+     * <p>正常情况下调用前应当已经执行过 {@link #refreshContainers()}；但缓存为空时
+     * 这里会自己补建一次，调用方不必关心顺序。
+     *
+     * <p>补建只发生在<b>缓存为空</b>的时候：进程被回收后导航栈可能直接恢复到容器相关
+     * 页面（属性页、文件管理器、设置页、注册表编辑器，或桌面快捷方式冷启动），那条
+     * 路径上没有人执行过 {@code refreshContainers()}，缓存就是空的。此时返回 {@code null}
+     * 会让这些页面把"缓存没建"误判成"容器不存在"。缓存非空说明已经读过磁盘，缺的
+     * 就是真的没有这个容器，直接返回 {@code null} 交给调用方处理，避免每次查不到都
+     * 去扫一遍目录。
      *
      * @param uuid 唯一标识符
      * @return 如果存在对应的唯一标识符，则返回对应的容器对象，否则返回 null
      */
     @Nullable
     public Container getContainerByUUID(@NonNull String uuid) {
+        Container container = containerMap.get(uuid);
+        if (container != null)
+            return container;
+        if (!containerMap.isEmpty())
+            return null;
+
+        refreshContainers();
         return containerMap.get(uuid);
     }
 

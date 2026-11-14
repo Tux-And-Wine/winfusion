@@ -295,8 +295,14 @@ public class FileManagerFragment extends Fragment {
                         ? FileInfoModel.listRoot(container)
                         : FileInfoModel.listChildren(current.getPath());
             } catch (IOException e) {
-                LifecycleUi.post(this, () ->
-                        UiUtils.showShortToast(requireContext(), R.string.file_manager_read_failed));
+                /* 回调是异步的：读完时页面可能已经退出（fragment detached），
+                 * 那时 requireContext() 会抛 IllegalStateException 把 App 打崩，
+                 * 所以先在执行时刻判一次上下文。 */
+                LifecycleUi.post(this, () -> {
+                    if (getContext() == null)
+                        return;
+                    UiUtils.showShortToast(requireContext(), R.string.file_manager_read_failed);
+                });
                 return;
             }
 
@@ -503,9 +509,12 @@ public class FileManagerFragment extends Fragment {
                     Files.createDirectory(target);
                     LifecycleUi.post(this, this::refreshContent);
                 } catch (IOException e) {
-                    LifecycleUi.post(this, () ->
-                            UiUtils.showShortToast(requireContext(),
-                                    R.string.file_manager_create_folder_failed));
+                    LifecycleUi.post(this, () -> {
+                        if (getContext() == null)
+                            return;
+                        UiUtils.showShortToast(requireContext(),
+                                R.string.file_manager_create_folder_failed);
+                    });
                 }
             });
         }, new FileNameChecker());
@@ -529,9 +538,12 @@ public class FileManagerFragment extends Fragment {
                     Files.move(model.getPath(), target);
                     LifecycleUi.post(this, this::refreshContent);
                 } catch (IOException e) {
-                    LifecycleUi.post(this, () ->
-                            UiUtils.showShortToast(requireContext(),
-                                    R.string.file_manager_rename_failed));
+                    LifecycleUi.post(this, () -> {
+                        if (getContext() == null)
+                            return;
+                        UiUtils.showShortToast(requireContext(),
+                                R.string.file_manager_rename_failed);
+                    });
                 }
             });
         }, new FileNameChecker());

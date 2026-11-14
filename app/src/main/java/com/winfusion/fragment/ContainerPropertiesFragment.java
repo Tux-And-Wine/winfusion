@@ -102,13 +102,24 @@ public class ContainerPropertiesFragment extends Fragment {
         super.onCreate(savedInstanceState);
         args = ContainerPropertiesFragmentArgs.fromBundle(getArguments());
         container = ContainerManager.getInstance().getContainerByUUID(args.getContainerUuid());
+        /* 容器确实不存在时不能在这里抛异常：这个页面会出现在导航栈的恢复状态里
+         * （进程被回收后重新进入 App），抛出去就是 MainActivity 起不来、每次冷启动
+         * 都崩一次。界面怎么收场交给 onViewCreated。 */
         if (container == null)
-            throw new IllegalArgumentException("Invalid container: " + args.getContainerUuid());
+            Log.w(TAG, "Container not found: " + args.getContainerUuid());
     }
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+
+        /* 容器没了就没有任何可编辑的内容（下面每个 setup 都要 container.getConfig()），
+         * 提示一句再退回上一页。 */
+        if (container == null) {
+            UiUtils.showShortToast(requireContext(), R.string.container_missing);
+            view.post(this::leaveMissingContainer);
+            return;
+        }
 
         // 文件管理器挑选模式下回传所选文件的 DOS 路径；返回本页时由 LiveData 送达
         NavBackStackEntry entry = NavHostFragment.findNavController(this).getCurrentBackStackEntry();
@@ -117,6 +128,26 @@ public class ContainerPropertiesFragment extends Fragment {
                 .observe(getViewLifecycleOwner(), this::onFilePicked);
         savedStateHandle.<String>getLiveData(FileManagerFragment.RESULT_PICKED_ICON)
                 .observe(getViewLifecycleOwner(), this::onIconFilePicked);
+    }
+
+    /**
+     * 容器不存在时退出本页。
+     *
+     * <p>优先回退导航栈；没有可回退的页面（本页是恢复出来的唯一一层）时按一次返回，
+     * 结束宿主 Activity。两种情况都不允许抛异常，否则又变成"App 起不来"。
+     */
+    private void leaveMissingContainer() {
+        if (!isAdded())
+            return;
+
+        try {
+            if (NavHostFragment.findNavController(this).popBackStack())
+                return;
+        } catch (IllegalStateException e) {
+            Log.w(TAG, "Failed to pop the properties page.", e);
+        }
+
+        requireActivity().getOnBackPressedDispatcher().onBackPressed();
     }
 
     @Override
@@ -146,6 +177,11 @@ public class ContainerPropertiesFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
 
         binding = FragmentContainerPropertiesBinding.inflate(inflater, container, false);
+
+        /* 容器没拿到（见 onCreate）：下面每个 setup 都会碰 container.getConfig()，
+         * 这里只把壳建出来，onViewCreated 提示后退回上一页。 */
+        if (this.container == null)
+            return binding.getRoot();
 
         setupButtons();
         setupPropertyList();
