@@ -78,6 +78,13 @@
 - `Handler.postDelayed` 的延时任务必须在 `onDestroy`（或 `onStop`）中 `removeCallbacks`
 - 需要延后执行的 UI 操作优先使用 `LifecycleUi.post` 而非裸 `Handler(Looper.getMainLooper()).post`
 
+### 5.5 子进程输出（强制标准）
+
+- 凡是经 `ShellExecutor` 拉起的子进程，输出只有两种合法处理：**读**，或**重定向到 `/dev/null`**
+- 不需要输出时用 `.setDiscardOutput(true)`（内部是 `redirectErrorStream(true)` + `redirectOutput(/dev/null)`，等价 `>/dev/null 2>&1`），**不得**用「不挂 `onStdOut` / `onStdErr`」代替
+- 原因：`Process` 的 stdout/stderr 是管道，默认 64KB。没人读时子进程写满缓冲就永久阻塞在 `write()` 上，表现为容器卡死、窗口不出。wineboot 配置前缀、wine 主进程都属于输出量足以写满的类型
+- 只重定向 stdout 不管 stderr 等于没做：先 `redirectErrorStream(true)` 合并，再重定向
+
 ## 7. UI
 
 - UI需要遵守MD3设计
@@ -86,26 +93,35 @@
 - 需要考虑横竖屏的切换逻辑
 - 页面切换有基础的平移动画（动画速度为300ms）
 - **对话框内的操作菜单不要用 `PopupMenu` 的二级子菜单**（`menu.addSubMenu`）：子菜单是叠在主弹出菜单之上的另一个 panel 窗口，在 `DialogFragment` 这种独立窗口里展开时会被对话框自己压住，点了看不到选项。多选项一律改成 `MaterialAlertDialogBuilder.setSingleChoiceItems` / `setItems` 的独立面板，和 `showAffinityDialog` 同款。
-- **列表型 / 内容型对话框不要用 `setPositiveButton` / `setNegativeButton`**：MD3 的按钮栏左右各留一大块 padding、按钮还有最小宽度，为「新任务」「取消」两个词要占掉五十多 dp，等于白扔掉一行列表。做法照 `dialog_log.xml`：`setView()` 只挂视图，操作按钮自己在根布局底部放一排 `MaterialTextView`（`paddingHorizontal=12dp`、`paddingVertical=8dp`、`textAppearanceLabelLarge`、`textColor=?attr/colorPrimary`、`background=?attr/selectableItemBackground`，`gravity=end`）。只有「是/否」确认框这类纯提示才用标准按钮栏。
-- **对话框标题用 `textAppearanceTitleMedium` + 20dp 图标**（同 `dialog_log.xml`），不要用 `HeadlineSmall`；一行能放下的次要信息（计数、状态）并到标题行右侧，不要为它单开一行；辅助提示语并到底部操作行的左侧。对话框纵向空间极其有限，省下的每一行都是白给的列表行。
+- **列表型 / 内容型对话框不要用 `setPositiveButton` / `setNegativeButton`**：MD3 的按钮栏左右各留一大块 padding、按钮还有最小宽度，为「新任务」「取消」两个词要占掉五十多 dp，等于白扔掉一行列表；而且它和内容区同在一个垂直 `LinearLayout` 里，内容区一旦撑满高度就会把它挤成 0 高。做法照 `dialog_task_manager.xml`：`setView()` 只挂视图，操作按钮自己在根布局底部放一排（`MaterialButton` + `Widget.Material3.Button.TextButton`，44dp 高、`insetTop/Bottom=0dp`、`minWidth=52dp`、15sp，`gravity=end`）。只有「是/否」确认框这类纯提示才用标准按钮栏。
+- **对话框标题用 `textAppearanceTitleSmall` + 22dp 图标**（同 `dialog_task_manager.xml`），不要用 `HeadlineSmall`；一行能放下的次要信息（计数、状态）并到标题行右侧，不要为它单开一行；操作按钮也放标题行右侧。对话框纵向空间极其有限，省下的每一行都是白给的列表行。
 
 ### 7.1 对话框尺寸适配（强制标准）
 
-所有 `DialogFragment` 子类必须在 `onStart()` 中调用 `DialogSizeUtils.fitToScreen(this)` 进行响应式尺寸适配，保证 360dp 小屏到 2k 大屏均有合理显示效果。
+对话框的尺寸只有一条正确路径：**窗口定死尺寸 + 内容填满窗口**。只改布局没有用 —— `setView()` 的自定义视图被 AlertController 塞进几层 `wrap_content` 的 `FrameLayout`，而窗口本身是 `WRAP_CONTENT`，整条链只拿到 `AT_MOST`，`0dp + weight` 会被量成 0 高、`match_parent` 会退化成内容高度，结果就是一个小对话框浮在屏幕中间，上下各一大片空白。
 
 **强制要求：**
-- 新增或修改 `DialogFragment` 子类时，必须在 `onStart()` 中添加 `DialogSizeUtils.fitToScreen(this)`
-- `dialog_license.xml` 等布局中禁止硬编码高度（如 `layout_height="360dp"`），应使用 `wrap_content` + `maxHeight` 限制上限
-- RecyclerView 类对话框（如 `dialog_acknowledgements.xml`）必须设置 `android:maxHeight` 防止内容撑爆屏幕
-- **列表型对话框的列表高度必须由代码按屏幕可见区域算出来，不许在布局里写死、也不许夹上限**：布局中列表（连同空状态）放进一个容器，容器给个占位高度；`onStart()` 里量出「可见区域高度 − 列表以外各部分」赋给容器（做法见 `TaskManagerDialogFragment.applyListHeight()`）。布局里写 `layout_height="320dp"`、或代码里夹一个 96~320dp 的区间，结果都是「一屏四行、要不停往下翻」——320dp 除以 56dp 的行高只够四行多，而这个屏幕上本来放得下十二行。
-- **列表型对话框不要用 `layout_weight` 撑高度**：`setView()` 的自定义视图挂在 AlertDialog 的 `customPanel` / `custom` 两层 `wrap_content` 的 FrameLayout 里（不在 ScrollView 里），整条链只从窗口拿到 `AT_MOST` 规格；`LinearLayout` 在 `AT_MOST` 下 `delta` 为 0，`0dp` + `weight="1"` 的子项会被量成 0 高，列表一行都看不见。
 
-**已有特殊尺寸逻辑的例外（无需调用 DialogSizeUtils）：**
-- `LogDialogFragment`：已有 `sizeToScreen()` 按屏幕自适应宽度（上限 560dp）+ 动态 ScrollView 高度
-- `LaunchProgressDialogFragment`：宽度固定为屏幕 45%，无需额外适配
-- `EnvironmentProgressDialogFragment`：宽度固定为屏幕 85%，无需额外适配
+- 用 `setView()` 的对话框，必须在 `onStart()` 里调用
+  `DialogSizeUtils.fitToScreen(dialog, binding.getRoot())`。它做三件事：把窗口设成屏宽的 94% × 屏高的 92%；把自定义视图到 `android.R.id.content` 之间的每一层高度改成 `MATCH_PARENT`；布局完成后按实测可用高度给自定义视图定高（`customPanel` 套在 `ScrollView` 里，只靠 `match_parent` / `weight` 一定撑不满，必须补这一步）。
+- 宽度按内容类型选，用三参数重载传比例：以文本为主的（日志）用默认 0.94；列表型每行只有「图标 + 名字 + 一行详情」，撑满后右侧一大片空白，用 0.84 左右（`TaskManagerDialogFragment.WIDTH_RATIO`）。高度一律 0.92。
+- 内容根布局写 `layout_height="match_parent"`，唯一可伸缩的区域（列表容器、日志 ScrollView）写 `layout_height="0dp"` + `layout_weight="1"`。**不要**在各对话框里自己按屏幕比例算像素高度再 `setLayoutParams` —— 算出来的值总是比真实可用高度小一截，剩下的就是白边；要定高就交给工具类用实测值。
+- 用过 `DialogSizeUtils.fitToScreen()` 的对话框**禁止**再调用 `setPositiveButton` / `setNegativeButton`，否则按钮栏被挤成 0 高。
+- 不撑满窗口的对话框（`LaunchProgressDialogFragment` 宽度 45%、`EnvironmentProgressDialogFragment` 宽度 85%、各种输入框）保持各自原有的尺寸策略，不要套用上面这套。
+- 布局里禁止硬编码大块高度（`layout_height="360dp"` 这类），确需上限用 `android:maxHeight`。
+- **一行文本要按最坏情况估算宽度**：`fitToScreen()` 之后的内容宽 = 屏宽 × 0.94 − 左右 padding，360dp 屏上通常只有 260dp 上下。多词条拼一行的状态条（`· ` 分隔的那种）必须先估最坏文案（中文 + 满配数值），放不下就**按语义固定分行**，不要靠 `ellipsize` 让它自己去截 —— 截掉的往往是排在最后的那个最有用的数字。
 
 **工具类位置：** `com.winfusion.utils.DialogSizeUtils`
+
+### 7.2 设置页（SettingAdapter 体系）
+
+- **分节**：一个页面超过一屏就该分节。分节标题用 `LabelModel` + `Constants.FLAG_SHOW_DIVIDER`（`LabelModel.Builder(...).setFlags(FLAG_SHOW_DIVIDER)`），标题上方由 `list_item_settings_label.xml` 画一条通栏 `MaterialDivider`（`Widget.Material3.MaterialDivider`），标题文字用 `textAppearanceLabelLarge` + `?attr/colorOnSurfaceVariant`。页内的小标题（音频页的「MIDI」这类）**不要**加这个 flag，否则一页到处是横线。第一个分节紧贴顶栏，也不用画线。
+- **分组标题与条目顺序无关**：页面里有哪些行由 `GroupModel.getChildrenKeys()` 决定，标题只是其中一个占位项，必须也出现在 `childrenKeys` 里。
+- **总开关与置灰**：一组设置由某个开关统管时，用 `BaseModel.setDisabled(boolean)` 而不是隐藏 —— 隐藏会让人以为设置被清掉，置灰保留值。开关一侧用 `SwitchModel.setAfterValueChange(Runnable)` 在同一帧里重算（`setValue` 与 `resetToDefault` 都会触发）；列表一侧靠 `SettingAdapter` 在开关点击后 `notifyAllItemsChanged()` 重绑。禁用态渲染在 `CommonViewHolder.bind()`：整行 `alpha=0.38`、摘掉点击/长按、`switchWidget.setEnabled(false)`。子控件（chip、清空按钮、行尾按钮）各自也要断掉交互，`super.bind()` 管不到它们。
+- **多选项的就地删除**：`MultiSelectModel` 选中具体值时，`CommonSavableViewHolder` 把每一项渲染成一枚可关闭 chip（`list_item_setting_chip.xml`，`Widget.Material3.Chip.Input` + `closeIconVisible`）。样式必须写在布局的 `style` 上，**不能**用 `ContextThemeWrapper(ctx, styleRes)`：Chip 是按主题属性 `chipStyle` 取默认样式的，把 style 当主题传进去那个属性并不存在，最后会落到 Assist。删到空要写回 `MultiSelectModel.VALUE_DEFAULT`（`-all`），与对话框里点 `-all` 同状态。
+- **chip 关闭图标的无障碍文案走代码**：material 1.14.0 只有 `Chip.setCloseIconContentDescription(CharSequence)`，**没有** `closeIconContentDescription` 这个 XML 属性；写成 `app:closeIconContentDescription` 会让 `processDebugResources` 报 `attribute ... not found`。默认文案来自 `string mtrl_chip_close_icon_content_description`。
+- **chip 必须显式 `android:checkable="false"`**：`Widget.Material3.Chip.Input` 的 style 第一条就是 `<item name="android:checkable">true</item>`（MD3 的 input chip 定义上可选中）。不关掉的话点 chip 主体会切到选中态、右侧冒出 `ic_m3_chip_checked_circle` 圆形勾，看着像第二套多选，实际没有任何后续操作。这类「展示已选值」的 chip 只该有叉是热区；主体点击要么不响应，要么转成 `viewHolderCallback.onItemClick(position)`（等同点整行打开多选对话框），别让它自己切状态。
+- **`+all` / `-all` 不做 chip**：它们是单个占位值，逐项删掉没有语义，继续走一行文字。
 
 ## 6. Git 管理
 
