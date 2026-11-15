@@ -35,6 +35,7 @@ import com.winfusion.databinding.ListItemProcessBinding;
 import com.winfusion.feature.taskmanager.SystemStats;
 import com.winfusion.feature.taskmanager.shm.WfHelperDriver;
 import com.winfusion.feature.taskmanager.shm.WfHelperShm;
+import com.winfusion.utils.DialogSizeUtils;
 import com.winfusion.utils.LifecycleUi;
 import com.winfusion.utils.ThemeUtils;
 
@@ -52,7 +53,7 @@ import java.util.concurrent.TimeUnit;
  * <p>数据与操作全部来自 {@link WfHelperDriver} —— 也就是容器里 {@code winfusionhelper.exe}
  * 经共享文件映射送出来的进程表，以及回传给它的命令。菜单项对齐 wine taskmgr 进程页的
  * 右键菜单：结束进程 / 结束进程树 / 设置优先级 / 设置 CPU 亲和性 / 置于前台，
- * 外加对话框正按钮的「新任务」。
+ * 外加底部按钮行的「新任务」。
  *
  * <p>点整行或行尾的「⋮」都会弹同一个菜单。
  */
@@ -62,7 +63,14 @@ public class TaskManagerDialogFragment extends DialogFragment {
 
     private static final long REFRESH_MS = 1000L;
 
-
+    /**
+     * 弹窗宽度占屏幕的比例。
+     *
+     * <p>比日志弹窗（0.94）窄：列表每行是「图标 + 名字 + 一行详情」，撑到 0.94 屏宽后
+     * 右侧会空出一大片，看着像内容没填满。0.84 在 360dp 屏上是 302dp，名字和详情都放得下，
+     * 又不至于把行拉得太长。
+     */
+    private static final float WIDTH_RATIO = 0.84f;
 
 
     /** 电池温度超过这个值就标红（℃）。到这个温度说明机身已经开始烫手。 */
@@ -154,18 +162,21 @@ public class TaskManagerDialogFragment extends DialogFragment {
         adapter = new ProcessAdapter(this::showProcessMenu);
         binding.listProcesses.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.listProcesses.setAdapter(adapter);
+        // 操作按钮放在布局底部，不用 AlertDialog 的按钮栏（理由见布局顶部注释）。
+        binding.textCancel.setOnClickListener(v -> dismiss());
+        binding.textNewTask.setOnClickListener(v -> showNewTaskPrompt());
         showUnavailable();
-        // 操作按钮走 MD3 标准按钮栏，与参考项目一致
         return new MaterialAlertDialogBuilder(requireContext())
                 .setView(binding.getRoot())
-                .setPositiveButton(R.string.new_task, (dialog, which) -> showNewTaskPrompt())
-                .setNegativeButton(android.R.string.cancel, null)
                 .create();
     }
 
     @Override
     public void onStart() {
         super.onStart();
+        Dialog dialog = getDialog();
+        if (dialog != null && binding != null)
+            DialogSizeUtils.fitToScreen(dialog, binding.getRoot(), WIDTH_RATIO);
         startStatsSampling();
         if (driver != null)
             driver.addListener(listener);
@@ -249,10 +260,14 @@ public class TaskManagerDialogFragment extends DialogFragment {
     }
 
     /**
-     * 把后台采样到的系统状态拼成一行。
+     * 把后台采样到的系统状态拼成两行。
      *
      * <p>只显示取得到的项：CPU 占用要两次采样所以开头一秒没有、SoC 温度在多数零售机上
      * 被 SELinux 挡住。缺项直接跳过，不留占位符 —— 一条「--」比没有更让人困惑。
+     *
+     * <p>分成两组：CPU/内存是「机器负载」，电池/电量温度/SoC 温度是「机身状态」。一行四项
+     * 在 302dp 宽的对话框里放不下（内容宽 262dp，中文满配估算约 284dp），与其让系统在某个
+     * 「·」处随机折行，不如按语义固定断在这里。两组各自独立拼，哪组没内容就不出这一行。
      */
     private void renderSystemStats() {
         if (binding == null)
@@ -262,21 +277,22 @@ public class TaskManagerDialogFragment extends DialogFragment {
             return;
 
         Context context = binding.getRoot().getContext();
-        SpannableStringBuilder line = new SpannableStringBuilder();
+        SpannableStringBuilder loadLine = new SpannableStringBuilder();
         if (snapshot.cpuPercent >= 0) {
-            appendStat(line, context.getString(R.string.task_manager_stat_cpu,
+            appendStat(loadLine, context.getString(R.string.task_manager_stat_cpu,
                     snapshot.cpuPercent), 0, true);
         }
 
         if (snapshot.memTotal > 0) {
             long used = Math.max(0, snapshot.memTotal - snapshot.memAvail);
-            appendStat(line, context.getString(R.string.task_manager_stat_ram,
+            appendStat(loadLine, context.getString(R.string.task_manager_stat_ram,
                     formatBytesShort(used), formatBytesShort(snapshot.memTotal)), 0, true);
         }
 
+        SpannableStringBuilder bodyLine = new SpannableStringBuilder();
         boolean hasBattery = snapshot.batteryPercent >= 0;
         if (hasBattery) {
-            appendStat(line, context.getString(snapshot.charging
+            appendStat(bodyLine, context.getString(snapshot.charging
                             ? R.string.task_manager_stat_charging
                             : R.string.task_manager_stat_battery,
                     snapshot.batteryPercent), 0, true);
@@ -284,20 +300,27 @@ public class TaskManagerDialogFragment extends DialogFragment {
         if (!Float.isNaN(snapshot.batteryTempC)) {
             boolean hot = snapshot.batteryTempC >= BATTERY_TEMP_WARN_C;
             // 紧跟电量词条而不是用「·」隔开：两者是同一件事的两个数字。
-            appendStat(line, context.getString(R.string.task_manager_stat_temp,
+            appendStat(bodyLine, context.getString(R.string.task_manager_stat_temp,
                             Math.round(snapshot.batteryTempC)),
                     hot ? errorColor(context) : 0, !hasBattery);
         }
         if (!Float.isNaN(snapshot.socTempC)) {
             boolean hot = snapshot.socTempC >= SOC_TEMP_WARN_C;
-            appendStat(line, context.getString(R.string.task_manager_stat_soc,
+            appendStat(bodyLine, context.getString(R.string.task_manager_stat_soc,
                             Math.round(snapshot.socTempC)),
                     hot ? errorColor(context) : 0, true);
         }
 
-        boolean show = line.length() > 0;
+        // 两组都有才换行，只有一组就单行显示（不会留一个空的首行）。
+        // append(Spanned) 会把 ForegroundColorSpan 一起搬过来，标红的温度不会掉色。
+        if (loadLine.length() > 0 && bodyLine.length() > 0)
+            loadLine.append('\n').append(bodyLine);
+        else if (loadLine.length() == 0)
+            loadLine = bodyLine;
+
+        boolean show = loadLine.length() > 0;
         if (show)
-            binding.textSystem.setText(line);
+            binding.textSystem.setText(loadLine);
         int wanted = show ? View.VISIBLE : View.GONE;
         if (binding.textSystem.getVisibility() != wanted) {
             binding.textSystem.setVisibility(wanted);

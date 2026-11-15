@@ -23,6 +23,7 @@ import com.winfusion.R;
 import com.winfusion.databinding.DialogLogBinding;
 import com.winfusion.feature.launcher.log.WineLog;
 import com.winfusion.feature.launcher.log.WineLogFile;
+import com.winfusion.utils.DialogSizeUtils;
 import com.winfusion.utils.LifecycleUi;
 
 import java.io.BufferedWriter;
@@ -184,6 +185,8 @@ public class LogDialogFragment extends DialogFragment {
         if (dialog != null)
             dialog.setCanceledOnTouchOutside(false);
         applyDialogColors();
+        if (dialog != null && binding != null)
+            DialogSizeUtils.fitToScreen(dialog, binding.getRoot());
         renderSnapshot();
     }
 
