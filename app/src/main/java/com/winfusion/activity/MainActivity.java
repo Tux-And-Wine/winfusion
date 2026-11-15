@@ -22,6 +22,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
+import androidx.navigation.NavDestination;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.viewpager2.widget.ViewPager2;
 
@@ -229,30 +230,17 @@ public class MainActivity extends AppCompatActivity {
         binding.viewPager.setUserInputEnabled(false);
 
         // 监听导航目的地变化，自动切换 ViewPager2（tab 页）与 NavHostFragment（子页面）的可见性，
-        // 同时统一管理导航栏显隐：主界面显示，子页面隐藏
+        // 同时统一管理顶栏与导航栏显隐：主界面显示，子页面隐藏。
+        //
+        // 这里不按事件里的 destination 直接切显隐：连续返回时两个目的地事件几乎同时到达，
+        // 后到的那条可能是较早那次弹栈的（properties），而屏幕上已经是 placeholder。
+        // 按事件顺序切就会把界面留在「子页面」那一侧——pager 与顶栏都藏起来，NavHost 里
+        // 却是空的 PlaceholderFragment，整屏空白。改为延后一帧、统一按 NavController 当前的
+        // 目的地重算，事件乱序时也只会落成正确的那一侧。
         navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
             if (binding == null)
                 return;
-
-            binding.navView.animate().cancel();
-            binding.navView.setTranslationX(0f);
-            binding.navView.setTranslationY(0f);
-            setNavViewEnabled(true);
-
-            if (destination.getId() == R.id.nav_placeholder) {
-                showTabs();
-                binding.navView.setVisibility(VISIBLE);
-                // 回到主界面：顶栏整体恢复，标题与操作菜单跟随当前 tab
-                binding.appBar.setVisibility(VISIBLE);
-                updateToolbarTitle(binding.viewPager.getCurrentItem());
-            } else {
-                binding.viewPager.setVisibility(GONE);
-                binding.fragmentContainer.setVisibility(VISIBLE);
-                binding.navView.setVisibility(GONE);
-                // 子页面自带标题栏（layout_app_bar），主界面顶栏整体隐藏 ——
-                // 不能只把标题置空：那样菜单项会留在右上角，侵入子页面。
-                binding.appBar.setVisibility(GONE);
-            }
+            binding.getRoot().post(this::applyMainUiState);
         });
 
         // 底栏 → ViewPager2（用户点击底栏时切换页面）
@@ -292,8 +280,13 @@ public class MainActivity extends AppCompatActivity {
                 if (binding == null)
                     return;
 
-                if (binding.fragmentContainer.getVisibility() == VISIBLE && navController.popBackStack()) {
-                    // 子页面内弹栈成功，listener 会在回到 placeholder 时调用 showTabs()
+                /* 是否在子页面按目的地判断，不看 fragmentContainer 的可见性：显隐是延后
+                 * 一帧才重算的，刚进子页面就立刻按返回时可见性还没翻过来，按可见性判断会
+                 * 走错分支（把界面切回 tab，而子页面还留在栈里）。 */
+                NavDestination current = navController.getCurrentDestination();
+                boolean onChildPage = current != null && current.getId() != R.id.nav_placeholder;
+                if (onChildPage && navController.popBackStack()) {
+                    // 子页面内弹栈成功：目的地事件会按 placeholder / 上一层重算显隐
                     return;
                 }
 
@@ -305,9 +298,56 @@ public class MainActivity extends AppCompatActivity {
                 } else {
                     setEnabled(false);
                     getOnBackPressedDispatcher().onBackPressed();
+                    return;
                 }
+
+                // 栈已经空了（这次返回没能弹栈）却还停在子页面那一侧时，上面这两步
+                // 不会产生新的目的地事件，界面就会一直留在"pager 与顶栏都藏着、NavHost
+                // 里是空 PlaceholderFragment"的空白状态。这里无条件重算一次兜住它。
+                applyMainUiState();
             }
         });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 从容器 / 编辑器这类独立 Activity 回来、或进程被回收后恢复界面时，显隐要按
+        // 当前目的地重新算一遍，不能依赖"曾经收到过某个目的地事件"。
+        applyMainUiState();
+    }
+
+    /**
+     * 按 NavController 当前的目的地统一设置主界面各部分的显隐。
+     *
+     * <p>唯一决定因素是"当前是不是 placeholder"：是则显示 ViewPager2（三个 tab）与顶栏，
+     * 否则显示 NavHostFragment（子页面）并让位给子页面自己的标题栏。所有入口
+     * （目的地变化、返回键兜底、onResume 恢复）都走这一个方法，避免出现半套状态——
+     * 例如 pager 藏了、顶栏也藏了，而 NavHost 里只剩一个空的 PlaceholderFragment。</p>
+     */
+    private void applyMainUiState() {
+        if (binding == null || navController == null)
+            return;
+
+        NavDestination destination = navController.getCurrentDestination();
+        boolean main = destination == null || destination.getId() == R.id.nav_placeholder;
+
+        binding.navView.animate().cancel();
+        binding.navView.setTranslationX(0f);
+        binding.navView.setTranslationY(0f);
+        setNavViewEnabled(true);
+
+        binding.viewPager.setVisibility(main ? VISIBLE : GONE);
+        binding.fragmentContainer.setVisibility(main ? GONE : VISIBLE);
+        binding.navView.setVisibility(main ? VISIBLE : GONE);
+        // 子页面自带标题栏（layout_app_bar），主界面顶栏整体隐藏 —— 不能只把标题置空：
+        // 那样菜单项会留在右上角，侵入子页面。
+        binding.appBar.setVisibility(main ? VISIBLE : GONE);
+
+        if (!main)
+            return;
+
+        updateToolbarTitle(binding.viewPager.getCurrentItem());
     }
 
     /**
@@ -375,14 +415,6 @@ public class MainActivity extends AppCompatActivity {
         Fragment fragment = getSupportFragmentManager()
                 .findFragmentByTag("f" + TAB_CONTAINERS);
         return fragment instanceof ContainersFragment ? (ContainersFragment) fragment : null;
-    }
-
-    /** 切换到 tab 页面（ViewPager2），隐藏子页面（NavHostFragment） */
-    private void showTabs() {
-        if (binding == null)
-            return;
-        binding.viewPager.setVisibility(VISIBLE);
-        binding.fragmentContainer.setVisibility(GONE);
     }
 
     private int tabPositionFromId(int itemId) {
