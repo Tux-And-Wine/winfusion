@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  设置行里的一枚「可移除 chip」。
+
+  Widget.Material3.Chip.Input 是 MD3 里带关闭图标的输入型 chip（也用于展示"已选的标签"）。
+  必须写在布局的 style 属性上，不能靠 ContextThemeWrapper 传 style：Chip 的构造器是按
+  主题属性 chipStyle 取默认样式的，把 style 当主题传进去那个属性并不存在，最后会落到
+  Assist（没有输入型的底衬）。
+
+  ensureMinTouchTargetSize 关掉：默认会为了 48dp 触控区把 chip 撑高，一行里塞不下几枚。
+
+  必须显式写 android:checkable="false"：Widget.Material3.Chip.Input 的 style 里第一条就是
+  <item name="android:checkable">true</item>。不关掉的话点 chip 主体会切到选中态，右侧冒出
+  @drawable/ic_m3_chip_checked_circle 那个圆形勾，底衬也跟着变 —— 这枚 chip 只用来展示
+  「已选值」并靠叉删除，选中态既没有语义也没有后续操作。
+
+  关闭图标的无障碍文案不在这里写：material 没有 closeIconContentDescription 这个属性
+  （R.txt 里只有 setCloseIconContentDescription 方法，属性表里查不到），写上去 aapt 直接报
+  "attribute closeIconContentDescription not found"。改在代码里调
+  Chip.setCloseIconContentDescription() 设置。
+-->
+<com.google.android.material.chip.Chip xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.Material3.Chip.Input"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:checkable="false"
+    app:chipMinHeight="32dp"
+    app:closeIcon="@drawable/ic_close"
+    app:closeIconVisible="true"
+    app:ensureMinTouchTargetSize="false" />

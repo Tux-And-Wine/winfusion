@@ -5,19 +5,39 @@
   MD3 的分组标题是 LabelLarge + onSurfaceVariant，不是 colorPrimary。
   用主色会让每个分组标题都跟可点击项抢注意力 —— 标题是「分类说明」，不是操作入口。
 
+  分节标题还需要一条通栏细线把它和上一组隔开（FLAG_SHOW_DIVIDER）。线画在标题上方、
+  不额外缩进：设置页里每一行自己的文字已经缩进 16dp，再给线加缩进就变成两级缩进了。
+
   去掉 marquee 跑马灯：分组标题本来就不该长到需要滚动，过长时截断。
 -->
-<com.google.android.material.textview.MaterialTextView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/text_label"
-    style="?attr/textAppearanceLabelLarge"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:ellipsize="end"
-    android:maxLines="1"
-    android:paddingStart="16dp"
-    android:paddingTop="16dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="8dp"
-    android:textColor="?attr/colorPrimary"
-    tools:text="Label" />
+    android:orientation="vertical">
+
+    <com.google.android.material.divider.MaterialDivider
+        android:id="@+id/divider"
+        style="@style/Widget.Material3.MaterialDivider"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:visibility="gone"
+        tools:visibility="visible" />
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/text_label"
+        style="?attr/textAppearanceLabelLarge"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:paddingStart="16dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="8dp"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        tools:text="Label" />
+
+</LinearLayout>

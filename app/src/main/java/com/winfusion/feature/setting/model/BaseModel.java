@@ -18,6 +18,7 @@ public abstract class BaseModel {
     private final int descriptionId;
     private int flags;
     private boolean hide = false;
+    private boolean disabled = false;
     private Runnable onClickInterceptor;
 
     protected BaseModel(@NonNull String labelKey, int iconId, int titleId, int descriptionId,
@@ -55,6 +56,29 @@ public abstract class BaseModel {
      */
     public void setOnClickInterceptor(@Nullable Runnable onClickInterceptor) {
         this.onClickInterceptor = onClickInterceptor;
+    }
+
+    /**
+     * 设置该项是否被禁用。
+     * <p>
+     * 禁用与隐藏是两件事：隐藏是不再出现在列表里（靠 {@link #setHide(boolean)} 与
+     * {@code SettingAdapter} 组装页面时的过滤），禁用是仍然占着一行、但置灰且不可点击。
+     * 用于「某个总开关关掉后，它下面那一组设置项还看得见、只是暂时改不了」。
+     * </p>
+     *
+     * @param disabled 是否禁用
+     */
+    public void setDisabled(boolean disabled) {
+        this.disabled = disabled;
+    }
+
+    /**
+     * 判断该项是否被禁用。
+     *
+     * @return 禁用返回 true
+     */
+    public boolean isDisabled() {
+        return disabled;
     }
 
     /**

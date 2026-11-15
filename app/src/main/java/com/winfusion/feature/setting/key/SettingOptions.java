@@ -509,6 +509,51 @@ public final class SettingOptions {
     }
 
     /**
+     * DXVK 的日志等级，直接对应 {@code DXVK_LOG_LEVEL} 的取值。
+     * <p>
+     * 值就是 DXVK 认的那几个词，界面上也原样显示：这一项的意义是"注进去的那个字符串"，
+     * 翻译成中文反而对不上 dxvk.conf 与官方文档。默认 {@link #None} ——
+     * DXVK 自己默认是 info，会往游戏目录里写 dxvk.log，没人会去看那份文件。
+     * </p>
+     */
+    public enum DxvkLogLevel implements Option<String> {
+        /** 不输出任何 DXVK 日志。 */
+        None("none"),
+        /** 只输出错误。 */
+        Error("error"),
+        /** 错误与警告。 */
+        Warn("warn"),
+        /** DXVK 的默认等级。 */
+        Info("info"),
+        /** 最详细，出问题时才开。 */
+        Debug("debug");
+
+        private final String v;
+
+        DxvkLogLevel(@NonNull String v) {
+            this.v = v;
+        }
+
+        @NonNull
+        @Override
+        public String option() {
+            return v;
+        }
+
+        /**
+         * 解析取值。认不出来的值一律回落到 {@link #None}：环境变量最终交给 DXVK，
+         * 写错一个字母它就会用默认的 info，与其让它悄悄写日志，不如按"关"处理。
+         */
+        @NonNull
+        public static DxvkLogLevel from(@NonNull String v) {
+            for (DxvkLogLevel o : DxvkLogLevel.values())
+                if (Objects.equals(o.v, v.trim()))
+                    return o;
+            return None;
+        }
+    }
+
+    /**
      * 容器列表的展示方式。
      * <p>
      * 两种都留着：图标视图一屏放得多，列表视图每行能多带一行详情（Wine 版本、创建时间），

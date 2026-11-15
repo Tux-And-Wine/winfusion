@@ -28,6 +28,12 @@ public class SwitchViewHolder extends CommonViewHolder<SwitchModel>{
                 model.setValue(model.getElementCreator().create(isChecked));
         });
         fromUser = true;
+        if (model.isDisabled()) {
+            // super.bind() 已经摘掉点击并置灰；这里不能又把监听挂回去
+            binding.switchWidget.setEnabled(false);
+            binding.getRoot().setOnClickListener(null);
+            return;
+        }
         binding.getRoot().setOnClickListener(v -> {
             binding.switchWidget.performClick();
             viewHolderCallback.onItemClick(getBindingAdapterPosition());

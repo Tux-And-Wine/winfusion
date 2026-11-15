@@ -400,8 +400,25 @@ public enum SettingKeys implements Key {
             v(SettingOptions.ContainerLayout.Grid.option())),
     // debug (global)
     Debug("Debug"),
+    /**
+     * 日志总开关。
+     * <p>
+     * 关掉时：本页日志分组的其它项全部置灰不可改，启动时也不注入任何日志变量
+     * （WINEDEBUG=-all、BOX64_LOG=0、DXVK_LOG_LEVEL=none），并且不再写日志文件。
+     * 默认开——关掉会让"日志里什么都没有"变成预期行为。
+     * </p>
+     */
+    DebugLogEnabled(Debug, "LogEnabled", v(true)),
     DebugWineChannels(Debug, "WineChannels", v("")),
     DebugBox64Log(Debug, "Box64Log", v("0")),
+    /**
+     * DXVK 日志等级，见 {@link SettingOptions.DxvkLogLevel}。
+     * <p>
+     * 默认 none：DXVK 自己的默认是 info，会往游戏目录里写一份 dxvk.log，
+     * 大多数人既不知道那份文件存在，出问题时也不会想到去看它。
+     * </p>
+     */
+    DebugDxvkLog(Debug, "DxvkLog", v(SettingOptions.DxvkLogLevel.None.option())),
     // 默认开启：容器日志写文件本来就是重构前的行为，改成默认关会让"日志里什么都没有"
     // 与"没写文件"两件事叠在一起，用户无从判断。不想要的人在调试设置里关掉即可。
     DebugWriteLogFile(Debug, "WriteLogFile", v(true)),
@@ -449,6 +466,10 @@ public enum SettingKeys implements Key {
 
     // label
     Label("Label"),
+    // 调试设置页的分节标题（日志 / 维护 / 工具），都是纯标题，没有值
+    LabelDebugLog(Label, "DebugLog"),
+    LabelDebugMaintenance(Label, "DebugMaintenance"),
+    LabelDebugTools(Label, "DebugTools"),
     LabelMIDI(Label, "MIDI"),
     // 纯动作项：打开「要加载哪些音色库」的多选对话框（本身没有值，
     // 勾选结果写在 ContainerAudioMIDISoundFont 上）。

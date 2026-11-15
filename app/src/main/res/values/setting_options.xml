@@ -211,6 +211,23 @@
         <item>3</item>
     </string-array>
 
+    <!-- DXVK 日志等级（选项值与 SettingOptions.DxvkLogLevel 逐条对应） -->
+    <string-array name="dxvkLogLevelNames">
+        <item>none</item>
+        <item>error</item>
+        <item>warn</item>
+        <item>info</item>
+        <item>debug</item>
+    </string-array>
+
+    <string-array name="dxvkLogLevelValues">
+        <item>none</item>
+        <item>error</item>
+        <item>warn</item>
+        <item>info</item>
+        <item>debug</item>
+    </string-array>
+
     <!-- Open Link Action（选项值与 SettingOptions.OpenLinkAction 逐条对应） -->
 
     <string-array name="openLinkActionNames">

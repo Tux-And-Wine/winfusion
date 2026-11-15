@@ -203,6 +203,8 @@ public class SettingAdapter
                     return false;
 
                 BaseModel model = list.get(position);
+                if (model.isDisabled())
+                    return false;
                 if (!model.hasFlag(FLAG_NON_RESETTABLE) && model instanceof Resettable) {
                     agent.showDialogFragment(new RestoreDefaultDialogFragment(model,
                             () -> notifyItemChanged(position)));
@@ -218,6 +220,8 @@ public class SettingAdapter
                     return;
 
                 BaseModel model = list.get(position);
+                if (model.isDisabled())
+                    return;
                 if (model instanceof AutoTextModel autoTextModel) {
                     agent.showDialogFragment(new AutoTextDialogFragment(autoTextModel,
                             () -> notifyItemChanged(position)));
@@ -252,7 +256,9 @@ public class SettingAdapter
                                 SettingAdapter.this::notifyAllItemsChanged));
                     }
                 } else if (model instanceof SwitchModel || model instanceof SwitchLinkModel) {
-                    // 开关的值已由控件自身更新，这里无需处理
+                    // 开关的值已由控件自身更新。这里重绑一次可见项：开关可能是某个组的
+                    // 总开关（如日志总开关），它一变，同页其它行的禁用态就要跟着变。
+                    notifyAllItemsChanged();
                 } else if (model instanceof GroupModel groupModel) {
                     setPageAndPush(groupModel.getLabelKey());
                 } else if (model instanceof ActionModel actionModel) {
@@ -350,8 +356,14 @@ public class SettingAdapter
         currentPageKey = key;
         GroupModel model = (GroupModel) getModel(currentPageKey);
         ArrayList<BaseModel> models = new ArrayList<>();
-        for (String childKey : model.getChildrenKeys())
-            models.add(getModel(childKey));
+        for (String childKey : model.getChildrenKeys()) {
+            BaseModel child = getModel(childKey);
+            // 被标成隐藏的项（SwitchLinkModel 的 hideWhenOn/hideWhenOff）不进列表。
+            // 列表型的对话框不走这里，所以隐藏只影响「页面里有哪些行」。
+            if (child.isHide())
+                continue;
+            models.add(child);
+        }
         submitList(models, commitCallback);
         agent.updateTitle(model.getTitleId());
     }

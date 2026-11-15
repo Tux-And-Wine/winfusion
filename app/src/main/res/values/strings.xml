@@ -664,6 +664,14 @@
     <string name="write_log_file_description">Write container output to /sdcard/Download/WinFusion/wine_logs.txt in real time.</string>
     <string name="wineboot_log">Wine prefix logs</string>
     <string name="wineboot_log_description">Write wine prefix configuration (wineboot) output to /sdcard/Download/WinFusion/wineboot_log.txt.</string>
+    <string name="log_enabled">Enable logging</string>
+    <string name="log_enabled_description">Master switch for everything in this section. When off, the items below are greyed out and nothing is injected at launch (WINEDEBUG=-all, BOX64_LOG=0, DXVK_LOG_LEVEL=none), and no log file is written.</string>
+    <string name="dxvk_log">DXVK log level</string>
+    <string name="dxvk_log_description">DXVK_LOG_LEVEL injected at container launch. DXVK writes dxvk.log next to the game at info and above.</string>
+    <string name="debug_section_log">Logging</string>
+    <string name="debug_section_maintenance">Maintenance</string>
+    <string name="debug_section_tools">Tools</string>
+    <string name="remove_selected_item">Remove</string>
     <string name="reinstall_rootfs">Reinstall rootfs</string>
     <string name="reinstall_rootfs_description">Re-extract the built-in rootfs. Containers and Wine prefixes are kept, but the built-in Wine is extracted again.</string>
     <string name="reinstall_rootfs_confirm_message">The built-in rootfs will be re-extracted. Containers and Wine prefixes are preserved, but the built-in Wine must be extracted again, which takes a while. Continue?</string>
@@ -694,6 +702,10 @@
     <string name="log_exported">Log exported to /sdcard/Download/WinFusion/output_logs.txt.</string>
     <string name="log_export_failed">Failed to export log.</string>
     <string name="container_missing">This container no longer exists.</string>
+    <string name="launch_warning_wallpaper">Could not apply the wallpaper. Skipped.</string>
+    <string name="launch_warning_step_failed">A setup step failed (%1$s); the container will still start.</string>
+    <string name="launch_warning_audio_driver">Could not write the audio driver name to the registry; Wine may keep using the previous one.</string>
+    <string name="launch_warning_audio">Audio could not be initialised; the container may be silent.</string>
     <string name="wallpaper">Wallpaper</string>
     <string name="container_wallpaper_description">Desktop wallpaper and color theme.</string>
     <!-- Android-side HUD (independent of the MangoHud overlay itself) -->

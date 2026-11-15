@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.exception.BadConfigFileFormatException;
 import com.winfusion.feature.setting.key.SettingKeys;
+import com.winfusion.feature.setting.key.SettingOptions;
 import com.winfusion.feature.setting.model.MultiSelectModel;
 import com.winfusion.feature.setting.value.ConfigElement;
 
@@ -24,7 +25,8 @@ import java.util.TreeMap;
  * 全局调试设置配置。
  * <p>
  * 存储于应用私有目录的 {@code debug.json}，对所有容器生效。
- * 调试设置包括：Wine 调试频道、Box64 日志级别、是否将日志写入文件、wineboot 日志。
+ * 调试设置包括：日志总开关、Wine 调试频道、Box64 日志级别、DXVK 日志等级、
+ * 是否将日志写入文件、wineboot 日志。
  * </p>
  */
 public class DebugSettingsConfig {
@@ -91,6 +93,25 @@ public class DebugSettingsConfig {
     }
 
     /**
+     * 日志总开关。
+     * <p>
+     * 下面所有读取器都先过这一关：关掉之后 {@link #getWineDebugValue()} 直接给出
+     * {@code -all}（静音）、{@link #getBox64LogLevel()} 为 0、{@link #getDxvkLogLevel()}
+     * 为 {@code none}、两个写文件开关都为 false。这样"关掉日志"只有一个落点，
+     * 不用逐个调用方去判断。
+     * </p>
+     *
+     * @return 开启返回 true
+     */
+    public boolean isLogEnabled() {
+        ConfigElement element = config.getGlobal().get(SettingKeys.DebugLogEnabled.key());
+        if (element == null)
+            element = config.getDefault().get(SettingKeys.DebugLogEnabled.key());
+        // 缺省视作开启：这一项是后加的，老配置里没有它，不能让老用户突然没有任何日志
+        return element == null || element.getAsBool();
+    }
+
+    /**
      * 获取已选中的 Wine 调试频道。
      * <p>
      * 值缺失、为空，或只存着 {@link MultiSelectModel#VALUE_DEFAULT}（设置页里表示
@@ -119,15 +140,19 @@ public class DebugSettingsConfig {
      * 获取用于启动注入的 {@code WINEDEBUG} 值。
      * <p>
      * 没有选中任何频道时返回 {@code null}，表示<b>不注入</b>：让 Wine 用它自己的默认值
-     * （err / warn / fixme 级别的消息照常输出）。绝不能注入 {@code -all} —— 那会把所有
-     * 调试输出（含 err / fixme）一并静音，日志弹窗与日志文件就永远是空的，看起来就像
-     * 「日志功能坏了」。要彻底关闭输出请自行在容器环境变量里加 {@code WINEDEBUG=-all}。
+     * （err / warn / fixme 级别的消息照常输出）。绝不能因为"没选频道"就注入 {@code -all}
+     * —— 那会把所有调试输出（含 err / fixme）一并静音，日志弹窗与日志文件就永远是空的，
+     * 看起来就像「日志功能坏了」。真要静音是用户在总开关上明确关掉（见 {@link #isLogEnabled()}），
+     * 或者自己在容器环境变量里加 {@code WINEDEBUG=-all}。
      * </p>
      *
      * @return WINEDEBUG 值；未选择频道时返回 null
      */
     @Nullable
     public String getWineDebugValue() {
+        // 总开关关掉：明确静音，而不是"不注入"——后者会让 Wine 继续吐 err/fixme
+        if (!isLogEnabled())
+            return "-all";
         List<String> channels = getWineDebugChannels();
         return channels.isEmpty() ? null : String.join(",", channels);
     }
@@ -138,6 +163,8 @@ public class DebugSettingsConfig {
      * @return Box64 日志级别
      */
     public int getBox64LogLevel() {
+        if (!isLogEnabled())
+            return 0;
         ConfigElement element = config.getGlobal().get(SettingKeys.DebugBox64Log.key());
         if (element == null)
             element = config.getDefault().get(SettingKeys.DebugBox64Log.key());
@@ -153,11 +180,33 @@ public class DebugSettingsConfig {
     }
 
     /**
+     * 获取用于启动注入的 {@code DXVK_LOG_LEVEL} 值。
+     * <p>
+     * 认不出来的值一律按 {@code none} 处理：这个字符串最终交给 DXVK，写错一个字母
+     * 它就会退回自己的默认等级 info，然后悄悄往游戏目录里写 dxvk.log。
+     * </p>
+     *
+     * @return DXVK 日志等级，必定是 DXVK 认的五个取值之一
+     */
+    @NonNull
+    public String getDxvkLogLevel() {
+        if (!isLogEnabled())
+            return SettingOptions.DxvkLogLevel.None.option();
+        ConfigElement element = config.getGlobal().get(SettingKeys.DebugDxvkLog.key());
+        if (element == null)
+            element = config.getDefault().get(SettingKeys.DebugDxvkLog.key());
+        String value = element == null ? "" : element.getAsString();
+        return SettingOptions.DxvkLogLevel.from(value).option();
+    }
+
+    /**
      * 是否将容器日志写入文件。
      *
      * @return 写入返回 true
      */
     public boolean isWriteLogToFile() {
+        if (!isLogEnabled())
+            return false;
         ConfigElement element = config.getGlobal().get(SettingKeys.DebugWriteLogFile.key());
         if (element == null)
             element = config.getDefault().get(SettingKeys.DebugWriteLogFile.key());
@@ -170,6 +219,8 @@ public class DebugSettingsConfig {
      * @return 写入返回 true
      */
     public boolean isWriteWinebootLog() {
+        if (!isLogEnabled())
+            return false;
         ConfigElement element = config.getGlobal().get(SettingKeys.DebugWinebootLog.key());
         if (element == null)
             element = config.getDefault().get(SettingKeys.DebugWinebootLog.key());

@@ -30,6 +30,14 @@ public class MultiSelectModel extends SavableModel {
      */
     public static final String VALUE_DEFAULT = "-all";
 
+    /**
+     * “全开”占位值，就是界面上那个 {@code +all} 选项。
+     * <p>
+     * 与 {@link #VALUE_DEFAULT} 互斥，独占整个值，同样不是真实频道名。
+     * </p>
+     */
+    public static final String VALUE_ALL = "+all";
+
     private final String[] choiceNames;
     private final String[] choiceValues;
     /** true = 纯多选模式：对话框里不显示 +all / -all 特殊项（HUD 显示项这类场景用）。 */

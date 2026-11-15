@@ -655,6 +655,14 @@
     <string name="write_log_file_description">将容器输出实时写入 /sdcard/Download/WinFusion/wine_logs.txt。</string>
     <string name="wineboot_log">Wine 前缀日志</string>
     <string name="wineboot_log_description">将 wine 前缀配置阶段（wineboot）的输出写入 /sdcard/Download/WinFusion/wineboot_log.txt。</string>
+    <string name="log_enabled">启用日志</string>
+    <string name="log_enabled_description">这一组日志设置的总开关。关闭后下面的项会置灰不可改，启动时也不注入任何日志变量（WINEDEBUG=-all、BOX64_LOG=0、DXVK_LOG_LEVEL=none），并且不再写日志文件。</string>
+    <string name="dxvk_log">DXVK 日志等级</string>
+    <string name="dxvk_log_description">容器启动时注入的 DXVK_LOG_LEVEL。等级在 info 及以上时，DXVK 会在游戏目录旁写一份 dxvk.log。</string>
+    <string name="debug_section_log">日志</string>
+    <string name="debug_section_maintenance">维护</string>
+    <string name="debug_section_tools">工具</string>
+    <string name="remove_selected_item">移除</string>
     <string name="reinstall_rootfs">重装 Rootfs</string>
     <string name="reinstall_rootfs_description">重新解压内置 rootfs。容器与 Wine 前缀会保留，内置 wine 需重新解压。</string>
     <string name="reinstall_rootfs_confirm_message">将重新解压内置 rootfs。容器与 Wine 前缀会保留，但内置 wine 需重新解压，耗时较长。是否继续？</string>
@@ -685,6 +693,10 @@
     <string name="log_exported">日志已导出到 /sdcard/Download/WinFusion/output_logs.txt。</string>
     <string name="log_export_failed">日志导出失败。</string>
     <string name="container_missing">该容器已不存在。</string>
+    <string name="launch_warning_wallpaper">壁纸未能应用，已跳过（不影响启动）。</string>
+    <string name="launch_warning_step_failed">有一步设置未能应用（%1$s），容器仍会启动。</string>
+    <string name="launch_warning_audio_driver">音频驱动名未能写入注册表，wine 可能沿用旧驱动。</string>
+    <string name="launch_warning_audio">音频未能初始化，容器里可能没有声音。</string>
     <string name="wallpaper">桌面壁纸</string>
     <string name="container_wallpaper_description">桌面壁纸与配色主题。</string>
     <!-- 安卓侧 HUD（与 MangoHud 自己的 HUD 无关） -->

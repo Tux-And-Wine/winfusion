@@ -20,6 +20,9 @@ import com.winfusion.utils.ThemeUtils;
 public class CommonViewHolder<T extends BaseModel>
         extends BaseViewHolder<T, ListItemSettingsCommonBinding> {
 
+    /** MD3 的 disabled 状态：内容不透明度 38%（colorOnSurface 的 disabled 档）。 */
+    private static final float DISABLED_ALPHA = 0.38f;
+
     public CommonViewHolder(@NonNull ListItemSettingsCommonBinding binding,
                             @NonNull ViewHolderCallback viewHolderCallback) {
 
@@ -74,10 +77,20 @@ public class CommonViewHolder<T extends BaseModel>
         binding.buttonClear.setVisibility(GONE);
         binding.buttonClear.setText(R.string.use_container_setting);
 
+        // 禁用态：整行按 MD3 的 disabled 透明度置灰、点击与长按全部摘掉。
+        // 这里必须每次都重设（而不是只在禁用时设一遍），否则被回收复用的行会一直灰着。
+        boolean disabled = model.isDisabled();
+        binding.getRoot().setAlpha(disabled ? DISABLED_ALPHA : 1f);
+        binding.getRoot().setClickable(!disabled);
+        binding.switchWidget.setEnabled(!disabled);
+        if (disabled) {
+            binding.getRoot().setOnClickListener(null);
+            binding.getRoot().setOnLongClickListener(null);
+            return;
+        }
+
         binding.getRoot().setOnLongClickListener(v ->
                 viewHolderCallback.onItemLongClick(getBindingAdapterPosition()));
-        binding.getRoot().setAlpha(1f);
-        binding.getRoot().setClickable(true);
         if (model.getOnClickInterceptor() != null) {
             binding.getRoot().setOnClickListener(v ->
                     model.getOnClickInterceptor().run());

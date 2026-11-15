@@ -417,10 +417,16 @@ public final class LaunchPlan {
         // 未选择任何调试频道时不注入 WINEDEBUG：让 Wine 用它自身的默认值（err / warn / fixme
         // 级别的消息照常输出）。注入 -all 会把包括 err / fixme 在内的输出全部静音，
         // 日志弹窗与日志文件就永远是空的，用户看到的现象正是"日志功能坏了"。
-        String wineDebug = DebugSettingsConfig.getInstance().getWineDebugValue();
+        // 唯一的例外是用户明确关掉了日志总开关 —— 那时 getWineDebugValue() 直接给出 -all，
+        // 静音本身就是他要的（见 DebugSettingsConfig.isLogEnabled）。
+        DebugSettingsConfig debugConfig = DebugSettingsConfig.getInstance();
+        String wineDebug = debugConfig.getWineDebugValue();
         if (wineDebug != null)
             env.put("WINEDEBUG", wineDebug);
-        env.put("BOX64_LOG", String.valueOf(DebugSettingsConfig.getInstance().getBox64LogLevel()));
+        env.put("BOX64_LOG", String.valueOf(debugConfig.getBox64LogLevel()));
+        // DXVK 的日志等级。DXVK 认 none/error/warn/info/debug，没设时它自己按 info
+        // 往游戏目录写 dxvk.log；这里始终明确给出一个值，默认 none。
+        env.put("DXVK_LOG_LEVEL", debugConfig.getDxvkLogLevel());
 
         // ---- 8. 用户自己加的环境变量 ----
         // 放在最后：容器设置里的同名项覆盖上面 app 下发的所有值（包括 WINEDEBUG、

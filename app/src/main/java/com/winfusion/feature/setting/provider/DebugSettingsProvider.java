@@ -2,6 +2,7 @@ package com.winfusion.feature.setting.provider;
 
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_DESCRIPTION;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_DETAILS;
+import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_DIVIDER;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_ICON;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_TITLE;
 
@@ -19,6 +20,7 @@ import com.winfusion.feature.setting.key.SettingKeys;
 import com.winfusion.feature.setting.model.ActionModel;
 import com.winfusion.feature.setting.model.BaseModel;
 import com.winfusion.feature.setting.model.GroupModel;
+import com.winfusion.feature.setting.model.LabelModel;
 import com.winfusion.feature.setting.model.MultiSelectModel;
 import com.winfusion.feature.setting.model.SingleChoiceModel;
 import com.winfusion.feature.setting.model.SwitchModel;
@@ -31,15 +33,34 @@ import java.util.Map;
 /**
  * 全局调试设置项提供器。
  * <p>
- * 提供 Wine 调试频道（多选）、Box64 日志级别、是否写入日志文件、wineboot 日志，
- * 以及「GStreamer 工具」「MIDI 测试」（跳转页面）与「重装 Rootfs」「导入 tar 包」
- * 「重装 wine」（就地执行）动作项。
+ * 页面按 MD3 的分节写法切成三组，每组一条分割线加一个标题：
+ * </p>
+ * <ul>
+ *   <li>日志：总开关、Wine 调试频道、Box64 日志级别、DXVK 日志等级、写日志文件、wineboot 日志；</li>
+ *   <li>维护：重装 Rootfs、导入 tar 包、重装 wine、重新解包容器组件（都是就地执行）；</li>
+ *   <li>工具：GStreamer 工具、MIDI 测试（跳转页面）。</li>
+ * </ul>
+ * <p>
+ * 日志那一组由总开关统管：总开关关掉时，组内各项置灰不可改（{@code BaseModel#setDisabled}）。
  * </p>
  */
 public class DebugSettingsProvider implements SettingsProvider {
 
+    private static final int FLAG_SECTION = FLAG_SHOW_DIVIDER;
     private static final int FLAG_NORMAL = FLAG_SHOW_ICON | FLAG_SHOW_TITLE | FLAG_SHOW_DESCRIPTION;
     private static final int FLAG_DETAIL = FLAG_NORMAL | FLAG_SHOW_DETAILS;
+
+    /**
+     * 受日志总开关管辖的项。总开关关掉时这些项置灰不可改 —— 它们的值会原样留着，
+     * 只是启动时不再生效，重新打开总开关就恢复原来的设置。
+     */
+    private static final String[] LOG_ITEM_KEYS = {
+            SettingKeys.DebugWineChannels.key(),
+            SettingKeys.DebugBox64Log.key(),
+            SettingKeys.DebugDxvkLog.key(),
+            SettingKeys.DebugWriteLogFile.key(),
+            SettingKeys.DebugWinebootLog.key()
+    };
 
     private GroupModel root;
     private final Context context;
@@ -91,19 +112,40 @@ public class DebugSettingsProvider implements SettingsProvider {
         root = new GroupModel.Builder(SettingKeys.Debug.key())
                 .setTitle(R.string.debug_settings)
                 .setChildrenKeys(
+                        SettingKeys.LabelDebugLog.key(),
+                        SettingKeys.DebugLogEnabled.key(),
                         SettingKeys.DebugWineChannels.key(),
                         SettingKeys.DebugBox64Log.key(),
+                        SettingKeys.DebugDxvkLog.key(),
                         SettingKeys.DebugWriteLogFile.key(),
                         SettingKeys.DebugWinebootLog.key(),
-                        SettingKeys.DebugGstTools.key(),
-                        SettingKeys.DebugMidiTest.key(),
+                        SettingKeys.LabelDebugMaintenance.key(),
                         SettingKeys.DebugReinstallRootfs.key(),
                         SettingKeys.DebugImportArchive.key(),
                         SettingKeys.DebugReinstallWine.key(),
-                        SettingKeys.DebugReextractWinComponents.key()
+                        SettingKeys.DebugReextractWinComponents.key(),
+                        SettingKeys.LabelDebugTools.key(),
+                        SettingKeys.DebugGstTools.key(),
+                        SettingKeys.DebugMidiTest.key()
                 )
                 .create();
         add(root);
+
+        // debug -> 分节标题「日志」。第一节紧贴顶栏，不再多画一条线
+        add(
+                new LabelModel.Builder(SettingKeys.LabelDebugLog.key(), R.string.debug_section_log)
+                        .create()
+        );
+
+        // debug -> 日志总开关。它决定同组其余各项能不能改，见 applyLogEnabledState()
+        SwitchModel logEnabled = new SwitchModel.Builder(SettingKeys.DebugLogEnabled.key(), config)
+                .setTitle(R.string.log_enabled)
+                .setDescription(R.string.log_enabled_description)
+                .setFlags(FLAG_NORMAL)
+                .create();
+        logEnabled.setAfterValueChange(() ->
+                applyLogEnabledState(logEnabled.getValue().getAsBool()));
+        add(logEnabled);
 
         // debug -> wine debug channels
         add(
@@ -127,6 +169,17 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .create()
         );
 
+        // debug -> dxvk log level
+        add(
+                new SingleChoiceModel.Builder(SettingKeys.DebugDxvkLog.key(), config)
+                        .setTitle(R.string.dxvk_log)
+                        .setDescription(R.string.dxvk_log_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.dxvkLogLevelNames)
+                        .setChoiceValuesId(R.array.dxvkLogLevelValues)
+                        .create()
+        );
+
         // debug -> write log to file
         add(
                 new SwitchModel.Builder(SettingKeys.DebugWriteLogFile.key(), config)
@@ -142,6 +195,14 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .setTitle(R.string.wineboot_log)
                         .setDescription(R.string.wineboot_log_description)
                         .setFlags(FLAG_NORMAL)
+                        .create()
+        );
+
+        // debug -> 分节标题「维护」
+        add(
+                new LabelModel.Builder(SettingKeys.LabelDebugMaintenance.key(),
+                        R.string.debug_section_maintenance)
+                        .setFlags(FLAG_SECTION)
                         .create()
         );
 
@@ -180,17 +241,6 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .create()
         );
 
-        // debug -> midi test
-        // 与 GStreamer 工具同理：要一块能按的钢琴键盘，设置页的模型表达不了
-        add(
-                new ActionModel.Builder(SettingKeys.DebugMidiTest.key())
-                        .setTitle(R.string.midi_test)
-                        .setDescription(R.string.midi_test_description)
-                        .setFlags(FLAG_NORMAL)
-                        .setActions(new ActivityAction(new Bundle(), MidiTestActivity.class))
-                        .create()
-        );
-
         // debug -> re-extract win components
         // 与「重装 wine」同类的纯动作项：强制忽略前缀里的 .wincomponents 记录，
         // 按当前选择把目标容器的原生组件重装一遍。用于组件包内容改了但标识没变
@@ -205,6 +255,14 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .create()
         );
 
+        // debug -> 分节标题「工具」
+        add(
+                new LabelModel.Builder(SettingKeys.LabelDebugTools.key(),
+                        R.string.debug_section_tools)
+                        .setFlags(FLAG_SECTION)
+                        .create()
+        );
+
         // debug -> gstreamer tools
         // 跳转到独立页面：需要一份可搜索的插件列表与多选，设置页的模型表达不了。
         add(
@@ -215,6 +273,38 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .setActions(new ActivityAction(new Bundle(), GstToolsActivity.class))
                         .create()
         );
+
+        // debug -> midi test
+        // 与 GStreamer 工具同理：要一块能按的钢琴键盘，设置页的模型表达不了。
+        add(
+                new ActionModel.Builder(SettingKeys.DebugMidiTest.key())
+                        .setTitle(R.string.midi_test)
+                        .setDescription(R.string.midi_test_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setActions(new ActivityAction(new Bundle(), MidiTestActivity.class))
+                        .create()
+        );
+
+        // 组装完成后再按总开关的当前值算一遍禁用态：这里的模型是整页共用的唯一实例，
+        // 先算好，等列表绑定时读到的就是对的。
+        applyLogEnabledState(logEnabled.getValue().getAsBool());
+    }
+
+    /**
+     * 按日志总开关刷新同组各项的禁用态。
+     * <p>
+     * 被禁用的项只是「暂时改不了」，值原样保留：重新打开总开关，之前的频道选择与
+     * 级别设置都还在。这也是为什么用禁用而不是隐藏 —— 隐藏会让人以为设置被清掉了。
+     * </p>
+     *
+     * @param enabled 总开关是否为开
+     */
+    private void applyLogEnabledState(boolean enabled) {
+        for (String key : LOG_ITEM_KEYS) {
+            BaseModel item = modelMap.get(key);
+            if (item != null)
+                item.setDisabled(!enabled);
+        }
     }
 
     private void add(@NonNull BaseModel model) {

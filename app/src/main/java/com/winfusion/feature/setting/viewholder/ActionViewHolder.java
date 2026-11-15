@@ -33,7 +33,8 @@ public class ActionViewHolder extends CommonViewHolder<ActionModel> {
             binding.textSettingDetails.setVisibility(GONE);
         }
         SavableModel subModel = model.getSubModel();
-        if (subModel != null) {
+        // 禁用的行里不能留可点的「恢复默认」按钮：super.bind() 只管整行的点击
+        if (subModel != null && !model.isDisabled()) {
             binding.buttonClear.setVisibility(subModel.canFollowed() ? VISIBLE : GONE);
             binding.buttonClear.setOnClickListener(v ->
                     viewHolderCallback.onItemClearButtonClick(getBindingAdapterPosition()));

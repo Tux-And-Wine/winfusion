@@ -17,6 +17,7 @@
   ID 全部保持不变：8 个 ViewHolder 通过它们绑定，改名等于改 8 个文件。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -71,9 +72,26 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:textColor="?attr/colorPrimary"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:visibility="gone"
                 tools:text="Details"
+                tools:visibility="visible" />
+
+            <!--
+              多选项（Wine 调试频道）的已选值。一行文字列不完、也没法就地删，
+              改成可关闭的 Chip：每个已选频道一枚，点叉即取消该项。
+              文字详情与它互斥，同一时刻只有一个可见（见 CommonSavableViewHolder）。
+            -->
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chip_group_details"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:visibility="gone"
+                app:chipSpacingHorizontal="6dp"
+                app:chipSpacingVertical="0dp"
+                app:singleLine="false"
+                app:singleSelection="false"
                 tools:visibility="visible" />
 
         </LinearLayout>

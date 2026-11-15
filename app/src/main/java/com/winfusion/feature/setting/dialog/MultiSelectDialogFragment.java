@@ -23,7 +23,7 @@ import java.util.List;
 
 public class MultiSelectDialogFragment extends BaseDialogFragment {
 
-    private static final String VALUE_ALL = "+all";
+    private static final String VALUE_ALL = MultiSelectModel.VALUE_ALL;
     private static final String VALUE_NONE = MultiSelectModel.VALUE_DEFAULT;
 
     private MultiSelectModel model;
