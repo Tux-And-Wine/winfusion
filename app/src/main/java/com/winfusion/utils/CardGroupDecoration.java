@@ -4,12 +4,15 @@ import android.graphics.Rect;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.Px;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.shape.AbsoluteCornerSize;
 import com.google.android.material.shape.ShapeAppearanceModel;
+
+import java.util.List;
 
 /**
  * 把列表里的独立卡片连成一个视觉分组：首行上圆角、末行下圆角、中间行接近方角。
@@ -19,22 +22,60 @@ import com.google.android.material.shape.ShapeAppearanceModel;
  * 只是外侧两角用大圆角、相邻行之间用小圆角，拼起来像一整块。
  * 好处是行与行之间有 1dp 细缝，不会像分隔线那样把内容黏成一坨。</p>
  *
- * <p>本项目没有 Preference 框架，分组边界由调用方显式声明：构造时传入分组区间，
- * 每组内部再区分首/中/末。区间以外（例如标题行）不做处理。</p>
+ * <p>分组边界由「分组标题行」自然界定：标题不是卡片，夹在两组卡片之间。
+ * 与参考项目一致，判断依据是相邻行是不是标题 —— 不依赖位置索引，
+ * 所以增减行（例如切换驱动类型导致某些行消失）不需要额外维护。</p>
  */
 public class CardGroupDecoration extends RecyclerView.ItemDecoration {
+
+    /** 判断某一行是不是分组标题（非卡片行）。 */
+    public interface HeaderPredicate {
+        /**
+         * @param position 行位置
+         * @return true 表示该行是分组标题
+         */
+        boolean isHeader(int position);
+    }
 
     @Px
     private final float outerRadius;
     @Px
     private final float innerRadius;
-    /** 每组占用的位置区间，[start, end)，end 为开区间 */
+    /** 按分组标题判断边界；为 null 时改用下方显式声明的区间。 */
+    @Nullable
+    private final HeaderPredicate headerPredicate;
+    /** 显式声明的分组区间，[start, end)，end 为开区间。 */
+    @Nullable
     private final int[] groupStarts;
+    @Nullable
     private final int[] groupEnds;
 
     /**
-     * @param outerRadius 分组外侧两角（首行上、末行下）的圆角
-     * @param innerRadius 分组内部相邻两角的圆角，应明显小于 outerRadius
+     * 按「相邻行是不是分组标题」自动划定分组边界。
+     *
+     * <p>设置列表用这个：分组标题本身不是卡片，夹在两组之间，
+     * 增减行都不需要重新计算位置。</p>
+     *
+     * @param outerRadius     分组外侧两角（首行上、末行下）的圆角
+     * @param innerRadius     分组内部相邻两角的圆角，应明显小于 outerRadius
+     * @param headerPredicate 分组标题判定
+     */
+    public CardGroupDecoration(@Px float outerRadius, @Px float innerRadius,
+                               @NonNull HeaderPredicate headerPredicate) {
+        this.outerRadius = outerRadius;
+        this.innerRadius = innerRadius;
+        this.headerPredicate = headerPredicate;
+        this.groupStarts = null;
+        this.groupEnds = null;
+    }
+
+    /**
+     * 按显式声明的区间划定分组边界。
+     *
+     * <p>关于页、设置入口页这类整列自成一个分组、且没有标题行的列表用这个。</p>
+     *
+     * @param outerRadius 分组外侧两角的圆角
+     * @param innerRadius 分组内部相邻两角的圆角
      * @param groupStarts 每个分组的起始位置（含）
      * @param groupEnds   每个分组的结束位置（不含），长度必须与 groupStarts 一致
      */
@@ -45,6 +86,7 @@ public class CardGroupDecoration extends RecyclerView.ItemDecoration {
         }
         this.outerRadius = outerRadius;
         this.innerRadius = innerRadius;
+        this.headerPredicate = null;
         this.groupStarts = groupStarts.clone();
         this.groupEnds = groupEnds.clone();
     }
@@ -61,12 +103,20 @@ public class CardGroupDecoration extends RecyclerView.ItemDecoration {
         if (position == RecyclerView.NO_POSITION)
             return;
 
-        int groupIndex = findGroup(position);
-        if (groupIndex < 0)
-            return;
-
-        boolean isFirst = position == groupStarts[groupIndex];
-        boolean isLast = position == groupEnds[groupIndex] - 1;
+        boolean isFirst;
+        boolean isLast;
+        if (headerPredicate != null) {
+            if (headerPredicate.isHeader(position))
+                return;
+            isFirst = isFirstInGroup(position);
+            isLast = isLastInGroup(parent, position);
+        } else {
+            int groupIndex = findGroup(position);
+            if (groupIndex < 0)
+                return;
+            isFirst = position == groupStarts[groupIndex];
+            isLast = position == groupEnds[groupIndex] - 1;
+        }
 
         MaterialCardView card = (MaterialCardView) view;
         if (isFirst && isLast) {
@@ -81,6 +131,20 @@ public class CardGroupDecoration extends RecyclerView.ItemDecoration {
         }
     }
 
+    /** 上一行是分组标题（或本行就是首行）时，本行是一个分组的开头。 */
+    private boolean isFirstInGroup(int position) {
+        return position == 0 || headerPredicate.isHeader(position - 1);
+    }
+
+    /** 下一行是分组标题（或本行就是末行）时，本行是一个分组的结尾。 */
+    private boolean isLastInGroup(@NonNull RecyclerView parent, int position) {
+        RecyclerView.Adapter<?> adapter = parent.getAdapter();
+        if (adapter == null)
+            return true;
+        return position == adapter.getItemCount() - 1 || headerPredicate.isHeader(position + 1);
+    }
+
+    /** 按显式区间查找所属分组，找不到返回 -1。 */
     private int findGroup(int position) {
         for (int i = 0; i < groupStarts.length; i++) {
             if (position >= groupStarts[i] && position < groupEnds[i])

@@ -15,6 +15,11 @@
     <dimen name="spacing_list">64dp</dimen>
     <dimen name="spacing_chip">20dp</dimen>
     <dimen name="spacing_navigation">80dp</dimen>
+
+    <!-- 列表卡片分组的圆角：外侧两角 24dp，组内相邻两角 4dp。
+         拼起来像一整块，行与行之间留 1dp 细缝。 -->
+    <dimen name="radius_card_outer">24dp</dimen>
+    <dimen name="radius_card_inner">4dp</dimen>
     <dimen name="spacing_navigation_rail">0dp</dimen>
     <dimen name="spacing_search">128dp</dimen>
     <dimen name="spacing_refresh_end">72dp</dimen>

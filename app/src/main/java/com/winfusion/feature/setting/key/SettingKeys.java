@@ -223,10 +223,9 @@ public enum SettingKeys implements Key {
      * <p>关掉就是「如实报告真实显卡」：注册表两个值会被清掉，{@code dxvk.conf} 也一律删掉，
      * 不管 {@link #ContainerGraphicsDxvkGpuSpoof} 是什么。</p>
      *
-     * <p>默认打开：容器里跑的多半是 Windows 游戏，真实设备是移动 GPU，
-     * 不少程序会因此把画质或兼容路径降到最低。</p>
+     * <p>默认关闭：伪装本身是一种干预，不该默认替用户改掉程序看到的真实设备。</p>
      */
-    ContainerGraphicsGpuSpoof(ContainerGraphics, "GpuSpoof", v(true)),
+    ContainerGraphicsGpuSpoof(ContainerGraphics, "GpuSpoof", v(false)),
     /**
      * 是否把伪装也给 DXVK。
      *
@@ -237,8 +236,10 @@ public enum SettingKeys implements Key {
      *
      * <p>仅在 {@link #ContainerGraphicsGpuSpoof} 打开时有效：总开关关掉时这一项被忽略，
      * {@code dxvk.conf} 一律删掉。</p>
+     *
+     * <p>默认关闭，与总开关保持一致。</p>
      */
-    ContainerGraphicsDxvkGpuSpoof(ContainerGraphics, "DxvkGpuSpoof", v(true)),
+    ContainerGraphicsDxvkGpuSpoof(ContainerGraphics, "DxvkGpuSpoof", v(false)),
     /**
      * 伪装成哪块显卡，存的是 {@code WfGpuPreset.code()}，形如 {@code 10de:06c0}。
      * 可选型号见 {@code assets/builtin/gpu_presets.json}，默认 NVIDIA GeForce GTX 480。
@@ -482,7 +483,20 @@ public enum SettingKeys implements Key {
     LabelWinComponents(Label, "WinComponents"),
     LabelWallpaper(Label, "Wallpaper"),
     LabelOverlayProfiles(Label, "OverlayProfiles"),
-    LabelRegistryEditor(Label, "RegistryEditor");
+    LabelRegistryEditor(Label, "RegistryEditor"),
+
+    /** 调试设置页的分组标题。 */
+    LabelDebugLogging(Label, "DebugLogging"),
+    LabelDebugTools(Label, "DebugTools"),
+    LabelDebugMaintenance(Label, "DebugMaintenance"),
+
+    /** 容器设置 - 音频页的分组标题。 */
+    LabelAudioSound(Label, "AudioSound"),
+
+    /** 容器设置 - 图形页的分组标题。 */
+    LabelGraphicsDriver(Label, "GraphicsDriver"),
+    LabelGraphicsDirectX(Label, "GraphicsDirectX"),
+    LabelGraphicsSpoof(Label, "GraphicsSpoof");
 
     private final String key;
     private final ConfigElement defaultValue;

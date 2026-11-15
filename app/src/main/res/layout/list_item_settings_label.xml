@@ -15,9 +15,9 @@
     android:layout_height="wrap_content"
     android:ellipsize="end"
     android:maxLines="1"
-    android:paddingStart="16dp"
-    android:paddingTop="16dp"
-    android:paddingEnd="16dp"
+    android:paddingStart="24dp"
+    android:paddingTop="20dp"
+    android:paddingEnd="24dp"
     android:paddingBottom="8dp"
-    android:textColor="?attr/colorPrimary"
+    android:textColor="?attr/colorOnSurfaceVariant"
     tools:text="Label" />

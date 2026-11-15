@@ -18,6 +18,7 @@ import androidx.navigation.NavDirections;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import com.winfusion.R;
 import com.winfusion.databinding.FragmentSettingsBinding;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
@@ -27,6 +28,7 @@ import com.winfusion.feature.setting.adapter.SettingAdapter;
 import com.winfusion.feature.setting.adapter.SettingAdapterAgent;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.feature.setting.provider.SettingsProvider;
+import com.winfusion.utils.CardGroupDecoration;
 import com.winfusion.utils.LaunchMode;
 
 import java.util.Deque;
@@ -240,6 +242,14 @@ public abstract class SettingsFragment extends Fragment {
         adapter = new SettingAdapter(getProvider().models(), getProvider().root().getLabelKey(),
                 agent, getInitialPageKey());
         binding.listSettings.setAdapter(adapter);
+
+        // 每行都是卡片，分组首/中/末的圆角由装饰器按「相邻行是不是分组标题」自动设置。
+        // 分组标题本身不是卡片，夹在两组之间，天然把上面的卡片块和下面的分开。
+        int outerRadius = getResources().getDimensionPixelSize(R.dimen.radius_card_outer);
+        int innerRadius = getResources().getDimensionPixelSize(R.dimen.radius_card_inner);
+        binding.listSettings.addItemDecoration(new CardGroupDecoration(outerRadius, innerRadius,
+                position -> adapter.getItemViewType(position) == SettingAdapter.VIEW_TYPE_LABEL));
+
         onSettingAdapterCreated();
     }
 

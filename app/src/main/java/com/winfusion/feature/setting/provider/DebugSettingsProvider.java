@@ -19,6 +19,7 @@ import com.winfusion.feature.setting.key.SettingKeys;
 import com.winfusion.feature.setting.model.ActionModel;
 import com.winfusion.feature.setting.model.BaseModel;
 import com.winfusion.feature.setting.model.GroupModel;
+import com.winfusion.feature.setting.model.LabelModel;
 import com.winfusion.feature.setting.model.MultiSelectModel;
 import com.winfusion.feature.setting.model.SingleChoiceModel;
 import com.winfusion.feature.setting.model.SwitchModel;
@@ -91,12 +92,15 @@ public class DebugSettingsProvider implements SettingsProvider {
         root = new GroupModel.Builder(SettingKeys.Debug.key())
                 .setTitle(R.string.debug_settings)
                 .setChildrenKeys(
+                        SettingKeys.LabelDebugLogging.key(),
                         SettingKeys.DebugWineChannels.key(),
                         SettingKeys.DebugBox64Log.key(),
                         SettingKeys.DebugWriteLogFile.key(),
                         SettingKeys.DebugWinebootLog.key(),
+                        SettingKeys.LabelDebugTools.key(),
                         SettingKeys.DebugGstTools.key(),
                         SettingKeys.DebugMidiTest.key(),
+                        SettingKeys.LabelDebugMaintenance.key(),
                         SettingKeys.DebugReinstallRootfs.key(),
                         SettingKeys.DebugImportArchive.key(),
                         SettingKeys.DebugReinstallWine.key(),
@@ -104,6 +108,14 @@ public class DebugSettingsProvider implements SettingsProvider {
                 )
                 .create();
         add(root);
+
+        // debug -> 分组标题
+        add(new LabelModel.Builder(SettingKeys.LabelDebugLogging.key(),
+                R.string.section_debug_logging).create());
+        add(new LabelModel.Builder(SettingKeys.LabelDebugTools.key(),
+                R.string.section_debug_tools).create());
+        add(new LabelModel.Builder(SettingKeys.LabelDebugMaintenance.key(),
+                R.string.section_debug_maintenance).create());
 
         // debug -> wine debug channels
         add(

@@ -521,7 +521,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
         // 以前只能改环境变量 WINFUSION_GAMEPAD_API，藏在一行文本里、还得记住四个合法值。
         // 这里给它一个正常的单选：wine 侧 wf_gamepad_api_enabled() 只认那一个变量名，
         // 启动时由 Launcher 按这个值注入（见 SettingWrapper.getContainerInputGamepadApi）。
-        add(
+        SingleChoiceModel gamepadApiModel =
                 new SingleChoiceModel.Builder(SettingKeys.ContainerInputGamepadApi.key(), config)
                         .setTitle(R.string.container_input_gamepad_api)
                         .setDescription(R.string.container_input_gamepad_api_description)
@@ -529,21 +529,23 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setChoiceNamesId(R.array.gamepadApiNames)
                         .setChoiceValuesId(R.array.gamepadApiValues)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        gamepadApiModel.setDetailId(R.string.container_input_gamepad_api_detail);
+        add(gamepadApiModel);
 
         // container -> input -> stick calibration
         // 手柄不是每个都能推满量程：机械限位、固件余量、磨损都会让满推只到 0.8~0.95。
         // 默认关（如实转发，joy.cpl 里小球挨不到边是正常现象），打开后按观测到的最大
         // 模长把摇杆拉到满量程 —— 具体学习和上限都在 AndroidGameControllerRouter 里。
-        add(
+        SwitchModel stickCalibrationModel =
                 new SwitchModel.Builder(SettingKeys.ContainerInputStickCalibration.key(), config)
                         .setTitle(R.string.container_input_stick_calibration)
                         .setDescription(R.string.container_input_stick_calibration_description)
                         .setFlags(FLAG_NORMAL)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        stickCalibrationModel.setDetailId(R.string.container_input_stick_calibration_detail);
+        add(stickCalibrationModel);
 
         // container -> input -> reset stick calibration
         // 纯动作项：校准结果存在 ContainerInputStickRange 里，换手柄或学歪了要能清掉。
@@ -613,6 +615,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .setDescription(R.string.container_audio_description)
                 .setFlags(FLAG_NORMAL)
                 .setChildrenKeys(
+                        // 「声音设置」收 PulseAudio / AAudio 那一组；MIDI 单独一块，
+                        // 由 LabelMIDI 自带标题。
+                        SettingKeys.LabelAudioSound.key(),
                         SettingKeys.ContainerAudioPath.key(),
                         SettingKeys.ContainerAudioBackend.key(),
                         SettingKeys.ContainerAudioVolumeGain.key(),
@@ -626,35 +631,38 @@ public class ContainerSettingsProvider implements SettingsProvider {
         audioModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(audioModel);
 
+        // container -> audio -> 分组标题
+        add(new LabelModel.Builder(SettingKeys.LabelAudioSound.key(),
+                R.string.section_audio_sound).create());
+
         // container -> audio -> path (PulseAudio 守护进程 / AAudio 直通)
         // 这一项决定"谁去碰设备"：选 pulse 就起守护进程，下面那个后端项才有意义；
         // 选 aaudio 就不起守护进程，Wine 走 wineaaudio.drv，缓冲直接交给设备。
-        add(
-                new SingleChoiceModel.Builder(SettingKeys.ContainerAudioPath.key(), config)
+        SingleChoiceModel containerAudioPathModel = new SingleChoiceModel.Builder(SettingKeys.ContainerAudioPath.key(), config)
                         .setTitle(R.string.audio_path)
                         .setDescription(R.string.audio_path_description)
                         .setFlags(FLAG_DETAIL)
                         .setChoiceNamesId(R.array.audioPathNames)
                         .setChoiceValuesId(R.array.audioPathValues)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        containerAudioPathModel.setDetailId(R.string.audio_path_detail);
+        add(containerAudioPathModel);
 
         // container -> audio -> backend
-        add(
-                new SingleChoiceModel.Builder(SettingKeys.ContainerAudioBackend.key(), config)
+        SingleChoiceModel containerAudioBackendModel = new SingleChoiceModel.Builder(SettingKeys.ContainerAudioBackend.key(), config)
                         .setTitle(R.string.audio_backend)
                         .setDescription(R.string.audio_backend_description)
                         .setFlags(FLAG_DETAIL)
                         .setChoiceNamesId(R.array.audioBackendNames)
                         .setChoiceValuesId(R.array.audioBackendValues)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        containerAudioBackendModel.setDetailId(R.string.audio_backend_detail);
+        add(containerAudioBackendModel);
 
         // container -> audio -> volume gain
-        add(
-                new SliderModel.Builder(SettingKeys.ContainerAudioVolumeGain.key(), config)
+        SliderModel containerAudioVolumeGainModel = new SliderModel.Builder(SettingKeys.ContainerAudioVolumeGain.key(), config)
                         .setTitle(R.string.audio_volume_gain)
                         .setDescription(R.string.audio_volume_gain_description)
                         .setFlags(FLAG_DETAIL)
@@ -663,16 +671,16 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setValueStep(1)
                         .setDetailsFormatter(percentageFormatter)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        containerAudioVolumeGainModel.setDetailId(R.string.audio_volume_gain_detail);
+        add(containerAudioVolumeGainModel);
 
         // container -> audio -> pulse latency
         // PULSE_LATENCY_MSEC：libpulse 客户端侧的缓冲时长，直接决定 winepulse 那次流
         // 请求的 tlength。这个参数历来只能靠环境变量设，现在给个滑块。
         // 下限 4ms：再小 libpulse 会把它抬回守护进程的最小请求量，调了也白调；
         // 上限 200ms 足够压住最挑剔的设备，步长 1ms 便于对着听感微调。
-        add(
-                new SliderModel.Builder(SettingKeys.ContainerAudioLatency.key(), config)
+        SliderModel containerAudioLatencyModel = new SliderModel.Builder(SettingKeys.ContainerAudioLatency.key(), config)
                         .setTitle(R.string.audio_latency)
                         .setDescription(R.string.audio_latency_description)
                         .setFlags(FLAG_DETAIL)
@@ -681,8 +689,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setValueStep(1)
                         .setDetailsFormatter(millisFormatter)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        containerAudioLatencyModel.setDetailId(R.string.audio_latency_detail);
+        add(containerAudioLatencyModel);
 
         // container -> audio -> label midi
         add(
@@ -694,7 +703,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
         // 容器只决定「加载哪几个」：勾一个＝只用它（隔离），勾几个＝一起加载
         // （GM 主库 + GS 变体包这类组合要用）。音色库文件本身的导入/删除在设置主页的
         // 「MIDI 音色库管理」里 —— 那是全局的事，跟具体容器无关，没必要在这里再来一份。
-        add(
+        ActionModel soundfontListModel =
                 new ActionModel.Builder(SettingKeys.LabelMIDISoundfontList.key())
                         .setTitle(R.string.midi_soundfonts)
                         .setDescription(R.string.midi_soundfonts_description)
@@ -706,12 +715,12 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         )
                         .setDetailsFormatter(soundfontListFormatter)
                         .setActions(new ExecuteAction(soundfontSelectRequest))
-                        .create()
-        );
+                        .create();
+        soundfontListModel.setDetailId(R.string.midi_soundfonts_detail);
+        add(soundfontListModel);
 
         // container -> audio -> midi volume gain
-        add(
-                new SliderModel.Builder(SettingKeys.ContainerAudioMIDIVolumeGain.key(), config)
+        SliderModel containerAudioMIDIVolumeGainModel = new SliderModel.Builder(SettingKeys.ContainerAudioMIDIVolumeGain.key(), config)
                         .setTitle(R.string.midi_volume_gain)
                         .setDescription(R.string.audio_midi_volume_gain_description)
                         .setFlags(FLAG_DETAIL)
@@ -720,14 +729,14 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setValueStep(1)
                         .setDetailsFormatter(percentageFormatter)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        containerAudioMIDIVolumeGainModel.setDetailId(R.string.audio_midi_volume_gain_detail);
+        add(containerAudioMIDIVolumeGainModel);
 
         // container -> audio -> midi synthesizer audio driver
         // auto 表示不注入 WINE_MIDI_AUDIO_DRIVER，交给 Wine 侧按内置候选链挑；
         // 选了某个驱动就只用它，建不出来时合成器端口不出现（不回落到别的驱动）。
-        add(
-                new AutoTextModel.Builder(SettingKeys.ContainerAudioMIDIDriver.key(), config)
+        AutoTextModel containerAudioMIDIDriverModel = new AutoTextModel.Builder(SettingKeys.ContainerAudioMIDIDriver.key(), config)
                         .setTitle(R.string.midi_audio_driver)
                         .setDescription(R.string.midi_audio_driver_description)
                         .setFlags(FLAG_DETAIL)
@@ -735,8 +744,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setAutoNamesId(R.array.midiDriverNames)
                         .setAutoValuesId(R.array.midiDriverValues)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        containerAudioMIDIDriverModel.setDetailId(R.string.midi_audio_driver_detail);
+        add(containerAudioMIDIDriverModel);
 
         // container -> graphics
         //
@@ -790,9 +800,17 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 () -> normalizeGraphicsDriverFields(config, sourceType));
         add(driverTypeModel);
 
-        // container -> graphics -> 分节标题（当前三个界面都不用：驱动类型那一行已经
-        // 说明了这一组是什么，再加一个标题只是白占一行）。保留模型是因为 SettingKeys
-        // 里还在用它，删掉会让「键存在但没有模型」的关系反过来了。
+        // container -> graphics -> 分节标题
+        //
+        // 图形页由「图形驱动」和「DirectX」两块组成。标题行不是卡片，
+        // 夹在两块卡片之间，卡片靠圆角收口自然分成两段。
+        add(new LabelModel.Builder(SettingKeys.LabelGraphicsDriver.key(),
+                R.string.section_graphics_driver).create());
+        add(new LabelModel.Builder(SettingKeys.LabelGraphicsDirectX.key(),
+                R.string.section_graphics_directx).create());
+
+        // 保留这个模型是因为 SettingKeys 里还在用它，删掉会让「键存在但没有模型」
+        // 的关系反过来。它不出现在图形页的行列表里。
         add(
                 new LabelModel.Builder(SettingKeys.LabelVulkan.key(), R.string.mesa)
                         .create()
@@ -1017,45 +1035,44 @@ public class ContainerSettingsProvider implements SettingsProvider {
         add(registryModel);
 
         // container -> registry -> csmt
-        add(
-                new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryCsmt.key(), config)
+        SingleChoiceModel containerRegistryCsmtModel = new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryCsmt.key(), config)
                         .setTitle(R.string.wined3d_csmt)
                         .setDescription(R.string.wined3d_csmt_description)
                         .setFlags(FLAG_DETAIL)
                         .setChoiceNamesId(R.array.wined3dCsmtNames)
                         .setChoiceValuesId(R.array.wined3dCsmtValues)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        containerRegistryCsmtModel.setDetailId(R.string.wined3d_csmt_detail);
+        add(containerRegistryCsmtModel);
 
         // container -> registry -> renderer
-        add(
-                new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryRenderer.key(), config)
+        SingleChoiceModel containerRegistryRendererModel = new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryRenderer.key(), config)
                         .setTitle(R.string.wined3d_renderer)
                         .setDescription(R.string.wined3d_renderer_description)
                         .setFlags(FLAG_DETAIL)
                         .setChoiceNamesId(R.array.wined3dRendererNames)
                         .setChoiceValuesId(R.array.wined3dRendererValues)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        containerRegistryRendererModel.setDetailId(R.string.wined3d_renderer_detail);
+        add(containerRegistryRendererModel);
 
         // container -> registry -> shader backend
-        add(
-                new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryShaderBackend.key(), config)
+        SingleChoiceModel containerRegistryShaderBackendModel = new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryShaderBackend.key(), config)
                         .setTitle(R.string.wined3d_shader_backend)
                         .setDescription(R.string.wined3d_shader_backend_description)
                         .setFlags(FLAG_DETAIL)
                         .setChoiceNamesId(R.array.wined3dShaderBackendNames)
                         .setChoiceValuesId(R.array.wined3dShaderBackendValues)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        containerRegistryShaderBackendModel.setDetailId(R.string.wined3d_shader_backend_detail);
+        add(containerRegistryShaderBackendModel);
 
         // container -> registry -> video memory
         // 决定程序在 DXGI / D3D9 里看到的显存数字，不改变真实可用显存。
-        add(
-                new AutoTextModel.Builder(SettingKeys.ContainerRegistryVideoMemory.key(), config)
+        AutoTextModel containerRegistryVideoMemoryModel = new AutoTextModel.Builder(SettingKeys.ContainerRegistryVideoMemory.key(), config)
                         .setTitle(R.string.wined3d_video_memory)
                         .setDescription(R.string.wined3d_video_memory_description)
                         .setFlags(FLAG_DETAIL)
@@ -1064,46 +1081,47 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setAutoValuesId(R.array.wined3dVideoMemoryValues)
                         .setElementCreator(IntegerElementCreator.INSTANCE)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        containerRegistryVideoMemoryModel.setDetailId(R.string.wined3d_video_memory_detail);
+        add(containerRegistryVideoMemoryModel);
 
         // container -> registry -> strict shader math
-        add(
-                new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryStrictShaderMath.key(), config)
+        SingleChoiceModel containerRegistryStrictShaderMathModel = new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryStrictShaderMath.key(), config)
                         .setTitle(R.string.wined3d_strict_shader_math)
                         .setDescription(R.string.wined3d_strict_shader_math_description)
                         .setFlags(FLAG_DETAIL)
                         .setChoiceNamesId(R.array.wined3dStrictShaderMathNames)
                         .setChoiceValuesId(R.array.wined3dStrictShaderMathValues)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        containerRegistryStrictShaderMathModel.setDetailId(R.string.wined3d_strict_shader_math_detail);
+        add(containerRegistryStrictShaderMathModel);
 
         // container -> registry -> windows version
         // 改的是程序看到的 Windows 版本，不是 Wine 本身的版本。
-        add(
-                new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryWindowsVersion.key(), config)
+        SingleChoiceModel containerRegistryWindowsVersionModel = new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryWindowsVersion.key(), config)
                         .setTitle(R.string.windows_version)
                         .setDescription(R.string.windows_version_description)
                         .setFlags(FLAG_DETAIL)
                         .setChoiceNamesId(R.array.windowsVersionNames)
                         .setChoiceValuesId(R.array.windowsVersionValues)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        containerRegistryWindowsVersionModel.setDetailId(R.string.windows_version_detail);
+        add(containerRegistryWindowsVersionModel);
 
         // container -> registry -> mouse warp
         // 全屏程序里光标能不能跑出去，由 DirectInput 的 MouseWarpOverride 决定。
-        add(
-                new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryMouseWarp.key(), config)
+        SingleChoiceModel containerRegistryMouseWarpModel = new SingleChoiceModel.Builder(SettingKeys.ContainerRegistryMouseWarp.key(), config)
                         .setTitle(R.string.mouse_warp)
                         .setDescription(R.string.mouse_warp_description)
                         .setFlags(FLAG_DETAIL)
                         .setChoiceNamesId(R.array.mouseWarpNames)
                         .setChoiceValuesId(R.array.mouseWarpValues)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        containerRegistryMouseWarpModel.setDetailId(R.string.mouse_warp_detail);
+        add(containerRegistryMouseWarpModel);
 
         // container -> wine
         add(
@@ -1900,12 +1918,16 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 SettingKeys.ContainerGraphicsGpuPreset.key()
         };
 
-        int size = 2 + driverRows.length + directXRows.length + tail.length;
+        // 两个板块各带一个分组标题。标题不是卡片，夹在两块卡片之间，
+        // 靠圆角收口把「图形驱动」和「DirectX」自然分成两块 —— 不需要额外间距。
+        int size = 4 + driverRows.length + directXRows.length + tail.length;
         String[] keys = new String[size];
         int i = 0;
+        keys[i++] = SettingKeys.LabelGraphicsDriver.key();
         keys[i++] = SettingKeys.ContainerGraphicsDriverType.key();
         System.arraycopy(driverRows, 0, keys, i, driverRows.length);
         i += driverRows.length;
+        keys[i++] = SettingKeys.LabelGraphicsDirectX.key();
         keys[i++] = SettingKeys.ContainerGraphicsDirectXType.key();
         System.arraycopy(directXRows, 0, keys, i, directXRows.length);
         i += directXRows.length;
