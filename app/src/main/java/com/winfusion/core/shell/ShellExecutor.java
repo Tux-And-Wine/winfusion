@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import com.winfusion.core.shell.exception.ShellRuntimeException;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.InterruptedIOException;
@@ -60,6 +61,8 @@ public class ShellExecutor {
     private final ArrayList<String> command = new ArrayList<>();
     private final Object stdInLock = new Object();
     private Path workingDir;
+    private boolean mergeErrorStream;
+    private boolean discardOutput;
     private volatile Process process;
     private CompletableFuture<Void> stdOutFuture;
     private CompletableFuture<Void> stdErrFuture;
@@ -201,6 +204,52 @@ public class ShellExecutor {
     }
 
     /**
+     * 设置是否在子进程侧把 stderr 合并进 stdout（真正的 {@code 2>&1}）。
+     * <p>
+     * 走的是 {@link ProcessBuilder#redirectErrorStream(boolean)}：libcore 在 fork 之后、exec
+     * 之前对子进程做一次 {@code dup2}，两个 fd 指向同一个管道。所以合并后<b>先后顺序是真实的</b>，
+     * 不像在应用侧把两条流都塞进同一个 consumer 那样，跨流顺序取决于两条读线程谁先抢到行。
+     * </p>
+     * <p>
+     * 代价：合并之后 {@link #onStdErr} 注册的回调不会再被调用（stderr 已经不存在独立的流了）。
+     * 调用方若还需要区分两条流，就别开这个开关。
+     * </p>
+     *
+     * @param mergeErrorStream 是否合并 stderr 到 stdout
+     * @return 自身
+     */
+    @NonNull
+    public ShellExecutor setMergeErrorStream(boolean mergeErrorStream) {
+        this.mergeErrorStream = mergeErrorStream;
+        return this;
+    }
+
+    /**
+     * 设置是否把子进程的输出整体丢弃。
+     * <p>
+     * 开启后 {@link #exec()} 会在 {@link ProcessBuilder} 层做 {@code redirectErrorStream(true)}
+     * + {@code redirectOutput(/dev/null)}，等价于 shell 里的 {@code >/dev/null 2>&1}：
+     * 内核直接把两个 fd 指向空设备，应用侧不再派读线程，也不再有任何字符串被创建。
+     * </p>
+     * <p>
+     * <b>不要再自己去「不读管道」代替这个开关</b>：只把 {@code onStdOut} 设为 null 而不读流，
+     * 子进程写到 64KB 管道缓冲满之后就会永久阻塞在 {@code write} 上，表现是容器卡死、
+     * 连窗口都不出。要么读、要么重定向到 {@code /dev/null}，没有第三条路。
+     * </p>
+     * <p>
+     * 开启后 {@link #onStdOut} / {@link #onStdErr} 注册的回调永远不会被调用。
+     * </p>
+     *
+     * @param discardOutput 是否丢弃输出
+     * @return 自身
+     */
+    @NonNull
+    public ShellExecutor setDiscardOutput(boolean discardOutput) {
+        this.discardOutput = discardOutput;
+        return this;
+    }
+
+    /**
      * 启动执行线程。
      *
      * @return 自身
@@ -210,19 +259,61 @@ public class ShellExecutor {
     @NonNull
     public ShellExecutor exec() throws IOException {
         if (process == null) {
-            ProcessBuilder builder = new ProcessBuilder();
-            builder.environment().putAll(environment);
-            builder.command(command);
-            builder.directory(workingDir == null ? null : workingDir.toFile());
-            process = builder.start();
+            ProcessBuilder builder = newProcessBuilder();
+            boolean discarded = discardOutput && redirectToDevNull(builder);
+            try {
+                process = builder.start();
+            } catch (IOException e) {
+                if (!discarded)
+                    throw e;
+                // /dev/null 在个别 ROM 上可能打不开。这是「关日志」这个可选开关的副作用，
+                // 绝不能让它把容器启动拖垮 —— 退回普通管道，由读线程兜底。
+                Log.w(TAG, "Failed to redirect output to /dev/null, fall back to pipes.", e);
+                process = newProcessBuilder().start();
+                discarded = false;
+            }
 
-            stdOutFuture = startStdOutFuture();
-            stdErrFuture = startStdErrFuture();
+            // 输出已经在内核层指向空设备，没有可读的内容，也就不派读线程。
+            // 两条流已合并时同样没有独立的 stderr 流可读，只派 stdout 那一条。
+            if (!discarded) {
+                stdOutFuture = startStdOutFuture();
+                if (!mergeErrorStream)
+                    stdErrFuture = startStdErrFuture();
+            }
             execFuture = startExecFuture();
         } else {
             throw new ShellRuntimeException("Process is already running.");
         }
         return this;
+    }
+
+    @NonNull
+    private ProcessBuilder newProcessBuilder() {
+        ProcessBuilder builder = new ProcessBuilder();
+        builder.environment().putAll(environment);
+        builder.command(command);
+        builder.directory(workingDir == null ? null : workingDir.toFile());
+        if (mergeErrorStream)
+            builder.redirectErrorStream(true);
+        return builder;
+    }
+
+    /**
+     * 把 stdout 与 stderr 一并接到 {@code /dev/null}（等效 {@code >/dev/null 2>&1}）。
+     * <p>
+     * 先 {@code redirectErrorStream(true)} 让两个流在子进程里就合并成一个，再重定向这一次输出：
+     * 只重定向 stdout 而放着 stderr 不管，那条管道照样要人读，省不下线程也省不下内存。
+     * </p>
+     *
+     * @return 配置成功返回 true；{@code /dev/null} 不可用时返回 false，调用方按普通管道处理
+     */
+    private static boolean redirectToDevNull(@NonNull ProcessBuilder builder) {
+        File devNull = new File("/dev/null");
+        if (!devNull.exists() || !devNull.canWrite())
+            return false;
+        builder.redirectErrorStream(true);
+        builder.redirectOutput(ProcessBuilder.Redirect.to(devNull));
+        return true;
     }
 
     /**
