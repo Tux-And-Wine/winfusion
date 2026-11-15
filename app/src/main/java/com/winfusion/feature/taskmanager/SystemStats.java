@@ -22,8 +22,12 @@ import java.util.Locale;
  *
  * <p>四项都不需要 root，也不用声明权限，但取法各不相同：
  * <ul>
- *   <li>CPU 占用：{@code /proc/stat} 第一行的累计 tick。它是开机以来的累计值，
- *       必须两次采样求差才有意义，所以第一次 {@link #sample} 只建立基线、返回 -1；
+ *   <li>CPU 占用：只算本应用自己（也就是整个容器）。容器里的 wine / wineserver / weston /
+ *       游戏都是本应用 fork 出来的子进程、与本应用同 uid，逐个读 {@code /proc/<pid>/stat}
+ *       把 utime + stime 加起来即可，不去读整机的 {@code /proc/stat}（那是整机占用，不是
+ *       这个面板要的口径，而且多数 ROM 用 SELinux 把它挡给普通应用，本机实测
+ *       Permission denied）。累计 tick 是开机以来的值，必须两次采样求差，所以第一次
+ *       {@link #sample} 只建立基线、这一项先空着；
  *   </li>
  *   <li>内存：{@link ActivityManager.MemoryInfo}，标准 API，取的是整机 RAM；</li>
  *   <li>电池电量与温度：{@code ACTION_BATTERY_CHANGED} 的 sticky intent，传 null
@@ -38,13 +42,15 @@ import java.util.Locale;
  */
 public final class SystemStats {
 
-    private static final String PROC_STAT = "/proc/stat";
+    private static final String PROC_DIR = "/proc";
     private static final String THERMAL_DIR = "/sys/class/thermal";
     private static final String THERMAL_PREFIX = "thermal_zone";
-    /** /proc/stat 第一行里参与统计的列数上限（user nice system idle iowait irq softirq steal）。 */
-    private static final int CPU_STAT_FIELDS = 8;
+    /** 还没有两次采样，算不出占用率。 */
+    private static final int CPU_NO_BASELINE = -1;
+    /** USER_HZ：/proc/<pid>/stat 里 utime/stime 的单位，内核 ABI 固定为 100。 */
+    private static final long CLOCK_TICKS_PER_SECOND = 100L;
 
-    /** CPU 总占用百分比；-1 表示还没有两次采样，算不出来。 */
+    /** 本应用（容器）的 CPU 占用百分比；-1 表示还没有两次采样、或一个进程都读不到。 */
     public volatile int cpuPercent = -1;
     /** 整机内存总量（字节）；0 表示取不到。 */
     public volatile long memTotal;
@@ -58,8 +64,8 @@ public final class SystemStats {
     /** SoC 温度（摄氏度）；{@link Float#NaN} 表示这台机器不允许普通应用读。 */
     public volatile float socTempC = Float.NaN;
 
-    private long lastTotalTicks;
-    private long lastIdleTicks;
+    private long lastCpuTicks = -1;
+    private long lastCpuSampleNanos;
 
     /**
      * 采一次。调用方负责放到后台线程。
@@ -78,41 +84,111 @@ public final class SystemStats {
 
     /* ---- CPU ---- */
 
+    /**
+     * 本应用（也就是整个容器）的 CPU 占用。
+     *
+     * <p>口径就是"这个软件用了多少 CPU"：容器里的 wine、wineserver、weston 和游戏都是本应用
+     * fork 出来的子进程、与本应用同 uid，读它们的 {@code /proc/<pid>/stat} 把 utime + stime
+     * 加起来求差即可。100% 表示所有核心跑满。
+     *
+     * <p>刻意不读整机的 {@code /proc/stat}：那是整机占用，不是这个面板要看的东西，而且多数
+     * ROM 用 SELinux 把它挡给普通应用（本机实测 Permission denied）。
+     *
+     * @return 0..100；{@link #CPU_NO_BASELINE} 表示这次只是基线、或一个进程都读不到
+     */
     private int sampleCpu() {
-        String line = readFirstLine(new File(PROC_STAT));
-        if (line == null || !line.startsWith("cpu "))
-            return -1;
+        long nowNanos = System.nanoTime();
+        long total = readContainerTicks();
+        if (total < 0)
+            return CPU_NO_BASELINE;
 
-        String[] parts = line.trim().split("\\s+");
-        if (parts.length < 5)
+        int percent = CPU_NO_BASELINE;
+        long elapsedNanos = nowNanos - lastCpuSampleNanos;
+        if (lastCpuTicks >= 0 && elapsedNanos > 0 && total >= lastCpuTicks) {
+            /* 分母用实测间隔乘核数，不拿定时器的名义间隔：定时器会漂，按名义值算会周期性地
+             * 偏高或偏低。 */
+            double capacity = elapsedNanos / 1_000_000_000.0
+                    * Runtime.getRuntime().availableProcessors()
+                    * CLOCK_TICKS_PER_SECOND;
+            if (capacity > 0) {
+                percent = (int) Math.round((total - lastCpuTicks) * 100.0 / capacity);
+                if (percent < 0)
+                    percent = 0;
+                if (percent > 100)
+                    percent = 100;
+            }
+        }
+
+        lastCpuTicks = total;
+        lastCpuSampleNanos = nowNanos;
+        return percent;
+    }
+
+    /**
+     * 本应用名下所有进程的 utime + stime 之和（tick）。
+     *
+     * <p>根就是这个应用自己：wine、wineserver、weston、游戏都是本应用 fork 出来的子进程，
+     * 与本应用同 uid，所以 {@code /proc/<pid>/stat} 都读得到；其他 uid 的进程被 Android
+     * 隐藏掉，也不属于这个容器，跳过。
+     *
+     * <p>累加的是 {@code utime + stime}（USER_HZ 固定 100 的 tick）。
+     *
+     * @return tick 总数；一个进程都读不到时返回 -1
+     */
+    private long readContainerTicks() {
+        String[] names = new File(PROC_DIR).list();
+        if (names == null)
             return -1;
 
         long total = 0;
-        for (int i = 1; i < parts.length && i <= CPU_STAT_FIELDS; i++) {
-            total += parseLong(parts[i]);
+        int readable = 0;
+        for (String name : names) {
+            if (!isAllDigits(name))
+                continue;
+            File stat = new File(new File(PROC_DIR, name), "stat");
+            /* 先 canRead()：别的 uid 的进程被 SELinux 挡住时 open 会抛
+             * FileNotFoundException，每秒几十上百个异常太浪费；access(2) 只返回 EACCES。 */
+            if (!stat.canRead())
+                continue;
+            String line = readFirstLine(stat);
+            if (line == null)
+                continue;
+            long ticks = parseProcessCpuTicks(line);
+            if (ticks < 0)
+                continue;
+            total += ticks;
+            readable++;
         }
-        // idle 是第 4 列（parts[0] 是 "cpu"），iowait 是第 5 列。等 I/O 的时间不算忙。
-        long idle = parseLong(parts[4]);
-        if (parts.length > 5)
-            idle += parseLong(parts[5]);
+        return readable == 0 ? -1 : total;
+    }
 
-        int percent = -1;
-        if (lastTotalTicks > 0 && total > lastTotalTicks) {
-            long deltaTotal = total - lastTotalTicks;
-            long deltaIdle = Math.max(0, idle - lastIdleTicks);
-            // 采样间隔跨过了一次计数器重置之类的情况，deltaIdle 可能大于 deltaTotal。
-            if (deltaIdle > deltaTotal)
-                deltaIdle = deltaTotal;
-            percent = (int) Math.round((deltaTotal - deltaIdle) * 100.0 / deltaTotal);
-            if (percent < 0)
-                percent = 0;
-            if (percent > 100)
-                percent = 100;
+    /**
+     * 从一行 {@code /proc/<pid>/stat} 里取 utime + stime（tick）。
+     *
+     * <p>不能直接按空格切：第二列 {@code (comm)} 里可能带空格和括号，必须先从**最后一个**
+     * 右括号之后开始切。剩下的第一项是 state（第 3 列），所以 utime（第 14 列）落在下标 11、
+     * stime（第 15 列）落在下标 12。
+     *
+     * @return tick 数；格式不对时返回 -1
+     */
+    private static long parseProcessCpuTicks(@NonNull String line) {
+        int close = line.lastIndexOf(')');
+        if (close < 0)
+            return -1;
+        String[] rest = line.substring(close + 1).trim().split("\\s+");
+        if (rest.length < 13)
+            return -1;
+        return parseLong(rest[11]) + parseLong(rest[12]);
+    }
+
+    private static boolean isAllDigits(@NonNull String text) {
+        if (text.isEmpty())
+            return false;
+        for (int i = 0; i < text.length(); i++) {
+            if (!Character.isDigit(text.charAt(i)))
+                return false;
         }
-
-        lastTotalTicks = total;
-        lastIdleTicks = idle;
-        return percent;
+        return true;
     }
 
     /* ---- 内存 ---- */
