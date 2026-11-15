@@ -35,7 +35,12 @@ abstract class BaseRegParser extends RegistryParser {
         for (int i = 0; i < strArray.length; i++) {
             int b;
             try {
-                b = Integer.parseInt(strArray[i], 16);
+                /* 每个字节都要先 trim：续行拼接后第一个字节前面带着换行处的缩进空格。
+                 * wine 写长 hex 数据时会断成多行（例如 Unity 存档写的那批
+                 * {@code hex:41,00,...,dc,\} + 缩进的 {@code bf}），拼回来就是
+                 * {@code "...dc,  bf"}，直接 parseInt 会抛 NumberFormatException，
+                 * 表现成整份注册表"语法错误、解析不了"。 */
+                b = Integer.parseInt(strArray[i].trim(), 16);
             } catch (NumberFormatException e) {
                 throw newSyntaxException("Invalid hex value: " + data);
             }
