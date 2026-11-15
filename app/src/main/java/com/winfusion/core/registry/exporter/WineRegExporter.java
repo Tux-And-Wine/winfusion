@@ -19,7 +19,10 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.Map;
+import java.util.UUID;
 
 public class WineRegExporter extends RegistryExporter {
 
@@ -55,6 +58,19 @@ public class WineRegExporter extends RegistryExporter {
     /**
      * 关联 {@link #export(Writer, RegType)}
      *
+     * <p>
+     * 写目标文件是原子的：先写同目录的临时文件，成功后再整体替换。原因是
+     * {@link #export(Writer, RegType)} 边遍历边写，遇到不支持的数据类型、或 User 类型缺
+     * SID 时会抛 {@link RegistryExporterException} —— 若直接写目标文件，那一刻它已经被
+     * 截断，容器里的 {@code system.reg} / {@code user.reg} 就只剩前半截，整份注册表等于
+     * 被毁掉（下一次启动解析失败，容器再也进不去）。原子替换保证失败时目标文件保持原样。
+     * </p>
+     *
+     * <p>
+     * 写临时文件用 {@code CREATE_NEW}：同目录下同名残留只可能是上一次崩溃留下的，
+     * 用随机后缀避免与之撞名。
+     * </p>
+     *
      * @param path    文件路径
      * @param regType 注册表类型
      * @throws IOException               如果发生读写错误
@@ -64,8 +80,26 @@ public class WineRegExporter extends RegistryExporter {
     public void export(@NonNull Path path, @NonNull RegType regType)
             throws IOException, RegistryExporterException {
 
-        try (BufferedWriter writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
-            export(writer, regType);
+        Path target = path.toAbsolutePath().normalize();
+        Path parent = target.getParent();
+        if (parent == null)
+            throw new IOException("Registry path has no parent: " + path);
+
+        Path temporary = parent.resolve("." + target.getFileName() + "." + UUID.randomUUID() + ".tmp");
+        try {
+            try (BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                export(writer, regType);
+            }
+            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException | RegistryExporterException e) {
+            try {
+                Files.deleteIfExists(temporary);
+            } catch (IOException cleanupError) {
+                e.addSuppressed(cleanupError);
+            }
+            throw e;
         }
     }
 
