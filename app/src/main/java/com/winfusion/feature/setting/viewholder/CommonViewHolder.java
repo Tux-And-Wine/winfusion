@@ -13,6 +13,7 @@ import android.content.res.ColorStateList;
 import androidx.annotation.NonNull;
 
 import com.winfusion.R;
+import com.winfusion.dialog.SettingDetailDialogFragment;
 import com.winfusion.databinding.ListItemSettingsCommonBinding;
 import com.winfusion.feature.setting.model.BaseModel;
 import com.winfusion.utils.ThemeUtils;
@@ -55,10 +56,13 @@ public class CommonViewHolder<T extends BaseModel>
             binding.textSettingTitle.setVisibility(GONE);
         }
 
+        // 描述为空串时也要隐藏该行：有些项（显存大小、Windows 版本、鼠标锁定）
+        // 的说明全部收进了详情，列表上只剩标题，不该留一行空白。
         if (model.hasFlag(FLAG_SHOW_DESCRIPTION) &&
                 model.getDescriptionId() != INVALID_RES_ID) {
             binding.textSettingDescription.setText(model.getDescriptionId());
-            binding.textSettingDescription.setVisibility(VISIBLE);
+            binding.textSettingDescription.setVisibility(
+                    binding.textSettingDescription.getText().length() == 0 ? GONE : VISIBLE);
         } else {
             binding.textSettingDescription.setVisibility(GONE);
         }
@@ -67,6 +71,17 @@ public class CommonViewHolder<T extends BaseModel>
             binding.textSettingDetails.setVisibility(VISIBLE);
         else
             binding.textSettingDetails.setVisibility(GONE);
+
+        // 详情入口：模型带了 detailId 才出现，点开弹全文。
+        // 长说明（注册表路径、取值编码）不铺在列表上，避免把列表淹掉。
+        if (model.getDetailId() != INVALID_RES_ID) {
+            binding.layoutDetail.setVisibility(VISIBLE);
+            binding.layoutDetail.setOnClickListener(v ->
+                    showDetail(model));
+        } else {
+            binding.layoutDetail.setVisibility(GONE);
+            binding.layoutDetail.setOnClickListener(null);
+        }
 
         binding.switchWidget.setVisibility(GONE);
         binding.switchWidget.setClickable(false);
@@ -85,5 +100,14 @@ public class CommonViewHolder<T extends BaseModel>
             binding.getRoot().setOnClickListener(v ->
                     viewHolderCallback.onItemClick(getBindingAdapterPosition()));
         }
+    }
+
+    /** 弹出该设置项的详细说明。 */
+    private void showDetail(@NonNull T model) {
+        if (binding == null)
+            return;
+        SettingDetailDialogFragment.newInstance(model.getTitleId(), model.getDetailId())
+                .show(((androidx.fragment.app.FragmentActivity)
+                        binding.getRoot().getContext()).getSupportFragmentManager(), "setting_detail");
     }
 }

@@ -16,8 +16,24 @@
 
   ID 全部保持不变：8 个 ViewHolder 通过它们绑定，改名等于改 8 个文件。
 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  根节点是 MaterialCardView：每一行自成一个卡片行，分组首/中/末的圆角由
+  CardGroupDecoration 在运行时按「相邻行是不是分组标题」自动设置，
+  和参考项目（AppManager）的 M3PreferenceGroupDecoration 是同一套做法。
+
+  分组标题（list_item_settings_label.xml）不是卡片，它夹在两组之间，
+  天然把上面的卡片块和下面的卡片块分开 —— 不需要额外的间距或分隔线。
+-->
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    style="@style/WinfusionTheme.CardView.ListItem"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="8dp"
+    android:layout_marginVertical="1dp">
+
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="?attr/selectableItemBackground"
@@ -48,13 +64,49 @@
             android:layout_weight="1"
             android:orientation="vertical">
 
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/text_setting_title"
-                style="?attr/textAppearanceBodyLarge"
+            <!-- 标题行：标题 + 详情入口并排。ⓘ 紧跟标题，一眼能看出它属于这一项 -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="?attr/colorOnSurface"
-                tools:text="Title" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/text_setting_title"
+                    style="?attr/textAppearanceBodyLarge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="0"
+                    android:textColor="?attr/colorOnSurface"
+                    tools:text="Title" />
+
+                <!--
+                  详情入口：默认隐藏，模型设置了 detailId 时才出现。
+                  图标 20dp（与对话框标题图标同规格），外面用 32dp 的触控区包一层 ——
+                  它现在贴着标题，不再是行尾控件，不需要 40dp，32dp 已经够点。
+                -->
+                <FrameLayout
+                    android:id="@+id/layout_detail"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="4dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/setting_detail"
+                        android:src="@drawable/ic_info"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+
+                </FrameLayout>
+
+            </LinearLayout>
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/text_setting_description"
@@ -112,3 +164,5 @@
         tools:visibility="visible" />
 
 </LinearLayout>
+
+</com.google.android.material.card.MaterialCardView>
