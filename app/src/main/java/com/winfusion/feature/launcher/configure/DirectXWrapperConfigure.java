@@ -173,6 +173,15 @@ public class DirectXWrapperConfigure extends Configure {
         return true;
     }
 
+    /**
+     * DirectX 封装不是启动前提：解包或写配置失败只影响容器里跑 DirectX 的游戏，容器本身
+     * 能进，用户进去之后可以改封装设置或重新解包。
+     */
+    @Override
+    public boolean isStartupCritical() {
+        return false;
+    }
+
     @Override
     public int stageResId() {
         return R.string.directx_wrapper;

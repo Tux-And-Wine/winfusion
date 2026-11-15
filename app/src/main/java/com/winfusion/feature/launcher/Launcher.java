@@ -18,6 +18,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
+import com.winfusion.R;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.net.WfNetDriver;
 import com.winfusion.core.net.WfNicIdentity;
@@ -511,6 +512,8 @@ public class Launcher {
                 configure.setProgressCallback((source, dest, archiveSize, currentRead) ->
                         emit(cb -> cb.onProgressChanged(
                                 baseSize + Math.min(currentRead, plannedSize), totalArchiveSize)));
+                // 不影响启动的问题（壁纸没画上、音频没起来）走这里：一条土司，不拦启动。
+                configure.setWarningSink(message -> emit(cb -> cb.onWarning(message)));
                 emit(cb -> cb.onStageChanged(false, configure.stageResId()));
                 try {
                     configure.configure(profile, context);
@@ -518,6 +521,20 @@ public class Launcher {
                     final long finishedSize = completedSize;
                     emit(cb -> cb.onProgressChanged(finishedSize, totalArchiveSize));
                 } catch (LauncherException e) {
+                    /* 不影响启动的步骤失败时不要拦人：音频、壁纸、函数库覆盖、DirectX 封装
+                     * 这些只让容器里某块功能不对，用户进去之后还能改设置再重试。以前一律
+                     * onLaunchFailed，结果一个壁纸写不进去就弹死一个对话框、点完直接退出，
+                     * 容器根本进不去。 */
+                    if (!configure.isStartupCritical()) {
+                        String detail = e.getMessage() == null ? "" : e.getMessage().trim();
+                        String message = context.getString(R.string.launch_warning_step_failed,
+                                detail.isEmpty() ? context.getString(R.string.unknown_error) : detail);
+                        emit(cb -> cb.onWarning(message));
+                        completedSize += plannedSize;
+                        final long finishedSize = completedSize;
+                        emit(cb -> cb.onProgressChanged(finishedSize, totalArchiveSize));
+                        continue;
+                    }
                     emit(cb -> cb.onLaunchFailed(e.getMessage()));
                     return false;
                 }
@@ -1689,6 +1706,7 @@ public class Launcher {
         String[] command = LaunchPlan.command(profile);
 
         DebugSettingsConfig debugConfig = DebugSettingsConfig.getInstance();
+        boolean logEnabled = debugConfig.isLogEnabled();
         boolean writeLogToFile = debugConfig.isWriteLogToFile();
         // 复用构造时就建好的那一个实例：弹窗可能早已绑在它上面了，这里换成新对象会让弹窗失联
         try {
@@ -1697,14 +1715,22 @@ public class Launcher {
             Log.e(TAG, "Failed to enable log file writing, continue without it.", e);
         }
 
-        writeLogBanner(command, writeLogToFile, env.get("WINEDEBUG"));
+        writeLogBanner(command, logEnabled, writeLogToFile, env.get("WINEDEBUG"));
 
         shellExecutor = new ShellExecutor()
                 .setCommand(command)
                 .putEnv(env)
                 .setWorkingDir(profile.getContainer().getUserHomeDir())
+                // 子进程侧把 stderr dup2 进 stdout，就是 shell 里那个 2>&1 本身：
+                // wine 的诊断走 stderr、程序输出走 stdout，只有在内核层合并，日志里的
+                // 先后顺序才是真实的（应用侧把两条流塞进同一个 consumer 做不到这点）。
+                // 合并后 onStdErr 不再触发，两条流的输出都由 onStdOut 收。
+                .setMergeErrorStream(true)
+                // 关掉日志时把 stdout/stderr 一起接到 /dev/null（等效 >/dev/null 2>&1）：
+                // 读线程不再创建，行字符串也不再产生。这里必须是真正的重定向，
+                // 不能靠"设了回调没人读"—— 子进程写满管道缓冲后会阻塞在 write 上，容器直接卡死。
+                .setDiscardOutput(!logEnabled)
                 .onStdOut(this::writeLog)
-                .onStdErr(this::writeLog)
                 .onExit(i -> emit(cb -> cb.onShellExit(i)))
                 .exec();
         startHelperAgent();
@@ -1719,22 +1745,32 @@ public class Launcher {
      * </p>
      *
      * @param command        实际执行的命令行
+     * @param logEnabled     日志总开关；关掉时容器输出已丢弃到 /dev/null
      * @param writeLogToFile 是否开启了日志文件写入
      * @param wineDebug      注入的 {@code WINEDEBUG} 值；未注入时为 null
      */
-    private void writeLogBanner(@NonNull String[] command, boolean writeLogToFile,
-                                @Nullable String wineDebug) {
+    private void writeLogBanner(@NonNull String[] command, boolean logEnabled,
+                                boolean writeLogToFile, @Nullable String wineDebug) {
         if (wineLog == null)
             return;
         wineLog.write("[winfusion] launch: " + String.join(" ", command));
+        if (!logEnabled) {
+            // 关闭日志时只剩这两行：容器输出已经在内核层丢进 /dev/null，一个字都收不到。
+            // 不把这件事写清楚，用户看到空日志只会以为"日志功能坏了"。
+            wineLog.write("[winfusion] logging is OFF: container stdout/stderr are redirected to "
+                    + "/dev/null, nothing will be captured. Turn on \"Enable logging\" in "
+                    + "Debug settings to capture it again.");
+            return;
+        }
         wineLog.write("[winfusion] " + (wineDebug == null
                         ? "WINEDEBUG=<not injected: Wine built-in default>"
                         : "WINEDEBUG=" + wineDebug)
                 + " BOX64_LOG=" + DebugSettingsConfig.getInstance().getBox64LogLevel()
+                + " DXVK_LOG_LEVEL=" + DebugSettingsConfig.getInstance().getDxvkLogLevel()
                 + " logfile=" + (writeLogToFile
                         ? "/sdcard/Download/" + WineLogFile.DIRECTORY_NAME + "/"
                         + WineLogFile.LOG_FILE_NAME
-                        : "<disabled: turn on \"Write logs to file\" in Debug settings>"));
+                        : "<disabled: \"Write logs to file\" is off>"));
     }
 
     /**
@@ -2068,6 +2104,22 @@ public class Launcher {
          * <p>默认空实现：绝大多数回调方不关心驱动。</p>
          */
         default void onHelperDriverReady() {
+        }
+
+        /**
+         * 一条「不影响启动」的问题：壁纸没画上、音频守护进程没起来、可选模块缺失之类。
+         *
+         * <p>
+         * 与 {@link #onLaunchFailed} 的分界是「能不能进容器」：这些失败只让功能缺一块，
+         * 容器本身照常起来，所以页面只需要给用户一条土司/气泡，不能再弹一个必须确认、
+         * 点完就退出的对话框——那等于让纯观感的问题把整个容器锁在门外。
+         * </p>
+         *
+         * <p>默认空实现：不关心的地方可以不管。</p>
+         *
+         * @param message 给用户看的一句话
+         */
+        default void onWarning(@NonNull String message) {
         }
 
         /**

@@ -191,6 +191,15 @@ public class WinComponentsConfigure extends Configure {
         return total;
     }
 
+    /**
+     * 函数库覆盖不是启动前提：这一步失败最多是容器里的某个实现没换过去，wine 照样能起，
+     * 用户进去之后可以改「函数库」设置再重试。
+     */
+    @Override
+    public boolean isStartupCritical() {
+        return false;
+    }
+
     @Override
     public int stageResId() {
         return R.string.win_components;

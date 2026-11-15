@@ -956,6 +956,16 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             }
 
             @Override
+            public void onWarning(@NonNull String message) {
+                /* 不影响启动的问题（壁纸没画上、音频没起来）：一条土司就够。绝不能再像
+                 * 以前那样弹「必须点确认、点完还退出」的对话框——容器本来能进，被这种
+                 * 纯观感的问题挡在门外，用户连进去改设置的机会都没有。 */
+                Log.w(TAG, message);
+                LifecycleUi.post(WineActivity.this,
+                        () -> UiUtils.showShortToast(WineActivity.this, message));
+            }
+
+            @Override
             public void onRunningFatal(@NonNull String reason) {
                 if (launcher != null)
                     launcher.terminator();

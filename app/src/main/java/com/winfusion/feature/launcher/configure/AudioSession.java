@@ -4,6 +4,7 @@ import android.content.Context;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.StringRes;
 
 import com.winfusion.R;
 import com.winfusion.core.registry.WineRegistryConfigurator;
@@ -96,7 +97,7 @@ public class AudioSession extends Configure {
 
         if (path == SettingOptions.AudioPath.AAudio) {
             // 这条通路不起守护进程，下面 pulse 那一整套（cookie 目录、PULSE_*、pactl 音量）都不适用
-            configureAAudioPath(profile, rootfsDir, backend);
+            configureAAudioPath(profile, context, rootfsDir, backend);
             return;
         }
 
@@ -113,13 +114,15 @@ public class AudioSession extends Configure {
         try {
             PulseAudioServer.start(rootfsDir, backend);
         } catch (Exception e) {
+            /* 音频守护进程起不来只意味着容器里没声音，不该拦住启动：以前这里抛异常，
+             * 结果是弹一个必须确认、点完就退出的对话框，用户连进去改音频设置的机会
+             * 都没有。这里降级成一条警告，把原因一并带上（守护进程自己最后几行输出
+             * 在 cause 里），剩下的步骤也不再往下走——后面全都是对它的操作。 */
             Log.e(TAG, "Failed to start PulseAudio.", e);
-            // 原因必须一起带进消息：错误弹窗只显示 message，而「为什么起不来」——守护进程自己最后
-            // 几行输出（Daemon already running. / 模块加载失败 / 链接器报错）——全在 cause 里。
             String reason = e.getMessage();
-            throw new LauncherException(reason == null || reason.isEmpty()
-                    ? "Failed to start PulseAudio."
-                    : "Failed to start PulseAudio: " + reason, e);
+            warn(context.getString(R.string.launch_warning_audio)
+                    + (reason == null || reason.isEmpty() ? "" : ": " + reason));
+            return;
         }
 
         int volumeGain = profile.getSettingWrapper().getContainerAudioVolumeGain();
@@ -131,7 +134,8 @@ public class AudioSession extends Configure {
             applyVolumeGain(rootfsDir, homeDir, sinkName, volumeGain);
         }
 
-        applyWineAudioDriver(profile, PULSE_DRIVER);
+        applyWineAudioDriver(profile, context, PULSE_DRIVER,
+                R.string.launch_warning_audio);
     }
 
     /**
@@ -145,7 +149,8 @@ public class AudioSession extends Configure {
      * 缺了它 wine 会退回注册表候选列表里的其它后端，最多没声音。这里只留一条日志。
      * </p>
      */
-    private void configureAAudioPath(@NonNull Profile profile, @NonNull Path rootfsDir,
+    private void configureAAudioPath(@NonNull Profile profile, @NonNull Context context,
+                                     @NonNull Path rootfsDir,
                                      @NonNull SettingOptions.AudioBackend backend)
             throws LauncherException {
         Path driver = findAaudioModule(rootfsDir);
@@ -171,7 +176,10 @@ public class AudioSession extends Configure {
                     + "% is ignored.");
         }
 
-        applyWineAudioDriver(profile, AAUDIO_DRIVER);
+        // AAudio 直通不需要起任何守护进程，这里只是把驱动名写进注册表；
+        // 写不进去的后果与 pulse 那条不同（wine 会沿用旧驱动），文案也分开。
+        applyWineAudioDriver(profile, context, AAUDIO_DRIVER,
+                R.string.launch_warning_audio_driver);
     }
 
     /**
@@ -351,17 +359,25 @@ public class AudioSession extends Configure {
      * Wine 只在第一次建前缀时挑驱动，之后就读这个值；改设置项如果不改它，
      * 用户切了通路却还是老驱动，听起来就像设置没生效。
      * </p>
+     * <p>
+     * 两条通路失败的后果不一样，给用户的说法也得不一样：pulse 那条失败等于守护进程没了、
+     * 容器里没声音；AAudio 那条根本不需要起任何东西，失败只是"驱动名没写进注册表"，
+     * 所以各自带自己的文案。
+     * </p>
+     *
+     * @param warningRes 写失败时给用户看的那句话
      */
-    private void applyWineAudioDriver(@NonNull Profile profile, @NonNull String driver)
-            throws LauncherException {
+    private void applyWineAudioDriver(@NonNull Profile profile, @NonNull Context context,
+                                      @NonNull String driver, @StringRes int warningRes) {
         try {
             Path userRegistry = profile.getContainer()
                     .getRegistryPath(WineRegExporter.RegType.User);
             if (Files.isRegularFile(userRegistry))
                 WineRegistryConfigurator.applyAudioDriver(userRegistry, driver);
         } catch (Exception e) {
-            Log.e(TAG, "Failed to configure audio.", e);
-            throw new LauncherException("Failed to configure audio.", e);
+            // 写不进去最多是 wine 挑了另一个音频驱动（或者没声音），不该拦住启动。
+            Log.e(TAG, "Failed to configure audio driver " + driver + ".", e);
+            warn(context.getString(warningRes));
         }
     }
 
@@ -412,6 +428,14 @@ public class AudioSession extends Configure {
     public long getArchiveSize(@NonNull Profile profile, @NonNull Context context)
             throws LauncherException {
         return 0;
+    }
+
+    /**
+     * 音频不是启动前提：守护进程起不来只意味着容器里没有声音，用户进去之后还能改音频设置。
+     */
+    @Override
+    public boolean isStartupCritical() {
+        return false;
     }
 
     @Override

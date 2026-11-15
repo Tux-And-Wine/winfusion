@@ -161,15 +161,19 @@ public class WineConfigure extends Configure {
      * 读取设置里的壁纸主题字符串，按需把用户图片（或内置默认图）转成 BMP，并写入前缀的
      * {@code user.reg}（{@code Control Panel\Desktop\Wallpaper} 与 {@code Control Panel\Colors}）。
      * </p>
+     * <p>
+     * 失败只报警告，不抛异常：壁纸是纯观感的东西，图片解不出来、{@code user.reg} 里那两条键
+     * 写不进去，都不该成为进不去容器的理由。以前这里抛 {@link LauncherException}，结果是
+     * 一个必须确认、点完就退出的对话框——用户连进去改壁纸设置的机会都没有。
+     * </p>
      */
-    private void applyWallpaper(@NonNull Profile profile, @NonNull Context context)
-            throws LauncherException {
+    private void applyWallpaper(@NonNull Profile profile, @NonNull Context context) {
         String value = profile.getSettingWrapper().getContainerWallpaper();
         try {
             WineThemeManager.apply(context, profile.getContainer(), value);
-        } catch (IOException e) {
-            Log.e(TAG, "Failed to apply wallpaper.", e);
-            throw new LauncherException("Failed to apply wallpaper.", e);
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "Failed to apply wallpaper.", e);
+            warn(context.getString(R.string.launch_warning_wallpaper));
         }
     }
 
@@ -424,6 +428,11 @@ public class WineConfigure extends Configure {
             if (winebootLog != null) {
                 executor.onStdOut(winebootLog::writeLine);
                 executor.onStdErr(winebootLog::writeLine);
+            } else {
+                // 没开日志（总开关关掉，或「Wine 前缀日志」没勾）就没有 consumer 读管道。
+                // wineboot 首次配置前缀的输出量足以写满 64KB 管道缓冲，子进程会永久阻塞在
+                // write() 上，容器永远出不来。这里直接丢进 /dev/null，读线程都不用派。
+                executor.setDiscardOutput(true);
             }
 
             executor.exec().waitFor();
