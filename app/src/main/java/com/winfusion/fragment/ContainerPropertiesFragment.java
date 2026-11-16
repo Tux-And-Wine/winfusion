@@ -10,6 +10,7 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -23,6 +24,7 @@ import androidx.lifecycle.SavedStateHandle;
 import androidx.navigation.NavBackStackEntry;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.chip.Chip;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -86,6 +88,8 @@ public class ContainerPropertiesFragment extends Fragment {
     private static final String TAG = "ContainerProperties";
     private static final String PROGRESS_DIALOG_TAG = "ContainerPropertiesProgressDialog";
     private static final String DUPLICATE_PROGRESS_DIALOG_TAG = "ContainerDuplicateProgressDialog";
+    /** 底部工具条滑出 / 滑回的时长。 */
+    private static final long TOOLBAR_ANIM_DURATION_MS = 200L;
 
     private FragmentContainerPropertiesBinding binding;
 
@@ -97,6 +101,8 @@ public class ContainerPropertiesFragment extends Fragment {
      * 那时 binding 已经是 null，会直接 NPE 崩在点击卡片进设置页后返回的瞬间。</p>
      */
     private AppBarLayout.OnOffsetChangedListener appBarOffsetListener;
+    /** 底部悬浮工具条当前是否已经滑出画面。 */
+    private boolean floatingToolbarHidden;
     private ContainerPropertiesFragmentArgs args;
     private CommonPropertyAdapter adapter;
     private ArrayList<CommonPropertyModel> sourceList;
@@ -204,6 +210,7 @@ public class ContainerPropertiesFragment extends Fragment {
 
         setupButtons();
         setupPropertyList();
+        setupFloatingToolbarAutoHide();
         setupAppBarLayout();
         setupLiveData();
         updateContainerName();
@@ -273,6 +280,57 @@ public class ContainerPropertiesFragment extends Fragment {
         setupModelList();
         adapter = new CommonPropertyAdapter(sourceList);
         binding.listProperties.setAdapter(adapter);
+    }
+
+    /**
+     * 底部悬浮工具条随滚动方向滑出 / 滑回。
+     *
+     * <p>没有用 CoordinatorLayout 的 {@code HideViewOnScrollBehavior}：那个 behavior 只在
+     * 列表滚到边缘、产生「消费不掉」的滚动量时才收起来，所以正常滑到底时工具条还压在
+     * 最后一项上，得再滑一下才走；页面切走再回来之后更是彻底不触发。这里直接按滚动方向
+     * 自己滑：往下滚就走，往上滚就回，每次进页面都从可见状态开始。</p>
+     *
+     * <p>列表底部另有 {@code floating_toolbar_clearance} 的留白（见
+     * {@code fragment_container_properties.xml}），所以就算工具条一直挂着，最后一项也能
+     * 滚到它上方，不会有点不到的地方。</p>
+     */
+    private void setupFloatingToolbarAutoHide() {
+        // 视图是新建的，标记与位移都要归零：Fragment 实例在返回时会被复用，
+        // 留着上一次的 true 会让第一次下滑被「状态没变」挡掉。
+        floatingToolbarHidden = false;
+        binding.linearToolbarLayout.setTranslationY(0f);
+
+        binding.listProperties.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                if (dy > 0)
+                    setFloatingToolbarHidden(true);
+                else if (dy < 0)
+                    setFloatingToolbarHidden(false);
+            }
+        });
+    }
+
+    /**
+     * 把底部工具条滑出 / 滑回。
+     *
+     * @param hidden true 表示往下滑，工具条滑出画面
+     */
+    private void setFloatingToolbarHidden(boolean hidden) {
+        if (binding == null || floatingToolbarHidden == hidden)
+            return;
+        View toolbar = binding.linearToolbarLayout;
+        // 工具条贴底摆放，位移等于自身高度就整个滑出画面（高度里已经含上下 padding）。
+        int distance = toolbar.getHeight();
+        if (hidden && distance <= 0)
+            // 还没量出高度（刚进页面就被甩了一下）：这次不动，等下一次滚动再收。
+            return;
+        floatingToolbarHidden = hidden;
+        toolbar.animate()
+                .translationY(hidden ? distance : 0f)
+                .setDuration(TOOLBAR_ANIM_DURATION_MS)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
     }
 
     private void setupLiveData() {

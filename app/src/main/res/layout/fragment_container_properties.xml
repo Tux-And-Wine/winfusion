@@ -209,17 +209,32 @@
 
     </com.google.android.material.appbar.AppBarLayout>
 
+    <!--
+      底部留白：列表滚到最底下时，最后一行要能停在悬浮工具条上方，而不是被它压住。
+      工具条是盖在列表上的（CoordinatorLayout 的兄弟节点，不参与列表测量），所以靠
+      clipToPadding=false + paddingBottom 让内容能滚进这块留白里 —— 只加 padding 不关
+      clipToPadding 的话，padding 会被裁掉，最后一行照样被压住。
+    -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/list_properties"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingBottom="@dimen/floating_toolbar_clearance"
         app:layout_behavior="@string/appbar_scrolling_view_behavior"
         tools:itemCount="4"
         tools:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
         tools:listitem="@layout/card_simple_outlined"
         tools:spanCount="1" />
 
-    <!-- Bottom Floating Toolbar Layout -->
+    <!--
+      底部悬浮工具条。
+
+      随滚隐藏由 ContainerPropertiesFragment.setupFloatingToolbarAutoHide() 自己驱动
+      （往下滚就滑出、往上滚就滑回），这里不用 HideViewOnScrollBehavior：那个 behavior
+      只在列表滚到边缘、产生「消费不掉」的滚动量时才触发，所以正常滑到底时工具条还盖在
+      最后一行上，得再多滑一下才收；而且页面切走再回来之后它是彻底不触发的。
+    -->
     <FrameLayout
         android:id="@+id/linear_toolbar_layout"
         android:layout_width="wrap_content"
@@ -227,8 +242,7 @@
         android:layout_gravity="bottom|center_horizontal"
         android:clipToPadding="false"
         android:gravity="center_vertical"
-        android:padding="@dimen/spacing_large"
-        app:layout_behavior="com.google.android.material.behavior.HideViewOnScrollBehavior">
+        android:padding="@dimen/spacing_large">
 
         <!-- 右侧 64dp 是给同排的启动 FAB（56dp + 间距）让位，不是设计间距，
              所以保留为裸数值而不是 spacing token。 -->

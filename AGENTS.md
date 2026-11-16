@@ -102,6 +102,8 @@
 - **对话框内的操作菜单不要用 `PopupMenu` 的二级子菜单**（`menu.addSubMenu`）：子菜单是叠在主弹出菜单之上的另一个 panel 窗口，在 `DialogFragment` 这种独立窗口里展开时会被对话框自己压住，点了看不到选项。多选项一律改成 `MaterialAlertDialogBuilder.setSingleChoiceItems` / `setItems` 的独立面板，和 `showAffinityDialog` 同款。
 - **列表型 / 内容型对话框不要用 `setPositiveButton` / `setNegativeButton`**：MD3 的按钮栏左右各留一大块 padding、按钮还有最小宽度，为「新任务」「取消」两个词要占掉五十多 dp，等于白扔掉一行列表；而且它和内容区同在一个垂直 `LinearLayout` 里，内容区一旦撑满高度就会把它挤成 0 高。做法照 `dialog_task_manager.xml`：`setView()` 只挂视图，操作按钮自己在根布局底部放一排（`MaterialButton` + `Widget.Material3.Button.TextButton`，44dp 高、`insetTop/Bottom=0dp`、`minWidth=52dp`、15sp，`gravity=end`）。只有「是/否」确认框这类纯提示才用标准按钮栏。
 - **对话框标题用 `textAppearanceTitleSmall` + 22dp 图标**（同 `dialog_task_manager.xml`），不要用 `HeadlineSmall`；一行能放下的次要信息（计数、状态）并到标题行右侧，不要为它单开一行；操作按钮也放标题行右侧。对话框纵向空间极其有限，省下的每一行都是白给的列表行。
+- **底部悬浮工具条盖在列表上时，列表必须留出可滚动的底部空白**：`android:clipToPadding="false"` + `android:paddingBottom="@dimen/floating_toolbar_clearance"`（数值 = 工具条自身高度 + 16dp 呼吸，见 `fragment_container_properties.xml`）。只加 padding 不关 `clipToPadding` 会被裁掉，最后一行照样被工具条压住、点不到。
+- **随滚隐藏不要用 `HideViewOnScrollBehavior`**：它只在列表滚到边缘、产生「消费不掉」的滚动量时才触发 —— 正常滑到底时工具条还压着最后一项，得再滑一下才收；页面切走再回来之后彻底不触发。按滚动方向自己用 `translationY` 滑出 / 滑回（`ContainerPropertiesFragment.setupFloatingToolbarAutoHide()`），并在视图重建时把状态标记与位移归零（Fragment 实例会被复用，留着上次的 `true` 会把第一次下滑吃掉）。
 
 ### 7.1 对话框尺寸适配（强制标准）
 

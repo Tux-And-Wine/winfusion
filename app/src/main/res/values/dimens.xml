@@ -16,6 +16,14 @@
     <dimen name="spacing_chip">20dp</dimen>
     <dimen name="spacing_navigation">80dp</dimen>
 
+    <!--
+      容器属性页底部悬浮工具条（fragment_container_properties.xml 里的 linear_toolbar_layout）
+      占掉的高度，用于给列表留出可滚动的底部空白。
+      构成：工具条内部的上下 padding 16dp + 启动 FAB 56dp + 底部 padding 16dp = 88dp，
+      再留 16dp 呼吸，取 104dp。
+    -->
+    <dimen name="floating_toolbar_clearance">104dp</dimen>
+
     <!-- 列表卡片分组的圆角：外侧两角 24dp，组内相邻两角 4dp。
          拼起来像一整块，行与行之间留 1dp 细缝。 -->
     <dimen name="radius_card_outer">24dp</dimen>
