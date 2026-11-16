@@ -59,11 +59,11 @@
     <string name="pulse_audio">PulseAudio</string>
 
     <string name="audio_path">音频通路</string>
-    <string name="audio_path_description">AAudio 直通把缓冲直接交给设备，延迟更低、性能更好；播放中插拔耳机、切蓝牙会自己跟到新设备上（重建一次流，只有极短停顿）。PulseAudio 会在容器里起守护进程替你混音，兼容性更好，也能选择后端。</string>
+    <string name="audio_path_description">AAudio 直通延迟更低，PulseAudio 会起守护进程混音。</string>
     <string name="audio_path_pulse">PulseAudio（守护进程）</string>
     <string name="audio_path_aaudio">AAudio（不起守护进程）</string>
     <string name="audio_backend">PulseAudio 后端</string>
-    <string name="audio_backend_description">只对 PulseAudio 通路有效。这里的 AAudio 指守护进程的后端，与上面的直通不是一回事：延迟低，但切换输出设备时靠挂起再恢复来重开流，可能丢一段声音；OpenSLES 由系统混音器转发，可以自由切换设备，代价是延迟略高。</string>
+    <string name="audio_backend_description">PulseAudio 守护进程的后端。</string>
     <string name="audio_volume_gain">PulseAudio 音量</string>
     <string name="audio_latency">PulseAudio 延迟</string>
 
@@ -242,6 +242,19 @@
 
     <string name="registry_editor">注册表编辑器</string>
     <string name="registry_editor_description">查看和编辑容器注册表。</string>
+    <string name="section_debug_logging">日志</string>
+    <string name="section_debug_tools">工具</string>
+    <string name="section_debug_maintenance">维护</string>
+    <string name="section_graphics_driver">图形驱动</string>
+    <string name="section_graphics_directx">DirectX</string>
+    <string name="section_graphics_spoof">设备伪装</string>
+    <string name="section_audio_sound">声音设置</string>
+
+
+
+    <!-- 设置项的详情入口与详情弹窗 -->
+    <string name="setting_detail">详情</string>
+    <string name="got_it">知道了</string>
 
     <string name="open_in_file_manager">在文件管理器中打开</string>
     <string name="open_in_file_manager_description">浏览和管理容器内的文件。</string>
@@ -330,29 +343,40 @@
     <string name="keep_screen_on_description">容器运行期间不让屏幕熄灭。</string>
     <string name="container_input">控件</string>
     <string name="container_input_description">虚拟控件设置。</string>
-    <string name="container_input_rumble">震动</string>
-    <string name="container_input_rumble_description">游戏让手柄震动时震动设备。不想被震或想省电可以关掉。</string>
+    <string name="container_input_rumble">手柄震动</string>
+    <string name="container_input_rumble_description">游戏让手柄震动时震动设备。</string>
     <string name="container_input_gamepad_api">手柄 API</string>
-    <string name="container_input_gamepad_api_description">手柄经哪条 Windows API 暴露给容器。两条都开时同一只手柄会被看见两次，只认一种的游戏可能找错地方；新游戏选 XInput，老游戏（以及 joy.cpl 的 DirectInput 页）选 DirectInput。选「关闭」则完全隐藏手柄 —— 没手柄时游戏却一直以为有、键鼠因此失效，用它退出来。下次进容器生效。</string>
+    <string name="container_input_gamepad_api_description">手柄经哪条 Windows API 暴露给容器。</string>
     <string name="container_input_gamepad_api_both">两条都开（XInput + DirectInput）</string>
     <string name="container_input_gamepad_api_xinput">只开 XInput</string>
     <string name="container_input_gamepad_api_dinput">只开 DirectInput</string>
     <string name="container_input_gamepad_api_none">关闭（隐藏手柄）</string>
     <string name="container_input_stick_calibration">摇杆满量程校准</string>
-    <string name="container_input_stick_calibration_description">很多手柄推到底也到不了满量程（在 joy.cpl 里小球挨不到圆圈边是正常的），打开后按实际推到的最大幅度拉伸到满量程。默认关闭，即如实转发手柄自己的数值。下次进入容器时生效。</string>
+    <string name="container_input_stick_calibration_description">把推不到底的手柄拉伸到满量程。</string>
+    <string name="container_input_gamepad_api_detail">两条都开时同一只手柄会被看见两次，只认一种的游戏可能找错地方；新游戏选 XInput，老游戏（以及 joy.cpl 的 DirectInput 页）选 DirectInput。选「关闭」则完全隐藏手柄 —— 没手柄时游戏却一直以为有、键鼠因此失效，用它退出来。下次进容器生效。</string>
+    <string name="container_input_stick_calibration_detail">很多手柄推到底也到不了满量程（在 joy.cpl 里小球挨不到圆圈边是正常的），打开后按实际推到的最大幅度拉伸到满量程。默认关闭，即如实转发手柄自己的数值。下次进入容器时生效。</string>
+
     <string name="container_input_stick_reset">重置摇杆校准</string>
     <string name="container_input_stick_reset_description">换手柄、或校准时没把摇杆推满导致学到的值偏小，用它清回未校准状态。</string>
 
     <string name="container_audio_description">音频驱动、音量、MIDI合成器</string>
     <string name="midi">MIDI</string>
     <string name="choose_soundfont">选择音色库</string>
-    <string name="audio_midi_volume_gain_description">MIDI合成器的音量，0% 即静音。</string>
-    <string name="audio_volume_gain_description">PulseAudio 通路的输出音量，0% 即静音。AAudio 直通没有中间混音器，这一项不参与。</string>
-    <string name="audio_latency_description">PulseAudio 通路的缓冲时长（PULSE_LATENCY_MSEC），单位毫秒。越小延迟越低，太小会断续、爆音；AAudio 直通不经过 libpulse，这一项不参与。</string>
+    <string name="audio_midi_volume_gain_description">MIDI 输出音量。</string>
+    <string name="audio_volume_gain_description">PulseAudio 通路的输出音量，0% 即静音。</string>
+    <string name="audio_latency_description">PulseAudio 通路的缓冲时长。</string>
     <string name="midi_audio_driver">MIDI合成器输出</string>
-    <string name="midi_audio_driver_description">MIDI合成器使用的音频驱动。选「自动」则交给 Wine 自己挑。</string>
+    <string name="midi_audio_driver_description">MIDI 音频驱动。</string>
+    <string name="audio_path_detail">AAudio 直通把缓冲直接交给设备，延迟更低、性能更好；播放中插拔耳机、切蓝牙会自己跟到新设备上（重建一次流，只有极短停顿）。PulseAudio 会在容器里起守护进程替你混音，兼容性更好，也能选择后端。</string>
+    <string name="audio_backend_detail">只对 PulseAudio 通路有效。这里的 AAudio 指守护进程的后端，与上面的直通不是一回事：延迟低，但切换输出设备时靠挂起再恢复来重开流，可能丢一段声音；OpenSLES 由系统混音器转发，可以自由切换设备，代价是延迟略高。</string>
+    <string name="audio_volume_gain_detail">PulseAudio 通路的输出音量，0% 即静音。AAudio 直通没有中间混音器，这一项不参与。</string>
+    <string name="audio_latency_detail">PulseAudio 通路的缓冲时长（PULSE_LATENCY_MSEC），单位毫秒。越小延迟越低，太小会断续、爆音；AAudio 直通不经过 libpulse，这一项不参与。</string>
+    <string name="midi_soundfonts_detail">合成器加载的音色库。勾一个就只听它，勾几个就叠加。两个库提供同一个 bank/program 时，靠后的那个生效。音色库文件的导入与删除在设置主页的「MIDI 音色库管理」。</string>
+    <string name="audio_midi_volume_gain_detail">MIDI合成器的音量，0% 即静音。</string>
+    <string name="midi_audio_driver_detail">MIDI合成器使用的音频驱动。选「自动」则交给 Wine 自己挑。</string>
+
     <string name="midi_soundfonts">加载的音色库</string>
-    <string name="midi_soundfonts_description">合成器加载的音色库。勾一个就只听它，勾几个就叠加。两个库提供同一个 bank/program 时，靠后的那个生效。音色库文件的导入与删除在设置主页的「MIDI 音色库管理」。</string>
+    <string name="midi_soundfonts_description">合成器加载的音色库，勾几个就叠加。</string>
     <string name="midi_soundfont_select">选择要加载的音色库</string>
     <string name="midi_soundfont_search_hint">搜索音色库</string>
     <string name="midi_soundfont_none">未勾选</string>
@@ -659,9 +683,6 @@
     <string name="log_enabled_description">这一组日志设置的总开关。关闭后下面的项会置灰不可改，启动时也不注入任何日志变量（WINEDEBUG=-all、BOX64_LOG=0、DXVK_LOG_LEVEL=none），并且不再写日志文件。</string>
     <string name="dxvk_log">DXVK 日志等级</string>
     <string name="dxvk_log_description">容器启动时注入的 DXVK_LOG_LEVEL。等级在 info 及以上时，DXVK 会在游戏目录旁写一份 dxvk.log。</string>
-    <string name="debug_section_log">日志</string>
-    <string name="debug_section_maintenance">维护</string>
-    <string name="debug_section_tools">工具</string>
     <string name="remove_selected_item">移除</string>
     <string name="reinstall_rootfs">重装 Rootfs</string>
     <string name="reinstall_rootfs_description">重新解压内置 rootfs。容器与 Wine 前缀会保留，内置 wine 需重新解压。</string>
@@ -877,7 +898,7 @@
     <string name="gst_feature_details">特性详情</string>
 
     <string name="midi_test">MIDI 测试</string>
-    <string name="midi_test_description">启动 FluidSynth，用屏幕上的钢琴确认 MIDI 到底出不出声。</string>
+    <string name="midi_test_description">启动 FluidSynth，用屏幕上的钢琴确认 MIDI 是否正常。</string>
     <string name="midi_test_hint">直接从 rootfs 启动 FluidSynth。容器里的合成器和这里是同一个进程，测试前请先停掉容器。</string>
     <string name="midi_test_soundfont">音乐字体</string>
     <string name="midi_test_instrument">乐器</string>
@@ -911,8 +932,8 @@
     <!-- 容器 -> 网络 -->
     <string name="network">网络</string>
     <string name="container_network_description">容器内网络设置。</string>
-    <string name="nic_spoof">伪装网卡</string>
-    <string name="nic_spoof_description">把网卡呈现成一块常见的有线网卡，而不是直接暴露 unix 接口名。</string>
+    <string name="nic_spoof">使用伪装网卡</string>
+    <string name="nic_spoof_description">不直接暴露 unix 接口名。</string>
     <string name="nic_preset">型号</string>
     <string name="nic_preset_description">决定 Windows 看到的设备描述、PCI 号与驱动服务名。</string>
     <string name="nic_mac">MAC 地址</string>
@@ -931,32 +952,43 @@
 
     <!-- 容器 -> 图形 -> wined3d -->
     <string name="registry_settings">注册表设置</string>
-    <string name="registry_settings_description">命令流、渲染器、着色器、显存、Windows 版本、鼠标锁定。全部写进容器的 user.reg。</string>
+    <string name="registry_settings_description">修改 user.reg 里的注册表值。</string>
     <string name="wined3d_csmt">命令流</string>
-    <string name="wined3d_csmt_description">HKCU\\Software\\Wine\\Direct3D 的 csmt（DWORD，位标志 0x1 开命令流、0x2 强制串行化，「开启 + 串行化」写的就是 0x3）。关掉后所有 D3D 调用都在调用线程上跑，慢但更容易定位驱动侧问题。</string>
+    <string name="wined3d_csmt_description">控制 D3D 调用的提交方式。</string>
+
+    <!-- 注册表各项的详细说明：列表只显示上面那句提示，全文放在行尾 ⓘ 里 -->
+    <string name="wined3d_csmt_detail">对应 HKCU\\Software\\Wine\\Direct3D 的 csmt（DWORD，位标志 0x1 开命令流、0x2 强制串行化，「开启 + 串行化」写的就是 0x3）。关掉后所有 D3D 调用都在调用线程上跑。</string>
+    <string name="wined3d_renderer_detail">对应 HKCU\\Software\\Wine\\Direct3D 的 renderer（字符串）：gl / vulkan / gdi（gdi 与 no3d 同义，等于关掉 3D）。选「自动」时把这个值从注册表删掉，由 wined3d 自己挑（先试 Vulkan）。</string>
+    <string name="wined3d_shader_backend_detail">对应 HKCU\\Software\\Wine\\Direct3D 的 shader_backend（字符串）：glsl 用 Wine 自己的编译器，glsl-vkd3d 交给 vkd3d-shader（DXVK 也在用，对新着色器模型通常更准）。选「自动」时删掉这个值。</string>
+    <string name="wined3d_video_memory_detail">只改变程序看到的显存数字，不改变实际可用显存。对应 HKCU\Software\Wine\Direct3D 的 VideoMemorySize（字符串，wined3d 用 atoi 读，单位 MB）。填 0 表示删掉这个值，沿用显卡表里那条记录。</string>
+    <string name="wined3d_strict_shader_math_detail">对应 HKCU\\Software\\Wine\\Direct3D 的 strict_shader_math（DWORD）：1 按 IEEE 规则算浮点、0 用快速近似。选「自动」时删掉这个值（Wine 默认关闭）。</string>
+    <string name="windows_version_detail">对应 HKCU\\Software\\Wine 的 Version（字符串）。wine 认得的版本全在这里，从 Windows 2.0 到 11；win2k / nt2k / winvista 这类别名已经并到对应版本上。写错一个字母 wine 会忽略它并退回 win10；选「自动」时删掉这个值。</string>
+    <string name="mouse_warp_detail">对应 HKCU\\Software\\Wine\\DirectInput 的 MouseWarpOverride（字符串）。wine 只认 disable 与 force，写别的（含 enable）一律按启用处理。全屏游戏里光标跑到桌面上就选「不锁定」；选「自动」时删掉这个值。</string>
+
+
     <string name="wined3d_csmt_off">关闭（单线程）</string>
     <string name="wined3d_csmt_on">开启（Wine 默认）</string>
     <string name="wined3d_csmt_serialize">开启 + 串行化</string>
     <string name="wined3d_renderer">渲染器</string>
-    <string name="wined3d_renderer_description">HKCU\\Software\\Wine\\Direct3D 的 renderer（字符串）：gl / vulkan / gdi（gdi 与 no3d 同义，等于关掉 3D）。选「自动」时把这个值从注册表删掉，由 wined3d 自己挑（先试 Vulkan）。</string>
+    <string name="wined3d_renderer_description">WineD3D 的渲染后端实现。</string>
     <string name="wined3d_renderer_no3d">关闭（不做 3D）</string>
     <string name="wined3d_shader_backend">着色器后端</string>
-    <string name="wined3d_shader_backend_description">HKCU\\Software\\Wine\\Direct3D 的 shader_backend（字符串）：glsl 用 Wine 自己的编译器，glsl-vkd3d 交给 vkd3d-shader（DXVK 也在用，对新着色器模型通常更准）。选「自动」时删掉这个值。</string>
+    <string name="wined3d_shader_backend_description">着色器后端选择。</string>
     <string name="wined3d_video_memory">显存大小</string>
-    <string name="wined3d_video_memory_description">HKCU\\Software\\Wine\\Direct3D 的 VideoMemorySize（字符串，wined3d 用 atoi 读，单位 MB）。只改变程序看到的数字，不改变实际可用的显存；填 0 表示删掉这个值，沿用显卡表里那条记录。</string>
+    <string name="wined3d_video_memory_description"></string>
     <string name="wined3d_video_memory_warning">请输入 0 到 32768 之间的数字（MB）。</string>
     <string name="wined3d_strict_shader_math">严格着色器数学</string>
-    <string name="wined3d_strict_shader_math_description">HKCU\\Software\\Wine\\Direct3D 的 strict_shader_math（DWORD）：1 按 IEEE 规则算浮点、0 用快速近似。选「自动」时删掉这个值（Wine 默认关闭）。</string>
+    <string name="wined3d_strict_shader_math_description">浮点运算是否严格按 IEEE 规则。</string>
     <string name="wined3d_strict_shader_math_on">严格</string>
     <string name="wined3d_strict_shader_math_off">快速</string>
 
     <!-- 容器 -> Wine -> Windows 版本 -->
     <string name="windows_version">Windows 版本</string>
-    <string name="windows_version_description">HKCU\\Software\\Wine 的 Version（字符串）。wine 认得的版本全在这里，从 Windows 2.0 到 11；win2k / nt2k / winvista 这类别名已经并到对应版本上。写错一个字母 wine 会忽略它并退回 win10；选「自动」时删掉这个值。</string>
+    <string name="windows_version_description"></string>
 
     <!-- 容器 -> 输入 -> 鼠标锁定 -->
     <string name="mouse_warp">鼠标锁定</string>
-    <string name="mouse_warp_description">HKCU\\Software\\Wine\\DirectInput 的 MouseWarpOverride（字符串）。wine 只认 disable 与 force，写别的（含 enable）一律按启用处理。全屏游戏里光标跑到桌面上就选「不锁定」；选「自动」时删掉这个值。</string>
+    <string name="mouse_warp_description"></string>
     <string name="mouse_warp_enable">锁定（Wine 默认）</string>
     <string name="mouse_warp_disable">不锁定</string>
     <string name="mouse_warp_force">始终锁定</string>

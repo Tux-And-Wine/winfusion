@@ -58,11 +58,11 @@
     <string name="pulse_audio">PulseAudio</string>
 
     <string name="audio_path">Audio path</string>
-    <string name="audio_path_description">AAudio hands the buffer straight to the device: lower latency and better performance. When the output device changes mid-playback (headset plugged in, Bluetooth connected), it follows to the new device by rebuilding the stream, with only a very short pause. PulseAudio runs a daemon inside the container and mixes for you; it is more compatible and lets you pick the backend.</string>
+    <string name="audio_path_description">AAudio passthrough has lower latency; PulseAudio runs a daemon to mix.</string>
     <string name="audio_path_pulse">PulseAudio (daemon)</string>
     <string name="audio_path_aaudio">AAudio (no daemon)</string>
     <string name="audio_backend">PulseAudio backend</string>
-    <string name="audio_backend_description">Only used by the PulseAudio path. The AAudio here is the daemon\'s backend, which is not the same thing as the direct path above: it has lower latency, but on an output device change it reopens the stream by suspending and resuming, so a chunk of sound may be lost. OpenSLES goes through the system mixer, so it can follow the route freely at the cost of a little more latency.</string>
+    <string name="audio_backend_description">The backend of the PulseAudio daemon.</string>
     <string name="audio_volume_gain">PulseAudio volume</string>
     <string name="audio_latency">PulseAudio latency</string>
 
@@ -251,6 +251,19 @@
 
     <string name="registry_editor">Registry Editor</string>
     <string name="registry_editor_description">View and edit the container registry.</string>
+    <string name="section_debug_logging">Logging</string>
+    <string name="section_debug_tools">Tools</string>
+    <string name="section_debug_maintenance">Maintenance</string>
+    <string name="section_graphics_driver">Graphics driver</string>
+    <string name="section_graphics_directx">DirectX</string>
+    <string name="section_graphics_spoof">Device spoofing</string>
+    <string name="section_audio_sound">Sound</string>
+
+
+
+    <!-- Setting detail entry and dialog -->
+    <string name="setting_detail">Details</string>
+    <string name="got_it">Got it</string>
 
     <string name="open_in_file_manager">Open in file manager</string>
     <string name="open_in_file_manager_description">Browse and manage files inside this container.</string>
@@ -339,29 +352,40 @@
     <string name="keep_screen_on_description">Keep the screen on while the container is running.</string>
     <string name="container_input">Controls</string>
     <string name="container_input_description">Virtual control settings.</string>
-    <string name="container_input_rumble">Rumble</string>
-    <string name="container_input_rumble_description">Vibrate the device when the game makes the gamepad rumble. Turn it off to save battery or if vibration is unwanted.</string>
+    <string name="container_input_rumble">Gamepad rumble</string>
+    <string name="container_input_rumble_description">Vibrate the device when the game makes the gamepad rumble.</string>
     <string name="container_input_gamepad_api">Gamepad API</string>
-    <string name="container_input_gamepad_api_description">Which Windows API exposes the gamepad to the container. Both makes one gamepad visible twice, so a game that only looks for a controller may find it in the wrong place; pick XInput for modern games and DirectInput for older ones (and the DirectInput page of joy.cpl). None hides the gamepad entirely — use it if a game keeps thinking a controller is connected when there is none. Takes effect next time the container starts.</string>
+    <string name="container_input_gamepad_api_description">Which Windows API exposes the gamepad to the container.</string>
     <string name="container_input_gamepad_api_both">Both (XInput + DirectInput)</string>
     <string name="container_input_gamepad_api_xinput">XInput only</string>
     <string name="container_input_gamepad_api_dinput">DirectInput only</string>
     <string name="container_input_gamepad_api_none">Off (hide the gamepad)</string>
     <string name="container_input_stick_calibration">Stick full-range calibration</string>
-    <string name="container_input_stick_calibration_description">Many gamepads never reach the full axis range even when pushed to the edge (the dot not touching the circle in joy.cpl is normal). When on, the stick is stretched to full range by the largest deflection actually reached. Off by default, which forwards the gamepad values as they are. Takes effect next time the container starts.</string>
+    <string name="container_input_stick_calibration_description">Stretches a gamepad that never reaches full range.</string>
+    <string name="container_input_gamepad_api_detail">Both makes one gamepad visible twice, so a game that only looks for a controller may find it in the wrong place; pick XInput for modern games and DirectInput for older ones (and the DirectInput page of joy.cpl). None hides the gamepad entirely — use it if a game keeps thinking a controller is connected when there is none. Takes effect next time the container starts.</string>
+    <string name="container_input_stick_calibration_detail">Many gamepads never reach the full axis range even when pushed to the edge (the dot not touching the circle in joy.cpl is normal). When on, the stick is stretched to full range by the largest deflection actually reached. Off by default, which forwards the gamepad values as they are. Takes effect next time the container starts.</string>
+
     <string name="container_input_stick_reset">Reset stick calibration</string>
     <string name="container_input_stick_reset_description">Use this after changing gamepads, or when the calibration learned a value that is too small because the stick was not pushed all the way.</string>
 
     <string name="container_audio_description">Audio driver, volume, midi synthesizer</string>
     <string name="midi">MIDI</string>
     <string name="choose_soundfont">Choose soundfont</string>
-    <string name="audio_midi_volume_gain_description">Volume of the MIDI synthesizer. 0% is silent.</string>
-    <string name="audio_volume_gain_description">Output volume of the PulseAudio path. 0% is silent. The AAudio path has no mixer in between, so this does not apply to it.</string>
-    <string name="audio_latency_description">Buffer length of the PulseAudio path in milliseconds (PULSE_LATENCY_MSEC). Lower means less delay; too low causes dropouts and crackling. The AAudio path does not go through libpulse, so this does not apply to it.</string>
+    <string name="audio_midi_volume_gain_description">MIDI output volume.</string>
+    <string name="audio_volume_gain_description">Output volume of the PulseAudio path, 0% is silent.</string>
+    <string name="audio_latency_description">Buffer length of the PulseAudio path.</string>
     <string name="midi_audio_driver">MIDI synthesizer output</string>
-    <string name="midi_audio_driver_description">Audio driver the MIDI synthesizer outputs to. Auto lets Wine pick one.</string>
+    <string name="midi_audio_driver_description">MIDI audio driver.</string>
+    <string name="audio_path_detail">AAudio hands the buffer straight to the device: lower latency and better performance. When the output device changes mid-playback (headset plugged in, Bluetooth connected), it follows to the new device by rebuilding the stream, with only a very short pause. PulseAudio runs a daemon inside the container and mixes for you; it is more compatible and lets you pick the backend.</string>
+    <string name="audio_backend_detail">Only used by the PulseAudio path. The AAudio here is the daemon\'s backend, which is not the same thing as the direct path above: it has lower latency, but on an output device change it reopens the stream by suspending and resuming, so a chunk of sound may be lost. OpenSLES goes through the system mixer, so it can follow the route freely at the cost of a little more latency.</string>
+    <string name="audio_volume_gain_detail">Output volume of the PulseAudio path. 0% is silent. The AAudio path has no mixer in between, so this does not apply to it.</string>
+    <string name="audio_latency_detail">Buffer length of the PulseAudio path in milliseconds (PULSE_LATENCY_MSEC). Lower means less delay; too low causes dropouts and crackling. The AAudio path does not go through libpulse, so this does not apply to it.</string>
+    <string name="midi_soundfonts_detail">Soundfonts the synthesizer loads. Check one to hear only it; check several to layer them. When two of them provide the same bank and program, the later one wins. The files themselves are imported and deleted in MIDI SoundFont manager.</string>
+    <string name="audio_midi_volume_gain_detail">Volume of the MIDI synthesizer. 0% is silent.</string>
+    <string name="midi_audio_driver_detail">Audio driver the MIDI synthesizer outputs to. Auto lets Wine pick one.</string>
+
     <string name="midi_soundfonts">Soundfonts to load</string>
-    <string name="midi_soundfonts_description">Soundfonts the synthesizer loads. Check one to hear only it; check several to layer them. When two of them provide the same bank and program, the later one wins. The files themselves are imported and deleted in MIDI SoundFont manager.</string>
+    <string name="midi_soundfonts_description">SoundFonts loaded by the synth; several are layered.</string>
     <string name="midi_soundfont_select">Select soundfonts</string>
     <string name="midi_soundfont_search_hint">Search soundfonts</string>
     <string name="midi_soundfont_none">Nothing checked</string>
@@ -668,9 +692,6 @@
     <string name="log_enabled_description">Master switch for everything in this section. When off, the items below are greyed out and nothing is injected at launch (WINEDEBUG=-all, BOX64_LOG=0, DXVK_LOG_LEVEL=none), and no log file is written.</string>
     <string name="dxvk_log">DXVK log level</string>
     <string name="dxvk_log_description">DXVK_LOG_LEVEL injected at container launch. DXVK writes dxvk.log next to the game at info and above.</string>
-    <string name="debug_section_log">Logging</string>
-    <string name="debug_section_maintenance">Maintenance</string>
-    <string name="debug_section_tools">Tools</string>
     <string name="remove_selected_item">Remove</string>
     <string name="reinstall_rootfs">Reinstall rootfs</string>
     <string name="reinstall_rootfs_description">Re-extract the built-in rootfs. Containers and Wine prefixes are kept, but the built-in Wine is extracted again.</string>
@@ -886,7 +907,7 @@
     <string name="gst_feature_details">Feature details</string>
 
     <string name="midi_test">MIDI test</string>
-    <string name="midi_test_description">Start FluidSynth and play the on-screen piano to check whether MIDI output works.</string>
+    <string name="midi_test_description">Start FluidSynth and play the on-screen piano to check whether MIDI works.</string>
     <string name="midi_test_hint">Starts FluidSynth from the rootfs directly. A running container shares the same synthesizer process, so stop it before testing.</string>
     <string name="midi_test_soundfont">SoundFont</string>
     <string name="midi_test_instrument">Instrument</string>
@@ -920,8 +941,8 @@
     <!-- 容器 -> 网络 -->
     <string name="network">Network</string>
     <string name="container_network_description">Network settings inside the container.</string>
-    <string name="nic_spoof">Spoof adapter</string>
-    <string name="nic_spoof_description">Present the adapter as a common wired NIC instead of exposing the unix interface name.</string>
+    <string name="nic_spoof">Use a spoofed adapter</string>
+    <string name="nic_spoof_description">Do not expose the unix interface name directly.</string>
     <string name="nic_preset">Model</string>
     <string name="nic_preset_description">Decides the device description, the PCI id and the driver service name Windows sees.</string>
     <string name="nic_mac">MAC address</string>
@@ -940,32 +961,43 @@
 
     <!-- 容器 -> 图形 -> wined3d -->
     <string name="registry_settings">Registry settings</string>
-    <string name="registry_settings_description">Command stream, renderer, shaders, video memory, Windows version, mouse lock. All of them are written into the container user.reg.</string>
+    <string name="registry_settings_description">Change the registry values in user.reg.</string>
     <string name="wined3d_csmt">Command stream</string>
-    <string name="wined3d_csmt_description">HKCU\\Software\\Wine\\Direct3D, value csmt (DWORD, bit flags 0x1 command stream, 0x2 serialize; On, serialized writes 0x3). Off runs every D3D call on the calling thread: slow, but easier to pin down driver bugs.</string>
+    <string name="wined3d_csmt_description">How D3D calls are submitted.</string>
+
+    <!-- Per-item details for the registry settings: the list only shows the short hint above, the full text lives behind the trailing info icon -->
+    <string name="wined3d_csmt_detail">HKCU\\Software\\Wine\\Direct3D, value csmt (DWORD, bit flags 0x1 command stream, 0x2 serialize; On, serialized writes 0x3). Off runs every D3D call on the calling thread.</string>
+    <string name="wined3d_renderer_detail">HKCU\\Software\\Wine\\Direct3D, value renderer (string): gl, vulkan, or gdi (same as no3d, disables 3D). Auto deletes the value and lets wined3d pick, starting with Vulkan.</string>
+    <string name="wined3d_shader_backend_detail">HKCU\\Software\\Wine\\Direct3D, value shader_backend (string): glsl uses the Wine compiler, glsl-vkd3d hands it to vkd3d-shader (also used by DXVK, usually better at newer shader models). Auto deletes the value.</string>
+    <string name="wined3d_video_memory_detail">Only changes the number programs see, not the memory actually available. HKCU\Software\Wine\Direct3D, value VideoMemorySize (string, read with atoi, in MB). 0 deletes the value and keeps the graphics card table entry.</string>
+    <string name="wined3d_strict_shader_math_detail">HKCU\\Software\\Wine\\Direct3D, value strict_shader_math (DWORD): 1 evaluates floating point by the IEEE rules, 0 uses fast approximations. Auto deletes the value (off by default).</string>
+    <string name="windows_version_detail">HKCU\\Software\\Wine, value Version (string). Every version wine knows is listed, from Windows 2.0 to Windows 11; aliases such as win2k and winvista are folded into one entry. A typo is ignored and wine falls back to win10; Auto deletes the value.</string>
+    <string name="mouse_warp_detail">HKCU\\Software\\Wine\\DirectInput, value MouseWarpOverride (string). wine only recognises disable and force; anything else, including enable, counts as enabled. Auto deletes the value.</string>
+
+
     <string name="wined3d_csmt_off">Off (single-threaded)</string>
     <string name="wined3d_csmt_on">On (Wine default)</string>
     <string name="wined3d_csmt_serialize">On, serialized</string>
     <string name="wined3d_renderer">Renderer</string>
-    <string name="wined3d_renderer_description">HKCU\\Software\\Wine\\Direct3D, value renderer (string): gl, vulkan, or gdi (same as no3d, disables 3D). Auto deletes the value and lets wined3d pick, starting with Vulkan.</string>
+    <string name="wined3d_renderer_description">The render backend WineD3D uses.</string>
     <string name="wined3d_renderer_no3d">Disabled (no 3D)</string>
     <string name="wined3d_shader_backend">Shader backend</string>
-    <string name="wined3d_shader_backend_description">HKCU\\Software\\Wine\\Direct3D, value shader_backend (string): glsl uses the Wine compiler, glsl-vkd3d hands it to vkd3d-shader (also used by DXVK, usually better at newer shader models). Auto deletes the value.</string>
+    <string name="wined3d_shader_backend_description">Shader backend selection.</string>
     <string name="wined3d_video_memory">Video memory</string>
-    <string name="wined3d_video_memory_description">HKCU\\Software\\Wine\\Direct3D, value VideoMemorySize (string, read with atoi, in MB). Only changes what programs see, not the memory actually available; 0 deletes the value and keeps the graphics card table entry.</string>
+    <string name="wined3d_video_memory_description"></string>
     <string name="wined3d_video_memory_warning">Enter a number from 0 to 32768 MB.</string>
     <string name="wined3d_strict_shader_math">Strict shader math</string>
-    <string name="wined3d_strict_shader_math_description">HKCU\\Software\\Wine\\Direct3D, value strict_shader_math (DWORD): 1 evaluates floating point by the IEEE rules, 0 uses fast approximations. Auto deletes the value (off by default).</string>
+    <string name="wined3d_strict_shader_math_description">Whether floating point follows the IEEE rules.</string>
     <string name="wined3d_strict_shader_math_on">Strict</string>
     <string name="wined3d_strict_shader_math_off">Fast</string>
 
     <!-- 容器 -> Wine -> Windows 版本 -->
     <string name="windows_version">Windows version</string>
-    <string name="windows_version_description">HKCU\\Software\\Wine, value Version (string). Every version wine knows is listed, from Windows 2.0 to Windows 11; aliases such as win2k and winvista are folded into one entry. A typo is ignored and wine falls back to win10; Auto deletes the value.</string>
+    <string name="windows_version_description"></string>
 
     <!-- 容器 -> 输入 -> 鼠标锁定 -->
     <string name="mouse_warp">Mouse lock</string>
-    <string name="mouse_warp_description">HKCU\\Software\\Wine\\DirectInput, value MouseWarpOverride (string). wine only recognises disable and force; anything else, including enable, counts as enabled. Auto deletes the value.</string>
+    <string name="mouse_warp_description"></string>
     <string name="mouse_warp_enable">Locked (Wine default)</string>
     <string name="mouse_warp_disable">Not locked</string>
     <string name="mouse_warp_force">Always locked</string>

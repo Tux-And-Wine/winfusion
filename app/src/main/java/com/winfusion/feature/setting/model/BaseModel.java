@@ -16,6 +16,14 @@ public abstract class BaseModel {
     private final int iconId;
     private final int titleId;
     private final int descriptionId;
+    /**
+     * 详细说明。
+     *
+     * <p>与 {@link #descriptionId} 分工：description 是列表上直接显示的一句提示，
+     * detail 是注册表路径、取值编码这类只有排障时才需要看的长文本。
+     * 非 0 时标题右侧出现一个详情入口，点开才显示全文，不把长文本一股脑铺在列表上。</p>
+     */
+    private int detailId = INVALID_RES_ID;
     private int flags;
     private boolean hide = false;
     private boolean disabled = false;
@@ -29,6 +37,20 @@ public abstract class BaseModel {
         this.titleId = titleId;
         this.descriptionId = descriptionId;
         this.flags = flags;
+    }
+
+    /**
+     * 获取详细说明资源 id。
+     *
+     * @return 资源 id，未设置时为 {@link #INVALID_RES_ID}
+     */
+    public int getDetailId() {
+        return detailId;
+    }
+
+    /** 设置详细说明。非 0 时行尾出现 ⓘ 入口。 */
+    public void setDetailId(@StringRes int detailId) {
+        this.detailId = detailId;
     }
 
     /**

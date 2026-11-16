@@ -63,7 +63,8 @@ public class SettingAdapter
     private static final int VIEW_TYPE_COMMON = 1;
     private static final int VIEW_TYPE_COMMON_SAVABLE = 2;
     private static final int VIEW_TYPE_SWITCH = 3;
-    private static final int VIEW_TYPE_LABEL = 4;
+    /** 分组标题行的视图类型。供列表装饰器判断分组边界。 */
+    public static final int VIEW_TYPE_LABEL = 4;
     private static final int VIEW_TYPE_ACTION = 5;
     private static final int VIEW_TYPE_HUD_PREVIEW = 6;
 

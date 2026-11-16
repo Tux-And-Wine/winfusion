@@ -2,7 +2,6 @@ package com.winfusion.feature.setting.provider;
 
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_DESCRIPTION;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_DETAILS;
-import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_DIVIDER;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_ICON;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_TITLE;
 
@@ -33,20 +32,20 @@ import java.util.Map;
 /**
  * 全局调试设置项提供器。
  * <p>
- * 页面按 MD3 的分节写法切成三组，每组一条分割线加一个标题：
+ * 页面按 MD3 的分组列表写法切成三块，每块前面一行分组标题，块内每行一张卡片：
  * </p>
  * <ul>
  *   <li>日志：总开关、Wine 调试频道、Box64 日志级别、DXVK 日志等级、写日志文件、wineboot 日志；</li>
- *   <li>维护：重装 Rootfs、导入 tar 包、重装 wine、重新解包容器组件（都是就地执行）；</li>
- *   <li>工具：GStreamer 工具、MIDI 测试（跳转页面）。</li>
+ *   <li>工具：GStreamer 工具、MIDI 测试（跳转页面）；</li>
+ *   <li>维护：重装 Rootfs、导入 tar 包、重装 wine、重新解包容器组件（都是就地执行）。</li>
  * </ul>
  * <p>
  * 日志那一组由总开关统管：总开关关掉时，组内各项置灰不可改（{@code BaseModel#setDisabled}）。
+ * 维护那组全是会动到 rootfs 的动作，放在最下面，免得滑动时误触。
  * </p>
  */
 public class DebugSettingsProvider implements SettingsProvider {
 
-    private static final int FLAG_SECTION = FLAG_SHOW_DIVIDER;
     private static final int FLAG_NORMAL = FLAG_SHOW_ICON | FLAG_SHOW_TITLE | FLAG_SHOW_DESCRIPTION;
     private static final int FLAG_DETAIL = FLAG_NORMAL | FLAG_SHOW_DETAILS;
 
@@ -112,30 +111,32 @@ public class DebugSettingsProvider implements SettingsProvider {
         root = new GroupModel.Builder(SettingKeys.Debug.key())
                 .setTitle(R.string.debug_settings)
                 .setChildrenKeys(
-                        SettingKeys.LabelDebugLog.key(),
+                        SettingKeys.LabelDebugLogging.key(),
                         SettingKeys.DebugLogEnabled.key(),
                         SettingKeys.DebugWineChannels.key(),
                         SettingKeys.DebugBox64Log.key(),
                         SettingKeys.DebugDxvkLog.key(),
                         SettingKeys.DebugWriteLogFile.key(),
                         SettingKeys.DebugWinebootLog.key(),
+                        SettingKeys.LabelDebugTools.key(),
+                        SettingKeys.DebugGstTools.key(),
+                        SettingKeys.DebugMidiTest.key(),
                         SettingKeys.LabelDebugMaintenance.key(),
                         SettingKeys.DebugReinstallRootfs.key(),
                         SettingKeys.DebugImportArchive.key(),
                         SettingKeys.DebugReinstallWine.key(),
-                        SettingKeys.DebugReextractWinComponents.key(),
-                        SettingKeys.LabelDebugTools.key(),
-                        SettingKeys.DebugGstTools.key(),
-                        SettingKeys.DebugMidiTest.key()
+                        SettingKeys.DebugReextractWinComponents.key()
                 )
                 .create();
         add(root);
 
-        // debug -> 分节标题「日志」。第一节紧贴顶栏，不再多画一条线
-        add(
-                new LabelModel.Builder(SettingKeys.LabelDebugLog.key(), R.string.debug_section_log)
-                        .create()
-        );
+        // debug -> 分组标题
+        add(new LabelModel.Builder(SettingKeys.LabelDebugLogging.key(),
+                R.string.section_debug_logging).create());
+        add(new LabelModel.Builder(SettingKeys.LabelDebugTools.key(),
+                R.string.section_debug_tools).create());
+        add(new LabelModel.Builder(SettingKeys.LabelDebugMaintenance.key(),
+                R.string.section_debug_maintenance).create());
 
         // debug -> 日志总开关。它决定同组其余各项能不能改，见 applyLogEnabledState()
         SwitchModel logEnabled = new SwitchModel.Builder(SettingKeys.DebugLogEnabled.key(), config)
@@ -198,14 +199,6 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .create()
         );
 
-        // debug -> 分节标题「维护」
-        add(
-                new LabelModel.Builder(SettingKeys.LabelDebugMaintenance.key(),
-                        R.string.debug_section_maintenance)
-                        .setFlags(FLAG_SECTION)
-                        .create()
-        );
-
         // debug -> reinstall rootfs
         // 纯动作项：点击即在当前页执行，不跳转、不落配置（详见 ExecuteAction）。
         add(
@@ -252,14 +245,6 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .setDescription(R.string.reextract_win_components_description)
                         .setFlags(FLAG_NORMAL)
                         .setActions(new ExecuteAction(reextractWinComponentsRequest))
-                        .create()
-        );
-
-        // debug -> 分节标题「工具」
-        add(
-                new LabelModel.Builder(SettingKeys.LabelDebugTools.key(),
-                        R.string.debug_section_tools)
-                        .setFlags(FLAG_SECTION)
                         .create()
         );
 

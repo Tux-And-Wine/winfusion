@@ -5,39 +5,25 @@
   MD3 的分组标题是 LabelLarge + onSurfaceVariant，不是 colorPrimary。
   用主色会让每个分组标题都跟可点击项抢注意力 —— 标题是「分类说明」，不是操作入口。
 
-  分节标题还需要一条通栏细线把它和上一组隔开（FLAG_SHOW_DIVIDER）。线画在标题上方、
-  不额外缩进：设置页里每一行自己的文字已经缩进 16dp，再给线加缩进就变成两级缩进了。
+  它本身不是卡片：夹在两块卡片之间，靠卡片 24dp 的圆角收口把前后分成两块，
+  所以不需要额外的分隔线，也不占卡的底色。
+
+  左右 24dp = 卡片的 8dp 外边距 + 行的 16dp 内边距，标题文字与卡片里的标题文字对齐；
+  上方 20dp 是给上一块卡片的下圆角留出的呼吸空间。
 
   去掉 marquee 跑马灯：分组标题本来就不该长到需要滚动，过长时截断。
 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<com.google.android.material.textview.MaterialTextView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/text_label"
+    style="?attr/textAppearanceLabelLarge"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical">
-
-    <com.google.android.material.divider.MaterialDivider
-        android:id="@+id/divider"
-        style="@style/Widget.Material3.MaterialDivider"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:visibility="gone"
-        tools:visibility="visible" />
-
-    <com.google.android.material.textview.MaterialTextView
-        android:id="@+id/text_label"
-        style="?attr/textAppearanceLabelLarge"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:paddingStart="16dp"
-        android:paddingTop="16dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="8dp"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        tools:text="Label" />
-
-</LinearLayout>
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:paddingStart="24dp"
+    android:paddingTop="20dp"
+    android:paddingEnd="24dp"
+    android:paddingBottom="8dp"
+    android:textColor="?attr/colorOnSurfaceVariant"
+    tools:text="Label" />
