@@ -1,6 +1,7 @@
 package com.winfusion.feature.setting.key;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.Objects;
 
@@ -584,6 +585,47 @@ public final class SettingOptions {
                 if (Objects.equals(o.v, v))
                     return o;
             throw new IllegalArgumentException("Not enum of ContainerLayout: " + v);
+        }
+    }
+
+    /**
+     * 容器里的服务档位。
+     *
+     * <p>取值与 {@code system.reg} 里 {@code Services\<名字>\Start} 的对应关系见
+     * {@link com.winfusion.core.registry.WineRegistryConfigurator#applyServiceStartTypes}：
+     * 正常照原样（3 手动 / 2 自动），基本与激进把那一批服务写成 4（禁用），
+     * 激进连 nsiproxy / MSIServer / FontCache 一起关，并在启动时把 services.exe 收掉。</p>
+     */
+    public enum ServicesLevel implements Option<String> {
+        /** 正常：把清单里那些服务写回 wine 建前缀时的默认值（3 / 2）。 */
+        Normal("normal"),
+        /** 基本：关掉与游戏无关的那批常驻服务，保留驱动与 MSI 相关。 */
+        Essential("essential"),
+        /** 激进：全部关掉，并把已经起来的 services.exe 杀掉。 */
+        Aggressive("aggressive");
+
+        private final String v;
+
+        ServicesLevel(@NonNull String v) {
+            this.v = v;
+        }
+
+        @NonNull
+        @Override
+        public String option() {
+            return v;
+        }
+
+        /**
+         * 取值转枚举。空串、老配置里没有这个键时都落到 {@link #Normal}。
+         */
+        @NonNull
+        public static ServicesLevel from(@Nullable String v) {
+            if (v != null)
+                for (ServicesLevel o : ServicesLevel.values())
+                    if (Objects.equals(o.v, v.trim()))
+                        return o;
+            return Normal;
         }
     }
 }

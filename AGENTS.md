@@ -92,6 +92,23 @@
 - 凡是收尾路径（`Launcher.terminator()`）与启动路径（`Launcher.launch()`）都必须先 `WineSuspender.resume()`：停着的 wineserver 不响应任何请求，`wineserver -k` 会一直等到超时；上一次被系统杀掉时留下的孤儿也可能还停着
 - 暂停按钮必须等 `Callback.onContainerStarted` 再显示，不能在启动阶段就能点：那时 `wineboot` 正在配置前缀，停住它前缀就永远配不完
 
+### 5.7 服务档位（强制标准）
+
+- 容器设置里的「服务档位」只有三档（`SettingOptions.ServicesLevel`）：正常 / 基本 / 激进。落盘在 `ContainerServicesLevel`，真正改注册表的是 `WineRegistryConfigurator.applyServiceStartTypes()`。
+- `System\CurrentControlSet` 是**符号链接**，目标写在它的命名值 `SymbolicLinkValue` 里（REG_LINK，UTF-16LE，形如 `\Registry\Machine\System\ControlSet001`），**不在键的默认值里**。必须顺着链接写到 `ControlSet00N\Services`；**不要**往链接键底下 `createItem` —— 那会把链接退化成普通键，整张服务表就废了（见 `Registry.RegistryNode#isLink` 的注释）。
+- 服务清单与各自的默认 Start 取自 winlator 的实测结果：`SERVICES_CORE`（基本档就关，15 个）与 `SERVICES_EXTRA`（只有激进档关：nsiproxy / MSIServer / FontCache）。前缀里没有的那一项直接跳过，**不要新建键**。
+- 只在值真的变了时回写；每次启动都调用（`WineConfigure#applyServicesLevel`），且必须排在 `WineServerUtils.stop()` 之后，否则 wineserver 会用内存里的注册表盖回去。
+- 激进档另外让容器侧 helper 带 `/killservices`（`Launcher#startHelperAgent`）：注册表只保证下次不再起，已经跑着的 services.exe 由它收掉。
+
+### 5.8 桌面壳 wfm 的安装与启动（强制标准）
+
+- `wfm.exe` 装进前缀的 `drive_c/windows`（`Launcher#installWfm`）。这个目录本来就在 Windows 的 PATH 里，所以容器里按名字 `wfm.exe` 就能找到它 —— **不要**再往命令行里拼 `C:\winfusion\wfm.exe` 这类绝对路径，也**不要**放进 `system32`（那是系统组件的位置，桌面壳不是系统组件）。
+- `drive_c/winfusion` 这个目录仍然要建：容器侧的 `helper.shm` / `net.shm` / `controller.shm` 都落在那里（`Launcher` 在 `installWfm` 之前 `createDirectories`）。三个 shm 驱动各自也会建，但容器侧一上来就 `OpenFileMapping`，不能指望某个驱动先写过文件。
+- 桌面壳由容器侧 `winfusionhelper.exe` 起：`/daemon [/killservices] /exec wfm.exe`。`explorer.exe /desktop=shell,...` 只负责建虚拟桌面，命令行上不带任何程序（`manage_desktop` 没有 cmdline 时照样跑消息循环，桌面照常在）。
+- `/exec` 必须放在**最后一位**：helper 把后面剩下的一整段原样交给 `CreateProcessW`，写在它后面的开关都会被当成目标程序的参数。
+- `installWfm` 每次启动都覆盖复制：wfm 是随应用更新的桌面壳，只在缺失时复制会让旧版本一直留在容器里，而且从外面看不出为什么换了没生效。
+- 这两个开关都在 wine 侧 `winfusionhelper` 里（`wine-gura/patches/winfusion/winfusion-winfusionhelper.patch`），应用侧只负责传参。
+
 ## 7. UI
 
 - UI需要遵守MD3设计

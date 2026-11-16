@@ -944,6 +944,14 @@
     <string name="nic_preset_intel_i225v">Intel I225-V</string>
     <string name="nic_preset_realtek_rtl8168">Realtek RTL8168</string>
 
+    <!-- 容器 -> 服务 -->
+    <string name="services_level">服务档位</string>
+    <string name="services_level_description">决定容器启动时把哪些常驻服务关掉。默认「正常」，写回 wine 建前缀时的默认值。</string>
+    <string name="services_level_detail">写入前缀 system.reg 里 HKLM\\System\\CurrentControlSet\\Services\\&lt;服务名&gt; 的 Start（DWORD）：3 为手动启动、2 为自动启动、4 为禁用。\n\n正常：把下面这些服务写回 wine 建前缀时的默认值（3 或 2）。注意这一档同样会写注册表 —— 手动改过这几项 Start 的，会被覆盖回默认值。\n\n基本：把 BITS、Eventlog、HTTP、LanmanServer、NDIS、PlugPlay、RpcSs、Schedule、Spooler、StiSvc、TermService、Winmgmt、wuauserv、scardsvr、winebth 写成 4（禁用）。这些都是与游戏无关、却会常驻的组件，关掉能省内存与启动时间。\n\n激进：在上面基础上再关掉 nsiproxy、MSIServer、FontCache，并在容器起来之后直接结束 services.exe。代价是装 MSI 包、改字体缓存这类操作会失败，装完东西想恢复正常要切回「正常」再重启容器。\n\n改档位会立即改写注册表，重启容器后生效；切回「正常」就恢复默认值。</string>
+    <string name="services_level_normal">正常</string>
+    <string name="services_level_essential">基本</string>
+    <string name="services_level_aggressive">激进</string>
+
     <!-- 容器 -> 图形 -> 显卡伪装 -->
     <string name="gpu_spoof">伪装显卡</string>
     <string name="gpu_spoof_description">把显卡报告成选中的型号，而不是真实的 GPU。关掉后程序看到的就是本机设备。</string>

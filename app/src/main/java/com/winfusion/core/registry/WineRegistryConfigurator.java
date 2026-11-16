@@ -3,6 +3,7 @@ package com.winfusion.core.registry;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.winfusion.core.registry.data.BaseHexData;
 import com.winfusion.core.registry.data.BinaryData;
 import com.winfusion.core.registry.data.DataType;
 import com.winfusion.core.registry.data.DoubleWordData;
@@ -96,6 +97,47 @@ public final class WineRegistryConfigurator {
     private static final String WMDECODER_NATIVE_WMADMOD = "C:\\windows\\syswow64\\wmadmod.dll";
     private static final String WMDECODER_NATIVE_WMVDECOD = "C:\\windows\\syswow64\\wmvdecod.dll";
     private static final String WMDECODER_BUILTIN = "C:\\windows\\syswow64\\winegstreamer.dll";
+
+    /** 服务表所在的键。{@code CurrentControlSet} 是符号链接，真正要写的是它指向的 ControlSet00N。 */
+    private static final String CONTROL_SET_KEY = "System\\CurrentControlSet";
+    private static final String CONTROL_SET_PREFIX = "System\\ControlSet00";
+    private static final String SERVICES_KEY = "Services";
+    /**
+     * 符号链接键里存目标路径的那个值。
+     *
+     * <p>wine 把 REG_LINK 的目标写成这个命名值，类型 {@code hex(6)}，内容是 UTF-16LE 的
+     * {@code \\Registry\\Machine\\System\\ControlSet001}，不是键的默认值。</p>
+     */
+    private static final String SYMBOLIC_LINK_VALUE = "SymbolicLinkValue";
+    /** 服务启动方式：2 自动、3 手动、4 禁用（与 {@code SERVICE_DISABLED} 一致）。 */
+    private static final int SERVICE_START_DISABLED = 4;
+    /** 每个服务项下面那个 DWORD 值的名字。 */
+    private static final String SERVICE_START_VALUE = "Start";
+
+    /**
+     * 「基本」档就要关掉的服务，冒号后是 Wine 建前缀时给的默认 Start。
+     *
+     * <p>都是与游戏无关却会常驻的组件：计划任务、事件日志、打印、更新、WMI、蓝牙，
+     * 以及 RPC / 网络存储这类被游戏拉起来就没再放下的。清单与 winlator 的那份一致，
+     * 照着它的实测结果挑的 —— 关掉之后能省下的内存与启动时间比较明显，
+     * 而游戏本身要用的（音频、DirectX 相关、驱动）都不在里面。</p>
+     */
+    private static final String[] SERVICES_CORE = {
+            "BITS:3", "Eventlog:2", "HTTP:3", "LanmanServer:3", "NDIS:2", "PlugPlay:2",
+            "RpcSs:3", "scardsvr:3", "Schedule:3", "Spooler:3", "StiSvc:3", "TermService:3",
+            "Winmgmt:3", "wuauserv:3", "winebth:3"
+    };
+
+    /**
+     * 只有「激进」档才关的服务。
+     *
+     * <p>这三个会被别的东西依赖：{@code nsiproxy} 是网络栈的驱动服务，{@code MSIServer} 是
+     * 安装 MSI 包用的，{@code FontCache} 是字体缓存。关掉之后装东西、重建字体缓存会失败，
+     * 所以单独一档，不跟着「基本」一起关。</p>
+     */
+    private static final String[] SERVICES_EXTRA = {
+            "nsiproxy:2", "MSIServer:3", "FontCache:3"
+    };
 
     private WineRegistryConfigurator() {
     }
@@ -231,6 +273,157 @@ public final class WineRegistryConfigurator {
 
         if (changed)
             new WineRegExporter(registry).export(systemRegPath, WineRegExporter.RegType.System);
+    }
+
+    /**
+     * 按服务档位改写前缀 {@code system.reg} 里各服务的 {@code Start}。
+     *
+     * <p>
+     * 服务表在 {@code HKLM\System\CurrentControlSet\Services\<名字>} 下面，每个服务一个
+     * {@code Start}（DWORD）：2 自动、3 手动、4 禁用。{@code CurrentControlSet} 本身是个
+     * 符号链接（指向 {@code ControlSet001}），必须顺着链接写真正的那一支 —— 直接往链接键
+     * 底下 {@code createItem} 会把它退化成普通键，整个服务表就废了。
+     * </p>
+     * <p>
+     * 三档的行为见 {@code SettingOptions.ServicesLevel}：正常把每一项写回它的默认值
+     * （所以从别的档切回来能恢复），基本关掉 {@link #SERVICES_CORE}，激进连
+     * {@link #SERVICES_EXTRA} 一起关。缺的服务（前缀里没有那一项）直接跳过，不新建键：
+     * 建一个只有 {@code Start} 的空服务项，wine 起来会当成坏配置。
+     * </p>
+     * <p>
+     * 只在值真的变了时回写文件，每次启动调用都不会产生无谓的写盘。
+     * </p>
+     *
+     * @param systemRegPath system.reg 文件路径
+     * @param level         服务档位取值：{@code normal} / {@code essential} / {@code aggressive}
+     * @return 是否修改了注册表
+     * @throws IOException       如果读写注册表文件失败
+     * @throws RegistryException 如果解析或导出注册表失败
+     */
+    public static boolean applyServiceStartTypes(@NonNull Path systemRegPath,
+                                                 @NonNull String level)
+            throws IOException, RegistryException {
+        if (!Files.isRegularFile(systemRegPath))
+            return false;
+
+        Registry registry = new WineRegParser().parse(systemRegPath, StandardCharsets.UTF_8);
+        RegistryKey servicesKey = resolveServicesKey(registry);
+        if (servicesKey == null)
+            return false;
+
+        boolean disableCore = "essential".equals(level) || "aggressive".equals(level);
+        boolean disableExtra = "aggressive".equals(level);
+
+        boolean changed = applyServiceStartTypes(registry, servicesKey, SERVICES_CORE, disableCore);
+        changed |= applyServiceStartTypes(registry, servicesKey, SERVICES_EXTRA, disableExtra);
+
+        if (changed)
+            new WineRegExporter(registry).export(systemRegPath, WineRegExporter.RegType.System);
+        return changed;
+    }
+
+    /**
+     * 给一组服务写 {@code Start}。
+     *
+     * @param registry    已解析的注册表
+     * @param servicesKey 服务表所在的键（{@code ...\ControlSet00N\Services}）
+     * @param services    {@code 名字:默认值} 形式的清单
+     * @param disable     true 表示这一组全部写成禁用，false 表示写回各自的默认值
+     * @return 是否修改了注册表
+     */
+    private static boolean applyServiceStartTypes(@NonNull Registry registry,
+                                                  @NonNull RegistryKey servicesKey,
+                                                  @NonNull String[] services,
+                                                  boolean disable) {
+        boolean changed = false;
+        for (String service : services) {
+            int separator = service.indexOf(':');
+            String name = service.substring(0, separator);
+            int defaultStart = Integer.parseInt(service.substring(separator + 1));
+            RegistryItemContext context = registry.getItemContext(servicesKey.resolve(name));
+            if (context == null)
+                continue;
+            changed |= putDwordIfChanged(context, SERVICE_START_VALUE,
+                    disable ? SERVICE_START_DISABLED : defaultStart);
+        }
+        return changed;
+    }
+
+    /**
+     * 找到真正装着服务表的 {@code ...\ControlSet00N\Services}。
+     *
+     * <p>
+     * 先从 {@code System\CurrentControlSet} 这个链接键的 {@code SymbolicLinkValue} 里取目标路径
+     * （wine 写成 {@code \Registry\Machine\System\ControlSet001}，REG_LINK / UTF-16LE），
+     * 取不到再按 {@code ControlSet001..005} 逐个试 —— 链接坏了但分支还在的情况也能写对。
+     * </p>
+     *
+     * @param registry 已解析的注册表
+     * @return Services 键；找不到返回 null
+     */
+    @Nullable
+    private static RegistryKey resolveServicesKey(@NonNull Registry registry) {
+        RegistryKey current = RegistryKeys.getHkeyLocalMachine().resolve(CONTROL_SET_KEY);
+        RegistryItemContext context = registry.getItemContext(current);
+        if (context != null) {
+            RegistryData link = context.getValue(SYMBOLIC_LINK_VALUE);
+            if (link instanceof BaseHexData linkData) {
+                String target = normalizeLinkTarget(decodeUtf16Le(linkData.toBytes()));
+                if (target != null) {
+                    RegistryKey key = RegistryKeys.getHkeyLocalMachine()
+                            .resolve(target).resolve(SERVICES_KEY);
+                    if (registry.hasItem(key))
+                        return key;
+                }
+            }
+        }
+
+        for (int i = 1; i <= 5; i++) {
+            RegistryKey key = RegistryKeys.getHkeyLocalMachine()
+                    .resolve(CONTROL_SET_PREFIX + i).resolve(SERVICES_KEY);
+            if (registry.hasItem(key))
+                return key;
+        }
+        return null;
+    }
+
+    /**
+     * 把 {@code SymbolicLinkValue} 的原始字节按 UTF-16LE 解成字符串。
+     *
+     * <p>wine 写这个值时不带结尾的 NUL，但别的实现可能带，所以尾部的一串 {@code \0} 一起去掉。</p>
+     *
+     * @param bytes REG_LINK 的原始字节
+     * @return 解出来的字符串
+     */
+    @NonNull
+    private static String decodeUtf16Le(@NonNull byte[] bytes) {
+        String raw = new String(bytes, StandardCharsets.UTF_16LE);
+        int length = raw.length();
+        while (length > 0 && raw.charAt(length - 1) == '\0')
+            length--;
+        return raw.substring(0, length);
+    }
+
+    /**
+     * 把链接目标换成注册表内部的相对键。
+     *
+     * <p>{@code \Registry\Machine\System\ControlSet001} 去掉根与 {@code Registry\Machine\}
+     * 前缀就是 {@code System\ControlSet001}。</p>
+     *
+     * @param raw 链接键的默认值
+     * @return 相对键；认不出来返回 null
+     */
+    @Nullable
+    private static String normalizeLinkTarget(@NonNull String raw) {
+        String target = raw.trim();
+        while (target.startsWith("\\"))
+            target = target.substring(1);
+
+        String machinePrefix = "Registry\\Machine\\";
+        if (target.regionMatches(true, 0, machinePrefix, 0, machinePrefix.length()))
+            target = target.substring(machinePrefix.length());
+
+        return target.isEmpty() ? null : target;
     }
 
     /**

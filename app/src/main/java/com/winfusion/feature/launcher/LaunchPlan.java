@@ -66,8 +66,16 @@ public final class LaunchPlan {
     public static final String WAYLAND_SOCKET_NAME = "wayland";
     public static final int WAYLAND_SOCKET_ID = 0;
 
-    /** 容器里的默认桌面壳名字，与 {@code installWfm} 复制的那个文件对应。 */
-    public static final String WFM_WINDOWS_PATH = "C:\\winfusion\\wfm.exe";
+    /**
+     * 容器里的默认桌面壳，按名字调用。
+     *
+     * <p>
+     * {@code installWfm} 把 wfm.exe 装进前缀的 {@code drive_c/windows}，那个目录本来就在
+     * Windows 的 PATH 里，所以容器里任何程序（包括 {@code winfusionhelper.exe /exec}）
+     * 都能只按名字找到它，不需要拼路径。
+     * </p>
+     */
+    public static final String WFM_COMMAND = "wfm.exe";
 
     /** 环境变量名：Wine 侧内置合成器加载的音色库（.sf2 文件或存放 .sf2 的目录）。 */
     public static final String ENV_MIDI_SOUNDFONT = "WINE_MIDI_SOUNDFONT";
@@ -474,8 +482,9 @@ public final class LaunchPlan {
         }
 
         if (profile.getExecPath() == null) {
-            // 容器默认跑桌面壳；wfm.exe 已由 installWfm 复制进前缀的 drive_c/winfusion。
-            command.add(WFM_WINDOWS_PATH);
+            // 容器默认跑桌面壳。这里不再把 wfm 追加到 explorer 的命令行上：wfm.exe 现在装在
+            // 前缀的 system32 里（等于进了 Windows 的 PATH），由容器侧的 winfusionhelper.exe
+            // 用 /exec 直接按名字起（见 Launcher#startHelperAgent），explorer 只负责建桌面。
             return command.toArray(new String[0]);
         }
         command.add(profile.getExecPath());

@@ -953,6 +953,14 @@
     <string name="nic_preset_intel_i225v">Intel I225-V</string>
     <string name="nic_preset_realtek_rtl8168">Realtek RTL8168</string>
 
+    <!-- 容器 -> 服务 -->
+    <string name="services_level">Service level</string>
+    <string name="services_level_description">Which resident services to turn off when the container starts. Normal writes back the wine defaults.</string>
+    <string name="services_level_detail">Writes the Start value (DWORD) under HKLM\\System\\CurrentControlSet\\Services\\&lt;name&gt; in the prefix system.reg: 3 is manual, 2 is automatic, 4 is disabled.\n\nNormal: writes the listed services back to the defaults wine set when the prefix was created (3 or 2). This level does touch the registry too, so a hand-edited Start on one of these services is reset.\n\nEssential: BITS, Eventlog, HTTP, LanmanServer, NDIS, PlugPlay, RpcSs, Schedule, Spooler, StiSvc, TermService, Winmgmt, wuauserv, scardsvr and winebth are set to 4 (disabled). None of them matters for games, and all of them stay resident.\n\nAggressive: also disables nsiproxy, MSIServer and FontCache, and ends services.exe once the container is up. Installing MSI packages or rebuilding the font cache will fail while this is on; switch back to Normal and restart the container afterwards.\n\nThe registry is rewritten as soon as the level changes and takes effect on the next container start.</string>
+    <string name="services_level_normal">Normal</string>
+    <string name="services_level_essential">Essential</string>
+    <string name="services_level_aggressive">Aggressive</string>
+
     <!-- 容器 -> 图形 -> 显卡伪装 -->
     <string name="gpu_spoof">Spoof graphics card</string>
     <string name="gpu_spoof_description">Report the selected card instead of the real GPU. Turn off to let programs see the actual device.</string>

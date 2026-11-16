@@ -142,6 +142,17 @@ public enum SettingKeys implements Key {
      */
     ContainerNetworkMac(ContainerNetwork, "Mac", v("00:1B:21:3C:4D:5E")),
 
+    // services
+    /**
+     * 服务档位：{@code normal} / {@code essential} / {@code aggressive}。
+     *
+     * <p>决定启动前写进前缀 {@code system.reg} 的 {@code Services\<名字>\Start}：
+     * 正常写回各服务的默认值、基本只关那批「与游戏无关但会常驻」的服务、激进连 nsiproxy /
+     * MSIServer / FontCache 也关掉。激进额外让容器侧 helper 带 {@code /killservices}，
+     * 把已经起着的 services.exe 直接收掉。默认正常。</p>
+     */
+    ContainerServicesLevel(Container, "ServicesLevel", v("normal")),
+
     // audio
     ContainerAudio(Container, "Audio"),
     // 音频通路：pulse = 容器内起 PulseAudio 守护进程（Wine 用 winepulse.drv）；

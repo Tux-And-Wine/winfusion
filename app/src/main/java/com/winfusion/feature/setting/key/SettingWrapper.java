@@ -405,6 +405,21 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取容器里的服务档位。
+     * 关联 {@link SettingKeys#ContainerServicesLevel}
+     *
+     * <p>认不出来的取值（空串、老配置、手改坏了）都落到 {@link SettingOptions.ServicesLevel#Normal}：
+     * 服务表不是能试错的地方，宁可不改也不要按别人的档位把服务关掉。</p>
+     *
+     * @return 服务档位
+     */
+    @NonNull
+    public SettingOptions.ServicesLevel getContainerServicesLevel() {
+        return SettingOptions.ServicesLevel.from(
+                getFromLocalPriority(SettingKeys.ContainerServicesLevel).getAsString());
+    }
+
+    /**
      * 获取容器运行时是否允许手柄震动。
      * 关联 {@link SettingKeys#ContainerInputRumble}
      *

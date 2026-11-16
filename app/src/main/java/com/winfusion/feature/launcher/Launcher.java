@@ -82,7 +82,9 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -93,8 +95,22 @@ import java.util.function.Consumer;
 public class Launcher {
 
     private static final String TAG = "Launcher";
-    private static final String WFM_DIRECTORY_NAME = "winfusion";
+    /**
+     * wfm 装进前缀的哪里：{@code drive_c/windows}。
+     *
+     * <p>Windows 目录本来就在 PATH 里，所以容器里任何程序都能只按名字找到它 ——
+     * 桌面壳由 {@code winfusionhelper.exe /exec wfm.exe} 起，命令行里不再拼绝对路径。</p>
+     */
+    private static final String WFM_INSTALL_DIR = "drive_c/windows";
     private static final String WFM_FILE_NAME = "wfm.exe";
+    /**
+     * 容器侧共享内存文件所在的目录（{@code helper.shm} / {@code net.shm} / {@code controller.shm}）。
+     *
+     * <p>三个 shm 驱动类各自也有这个常量，启动时在这里统一建一次目录：容器侧的
+     * helper / wine 侧一上来就要 {@code OpenFileMapping}，不能指望它们等到某个驱动
+     * 第一次写文件时才把目录建出来。</p>
+     */
+    private static final String SHM_DIR_IN_PREFIX = "drive_c/winfusion";
     private static final Object INSTALL_LOCK = new Object();
     /**
      * 鼠标按键的 evdev 扫描码区间（{@code BTN_LEFT}=0x110 … {@code BTN_TASK}=0x117）。
@@ -446,6 +462,11 @@ public class Launcher {
                 // 输入通道的判据是"合成器在不在收事件"，与 wine 的桌面壳起来没有关系；
                 // socket 出现之前合成器连事件循环都没有，送进去也只会被 ring buffer 拒收。
                 containerRunning = true;
+                /* 容器侧那几个 shm 文件（helper.shm / net.shm / controller.shm）都落在这个目录，
+                 * 这里先把目录建好。三个 shm 驱动自己也会 createDirectories，但容器侧的
+                 * helper 一上来就 OpenFileMapping，不该指望"某个驱动恰好先写过文件"。 */
+                Files.createDirectories(profile.getContainer().getWinePrefixDir()
+                        .resolve(SHM_DIR_IN_PREFIX));
                 installWfm(context);
                 if (!launched)
                     return;
@@ -1651,12 +1672,14 @@ public class Launcher {
     }
 
     private void installWfm(@NonNull Context context) throws IOException {
-        Path directory = profile.getContainer().getWinePrefixDir().resolve("drive_c")
-                .resolve(WFM_DIRECTORY_NAME);
+        Path directory = profile.getContainer().getWinePrefixDir().resolve(WFM_INSTALL_DIR);
         Files.createDirectories(directory);
         Path target = directory.resolve(WFM_FILE_NAME);
-        if (!Files.isRegularFile(target))
-            FileUtils.copyFileFromAssets(context, Constants.WFM_PACKAGE_NAME, target);
+        /* 每次都覆盖，不再"存在就跳过"：wfm 是随应用一起更新的桌面壳，只在缺失时复制会让
+         * 换了新版本的 wfm 之后容器里还跑着旧的那个，而且从外面看不出为什么没生效。
+         * 文件五百来 KB，一次启动写一次比排查这个划算。写的时候 wine 还没起（本方法在
+         * startShell() 之前），不会撞上正在运行的 wfm.exe。 */
+        FileUtils.copyFileFromAssets(context, Constants.WFM_PACKAGE_NAME, target);
     }
 
     private void startWeston() throws WaylandException {
@@ -1807,25 +1830,34 @@ public class Launcher {
             if (profile.getWineBinaryPath() == null ||
                     (!profile.isArm64EC() && profile.getBox64BinaryPath() == null))
                 return;
+            boolean containerMode = profile.getMode() == LaunchMode.Container;
+
+            List<String> command = new ArrayList<>();
+            if (!profile.isArm64EC())
+                command.add(profile.getBox64BinaryPath().toString());
+            command.add(profile.getWineBinaryPath().toString());
+            command.add("winfusionhelper.exe");
             /* 只有正常启动容器才守护桌面；快捷方式/standalone 跑完目标就该收尾。
-             * setCommand 会跳过 null，所以不带的模式下这条参数自然不存在。 */
-            String daemonArg = profile.getMode() == LaunchMode.Container ? "/daemon" : null;
+             * 不带的模式下这条参数自然不存在。 */
+            if (containerMode)
+                command.add("/daemon");
+            /* 激进服务档位：起目标之前先把 services.exe 收掉。注册表那边已经把服务表写成
+             * 禁用，这一下是补刀 —— 上一次会话残留的、或者 wineboot 顺手拉起来的，
+             * 都靠它收干净（helper 里是 CreateToolhelp32Snapshot + TerminateProcess）。 */
+            if (containerMode && profile.getSettingWrapper().getContainerServicesLevel()
+                    == SettingOptions.ServicesLevel.Aggressive)
+                command.add("/killservices");
+            /* 默认桌面壳由 helper 直接起：wfm.exe 装在 system32（Windows 的 PATH 里），
+             * 只给名字，不拼路径。explorer 那边因此不带任何程序，只负责建虚拟桌面。
+             * /exec 必须放最后一位 —— helper 把后面剩下的一整段原样交给 CreateProcessW。 */
+            if (containerMode && profile.getExecPath() == null) {
+                command.add("/exec");
+                command.add(LaunchPlan.WFM_COMMAND);
+            }
+
             // helper 也是这份 wine 名下的进程，环境与容器同一套。
             ShellExecutor executor = new ShellExecutor().putEnv(LaunchPlan.env(profile, context));
-            if (profile.isArm64EC()) {
-                executor.setCommand(
-                        profile.getWineBinaryPath().toString(),
-                        "winfusionhelper.exe",
-                        daemonArg
-                );
-            } else {
-                executor.setCommand(
-                        profile.getBox64BinaryPath().toString(),
-                        profile.getWineBinaryPath().toString(),
-                        "winfusionhelper.exe",
-                        daemonArg
-                );
-            }
+            executor.setCommand(command.toArray(new String[0]));
             helperExecutor = executor
                     .setWorkingDir(profile.getContainer().getUserHomeDir())
                     .onStdOut(line -> Log.d(TAG, "winfusionhelper: " + line))

@@ -77,6 +77,7 @@ public class WineConfigure extends Configure {
         applyWallpaper(profile, context);
         applyGpuSpoof(profile, context);
         applyRuntimeSettings(profile);
+        applyServicesLevel(profile);
     }
 
     @Override
@@ -274,6 +275,33 @@ public class WineConfigure extends Configure {
                     mouseWarp == SettingOptions.MouseWarp.Auto ? null : mouseWarp.option());
         } catch (IOException | RegistryException e) {
             Log.w(TAG, "Failed to apply Direct3D / Windows version / mouse settings.", e);
+        }
+    }
+
+    /**
+     * 按服务档位改写前缀 {@code system.reg} 里各服务的 {@code Start}。
+     *
+     * <p>
+     * 写的是 {@code HKLM\System\CurrentControlSet\Services\<名字>\Start}：正常写回各自的
+     * 默认值、基本关掉那批与游戏无关的常驻服务、激进连 nsiproxy / MSIServer / FontCache
+     * 一起关。激进还有一步在容器侧：{@code winfusionhelper.exe /killservices} 把已经跑着的
+     * services.exe 收掉，那一步由 {@code Launcher} 传参，不在注册表这一层。
+     * </p>
+     * <p>
+     * 必须排在 {@link WineServerUtils#stop} 之后：wineserver 会把内存里的注册表回写磁盘，
+     * 先写会被它盖回去。失败只报警告 —— 服务表没改成不拦容器启动。
+     * </p>
+     *
+     * @param profile 启动配置
+     */
+    private void applyServicesLevel(@NonNull Profile profile) {
+        Path systemRegistry = profile.getContainer().getRegistryPath(WineRegExporter.RegType.System);
+        String level = profile.getSettingWrapper().getContainerServicesLevel().option();
+        try {
+            if (WineRegistryConfigurator.applyServiceStartTypes(systemRegistry, level))
+                Log.i(TAG, "Applied service level: " + level);
+        } catch (IOException | RegistryException e) {
+            Log.w(TAG, "Failed to apply the service level.", e);
         }
     }
 

@@ -239,6 +239,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         // 混在一起会让人以为改了 DXVK 也会跟着变。
                         SettingKeys.ContainerRegistry.key(),
                         SettingKeys.ContainerNetwork.key(),
+                        // 服务档位是一行单选，不是卡片：它改的是 system.reg 里整张服务表的
+                        // Start 值，没有子项可展开，多一层卡片只是多一次点击。
+                        SettingKeys.ContainerServicesLevel.key(),
                         SettingKeys.LabelWinComponents.key(),
                         SettingKeys.LabelDrives.key(),
                         // 注册表编辑器不再是根级卡片，收进「注册表设置」组内 ——
@@ -610,6 +613,26 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setDefaultSource(sourceType)
                         .create()
         );
+
+        // container -> services level
+        //
+        // 只有一档开关，直接是根级的一行单选，不再套一层卡片：改的是 system.reg 里
+        // 整张服务表的 Start 值，没有子项可展开。真正写注册表在启动流程里
+        // （WineConfigure#applyServicesLevel），这里只存用户的选择。
+        SingleChoiceModel servicesLevelModel = new SingleChoiceModel.Builder(
+                SettingKeys.ContainerServicesLevel.key(), config)
+                .setIcon(R.drawable.ic_build)
+                .setTitle(R.string.services_level)
+                .setDescription(R.string.services_level_description)
+                .setFlags(FLAG_NORMAL)
+                .setChoiceNamesId(R.array.servicesLevelNames)
+                .setChoiceValuesId(R.array.servicesLevelValues)
+                .setDefaultSource(sourceType)
+                .create();
+        servicesLevelModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
+        // 具体关了哪些服务、代价是什么，收进详情：列表上只留一句「默认一个都不动」。
+        servicesLevelModel.setDetailId(R.string.services_level_detail);
+        add(servicesLevelModel);
 
         // container -> audio
         GroupModel audioModel = new GroupModel.Builder(SettingKeys.ContainerAudio.key())
