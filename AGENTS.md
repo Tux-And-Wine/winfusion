@@ -114,7 +114,7 @@
 - 宽度按内容类型选，用三参数重载传比例：以文本为主的（日志）用默认 0.94；列表型每行只有「图标 + 名字 + 一行详情」，撑满后右侧一大片空白，用 0.84 左右（`TaskManagerDialogFragment.WIDTH_RATIO`）。高度一律 0.92。
 - 内容根布局写 `layout_height="match_parent"`，唯一可伸缩的区域（列表容器、日志 ScrollView）写 `layout_height="0dp"` + `layout_weight="1"`。**不要**在各对话框里自己按屏幕比例算像素高度再 `setLayoutParams` —— 算出来的值总是比真实可用高度小一截，剩下的就是白边；要定高就交给工具类用实测值。
 - 用过 `DialogSizeUtils.fitToScreen()` 的对话框**禁止**再调用 `setPositiveButton` / `setNegativeButton`，否则按钮栏被挤成 0 高。
-- 不撑满窗口的对话框（`LaunchProgressDialogFragment` 宽度 45%、`EnvironmentProgressDialogFragment` 宽度 85%、各种输入框）保持各自原有的尺寸策略，不要套用上面这套。
+- 不撑满窗口的对话框（`LaunchProgressDialogFragment` 宽度 45%、`EnvironmentProgressDialogFragment` 宽度 85%、各种输入框、`SettingDetailDialogFragment` 这类短文本弹窗）保持各自原有的尺寸策略，不要套用上面这套。
 - 布局里禁止硬编码大块高度（`layout_height="360dp"` 这类），确需上限用 `android:maxHeight`。
 - **一行文本要按最坏情况估算宽度**：`fitToScreen()` 之后的内容宽 = 屏宽 × 0.94 − 左右 padding，360dp 屏上通常只有 260dp 上下。多词条拼一行的状态条（`· ` 分隔的那种）必须先估最坏文案（中文 + 满配数值），放不下就**按语义固定分行**，不要靠 `ellipsize` 让它自己去截 —— 截掉的往往是排在最后的那个最有用的数字。
 
@@ -122,15 +122,28 @@
 
 ### 7.2 设置页（SettingAdapter 体系）
 
-- **分节**：一个页面超过一屏就该分节。分节标题用 `LabelModel` + `Constants.FLAG_SHOW_DIVIDER`（`LabelModel.Builder(...).setFlags(FLAG_SHOW_DIVIDER)`），标题上方由 `list_item_settings_label.xml` 画一条通栏 `MaterialDivider`（`Widget.Material3.MaterialDivider`），标题文字用 `textAppearanceLabelLarge` + `?attr/colorOnSurfaceVariant`。页内的小标题（音频页的「MIDI」这类）**不要**加这个 flag，否则一页到处是横线。第一个分节紧贴顶栏，也不用画线。
-- **分组标题与条目顺序无关**：页面里有哪些行由 `GroupModel.getChildrenKeys()` 决定，标题只是其中一个占位项，必须也出现在 `childrenKeys` 里。
+- **分节**：一个页面超过一屏就该分节。分组标题用 `LabelModel`（每页一组：`LabelDebugLogging` / `LabelDebugTools` / `LabelDebugMaintenance` 这类），标题文字用 `textAppearanceLabelLarge` + `?attr/colorOnSurfaceVariant`。标题行**本身不是卡片**，夹在两块卡片之间，靠卡片圆角收口分组 —— **不要**给它加分割线（做法与理由见 §7.3）。
+- **分组标题与条目顺序无关**：页面里有哪些行由 `GroupModel.getChildrenKeys()` 决定，标题只是其中一个占位项，必须也出现在 `childrenKeys` 里。动态页（图形页那种按驱动类型重建的）由 `childrenKeysProvider` 返回，标题键要一起算进数组长度。
 - **总开关与置灰**：一组设置由某个开关统管时，用 `BaseModel.setDisabled(boolean)` 而不是隐藏 —— 隐藏会让人以为设置被清掉，置灰保留值。开关一侧用 `SwitchModel.setAfterValueChange(Runnable)` 在同一帧里重算（`setValue` 与 `resetToDefault` 都会触发）；列表一侧靠 `SettingAdapter` 在开关点击后 `notifyAllItemsChanged()` 重绑。禁用态渲染在 `CommonViewHolder.bind()`：整行 `alpha=0.38`、摘掉点击/长按、`switchWidget.setEnabled(false)`。子控件（chip、清空按钮、行尾按钮）各自也要断掉交互，`super.bind()` 管不到它们。
 - **多选项的就地删除**：`MultiSelectModel` 选中具体值时，`CommonSavableViewHolder` 把每一项渲染成一枚可关闭 chip（`list_item_setting_chip.xml`，`Widget.Material3.Chip.Input` + `closeIconVisible`）。样式必须写在布局的 `style` 上，**不能**用 `ContextThemeWrapper(ctx, styleRes)`：Chip 是按主题属性 `chipStyle` 取默认样式的，把 style 当主题传进去那个属性并不存在，最后会落到 Assist。删到空要写回 `MultiSelectModel.VALUE_DEFAULT`（`-all`），与对话框里点 `-all` 同状态。
 - **chip 关闭图标的无障碍文案走代码**：material 1.14.0 只有 `Chip.setCloseIconContentDescription(CharSequence)`，**没有** `closeIconContentDescription` 这个 XML 属性；写成 `app:closeIconContentDescription` 会让 `processDebugResources` 报 `attribute ... not found`。默认文案来自 `string mtrl_chip_close_icon_content_description`。
 - **chip 必须显式 `android:checkable="false"`**：`Widget.Material3.Chip.Input` 的 style 第一条就是 `<item name="android:checkable">true</item>`（MD3 的 input chip 定义上可选中）。不关掉的话点 chip 主体会切到选中态、右侧冒出 `ic_m3_chip_checked_circle` 圆形勾，看着像第二套多选，实际没有任何后续操作。这类「展示已选值」的 chip 只该有叉是热区；主体点击要么不响应，要么转成 `viewHolderCallback.onItemClick(position)`（等同点整行打开多选对话框），别让它自己切状态。
 - **`+all` / `-all` 不做 chip**：它们是单个占位值，逐项删掉没有语义，继续走一行文字。
 
-### 7.3 容器界面的悬浮球
+### 7.3 设置列表的卡片与分组（强制标准）
+
+设置页、设置入口页、关于页共用一套「每行一张卡片」的画法，分组靠卡片圆角收口而不是分割线（MD3 expressive 的 segmented list 就是这个形状：条目是分段容器，段与段之间由 subheader 分开，不画线）。
+
+- **行的根节点必须是 `MaterialCardView`**（`list_item_settings_common.xml` / `item_about_row.xml`），套 `@style/WinfusionTheme.CardView.ListItem`：`colorSurfaceContainerLow` 底色、0 阴影、左右 8dp 外边距、上下 1dp 细缝。行与行靠底色与细缝区分，**不要**再加分隔线。
+- **圆角只在 `CardGroupDecoration` 里算**：外侧两角 `R.dimen.radius_card_outer`（24dp）、组内相邻两角 `R.dimen.radius_card_inner`（4dp），逐行写 `ShapeAppearanceModel`。`SettingsFragment` 传的是「相邻行是不是分组标题」的判定（`adapter.getItemViewType(position) == SettingAdapter.VIEW_TYPE_LABEL`），入口页 / 关于页整列一组时用显式区间构造器。
+- **禁止在卡片上用 `cardCornerRadius`**：`MaterialCardViewHelper.setCornerRadius()` 会把四角统一覆盖并改写 `ShapeAppearanceModel`，装饰器算出来的逐角圆角全失效。样式里的 `shapeAppearance` 只是兜底值。
+- **分组标题行不是卡片**：`list_item_settings_label.xml` 是单个 `MaterialTextView`，左右内边距 24dp（= 卡片 8dp 外边距 + 行 16dp 内边距，文字与卡内标题对齐）、上 20dp、下 8dp；`LabelLarge` + `onSurfaceVariant`，单行截断，不开 marquee。每一块（**含第一块**）都带标题：标题只负责说明这一块是什么，不需要线也不需要卡底色。整列一组、又没有分节的页面（设置入口页、关于页）不放标题。
+- **分组顺序按「动到文件系统的放最下面」**：调试页是 日志 → 工具 → 维护，维护那组全是重装 / 导入这类动作，放底部防误触。
+- **长说明进详情，列表只留一句**：`BaseModel.setDetailId(int)` 非 0 时标题右侧出现详情入口（`layout_detail`，32dp 触控区包 18dp 图标），点开由 `SettingDetailDialogFragment` 显示全文；`setDescription(int)` 只写「用户需要知道的后果」，注册表路径、取值编码这类实现细节进 detail。description 为空串时该行隐藏描述行（`CommonViewHolder` 已按长度判断）。
+- **默认值不要替用户做干预**：伪装类（`ContainerGraphicsGpuSpoof` / `ContainerGraphicsDxvkGpuSpoof`）这类「改变程序看到的环境」的开关默认关闭，由用户显式打开；新增同类开关照此办理。已保存的值不受默认值改动影响。
+- **从行里找 Activity 不要直接强转**：行的 `Context` 可能是 `ContextThemeWrapper`，用 `UiUtils.findActivity()` 沿 Context 链找宿主，再判断 `instanceof FragmentActivity`。
+
+### 7.4 容器界面的悬浮球
 
 - 布局是 `activity_wine.xml` 里的 `layout_ball`：竖排「键盘 / 暂停 / 主球」，容器用 `layout_constraintBottom_toBottomOf` **贴底锚定**而不是上下居中 —— 展开时容器向上长，主球位置才不动，收起时也不会整颗球往下跳
 - 拖动与点击在 `BallDragListener` 里按 `TouchSlop` 区分：位移超过阈值算拖动（拖动前先 `collapseBall()`，否则可拖范围随高度变化），否则抬起时算点击去展开/收起
