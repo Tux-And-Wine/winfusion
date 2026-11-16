@@ -187,12 +187,25 @@ public class SettingAdapter
     }
 
     /**
+     * 重绑全部可见项时带的 payload。
+     *
+     * <p>不带 payload 的 {@code notifyItemRangeChanged} 会让 RecyclerView 给每一行跑一次
+     * 变更动画（同一行被当成「旧视图淡出、新视图淡入」）。两个后果都不想要：整屏闪一下
+     * 很吵；更麻烦的是动画结束时会把根视图的 alpha 设回 1，行上的禁用透明度就被抹掉了，
+     * 表现成「总开关关掉后置灰时有时无」。</p>
+     *
+     * <p>带非空 payload 时 {@code canReuseUpdatedViewHolder} 返回 true，视图原地重绑、
+     * 不跑动画，行上自己设的透明度也就不会被动过。</p>
+     */
+    private static final Object PAYLOAD_REBIND = new Object();
+
+    /**
      * 强制重绘全部可见项（不走 diff，用于模型数据变更后刷新）。
      */
     public void notifyAllItemsChanged() {
         int count = getItemCount();
         if (count > 0)
-            notifyItemRangeChanged(0, count);
+            notifyItemRangeChanged(0, count, PAYLOAD_REBIND);
     }
 
     private void setupViewHolderCallback() {

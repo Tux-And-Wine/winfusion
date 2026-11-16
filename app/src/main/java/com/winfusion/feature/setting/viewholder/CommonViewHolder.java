@@ -80,6 +80,7 @@ public class CommonViewHolder<T extends BaseModel>
 
         // 详情入口：模型带了 detailId 才出现，点开弹全文。
         // 长说明（注册表路径、取值编码）不铺在列表上，避免把列表淹掉。
+        // 禁用行里也保留它：这是说明、不是操作，项被禁用时反而更需要能查清楚为什么。
         if (model.getDetailId() != INVALID_RES_ID) {
             binding.layoutDetail.setVisibility(VISIBLE);
             binding.layoutDetail.setOnClickListener(v ->
@@ -95,10 +96,17 @@ public class CommonViewHolder<T extends BaseModel>
         binding.buttonClear.setVisibility(GONE);
         binding.buttonClear.setText(R.string.use_container_setting);
 
-        // 禁用态：整行按 MD3 的 disabled 透明度置灰、点击与长按全部摘掉。
-        // 这里必须每次都重设（而不是只在禁用时设一遍），否则被回收复用的行会一直灰着。
+        // 禁用态：内容的透明度按 MD3 的 disabled 档（38%）压下去，点击与长按全部摘掉。
+        //
+        // 透明度加在卡内的内容容器上，不加在卡片根视图上，两点原因：
+        //   1. 卡片底色是这一行的识别特征，跟着一起淡掉就分不清「这行被禁用」还是
+        //      「这张卡片画错了」，看着像整块变灰；
+        //   2. 列表的重绑会走变更动画，动画动的是根视图的 alpha，动画结束把根设回 1，
+        //      加在根上的 38% 就被抹掉了 —— 表现就是禁用态时有时无。
+        // 两个值都每次都重设（而不是只在禁用时设一遍），否则被回收复用的行会一直灰着。
         boolean disabled = model.isDisabled();
-        binding.getRoot().setAlpha(disabled ? DISABLED_ALPHA : 1f);
+        binding.getRoot().setAlpha(1f);
+        binding.layoutContent.setAlpha(disabled ? DISABLED_ALPHA : 1f);
         binding.getRoot().setClickable(!disabled);
         binding.switchWidget.setEnabled(!disabled);
         if (disabled) {
