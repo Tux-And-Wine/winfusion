@@ -1,9 +1,11 @@
 package com.winfusion.activity;
 
+import static android.content.Context.MODE_PRIVATE;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
 import android.content.res.Configuration;
+import android.content.SharedPreferences;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
@@ -12,8 +14,11 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.PointerIcon;
+import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowManager;
 
 import androidx.activity.OnBackPressedCallback;
@@ -34,7 +39,9 @@ import com.winfusion.dialog.LogDialogFragment;
 import com.winfusion.dialog.TaskManagerDialogFragment;
 import com.winfusion.dialog.WrappedDialogFragment;
 import com.winfusion.core.wayland.WestonInputConnection;
+import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.Launcher;
+import com.winfusion.feature.launcher.WineSuspender;
 import com.winfusion.feature.launcher.log.WineLog;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContainerManager;
@@ -63,6 +70,13 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     private static final String LAUNCH_PROGRESS_DIALOG_TAG = "LaunchProgressDialog";
     private static final String TASK_MANAGER_DIALOG_TAG = "TaskManagerDialog";
     private static final String LOG_DIALOG_TAG = "LogDialog";
+
+    /** 悬浮球的开关与位置，跟着容器界面走，存在 launcher_state 里。 */
+    private static final String PREF_BALL_ENABLED = "floating_ball_enabled";
+    private static final String PREF_BALL_X = "floating_ball_translation_x";
+    private static final String PREF_BALL_Y = "floating_ball_translation_y";
+    /** 悬浮球展开后占掉的高度（两个 40dp 按钮 + 两道 8dp 间距），拖动时要在顶部留出来。 */
+    private static final float BALL_EXPAND_HEIGHT_DP = 96f;
     /**
      * 上下各把多宽的一条边缘还给容器（见 {@link #applySystemGestureExclusion}）。
      * 两条带加起来必须留在系统的"手势排除"总量之内：报整屏会被系统整个忽略。
@@ -105,6 +119,27 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     private int launchProgress = -1;
     private Overlay editingOverlay;
     /**
+     * 侧栏里的暂停 / 恢复项。
+     *
+     * <p>悬浮球上的暂停动作是给触摸用的另一条路；这一项是鼠标用户的入口——打开抽屉本身
+     * 就会释放指针捕获。启动完成之前保持禁用。</p>
+     */
+    @Nullable
+    private MenuItem suspendMenuItem;
+    /** 侧栏里的悬浮球开关。 */
+    @Nullable
+    private MenuItem ballMenuItem;
+    /** 悬浮球开关是否打开（持久化在 {@link Constants#CONFIG_NAME} 里）。 */
+    private boolean ballEnabled = true;
+    /** 容器是否已经跑起来；没起来之前悬浮球不显示，免得把 wineboot 停住。 */
+    private boolean containerStarted;
+    /** 悬浮球当前是否展开着两个动作按钮。 */
+    private boolean ballExpanded;
+    /** 位置是否已经从偏好里恢复过；只在第一次真正显示时恢复一次。 */
+    private boolean ballPositionRestored;
+    /** 判定「拖动」还是「点击」的位移阈值。 */
+    private int touchSlop;
+    /**
      * 宿主键的那次按下是不是已经被本 Activity 吃掉了。用来把配对的抬起一并吃掉，
      * 否则抬起会漏进容器（见 {@link #handleHostKey}）。
      *
@@ -146,6 +181,7 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         setupDrawerLayout();
         setupBackPress();
         setupKeepScreenOn();
+        setupFloatingBall();
         // 默认把系统指针收掉：容器里画指针的是容器自己，Android 这一层再画一个就会有两个鼠标。
         updateSystemPointer(true);
         // 把上下边缘从系统手势手里要回来，否则鼠标一到屏幕边缘就被 SystemUI 截走。
@@ -589,6 +625,14 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             if (fragment instanceof DialogFragment dialogFragment)
                 dialogFragment.dismissAllowingStateLoss();
         }
+        // 屏幕尺寸变了，原来那只球可能被挤到画面外：按当前边界重新夹一次。
+        if (binding != null)
+            binding.layoutBall.post(() -> {
+                if (binding == null)
+                    return;
+                moveBallTo(binding.layoutBall.getTranslationX(),
+                        binding.layoutBall.getTranslationY());
+            });
     }
 
     private void setupTitle() {
@@ -617,6 +661,224 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
 
         if (new SettingWrapper(config).getContainerDisplayKeepScreenOn())
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    /**
+     * 右侧那颗可拖动的悬浮球：点一下向上展开「键盘」与「暂停」，再点收起。
+     *
+     * <p>拖动由 {@link BallDragListener} 处理，位置与开关都记在
+     * {@link Constants#CONFIG_NAME} 里，重进容器还在原处。</p>
+     */
+    private void setupFloatingBall() {
+        touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+
+        binding.ballKeyboard.setOnClickListener(v -> {
+            collapseBall();
+            binding.textInput.showKeyboard();
+        });
+        binding.ballSuspend.setOnClickListener(v -> {
+            collapseBall();
+            toggleSuspend();
+        });
+        binding.ballMain.setOnTouchListener(new BallDragListener());
+
+        ballEnabled = prefs().getBoolean(PREF_BALL_ENABLED, true);
+        if (ballMenuItem != null)
+            ballMenuItem.setChecked(ballEnabled);
+        updateBallVisibility();
+    }
+
+    private SharedPreferences prefs() {
+        return getSharedPreferences(Constants.CONFIG_NAME, MODE_PRIVATE);
+    }
+
+    /**
+     * 打开 / 关闭悬浮球，并把选择记下来。
+     *
+     * @param enabled true 表示显示悬浮球
+     */
+    private void setBallEnabled(boolean enabled) {
+        ballEnabled = enabled;
+        if (ballMenuItem != null)
+            ballMenuItem.setChecked(enabled);
+        prefs().edit().putBoolean(PREF_BALL_ENABLED, enabled).apply();
+        updateBallVisibility();
+    }
+
+    /**
+     * 悬浮球该不该显示：开关打开且容器已经跑起来。
+     *
+     * <p>启动阶段即使开关是开的也不显示——那时容器还在配置前缀，露出暂停入口只会让用户
+     * 把 wineboot 停住，前缀再也配不完。</p>
+     */
+    private void updateBallVisibility() {
+        if (binding == null)
+            return;
+        boolean show = ballEnabled && containerStarted;
+        if (!show) {
+            setBallExpanded(false);
+            binding.layoutBall.setVisibility(GONE);
+            return;
+        }
+        binding.layoutBall.setVisibility(VISIBLE);
+        if (ballPositionRestored)
+            return;
+        ballPositionRestored = true;
+        // 位置要等球真的可见、且布局量完之后再恢复：GONE 的视图宽高都是 0，那时算出来的
+        // 可拖范围会把负偏移（往左拖）截成 0，位置就丢了。
+        binding.layoutBall.post(() -> {
+            if (binding == null)
+                return;
+            moveBallTo(prefs().getFloat(PREF_BALL_X, 0f),
+                    prefs().getFloat(PREF_BALL_Y, 0f));
+        });
+    }
+
+    private void toggleBallExpanded() {
+        setBallExpanded(!ballExpanded);
+    }
+
+    private void collapseBall() {
+        setBallExpanded(false);
+    }
+
+    private void setBallExpanded(boolean expanded) {
+        if (binding == null || ballExpanded == expanded)
+            return;
+        ballExpanded = expanded;
+        binding.ballKeyboard.setVisibility(expanded ? VISIBLE : GONE);
+        binding.ballSuspend.setVisibility(expanded ? VISIBLE : GONE);
+        // 展开时主球换成叉：一眼能看出再点一下是收起。
+        binding.ballMain.setIconResource(expanded ? R.drawable.ic_close : R.drawable.ic_widgets);
+    }
+
+    /**
+     * 把球挪到指定偏移处，并夹在父容器里面。
+     *
+     * @param translationX 相对布局位置的横向偏移
+     * @param translationY 相对布局位置的纵向偏移
+     */
+    private void moveBallTo(float translationX, float translationY) {
+        if (binding == null)
+            return;
+        View ball = binding.layoutBall;
+        View parent = (View) ball.getParent();
+        if (parent == null)
+            return;
+        float minX = -ball.getLeft();
+        float maxX = parent.getWidth() - ball.getRight();
+        float maxY = parent.getHeight() - ball.getBottom();
+        // 顶部要留出展开两个动作按钮的高度：球要是能拖到最上面，展开时会顶出画面，
+        // 那两个按钮就点不到了。展开后是两个 40dp 的按钮加两道 8dp 间距。
+        float expandRoom = getResources().getDisplayMetrics().density * BALL_EXPAND_HEIGHT_DP;
+        float minY = Math.min(-ball.getTop() + expandRoom, maxY);
+        // 展开状态下 getTop 会变小（容器向上长），这里的范围按当前状态算即可：
+        // 拖动前一定会先收起，所以量到的就是主球那一颗的高度。
+        ball.setTranslationX(Math.max(minX, Math.min(maxX, translationX)));
+        ball.setTranslationY(Math.max(minY, Math.min(maxY, translationY)));
+    }
+
+    private void saveBallPosition() {
+        if (binding == null)
+            return;
+        prefs().edit()
+                .putFloat(PREF_BALL_X, binding.layoutBall.getTranslationX())
+                .putFloat(PREF_BALL_Y, binding.layoutBall.getTranslationY())
+                .apply();
+    }
+
+    /**
+     * 主球的拖动 / 点击。手指移动超过 touchSlop 才算拖动，否则抬起时当成点击去展开。
+     */
+    private final class BallDragListener implements View.OnTouchListener {
+
+        private float downRawX;
+        private float downRawY;
+        private float downTranslationX;
+        private float downTranslationY;
+        private boolean dragging;
+
+        @Override
+        public boolean onTouch(View v, MotionEvent event) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downRawX = event.getRawX();
+                    downRawY = event.getRawY();
+                    downTranslationX = binding.layoutBall.getTranslationX();
+                    downTranslationY = binding.layoutBall.getTranslationY();
+                    dragging = false;
+                    // 自己接管了触摸，super.onTouchEvent 不会再跑，按压水波纹得自己点亮。
+                    v.setPressed(true);
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    float dx = event.getRawX() - downRawX;
+                    float dy = event.getRawY() - downRawY;
+                    if (!dragging && Math.hypot(dx, dy) > touchSlop) {
+                        dragging = true;
+                        v.setPressed(false);
+                        // 拖动时先收起：两个动作按钮跟着球跑既挡视线，可拖范围也会随高度变化。
+                        collapseBall();
+                    }
+                    if (dragging)
+                        moveBallTo(downTranslationX + dx, downTranslationY + dy);
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                    v.setPressed(false);
+                    if (dragging)
+                        saveBallPosition();
+                    else
+                        toggleBallExpanded();
+                    dragging = false;
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    v.setPressed(false);
+                    if (dragging)
+                        saveBallPosition();
+                    dragging = false;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+    }
+
+    /**
+     * 暂停与恢复之间切换。
+     */
+    private void toggleSuspend() {
+        if (WineSuspender.isSuspended()) {
+            WineSuspender.resume();
+            applySuspendState(false);
+            UiUtils.showShortToast(this, getString(R.string.container_resumed));
+            return;
+        }
+        if (!WineSuspender.suspend()) {
+            // 一个进程都没停住：容器可能已经退出了，别把按钮切成「恢复」骗人。
+            UiUtils.showShortToast(this, getString(R.string.container_suspend_failed));
+            return;
+        }
+        applySuspendState(true);
+        UiUtils.showShortToast(this, getString(R.string.container_suspended));
+    }
+
+    /**
+     * 按暂停状态换悬浮球上的暂停动作与侧栏项的图标、文案。
+     *
+     * @param suspended true 表示容器当前是暂停的，入口该显示「恢复」
+     */
+    private void applySuspendState(boolean suspended) {
+        if (binding != null) {
+            binding.ballSuspend.setIconResource(
+                    suspended ? R.drawable.ic_play_arrow : R.drawable.ic_pause);
+            binding.ballSuspend.setContentDescription(getString(
+                    suspended ? R.string.resume_container : R.string.suspend_container));
+        }
+        if (suspendMenuItem != null) {
+            suspendMenuItem.setIcon(suspended ? R.drawable.ic_play_arrow : R.drawable.ic_pause);
+            suspendMenuItem.setTitle(
+                    suspended ? R.string.resume_container : R.string.suspend_container);
+        }
     }
 
     private void setupDrawerLayout() {
@@ -651,6 +913,12 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                 updatePointerCapture(true);
             }
         });
+        suspendMenuItem = binding.drawer.navView.getMenu().findItem(R.id.nav_suspend);
+        if (suspendMenuItem != null) {
+            // 还没起来的时候点它没有任何进程可停，而且真停住 wineboot 会把前缀配置卡死。
+            suspendMenuItem.setEnabled(false);
+        }
+        ballMenuItem = binding.drawer.navView.getMenu().findItem(R.id.nav_floating_ball);
         binding.drawer.navView.setNavigationItemSelectedListener(item -> {
             drawerLayout.closeDrawer(GravityCompat.START);
             int itemId = item.getItemId();
@@ -662,6 +930,12 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                 showLogDialog();
             } else if (itemId == R.id.nav_control_overlay) {
                 showControlOverlayDialog();
+            } else if (itemId == R.id.nav_floating_ball) {
+                // 自己取反，不依赖 NavigationView 对 checkable 项的翻转行为：下面会
+                // applyBallEnabled → setChecked 把菜单项状态再对齐一次。
+                setBallEnabled(!ballEnabled);
+            } else if (itemId == R.id.nav_suspend) {
+                toggleSuspend();
             } else if (itemId == R.id.nav_quit) {
                 if (launcher != null) {
                     launcher.terminator();
@@ -922,6 +1196,21 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                 // 到这一步 helper.shm 已经建好，可以挂 HUD 监听了。
                 // 回调在启动线程上，订阅本身是线程安全的（驱动内部有锁）。
                 startHudUpdates();
+            }
+
+            @Override
+            public void onContainerStarted() {
+                // wine 起来了，这时露出悬浮球才有意义：启动阶段就能点的话，用户一点就会把
+                // wineboot 停住，前缀配置卡在那里再也出不来。
+                LifecycleUi.post(WineActivity.this, () -> {
+                    if (binding == null)
+                        return;
+                    containerStarted = true;
+                    if (suspendMenuItem != null)
+                        suspendMenuItem.setEnabled(true);
+                    updateBallVisibility();
+                    applySuspendState(WineSuspender.isSuspended());
+                });
             }
 
             @Override

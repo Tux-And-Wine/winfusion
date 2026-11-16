@@ -702,6 +702,12 @@
     <string name="log_exported">Log exported to /sdcard/Download/WinFusion/output_logs.txt.</string>
     <string name="log_export_failed">Failed to export log.</string>
     <string name="container_missing">This container no longer exists.</string>
+    <string name="suspend_container">Pause container</string>
+    <string name="resume_container">Resume container</string>
+    <string name="floating_ball">Floating ball</string>
+    <string name="container_suspended">Container paused</string>
+    <string name="container_resumed">Container resumed</string>
+    <string name="container_suspend_failed">Nothing to pause yet — the container has not started.</string>
     <string name="launch_warning_wallpaper">Could not apply the wallpaper. Skipped.</string>
     <string name="launch_warning_step_failed">A setup step failed (%1$s); the container will still start.</string>
     <string name="launch_warning_audio_driver">Could not write the audio driver name to the registry; Wine may keep using the previous one.</string>

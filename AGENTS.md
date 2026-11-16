@@ -85,6 +85,13 @@
 - 原因：`Process` 的 stdout/stderr 是管道，默认 64KB。没人读时子进程写满缓冲就永久阻塞在 `write()` 上，表现为容器卡死、窗口不出。wineboot 配置前缀、wine 主进程都属于输出量足以写满的类型
 - 只重定向 stdout 不管 stderr 等于没做：先 `redirectErrorStream(true)` 合并，再重定向
 
+### 5.6 容器的暂停 / 恢复（强制标准）
+
+- 暂停只对 **wineserver** 发 `SIGSTOP`，恢复发 `SIGCONT`（`WineSuspender`）。**不要**扩展成"停掉所有客户端进程"：客户端数量和身份都不固定（wine loader、游戏多开、box64 包的一层），漏一个就留下一个还在跑的进程；client 卡在 server 调用上本来就不耗 CPU
+- 认 wineserver **只能看 `/proc/<pid>/cmdline` 里任一参数的 basename**，不能用 `/proc/<pid>/comm`：经 box64 起来的 wineserver，comm 是 `box64`
+- 凡是收尾路径（`Launcher.terminator()`）与启动路径（`Launcher.launch()`）都必须先 `WineSuspender.resume()`：停着的 wineserver 不响应任何请求，`wineserver -k` 会一直等到超时；上一次被系统杀掉时留下的孤儿也可能还停着
+- 暂停按钮必须等 `Callback.onContainerStarted` 再显示，不能在启动阶段就能点：那时 `wineboot` 正在配置前缀，停住它前缀就永远配不完
+
 ## 7. UI
 
 - UI需要遵守MD3设计
@@ -122,6 +129,15 @@
 - **chip 关闭图标的无障碍文案走代码**：material 1.14.0 只有 `Chip.setCloseIconContentDescription(CharSequence)`，**没有** `closeIconContentDescription` 这个 XML 属性；写成 `app:closeIconContentDescription` 会让 `processDebugResources` 报 `attribute ... not found`。默认文案来自 `string mtrl_chip_close_icon_content_description`。
 - **chip 必须显式 `android:checkable="false"`**：`Widget.Material3.Chip.Input` 的 style 第一条就是 `<item name="android:checkable">true</item>`（MD3 的 input chip 定义上可选中）。不关掉的话点 chip 主体会切到选中态、右侧冒出 `ic_m3_chip_checked_circle` 圆形勾，看着像第二套多选，实际没有任何后续操作。这类「展示已选值」的 chip 只该有叉是热区；主体点击要么不响应，要么转成 `viewHolderCallback.onItemClick(position)`（等同点整行打开多选对话框），别让它自己切状态。
 - **`+all` / `-all` 不做 chip**：它们是单个占位值，逐项删掉没有语义，继续走一行文字。
+
+### 7.3 容器界面的悬浮球
+
+- 布局是 `activity_wine.xml` 里的 `layout_ball`：竖排「键盘 / 暂停 / 主球」，容器用 `layout_constraintBottom_toBottomOf` **贴底锚定**而不是上下居中 —— 展开时容器向上长，主球位置才不动，收起时也不会整颗球往下跳
+- 拖动与点击在 `BallDragListener` 里按 `TouchSlop` 区分：位移超过阈值算拖动（拖动前先 `collapseBall()`，否则可拖范围随高度变化），否则抬起时算点击去展开/收起
+- 开关与位置存在 `launcher_state`（`floating_ball_enabled` / `floating_ball_translation_x|y`），位置只在球**第一次真正可见、布局完成之后**恢复：`GONE` 的视图宽高为 0，那时算出来的可拖范围会把负偏移截成 0
+- 显示条件是「开关打开 且 容器已启动」（`updateBallVisibility`），与暂停入口同一个理由：启动阶段暴露它会把 `wineboot` 停住
+- 拖动范围要在顶部留出展开高度（两个按钮 + 间距，`BALL_EXPAND_HEIGHT_DP`），否则球拖到最上面时展开的两个按钮会顶出画面点不到
+- 屏幕尺寸变化（`onConfigurationChanged`）后要重新夹一次位置，否则原来那只球可能落在画面外
 
 ## 6. Git 管理
 

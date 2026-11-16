@@ -21,6 +21,20 @@
         android:icon="@drawable/ic_gamepad"
         android:title="@string/control_overlay" />
 
+    <!-- 悬浮球开关。checkable 的非独占项，点一次翻转一次；勾着表示显示。 -->
+    <item
+        android:id="@+id/nav_floating_ball"
+        android:checkable="true"
+        android:checked="true"
+        android:icon="@drawable/ic_widgets"
+        android:title="@string/floating_ball" />
+
+    <!-- 暂停 / 恢复。标题与图标在 WineActivity.applySuspendState() 里按状态换。 -->
+    <item
+        android:id="@+id/nav_suspend"
+        android:icon="@drawable/ic_pause"
+        android:title="@string/suspend_container" />
+
     <item
         android:id="@+id/nav_quit"
         android:icon="@drawable/ic_logout"

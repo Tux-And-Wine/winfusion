@@ -693,6 +693,12 @@
     <string name="log_exported">日志已导出到 /sdcard/Download/WinFusion/output_logs.txt。</string>
     <string name="log_export_failed">日志导出失败。</string>
     <string name="container_missing">该容器已不存在。</string>
+    <string name="suspend_container">暂停容器</string>
+    <string name="resume_container">恢复容器</string>
+    <string name="floating_ball">悬浮球</string>
+    <string name="container_suspended">容器已暂停</string>
+    <string name="container_resumed">容器已恢复</string>
+    <string name="container_suspend_failed">容器还没起来，没有可暂停的进程。</string>
     <string name="launch_warning_wallpaper">壁纸未能应用，已跳过（不影响启动）。</string>
     <string name="launch_warning_step_failed">有一步设置未能应用（%1$s），容器仍会启动。</string>
     <string name="launch_warning_audio_driver">音频驱动名未能写入注册表，wine 可能沿用旧驱动。</string>

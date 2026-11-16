@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Material Symbols 的 pause（outlined），与 ic_play_arrow 同一套 viewport 与描边画法，
+  两枚图标在同一个按钮上来回换，尺寸与重心才不会跳。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960"
+    android:tint="?attr/colorOnSurface">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M520,760L520,200L760,200L760,760L520,760ZM580,700L700,700L700,260L580,260L580,700ZM200,760L200,200L440,200L440,760L200,760ZM260,700L380,700L380,260L260,260L260,700Z" />
+</vector>

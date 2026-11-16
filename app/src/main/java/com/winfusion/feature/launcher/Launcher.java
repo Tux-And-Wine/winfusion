@@ -338,6 +338,11 @@ public class Launcher {
         else
             launched = true;
 
+        /* 上一次若是被系统直接杀掉的，容器进程可能还停在暂停状态（孤儿）。先把 wineserver
+         * 唤醒一次再往下走，否则后面那句 wineserver -k 要一直等到超时。幂等，没有暂停过的
+         * 时候只是多一次 /proc 遍历。 */
+        WineSuspender.resume();
+
         executor = new ThreadPoolExecutor(16, 16, 30,
                 TimeUnit.SECONDS, new LinkedBlockingQueue<>(), new ThreadPoolExecutor.AbortPolicy());
         this.callback = callback;
@@ -544,6 +549,10 @@ public class Launcher {
     }
 
     public void terminator() {
+        /* 先唤醒再收尾：容器可能停在暂停状态（SIGSTOP），此时 wineserver 不响应任何请求，
+         * clean() 里那句 wineserver -k 会一直等到超时；SIGKILL 能杀掉停住的进程，但那条
+         * 路要多等好几秒，而且停住的 weston 也不会自己退出。 */
+        WineSuspender.resume();
         if (!launched)
             return;
         else
@@ -1734,6 +1743,8 @@ public class Launcher {
                 .onExit(i -> emit(cb -> cb.onShellExit(i)))
                 .exec();
         startHelperAgent();
+        // wine 与容器侧 helper 都起来了，页面可以开始对容器动手（暂停按钮等）。
+        emit(cb -> cb.onContainerStarted());
     }
 
     /**
@@ -2131,6 +2142,20 @@ public class Launcher {
          * </p>
          */
         default void onOpenLinkRequest(@NonNull String target) {
+        }
+
+        /**
+         * 容器已经跑起来了：wine 主进程与容器侧 helper 都已经拉起。
+         *
+         * <p>
+         * 与 {@link #onStageChanged} 分开：那个的「完成」只是配置阶段结束，之后还要装 wfm、
+         * 起桌面、拉 wine。需要「现在可以对容器动手」的入口（例如暂停按钮）只能等这里，
+         * 否则用户能在 wineboot 还在配置前缀时把它停住，前缀就永远配不完了。
+         * </p>
+         *
+         * <p>默认空实现：不关心的地方可以不管。</p>
+         */
+        default void onContainerStarted() {
         }
     }
 }
