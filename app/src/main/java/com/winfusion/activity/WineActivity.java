@@ -203,8 +203,12 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     private void updateSystemPointer(boolean hidden) {
         if (binding == null)
             return;
-        PointerIcon icon = PointerIcon.getSystemIcon(this,
-                hidden ? PointerIcon.TYPE_NULL : PointerIcon.TYPE_DEFAULT);
+        // 该显示时传 null 而不是 PointerIcon.TYPE_DEFAULT：TYPE_DEFAULT 已废弃（它本身就是
+        // TYPE_ARROW），而 null 的语义正好是「撤掉覆盖、让视图树按默认指针解析」，
+        // 只有该藏起来的时候才用 TYPE_NULL 明确要求"不画"。
+        PointerIcon icon = hidden
+                ? PointerIcon.getSystemIcon(this, PointerIcon.TYPE_NULL)
+                : null;
         binding.getRoot().setPointerIcon(icon);
         binding.overlay.setPointerIcon(icon);
     }
