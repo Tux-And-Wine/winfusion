@@ -882,7 +882,7 @@
     <string name="gst_feature_details">特性详情</string>
 
     <string name="midi_test">MIDI 测试</string>
-    <string name="midi_test_description">启动 FluidSynth，用屏幕上的钢琴确认 MIDI 到底出不出声。</string>
+    <string name="midi_test_description">启动 FluidSynth，用屏幕上的钢琴确认 MIDI 是否正常。</string>
     <string name="midi_test_hint">直接从 rootfs 启动 FluidSynth。容器里的合成器和这里是同一个进程，测试前请先停掉容器。</string>
     <string name="midi_test_soundfont">音乐字体</string>
     <string name="midi_test_instrument">乐器</string>
@@ -916,8 +916,8 @@
     <!-- 容器 -> 网络 -->
     <string name="network">网络</string>
     <string name="container_network_description">容器内网络设置。</string>
-    <string name="nic_spoof">伪装网卡</string>
-    <string name="nic_spoof_description">把网卡呈现成一块常见的有线网卡，而不是直接暴露 unix 接口名。</string>
+    <string name="nic_spoof">使用伪装网卡</string>
+    <string name="nic_spoof_description">不直接暴露 unix 接口名。</string>
     <string name="nic_preset">型号</string>
     <string name="nic_preset_description">决定 Windows 看到的设备描述、PCI 号与驱动服务名。</string>
     <string name="nic_mac">MAC 地址</string>
@@ -936,7 +936,7 @@
 
     <!-- 容器 -> 图形 -> wined3d -->
     <string name="registry_settings">注册表设置</string>
-    <string name="registry_settings_description">命令流、渲染器、着色器、显存、Windows 版本、鼠标锁定。全部写进容器的 user.reg。</string>
+    <string name="registry_settings_description">修改 user.reg 里的注册表值。</string>
     <string name="wined3d_csmt">命令流</string>
     <string name="wined3d_csmt_description">控制 D3D 调用的提交方式。</string>
 

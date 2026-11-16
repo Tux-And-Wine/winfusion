@@ -891,7 +891,7 @@
     <string name="gst_feature_details">Feature details</string>
 
     <string name="midi_test">MIDI test</string>
-    <string name="midi_test_description">Start FluidSynth and play the on-screen piano to check whether MIDI output works.</string>
+    <string name="midi_test_description">Start FluidSynth and play the on-screen piano to check whether MIDI works.</string>
     <string name="midi_test_hint">Starts FluidSynth from the rootfs directly. A running container shares the same synthesizer process, so stop it before testing.</string>
     <string name="midi_test_soundfont">SoundFont</string>
     <string name="midi_test_instrument">Instrument</string>
@@ -925,8 +925,8 @@
     <!-- 容器 -> 网络 -->
     <string name="network">Network</string>
     <string name="container_network_description">Network settings inside the container.</string>
-    <string name="nic_spoof">Spoof adapter</string>
-    <string name="nic_spoof_description">Present the adapter as a common wired NIC instead of exposing the unix interface name.</string>
+    <string name="nic_spoof">Use a spoofed adapter</string>
+    <string name="nic_spoof_description">Do not expose the unix interface name directly.</string>
     <string name="nic_preset">Model</string>
     <string name="nic_preset_description">Decides the device description, the PCI id and the driver service name Windows sees.</string>
     <string name="nic_mac">MAC address</string>
@@ -945,7 +945,7 @@
 
     <!-- 容器 -> 图形 -> wined3d -->
     <string name="registry_settings">Registry settings</string>
-    <string name="registry_settings_description">Command stream, renderer, shaders, video memory, Windows version, mouse lock. All of them are written into the container user.reg.</string>
+    <string name="registry_settings_description">Change the registry values in user.reg.</string>
     <string name="wined3d_csmt">Command stream</string>
     <string name="wined3d_csmt_description">How D3D calls are submitted.</string>
 
