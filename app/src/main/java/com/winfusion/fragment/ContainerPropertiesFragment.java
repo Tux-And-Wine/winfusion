@@ -361,8 +361,8 @@ public class ContainerPropertiesFragment extends Fragment {
         // UUID 是内部标识，对用户没有可读意义，这里不显示（信息页同样已移除）
         binding.chipInfoUuid.setVisibility(View.GONE);
         BaseModel nameModel = models.get(SettingKeys.ContainerInfoName.key());
-        binding.textTitleExpanded.setOnClickListener(v -> showInfoDialog(nameModel));
-        binding.buttonEditTitle.setOnClickListener(v -> showInfoDialog(nameModel));
+        binding.textTitleExpanded.setOnClickListener(v -> showModelDialog(nameModel));
+        binding.buttonEditTitle.setOnClickListener(v -> showModelDialog(nameModel));
     }
 
     private void bindInfoChip(@NonNull Chip chip, @Nullable BaseModel model) {
@@ -377,7 +377,7 @@ public class ContainerPropertiesFragment extends Fragment {
         String value = ((SavableModel) model).getDetailsFormatter()
                 .getFormattedValue(((SavableModel) model).getValue());
         chip.setText(getString(model.getTitleId()) + ": " + value);
-        chip.setOnClickListener(v -> showInfoDialog(model));
+        chip.setOnClickListener(v -> showModelDialog(model));
     }
 
     /** 只显示值、不拼标题的 chip（用于「Wine 版本」这类标签本身没有信息量的项）。 */
@@ -389,20 +389,26 @@ public class ContainerPropertiesFragment extends Fragment {
         chip.setVisibility(View.VISIBLE);
         chip.setText(((SavableModel) model).getDetailsFormatter()
                 .getFormattedValue(((SavableModel) model).getValue()));
-        chip.setOnClickListener(v -> showInfoDialog(model));
+        chip.setOnClickListener(v -> showModelDialog(model));
     }
 
     /**
-     * 与 ContainerInfoFragment 的条目点击保持一致：文本项走编辑/查看对话框，单项选择走列表对话框。
+     * 打开某一项设置的编辑对话框，与设置页里点同一行的行为一致：
+     * 单选走列表对话框，文本走编辑对话框。
+     *
+     * <p>两处调用：顶部标题旁边的信息 chip（改容器名之类的容器信息），以及根列表里
+     * 直接改一项设置的行（「服务档位」）。认不出来的类型不响应。</p>
+     *
+     * @param model 设置项模型
      */
-    private void showInfoDialog(@NonNull BaseModel model) {
+    private void showModelDialog(@NonNull BaseModel model) {
         DialogFragment dialog;
         if (model instanceof SingleChoiceModel singleChoiceModel) {
             dialog = new com.winfusion.feature.setting.dialog.SingleChoiceDialogFragment(
-                    singleChoiceModel, this::onInfoChanged);
+                    singleChoiceModel, this::onModelChanged);
         } else if (model instanceof TextModel textModel) {
             dialog = new com.winfusion.feature.setting.dialog.EditTextDialogFragment(
-                    textModel, this::onInfoChanged);
+                    textModel, this::onModelChanged);
         } else {
             return;
         }
@@ -412,7 +418,7 @@ public class ContainerPropertiesFragment extends Fragment {
     /**
      * 对话框关闭后把模型写入的配置落盘，并刷新 chip 文本与容器列表。
      */
-    private void onInfoChanged() {
+    private void onModelChanged() {
         if (binding == null)
             return;
         container.saveConfig();
@@ -615,8 +621,13 @@ public class ContainerPropertiesFragment extends Fragment {
                 };
             } else if (finalModel instanceof ActionModel actionModel) {
                 clickTask = () -> dispatchActions(actionModel);
+            } else if (finalModel instanceof SingleChoiceModel || finalModel instanceof TextModel) {
+                // 根级设置行（「服务档位」这类直接改一项设置的行）没有子页：点开就是它的
+                // 编辑框。以前这里一律退回「进入设置根页」，于是点一次只是换到另一个界面里
+                // 的同一条目、得再点一次才能真正改 —— 同一件事挂两套界面，白多一跳。
+                clickTask = () -> showModelDialog(finalModel);
             } else {
-                // 其它类型（未来扩展）退回原行为：进入设置根页
+                // 其余类型（目前没有）退回原行为：进入设置根页，至少还能设置
                 clickTask = () -> {
                     var action = ContainerPropertiesFragmentDirections.actionToContainerSettings(
                                     LaunchMode.Container.name(),
