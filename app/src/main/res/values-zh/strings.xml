@@ -664,7 +664,8 @@
     <string name="about_license">开源协议</string>
     <string name="about_license_description">GNU 通用公共许可证 v3.0</string>
     <string name="wine_debug">Wine 调试</string>
-    <string name="wine_debug_description">容器启动时注入的 WINEDEBUG 频道。未选择任何频道时不注入，Wine 保持自带的 err/warn/fixme 输出（要彻底静音可在容器环境变量里设 WINEDEBUG=-all）。</string>
+    <string name="wine_debug_description">容器启动时注入的 WINEDEBUG 频道。未选择任何频道时不注入。</string>
+    <string name="wine_debug_detail">未选择频道时 Wine 保持自带的 err/warn/fixme 输出；要彻底静音，在容器环境变量里设 WINEDEBUG=-all。\n\n选 +all 会打开全部频道，日志量足以拖慢启动、把界面卡住，只在追某个具体问题时开。</string>
     <string name="wine_debug_search_hint">搜索频道…</string>
     <string name="wine_debug_all_warning_title">启用 +all</string>
     <string name="wine_debug_all_warning_message">启用 +all 将开启 Wine 的全部调试频道，日志量会急剧增加，可能导致性能严重下降、界面卡死甚至闪退。确定要启用吗？</string>
@@ -680,7 +681,8 @@
     <string name="wineboot_log">Wine 前缀日志</string>
     <string name="wineboot_log_description">将 wine 前缀配置阶段（wineboot）的输出写入 /sdcard/Download/WinFusion/wineboot_log.txt。</string>
     <string name="log_enabled">启用日志</string>
-    <string name="log_enabled_description">这一组日志设置的总开关。关闭后下面的项会置灰不可改，启动时也不注入任何日志变量（WINEDEBUG=-all、BOX64_LOG=0、DXVK_LOG_LEVEL=none），并且不再写日志文件。</string>
+    <string name="log_enabled_description">这一组日志的总开关。关闭后同组各项置灰，启动时不注入任何日志变量。</string>
+    <string name="log_enabled_detail">关闭后，容器启动时注入 WINEDEBUG=-all、BOX64_LOG=0、DXVK_LOG_LEVEL=none，并且不再写日志文件（含 wine 前缀日志）。\n\n同组各项已经选好的值会保留，只是启动时不生效，重新打开总开关就恢复原来的设置。</string>
     <string name="dxvk_log">DXVK 日志等级</string>
     <string name="dxvk_log_description">容器启动时注入的 DXVK_LOG_LEVEL。等级在 info 及以上时，DXVK 会在游戏目录旁写一份 dxvk.log。</string>
     <string name="remove_selected_item">移除</string>

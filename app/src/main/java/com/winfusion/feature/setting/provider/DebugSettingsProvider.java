@@ -144,20 +144,24 @@ public class DebugSettingsProvider implements SettingsProvider {
                 .setDescription(R.string.log_enabled_description)
                 .setFlags(FLAG_NORMAL)
                 .create();
+        // 具体注入哪些变量、值会不会丢，收进详情：列表上只留「关闭后同组各项置灰」这一句。
+        logEnabled.setDetailId(R.string.log_enabled_detail);
         logEnabled.setAfterValueChange(() ->
                 applyLogEnabledState(logEnabled.getValue().getAsBool()));
         add(logEnabled);
 
         // debug -> wine debug channels
-        add(
-                new MultiSelectModel.Builder(SettingKeys.DebugWineChannels.key(), config)
-                        .setTitle(R.string.wine_debug)
-                        .setDescription(R.string.wine_debug_description)
-                        .setFlags(FLAG_DETAIL)
-                        .setChoiceNames(WINE_DEBUG_CHANNELS)
-                        .setChoiceValues(WINE_DEBUG_CHANNELS)
-                        .create()
-        );
+        MultiSelectModel wineChannels = new MultiSelectModel.Builder(
+                SettingKeys.DebugWineChannels.key(), config)
+                .setTitle(R.string.wine_debug)
+                .setDescription(R.string.wine_debug_description)
+                .setFlags(FLAG_DETAIL)
+                .setChoiceNames(WINE_DEBUG_CHANNELS)
+                .setChoiceValues(WINE_DEBUG_CHANNELS)
+                .create();
+        // 频道选空会怎样、-all 与 +all 的代价，收进详情。
+        wineChannels.setDetailId(R.string.wine_debug_detail);
+        add(wineChannels);
 
         // debug -> box64 log level
         add(

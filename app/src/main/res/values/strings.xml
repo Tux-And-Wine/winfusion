@@ -673,7 +673,8 @@
     <string name="about_license">License</string>
     <string name="about_license_description">GNU General Public License v3.0</string>
     <string name="wine_debug">Wine debug</string>
-    <string name="wine_debug_description">WINEDEBUG channels injected at container launch. With no channel selected nothing is injected, so Wine keeps its built-in err/warn/fixme output (set WINEDEBUG=-all in the container environment variables to silence it).</string>
+    <string name="wine_debug_description">WINEDEBUG channels injected at container launch. Nothing is injected when no channel is selected.</string>
+    <string name="wine_debug_detail">With no channel selected, Wine keeps its built-in err/warn/fixme output. To silence everything, set WINEDEBUG=-all in the container environment variables.\n\n+all turns on every channel; the log volume is enough to slow down startup and stall the UI, so only use it to chase one specific problem.</string>
     <string name="wine_debug_search_hint">Search channels…</string>
     <string name="wine_debug_all_warning_title">Enable +all</string>
     <string name="wine_debug_all_warning_message">Enabling +all turns on every Wine debug channel. Log volume will explode and this can cause severe slowdowns, freezes or crashes. Are you sure you want to enable it?</string>
@@ -689,7 +690,8 @@
     <string name="wineboot_log">Wine prefix logs</string>
     <string name="wineboot_log_description">Write wine prefix configuration (wineboot) output to /sdcard/Download/WinFusion/wineboot_log.txt.</string>
     <string name="log_enabled">Enable logging</string>
-    <string name="log_enabled_description">Master switch for everything in this section. When off, the items below are greyed out and nothing is injected at launch (WINEDEBUG=-all, BOX64_LOG=0, DXVK_LOG_LEVEL=none), and no log file is written.</string>
+    <string name="log_enabled_description">Master switch for this group. When off, the items below are greyed out and no log variables are injected.</string>
+    <string name="log_enabled_detail">When off, the container is launched with WINEDEBUG=-all, BOX64_LOG=0 and DXVK_LOG_LEVEL=none, and no log file is written (including the wine prefix log).\n\nThe values already chosen in this group are kept; they are simply not applied at launch. Turn the switch back on to restore them.</string>
     <string name="dxvk_log">DXVK log level</string>
     <string name="dxvk_log_description">DXVK_LOG_LEVEL injected at container launch. DXVK writes dxvk.log next to the game at info and above.</string>
     <string name="remove_selected_item">Remove</string>
