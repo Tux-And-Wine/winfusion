@@ -292,6 +292,7 @@ add_library(
         ${WESTON_SRC_DIR}/compositor.c
         ${WESTON_SRC_DIR}/content-protection.c
         ${WESTON_SRC_DIR}/commit-timing.c
+        ${WESTON_SRC_DIR}/cursor-shape.c
         ${WESTON_SRC_DIR}/data-device.c
         ${WESTON_SRC_DIR}/drm-formats.c
         ${WESTON_SRC_DIR}/fifo.c
@@ -326,6 +327,8 @@ add_library(
         ${WESTON_SRC_DIR}/desktop/xdg-shell-v6.c
         # libweston/shell-utils
         ${WESTON_SRC_DIR}/shell-utils/shell-utils.c
+        # 光标主题解析（libwayland-cursor 里的那份，纯文件解析，不需要 wl_shm）
+        ${WESTON_DIR}/../wayland/repo/cursor/xcursor.c
 )
 
 target_link_libraries(
@@ -344,6 +347,7 @@ target_link_libraries(
         wayland-protocols-color-management-v1
         wayland-protocols-color-representation-v1
         wayland-protocols-commit-timing-v1
+        wayland-protocols-cursor-shape-v1
         wayland-protocols-fifo-v1
         wayland-protocols-linux-dmabuf-unstable-v1
         wayland-protocols-linux-explicit-synchronization-unstable-v1
@@ -381,6 +385,7 @@ target_include_directories(
         ${WESTON_SRC_DIR}
         ${WESTON_DIR}/repo
         ${WESTON_DIR}/../cairo/autogen/include
+        ${WESTON_DIR}/../wayland/repo/cursor
 )
 
 # libcairo-shared
