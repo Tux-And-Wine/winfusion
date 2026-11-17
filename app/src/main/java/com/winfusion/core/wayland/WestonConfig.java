@@ -22,6 +22,8 @@ public class WestonConfig {
     protected String xkbRule;
     protected String xkbModel;
     protected String xkbLayout;
+    protected String cursorTheme;
+    protected String cursorSize;
     protected int screenWidth;
     protected int screenHeight;
 
@@ -83,6 +85,18 @@ public class WestonConfig {
         nativeSetScreenWidth(jniHandle, width);
     }
 
+    /** 标准光标用的 Xcursor 主题名；null 表示不指定，按 default 来。 */
+    public void setCursorTheme(String cursorTheme) {
+        this.cursorTheme = cursorTheme;
+        nativeSetCursorTheme(jniHandle, cursorTheme);
+    }
+
+    /** 标准光标的基准尺寸（像素，字符串原样交给 XCURSOR_SIZE）；null 表示不指定。 */
+    public void setCursorSize(String cursorSize) {
+        this.cursorSize = cursorSize;
+        nativeSetCursorSize(jniHandle, cursorSize);
+    }
+
     public void setScreenHeight(int height) {
         screenHeight = height;
         nativeSetScreenHeight(jniHandle, height);
@@ -128,6 +142,14 @@ public class WestonConfig {
         return xkbLayout;
     }
 
+    public String getCursorTheme() {
+        return cursorTheme;
+    }
+
+    public String getCursorSize() {
+        return cursorSize;
+    }
+
     private native void nativeSetRendererType(long handle, int rendererType);
 
     private native void nativeSetRendererRefreshRate(long handle, int renderRefreshRate);
@@ -147,4 +169,8 @@ public class WestonConfig {
     private native void nativeSetScreenWidth(long handle, int width);
 
     private native void nativeSetScreenHeight(long handle, int height);
+
+    private native void nativeSetCursorTheme(long handle, String theme);
+
+    private native void nativeSetCursorSize(long handle, String size);
 }

@@ -257,6 +257,18 @@
     <string name="section_graphics_driver">Graphics driver</string>
     <string name="section_graphics_directx">DirectX</string>
     <string name="section_graphics_spoof">Device spoofing</string>
+    <string name="section_general_misc">Misc</string>
+
+    <string name="import_cursor_theme">Import cursor theme</string>
+    <string name="import_cursor_theme_description">Pick a Linux cursor theme package (zip, tar.xz, tar.gz or tar). Download one from a KDE or XFCE theme site (for example store.kde.org or xfce-look.org), then import it here — it is unpacked into usr/share/icons inside the container.</string>
+    <string name="import_cursor_theme_confirm_message">Import “%1$s”?\n\nA theme with the same name is replaced.</string>
+    <string name="import_cursor_theme_progress">Importing cursor theme…</string>
+    <string name="import_cursor_theme_done">Imported “%1$s” (%2$d entries) into usr/share/icons.\n\nRestart the container to see it.</string>
+    <string name="import_cursor_theme_failed">Import failed: %1$s</string>
+    <string name="cursor_size">Cursor size</string>
+    <string name="cursor_size_description">Base size of the standard cursor, scaled up on high-DPI outputs. Applies to the compositor-drawn cursor only.</string>
+    <string name="pointer_speed">Pointer speed</string>
+    <string name="pointer_speed_description">How far the pointer travels for the same finger movement. 100% keeps it unchanged.</string>
     <string name="section_audio_sound">Sound</string>
 
 

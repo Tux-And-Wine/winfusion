@@ -248,6 +248,18 @@
     <string name="section_graphics_driver">图形驱动</string>
     <string name="section_graphics_directx">DirectX</string>
     <string name="section_graphics_spoof">设备伪装</string>
+    <string name="section_general_misc">杂项</string>
+
+    <string name="import_cursor_theme">导入光标主题</string>
+    <string name="import_cursor_theme_description">选一个 Linux 光标主题包（zip、tar.xz、tar.gz、tar 都认）。可以去 KDE / XFCE 的主题站（例如 store.kde.org、xfce-look.org）下载，再导入这里——会解压到容器里的 usr/share/icons。</string>
+    <string name="import_cursor_theme_confirm_message">导入「%1$s」？\n\n同名主题会被整个覆盖。</string>
+    <string name="import_cursor_theme_progress">正在导入光标主题…</string>
+    <string name="import_cursor_theme_done">已导入「%1$s」（%2$d 个条目）到 usr/share/icons。\n\n重开一次容器即可生效。</string>
+    <string name="import_cursor_theme_failed">导入失败：%1$s</string>
+    <string name="cursor_size">光标大小</string>
+    <string name="cursor_size_description">标准光标的基准尺寸，高 DPI 屏上会再按输出缩放放大。只影响合成器画的标准光标。</string>
+    <string name="pointer_speed">鼠标灵敏度</string>
+    <string name="pointer_speed_description">同样的手指位移让指针走多远。100% 为原样。</string>
     <string name="section_audio_sound">声音设置</string>
 
 

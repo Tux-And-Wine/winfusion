@@ -31,6 +31,12 @@ public class GlobalSettingsConfig {
     private static final String TAG = "GlobalSettingsConfig";
     private static final String FILE_NAME = "settings.json";
 
+    /** 光标尺寸默认值（像素）。容器环境变量没设时也用这个。 */
+    public static final int DEFAULT_CURSOR_SIZE = 32;
+
+    /** 鼠标灵敏度默认值（百分比）。等于它就是"用户没动过"。 */
+    public static final int DEFAULT_POINTER_SPEED = 100;
+
     private static volatile GlobalSettingsConfig instance;
 
     private final Config config;
@@ -170,17 +176,101 @@ public class GlobalSettingsConfig {
     }
 
     /**
+     * 用户在 app 里选过的光标主题名（{@code /usr/share/icons} 下的一级目录名）。
+     *
+     * @return 主题名；空串表示没选过，启动时沿用容器环境变量 {@code XCURSOR_THEME}
+     */
+    @NonNull
+    public String getCursorTheme() {
+        String value = getString(SettingKeys.GlobalCursorTheme);
+        return value == null ? "" : value;
+    }
+
+    /**
+     * 记录光标主题。导入主题之后由设置页写入。
+     *
+     * @param theme 主题名；空串表示回到「跟随容器环境变量」
+     */
+    public void setCursorTheme(@NonNull String theme) {
+        if (theme.equals(getCursorTheme()))
+            return;
+        config.getGlobal().set(SettingKeys.GlobalCursorTheme.key(),
+                new ConfigPrimitive(theme));
+        save();
+    }
+
+    /**
+     * 光标基准尺寸（像素）。
+     *
+     * @return 尺寸；配置里是个坏值时按 {@link #DEFAULT_CURSOR_SIZE} 处理
+     */
+    public int getCursorSize() {
+        return getInt(SettingKeys.GlobalCursorSize, DEFAULT_CURSOR_SIZE);
+    }
+
+    /**
+     * 鼠标灵敏度（百分比，100 = 不缩放）。
+     *
+     * @return 灵敏度；配置里是个坏值时按 {@link #DEFAULT_POINTER_SPEED} 处理
+     */
+    public int getPointerSpeed() {
+        return getInt(SettingKeys.GlobalPointerSpeed, DEFAULT_POINTER_SPEED);
+    }
+
+    /**
+     * 读一个整数设置项。
+     *
+     * @param key          设置项键
+     * @param defaultValue 读不到或解析不了时用的值
+     * @return 值
+     */
+    private int getInt(@NonNull SettingKeys key, int defaultValue) {
+        ConfigElement element = config.getGlobal().get(key.key());
+        if (element == null)
+            element = config.getDefault().get(key.key());
+        if (!(element instanceof ConfigPrimitive primitive))
+            return defaultValue;
+
+        /* 按类型取，不要借 getString() 再解析。滑块的 IntegerElementCreator 存进
+         * 去的是 int，而 ConfigPrimitive.getAsString() 对非字符串直接抛
+         * IllegalStateException("Not a string: 16") —— 上一版光标大小就是这么把
+         * 容器拦在门外的：getCursorSize() 在启动流程里被调用，异常冒到
+         * onLaunchFailed，弹窗里就是那句 "Not a string: 16"。
+         * 字符串那支留着兼容早先写进去的老值。 */
+        if (primitive.isInt())
+            return primitive.getAsInt();
+        if (primitive.isFloat())
+            return (int) primitive.getAsFloat();
+        if (primitive.isString()) {
+            String value = primitive.getAsString().trim();
+            try {
+                return Integer.parseInt(value);
+            } catch (NumberFormatException e) {
+                Log.w(TAG, "Bad integer for " + key.key() + ": \"" + value + "\"", e);
+            }
+        }
+        return defaultValue;
+    }
+
+    /**
      * 读一个字符串设置项：先查配置文件，查不到再查默认值。
+     * <p>
+     * 只有真正存成字符串的键才返回非 null；类型不符（比如老配置里把开关存成了
+     * 布尔）一律当「没配过」，由调用方兜底。不抛异常是硬要求：这些方法都在启动
+     * 流程里被调用，抛出去就是整台容器进不去。
+     * </p>
      *
      * @param key 设置项键
-     * @return 值；两处都没有这个键时返回 null
+     * @return 值；两处都没有这个键、或者类型不是字符串时返回 null
      */
     @Nullable
     private String getString(@NonNull SettingKeys key) {
         ConfigElement element = config.getGlobal().get(key.key());
         if (element == null)
             element = config.getDefault().get(key.key());
-        return element == null ? null : element.getAsString();
+        if (!(element instanceof ConfigPrimitive primitive) || !primitive.isString())
+            return null;
+        return primitive.getAsString();
     }
 
     private static class DefaultSource implements Config.Source {

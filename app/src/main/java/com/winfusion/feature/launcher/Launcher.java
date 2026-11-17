@@ -20,6 +20,7 @@ import androidx.annotation.StringRes;
 
 import com.winfusion.R;
 import com.winfusion.core.compression.exception.CompressorException;
+import com.winfusion.core.env.EnvVars;
 import com.winfusion.core.net.WfNetDriver;
 import com.winfusion.core.net.WfNicIdentity;
 import com.winfusion.core.shell.ShellExecutor;
@@ -254,6 +255,16 @@ public class Launcher {
     private int pendingPointerType = -1;
     private float pendingPointerX;
     private float pendingPointerY;
+
+    /**
+     * 上一次真正送进容器的指针位置（输出坐标，已经过灵敏度放大）。
+     *
+     * <p>绝对坐标那条路要靠它算"这一小段位移"，放大后再叠加回去。{@code NaN}
+     * 表示还没发过，第一条只用来记录、不做放大（否则会从 (0,0) 一下跳过来）。
+     * </p>
+     */
+    private float lastPointerX = Float.NaN;
+    private float lastPointerY = Float.NaN;
     /**
      * 容器是否已经起到"能收输入"的程度，见 {@link #inputReady()}。
      *
@@ -1095,6 +1106,17 @@ public class Launcher {
      * 顺序换了就会点到旧位置上。
      */
     private void queuePointer(int pointerType, float x, float y) {
+        /* 相对位移（触控板、外接鼠标的相对模式）直接按灵敏度缩放：这一路本来就是增量，
+         * 乘系数就是"同样划一下走多远"。绝对坐标那一路在 sendPointerAt 里按位移放大。 */
+        if (pointerType == WESTON_POINTER_MOTION_REL) {
+            int speed = GlobalSettingsConfig.getInstance().getPointerSpeed();
+            if (speed != GlobalSettingsConfig.DEFAULT_POINTER_SPEED) {
+                float k = speed / 100f;
+                x *= k;
+                y *= k;
+            }
+        }
+
         synchronized (pointerLock) {
             long now = SystemClock.uptimeMillis();
             if (pointerFlushScheduled && now - pointerFlushScheduledAt > POINTER_FLUSH_STALL_MS) {
@@ -1207,8 +1229,30 @@ public class Launcher {
 
         if (westonInput == null)
             return;
-        queuePointer(WESTON_POINTER_MOTION_ABS,
-                outputX(event.getRawX()), outputY(event.getRawY()));
+
+        float x = outputX(event.getRawX());
+        float y = outputY(event.getRawY());
+
+        /* 鼠标灵敏度：安卓给的是绝对坐标，没法直接乘系数（那等于把指针挪到别处去），
+         * 所以按"相对上一次送出的位置放大这一小段位移"来算 —— 和系统里调指针速度是
+         * 同一件事。放大后必须夹回输出范围，否则一直往一个方向推会越攒越远，
+         * 手往回拖好几下才回得来。 */
+        int speed = GlobalSettingsConfig.getInstance().getPointerSpeed();
+        if (speed != GlobalSettingsConfig.DEFAULT_POINTER_SPEED && !Float.isNaN(lastPointerX)) {
+            float k = speed / 100f;
+            x = lastPointerX + (x - lastPointerX) * k;
+            y = lastPointerY + (y - lastPointerY) * k;
+
+            Weston w = weston;
+            if (w != null) {
+                x = Math.max(0f, Math.min(w.getConfig().getScreenWidth() - 1f, x));
+                y = Math.max(0f, Math.min(w.getConfig().getScreenHeight() - 1f, y));
+            }
+        }
+        lastPointerX = x;
+        lastPointerY = y;
+
+        queuePointer(WESTON_POINTER_MOTION_ABS, x, y);
     }
 
     /**
@@ -1695,6 +1739,34 @@ public class Launcher {
         westonConfig.setSocketPath(rootfs.getTmpDir().resolve(waylandDisplay).toString());
         westonConfig.setXkbConfigRootPath(rootfs.getXkbDir().toString());
         westonConfig.setXdgRuntimePath(rootfs.getTmpDir().toString());
+        /* 标准光标的外观。合成器跑在本进程里，吃不到 LaunchPlan 发给 wine 进程的那份
+         * 环境，所以这两项要在这里单独转交给它：XCURSOR_THEME 选 rootfs 里
+         * /usr/share/icons 下的主题，XCURSOR_SIZE 定基准尺寸（再按输出缩放）。
+         *
+         * 来源是「总设置 > 杂项」，容器环境变量只作兜底：主题在 app 里导入过就用导入的
+         * 那套，光标尺寸拖过滑块就用滑块的值，没动过则仍按容器环境变量走。
+         * 没配就传空，合成器用内置图形或主题的 default。 */
+        EnvVars westonEnvVars = new EnvVars(wrapper.getContainerEnvVars());
+        GlobalSettingsConfig globalSettings = GlobalSettingsConfig.getInstance();
+        String cursorTheme = globalSettings.getCursorTheme();
+        if (cursorTheme.isEmpty())
+            cursorTheme = westonEnvVars.get("XCURSOR_THEME");
+        int cursorSize = globalSettings.getCursorSize();
+        /* 配置可能被手改过（settings.json 是纯文本）。离谱的值直接回默认，
+         * 别把 0 或者 9999 送进合成器。 */
+        if (cursorSize < 8 || cursorSize > 256)
+            cursorSize = GlobalSettingsConfig.DEFAULT_CURSOR_SIZE;
+        String cursorSizeValue =
+                cursorSize == GlobalSettingsConfig.DEFAULT_CURSOR_SIZE
+                        ? westonEnvVars.get("XCURSOR_SIZE")
+                        : String.valueOf(cursorSize);
+        westonConfig.setCursorTheme(cursorTheme);
+        westonConfig.setCursorSize(cursorSizeValue);
+
+        /* 灵敏度按位移放大，基准是"上一次送出去的位置"。容器重开时上一个容器的位置
+         * 已经没有意义，清掉让第一条位移只记录、不放大。 */
+        lastPointerX = Float.NaN;
+        lastPointerY = Float.NaN;
         /* 容器配置的刷新率只作为「想要多高」的输入，真正下发给合成器的必须钳在
          * 这块屏能兑现的上限以内：weston 用它排 repaint 定时器，设得比面板高时
          * 每个节拍都兑现不了，合成器的采样时刻会散掉。自定义值和老容器的存量值

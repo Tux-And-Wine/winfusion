@@ -8,6 +8,7 @@ import com.winfusion.core.gpu.WfGpuPreset;
 import com.winfusion.core.net.WfNicPreset;
 import com.winfusion.core.wallpaper.WineThemeManager;
 import com.winfusion.feature.launcher.Constants;
+import com.winfusion.feature.setting.GlobalSettingsConfig;
 import com.winfusion.feature.setting.Key;
 import com.winfusion.feature.setting.value.ConfigElement;
 import com.winfusion.feature.setting.value.ConfigPrimitive;
@@ -410,6 +411,32 @@ public enum SettingKeys implements Key {
      */
     GlobalContainerLayout(Global, "ContainerLayout",
             v(SettingOptions.ContainerLayout.Grid.option())),
+    /**
+     * 标准光标用的 Xcursor 主题名，就是 rootfs 里 {@code /usr/share/icons} 下的一级目录名。
+     * <p>
+     * 空串表示「没在 app 里选过」，启动时沿用容器环境变量 {@code XCURSOR_THEME}；
+     * 导入一套主题之后这里会写上新名字，从此 app 设置优先。
+     * </p>
+     */
+    GlobalCursorTheme(Global, "CursorTheme", v("")),
+    /**
+     * 光标基准尺寸（像素）。合成器再按输出缩放放大，所以高 DPI 屏上看到的是这个值的整数倍。
+     * <p>
+     * 等于 {@link #DEFAULT_CURSOR_SIZE} 时沿用容器环境变量 {@code XCURSOR_SIZE}，
+     * 拖过滑块就由这里说了算。
+     * </p>
+     */
+    GlobalCursorSize(Global, "CursorSize", v(GlobalSettingsConfig.DEFAULT_CURSOR_SIZE)),
+    /**
+     * 鼠标灵敏度（百分比）。100 = 原样，大于 100 时同样的手指位移走得更远。
+     * <p>
+     * 只影响安卓这一侧把指针位移送进合成器的那一步（{@code Launcher} 里的指针队列），
+     * 容器里的游戏看到的仍是普通的绝对坐标。
+     * </p>
+     */
+    GlobalPointerSpeed(Global, "PointerSpeed", v(GlobalSettingsConfig.DEFAULT_POINTER_SPEED)),
+    // 总设置：导入一套 Xcursor 光标主题（纯动作，不落配置）
+    ActionImportCursorTheme(Global, "ImportCursorTheme"),
     // debug (global)
     Debug("Debug"),
     /**
@@ -478,6 +505,9 @@ public enum SettingKeys implements Key {
 
     // label
     Label("Label"),
+
+    /** 总设置「杂项」分组的标题（光标主题 / 光标大小 / 鼠标灵敏度）。 */
+    LabelGeneralMisc(Label, "GeneralMisc"),
     LabelMIDI(Label, "MIDI"),
     // 纯动作项：打开「要加载哪些音色库」的多选对话框（本身没有值，
     // 勾选结果写在 ContainerAudioMIDISoundFont 上）。

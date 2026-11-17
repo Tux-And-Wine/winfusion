@@ -16,6 +16,7 @@
 struct winfusion_text_backend;
 
 #define XKB_STR_MAX 32
+#define CURSOR_STR_MAX 64
 #define WaylandExceptionClassName "com/winfusion/core/wayland/exception/WaylandException"
 #define WaylandRuntimeExceptionClassName "com/winfusion/core/wayland/exception/WaylandRuntimeException"
 #define WestonNotifyPixmanBufferUpdateMethodName "JNINotifyHardwareBufferUpdate"
@@ -97,6 +98,11 @@ typedef struct {
     char xkb_rule[XKB_STR_MAX];
     char xkb_model[XKB_STR_MAX];
     char xkb_layout[XKB_STR_MAX];
+
+    /* 合成器画标准光标时用的主题与尺寸，最终以 XCURSOR_THEME / XCURSOR_SIZE
+     * 交给 libweston。空串表示不设，让 xcursor 用内置的 default / 32。 */
+    char cursor_theme[CURSOR_STR_MAX];
+    char cursor_size[XKB_STR_MAX];
 
     int screen_width;
     int screen_height;
