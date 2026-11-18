@@ -353,10 +353,11 @@ public class ContainerPropertiesFragment extends Fragment {
         ContainerInfoProvider provider = new ContainerInfoProvider(requireContext(), container.getConfig());
         Map<String, BaseModel> models = provider.models();
         bindInfoChip(binding.chipInfoRegion, models.get(SettingKeys.ContainerInfoRegion.key()));
-        bindInfoChip(binding.chipInfoCreatedTime, models.get(SettingKeys.ContainerInfoCreatedTime.key()));
+        bindInfoChipReadOnly(binding.chipInfoCreatedTime,
+                models.get(SettingKeys.ContainerInfoCreatedTime.key()));
         // Wine 版本这一项只显示值本身（版本号，或「未创建 Wine 前缀」），
         // 不加「Wine 版本:」前缀 —— chip 本身就是个信息块，标签属于重复。
-        bindInfoChipNoTitle(binding.chipInfoWineVersion,
+        bindInfoChipNoTitleReadOnly(binding.chipInfoWineVersion,
                 models.get(SettingKeys.ContainerInfoWineVersionAtCreation.key()));
         // UUID 是内部标识，对用户没有可读意义，这里不显示（信息页同样已移除）
         binding.chipInfoUuid.setVisibility(View.GONE);
@@ -366,6 +367,28 @@ public class ContainerPropertiesFragment extends Fragment {
     }
 
     private void bindInfoChip(@NonNull Chip chip, @Nullable BaseModel model) {
+        bindInfoChipText(chip, model, true);
+        if (model != null)
+            chip.setOnClickListener(v -> showModelDialog(model));
+    }
+
+    /**
+     * 只读 chip：显示「标题: 值」，不可点击。
+     *
+     * <p>创建时间是建容器时写死的记录，模型 editable=false，点开只有改不了的编辑框，
+     * 点了反而留下一次按下态。</p>
+     */
+    private void bindInfoChipReadOnly(@NonNull Chip chip, @Nullable BaseModel model) {
+        bindInfoChipText(chip, model, true);
+    }
+
+    /**
+     * 取值并设置文本。显示逻辑只写这一处，可点与只读的区别仅在是否绑点击。
+     *
+     * @param withTitle 是否拼上「标题: 」前缀
+     */
+    private void bindInfoChipText(@NonNull Chip chip, @Nullable BaseModel model,
+                                  boolean withTitle) {
         if (model == null) {
             chip.setVisibility(View.GONE);
             return;
@@ -376,20 +399,16 @@ public class ContainerPropertiesFragment extends Fragment {
         // Wine 前缀尚未创建时，「创建时的Wine版本」本来该显示一句状态说明）。
         String value = ((SavableModel) model).getDetailsFormatter()
                 .getFormattedValue(((SavableModel) model).getValue());
-        chip.setText(getString(model.getTitleId()) + ": " + value);
-        chip.setOnClickListener(v -> showModelDialog(model));
+        chip.setText(withTitle ? getString(model.getTitleId()) + ": " + value : value);
     }
 
-    /** 只显示值、不拼标题的 chip（用于「Wine 版本」这类标签本身没有信息量的项）。 */
-    private void bindInfoChipNoTitle(@NonNull Chip chip, @Nullable BaseModel model) {
-        if (model == null) {
-            chip.setVisibility(View.GONE);
-            return;
-        }
-        chip.setVisibility(View.VISIBLE);
-        chip.setText(((SavableModel) model).getDetailsFormatter()
-                .getFormattedValue(((SavableModel) model).getValue()));
-        chip.setOnClickListener(v -> showModelDialog(model));
+    /**
+     * 只读 chip，只显示值不拼标题。
+     *
+     * <p>Wine 版本是首次启动时写死的记录，模型 editable=false，不需要点击。</p>
+     */
+    private void bindInfoChipNoTitleReadOnly(@NonNull Chip chip, @Nullable BaseModel model) {
+        bindInfoChipText(chip, model, false);
     }
 
     /**

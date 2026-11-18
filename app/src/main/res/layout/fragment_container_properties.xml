@@ -125,14 +125,27 @@
                             app:ensureMinTouchTargetSize="false"
                             tools:text="Region: en_US" />
 
+                        <!--
+                          只读信息 chip：显示历史记录，没有可点的内容。
+
+                          背景置空要同时设两处 —— ChipDrawable 的底色是
+                          MaterialColors.layer(chipSurfaceColor, chipBackgroundColor)
+                          叠出来的，只设 chipBackgroundColor 透明，chipSurfaceColor
+                          的默认值仍会留下底色。
+                        -->
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_info_created_time"
                             style="@style/Widget.Material3.Chip.Assist"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:clickable="false"
                             android:ellipsize="end"
+                            android:focusable="false"
                             android:maxLines="1"
+                            app:chipBackgroundColor="@android:color/transparent"
+                            app:chipStrokeColor="@android:color/transparent"
                             app:chipStrokeWidth="0dp"
+                            app:chipSurfaceColor="@android:color/transparent"
                             app:ensureMinTouchTargetSize="false"
                             tools:text="Creation date: 2026-01-01 12:00" />
 
@@ -141,9 +154,14 @@
                             style="@style/Widget.Material3.Chip.Assist"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:clickable="false"
                             android:ellipsize="end"
+                            android:focusable="false"
                             android:maxLines="1"
+                            app:chipBackgroundColor="@android:color/transparent"
+                            app:chipStrokeColor="@android:color/transparent"
                             app:chipStrokeWidth="0dp"
+                            app:chipSurfaceColor="@android:color/transparent"
                             app:ensureMinTouchTargetSize="false"
                             tools:text="wine-10.0" />
 
