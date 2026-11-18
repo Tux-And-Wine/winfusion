@@ -2,11 +2,13 @@ package com.winfusion.feature.input.controller;
 
 import android.content.Context;
 import android.hardware.input.InputManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -91,6 +93,7 @@ public class AndroidGameControllerRouter implements InputManager.InputDeviceList
      * 物理手柄走各自 {@code device.getVibrator()}。之前这张表里查不到 slot 0，
      * 于是容器里 {@code XInputSetState} 写进来的震动被静默丢掉——手柄永远不震。
      */
+    @Nullable
     private final Vibrator deviceVibrator;
     private final Handler inputHandler = new Handler(Looper.getMainLooper());
     private final Object stateLock = new Object();
@@ -148,7 +151,7 @@ public class AndroidGameControllerRouter implements InputManager.InputDeviceList
     public AndroidGameControllerRouter(@NonNull Context context, @Nullable SettingWrapper settings,
                                        @Nullable Runnable persistRequest) {
         inputManager = (InputManager) context.getSystemService(Context.INPUT_SERVICE);
-        deviceVibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+        deviceVibrator = defaultVibrator(context);
         this.settings = settings;
         this.persistRequest = persistRequest;
         if (settings != null) {
@@ -215,11 +218,14 @@ public class AndroidGameControllerRouter implements InputManager.InputDeviceList
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
         synchronized (stateLock) {
             PhysicalController controller = byDeviceId.get(event.getDeviceId());
-            if (controller == null || event.getAction() == KeyEvent.ACTION_MULTIPLE)
+            if (controller == null)
                 return false;
-            boolean pressed = event.getAction() == KeyEvent.ACTION_DOWN;
-            if (event.getAction() != KeyEvent.ACTION_DOWN && event.getAction() != KeyEvent.ACTION_UP)
-                return true;
+            int action = event.getAction();
+            /* 只认按下与抬起。ACTION_MULTIPLE 自 API 29 起不再产生，也不再逐个列出了，
+             * 这里把其它非按下/抬起的 action 一并当作不归本路由处理。 */
+            if (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP)
+                return false;
+            boolean pressed = action == KeyEvent.ACTION_DOWN;
             if (event.getRepeatCount() != 0 && pressed)
                 return true;
             if (!updateButtonLocked(controller, event.getKeyCode(), pressed))
@@ -453,9 +459,62 @@ public class AndroidGameControllerRouter implements InputManager.InputDeviceList
             } else {
                 cancelVibration(controller);
                 controller.device = device;
-                controller.vibrator = device.getVibrator();
+                controller.vibrator = vibratorOf(device);
             }
         }
+    }
+
+    /**
+     * 手机自己的默认振动器（虚拟手柄用它震手机）。
+     * <p>
+     * API 31 起振动器统一由 {@code VibratorManager} 管，{@code Context.VIBRATOR_SERVICE}
+     * 那一套已过时；而本工程 minSdk 是 28，旧路径必须留着。
+     * </p>
+     */
+    @Nullable
+    private static Vibrator defaultVibrator(@NonNull Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VibratorManager manager =
+                    (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+            if (manager != null)
+                return manager.getDefaultVibrator();
+        }
+        return legacyDefaultVibrator(context);
+    }
+
+    @SuppressWarnings("deprecation")
+    @Nullable
+    private static Vibrator legacyDefaultVibrator(@NonNull Context context) {
+        return (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+    }
+
+    /**
+     * 某个手柄自己的振动器。
+     * <p>
+     * API 31 起 {@code InputDevice.getVibrator()} 过时，改走设备自己的
+     * {@code VibratorManager}。没有振动器的手柄返回 null，等于不震。
+     * </p>
+     */
+    @Nullable
+    private static Vibrator vibratorOf(@Nullable InputDevice device) {
+        if (device == null)
+            return null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VibratorManager manager = device.getVibratorManager();
+            if (manager != null) {
+                int[] ids = manager.getVibratorIds();
+                if (ids.length > 0)
+                    return manager.getVibrator(ids[0]);
+            }
+            return null;
+        }
+        return legacyVibratorOf(device);
+    }
+
+    @SuppressWarnings("deprecation")
+    @Nullable
+    private static Vibrator legacyVibratorOf(@NonNull InputDevice device) {
+        return device.getVibrator();
     }
 
     public static boolean isGameController(InputDevice device) {
@@ -830,6 +889,8 @@ public class AndroidGameControllerRouter implements InputManager.InputDeviceList
 
         private final int controllerId;
         private InputDevice device;
+        /** 这只手柄的振动器；没有振动器的手柄为 null。 */
+        @Nullable
         private Vibrator vibrator;
         private final Snapshot state = new Snapshot();
         /**
@@ -848,7 +909,7 @@ public class AndroidGameControllerRouter implements InputManager.InputDeviceList
         private PhysicalController(int controllerId, InputDevice device) {
             this.controllerId = controllerId;
             this.device = device;
-            vibrator = device.getVibrator();
+            vibrator = vibratorOf(device);
         }
     }
 
