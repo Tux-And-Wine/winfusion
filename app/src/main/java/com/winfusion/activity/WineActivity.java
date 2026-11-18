@@ -129,8 +129,13 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     /** 侧栏里的悬浮球开关。 */
     @Nullable
     private MenuItem ballMenuItem;
-    /** 悬浮球开关是否打开（持久化在 {@link Constants#CONFIG_NAME} 里）。 */
-    private boolean ballEnabled = true;
+    /**
+     * 悬浮球开关是否打开（持久化在 {@link Constants#CONFIG_NAME} 里）。
+     *
+     * <p>默认关闭：悬浮球上的键盘与暂停在侧栏里各有同一个入口，默认露出来会让人
+     * 以为它是主要操作方式，反而忽略侧栏。需要的人可以在侧栏里打开。</p>
+     */
+    private boolean ballEnabled = false;
     /** 容器是否已经跑起来；没起来之前悬浮球不显示，免得把 wineboot 停住。 */
     private boolean containerStarted;
     /** 悬浮球当前是否展开着两个动作按钮。 */
@@ -686,7 +691,7 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         });
         binding.ballMain.setOnTouchListener(new BallDragListener());
 
-        ballEnabled = prefs().getBoolean(PREF_BALL_ENABLED, true);
+        ballEnabled = prefs().getBoolean(PREF_BALL_ENABLED, false);
         if (ballMenuItem != null)
             ballMenuItem.setChecked(ballEnabled);
         updateBallVisibility();
