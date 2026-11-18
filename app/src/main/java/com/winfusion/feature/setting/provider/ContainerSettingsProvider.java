@@ -239,9 +239,6 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         // 混在一起会让人以为改了 DXVK 也会跟着变。
                         SettingKeys.ContainerRegistry.key(),
                         SettingKeys.ContainerNetwork.key(),
-                        // 服务档位是一行单选，不是卡片：它改的是 system.reg 里整张服务表的
-                        // Start 值，没有子项可展开，多一层卡片只是多一次点击。
-                        SettingKeys.ContainerServicesLevel.key(),
                         SettingKeys.LabelWinComponents.key(),
                         SettingKeys.LabelDrives.key(),
                         // 注册表编辑器不再是根级卡片，收进「注册表设置」组内 ——
@@ -628,24 +625,23 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .create()
         );
 
-        // container -> services level
+        // container -> wine -> services level
         //
-        // 只有一档开关，直接是根级的一行单选，不再套一层卡片：改的是 system.reg 里
-        // 整张服务表的 Start 值，没有子项可展开。真正写注册表在启动流程里
+        // 改的是 system.reg 里整张服务表的 Start 值，真正写入在启动流程里
         // （WineConfigure#applyServicesLevel），这里只存用户的选择。
+        //
+        // 必须用 FLAG_DETAIL：服务档位是一个没有子项的选项，唯一能看出当前选的是哪一档
+        // 就是标题下面那行当前值（同「驱动类型」）。用 FLAG_NORMAL 会少掉
+        // FLAG_SHOW_DETAILS，界面只剩标题与描述，看不出选了「正常」还是「精简」。
         SingleChoiceModel servicesLevelModel = new SingleChoiceModel.Builder(
                 SettingKeys.ContainerServicesLevel.key(), config)
-                .setIcon(R.drawable.ic_build)
                 .setTitle(R.string.services_level)
                 .setDescription(R.string.services_level_description)
-                // 行内要显示当前档位名：这一档改的是整张服务表，改完看不出选的是哪一档
-                // 就只能凭记忆，切回去还得再点开一次看。
                 .setFlags(FLAG_DETAIL)
                 .setChoiceNamesId(R.array.servicesLevelNames)
                 .setChoiceValuesId(R.array.servicesLevelValues)
                 .setDefaultSource(sourceType)
                 .create();
-        servicesLevelModel.setIconTintAttr(com.google.android.material.R.attr.colorOnSurfaceVariant);
         // 具体关了哪些服务、代价是什么，收进详情：列表上只留一句「默认一个都不动」。
         servicesLevelModel.setDetailId(R.string.services_level_detail);
         add(servicesLevelModel);
@@ -1175,7 +1171,11 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setDescription(R.string.wine_version_description)
                         .setFlags(FLAG_NORMAL)
                         .setChildrenKeys(
-                                SettingKeys.LabelWineChoose.key()
+                                SettingKeys.LabelWineChoose.key(),
+                                // 服务档位改的是 system.reg 里整张服务表的 Start 值，属于
+                                // Wine 本体。放在根级时它是一行没有子项的单选，看不出当前
+                                // 选的是哪一档；收进这一组后与 Wine 版本并列，语义也更准确。
+                                SettingKeys.ContainerServicesLevel.key()
                         )
                         .create()
         );
@@ -1253,22 +1253,21 @@ public class ContainerSettingsProvider implements SettingsProvider {
             );
         }
 
-        // container -> fex（仅 ARM64EC）
+        // container -> 模拟设置（仅 ARM64EC）
+        //
+        // 这一组是「两大类」：FEX 是 ARM64EC 的必需项（64 位转译器 libarm64ecfex.dll
+        // 只能由 FEX 提供），HODLL 再决定 32 位（wow64）那一层用谁的后端。
+        // 选 FEX 时下面就只有 FEX 的版本与预设；选 wowbox64 时向下展开它自己的
+        // 版本、预设（复用 box64 那一套）与管理入口 —— 与图形页按驱动类型展开同一思路。
         if (arm64ec) {
-            add(
-                    new GroupModel.Builder(SettingKeys.ContainerFEX.key())
-                            .setIcon(R.drawable.ic_fex)
-                            .setTitle(R.string.fex)
-                            .setDescription(R.string.fex_description)
-                            .setFlags(FLAG_NORMAL)
-                            .setChildrenKeys(
-                                    SettingKeys.LabelFEXChoose.key(),
-                                    SettingKeys.ContainerFEXPreset.key(),
-                                    SettingKeys.ContainerFEXHodll.key(),
-                                    SettingKeys.LabelFEXManagePresets.key()
-                            )
-                            .create()
-            );
+            GroupModel fexGroup = new GroupModel.Builder(SettingKeys.ContainerFEX.key())
+                    .setIcon(R.drawable.ic_add_to_drive)
+                    .setTitle(R.string.simulation_settings)
+                    .setDescription(R.string.fex_description)
+                    .setFlags(FLAG_NORMAL)
+                    .create();
+            fexGroup.setChildrenKeysProvider(() -> buildFexChildren(config));
+            add(fexGroup);
 
             // container -> fex -> manage presets
             add(
@@ -1289,8 +1288,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
             add(createFexPresetModel(sourceType));
 
             // container -> fex -> choose fex
-            add(
+            ActionModel fexChooseModel =
                     new ActionModel.Builder(SettingKeys.LabelFEXChoose.key())
+                            .setIcon(R.drawable.ic_fex)
                             .setTitle(R.string.choose_fex)
                             .setDescription(R.string.fex_version_description)
                             .setFlags(FLAG_DETAIL)
@@ -1309,11 +1309,11 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                             ContentManagerActivity.class
                                     )
                             )
-                            .create()
-            );
+                            .create();
+            add(fexChooseModel);
 
-            // container -> fex -> hodll
-            add(
+            // container -> fex -> hodll（32 位后端二选一）
+            SingleChoiceModel hodllModel =
                     new SingleChoiceModel.Builder(SettingKeys.ContainerFEXHodll.key(), config)
                             .setTitle(R.string.fex_hodll)
                             .setDescription(R.string.fex_hodll_description)
@@ -1321,8 +1321,55 @@ public class ContainerSettingsProvider implements SettingsProvider {
                             .setChoiceNamesId(R.array.fexHodllNames)
                             .setChoiceValuesId(R.array.fexHodllValues)
                             .setDefaultSource(sourceType)
+                            // 换后端就是换这一整块的行：选 wowbox64 才展开它自己的版本与预设
+                            .setRebuildPageOnChange(true)
+                            .create();
+            add(hodllModel);
+
+            // ---- wowbox64：HODLL 选它时才出现的增量项 ----
+            // 无条件注册模型（modelMap 里必须有），是否出现在行列表由
+            // buildFexChildren 决定 —— 与图形页「模型必须无条件 add」同一条约定。
+
+            // 管理 wowbox64 预设：复用 Box64 预设编辑器（wowbox64 读的就是 BOX64_* 变量）
+            add(
+                    new ActionModel.Builder(SettingKeys.LabelWowBox64ManagePresets.key())
+                            .setTitle(R.string.manage_wowbox64_presets)
+                            .setFlags(FLAG_DETAIL)
+                            .setActions(
+                                    new ActivityAction(
+                                            new Bundle(),
+                                            Box64PresetEditorActivity.class
+                                    )
+                            )
                             .create()
             );
+
+            // 选择 wowbox64 版本
+            add(
+                    new ActionModel.Builder(SettingKeys.LabelWowBox64Choose.key())
+                            .setTitle(R.string.wowbox64)
+                            .setDescription(R.string.wowbox64_version_description)
+                            .setFlags(FLAG_DETAIL)
+                            .setSubModel(
+                                    new SubModel.Builder(SettingKeys.ContainerWowBox64Version.key(), config)
+                                            .setDefaultSource(sourceType)
+                                            .create()
+                            )
+                            .setActions(
+                                    new ActivityAction(
+                                            new ContentManagerActivityArgs.Builder(
+                                                    getContentMode().name(),
+                                                    uuid,
+                                                    ContentManagerViewModel.Filter.WowBox64.name()
+                                            ).build().toBundle(),
+                                            ContentManagerActivity.class
+                                    )
+                            )
+                            .create()
+            );
+
+            // wowbox64 预设：直接复用 box64 的那套预设列表与编辑器
+            add(createWowBox64PresetModel(sourceType));
         }
 
         // container -> wine libraries
@@ -1515,8 +1562,47 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 refreshBox64PresetChoices(model);
             else if (SettingKeys.ContainerFEXPreset.key().equals(key))
                 refreshFexPresetChoices(model);
+            else if (SettingKeys.ContainerWowBox64Preset.key().equals(key))
+                refreshWowBox64PresetChoices(model);
         }
         notifyModelsChanged();
+    }
+
+    // ---- wowbox64 预设 ----
+    //
+    // 直接复用 Box64 的预设体系：wowbox64 内部就是 box64，读的是同一批 BOX64_* 变量，
+    // 所以这里的下拉项、编辑器、导入导出全部走 Box64PresetManager / Box64PresetEditorActivity，
+    // 只把设置键换成 ContainerWowBox64Preset（两处预设互不影响）。
+
+    @NonNull
+    private SingleChoiceModel createWowBox64PresetModel(@NonNull Config.SourceType sourceType) {
+        SingleChoiceModel model =
+                new SingleChoiceModel.Builder(SettingKeys.ContainerWowBox64Preset.key(), config)
+                        .setTitle(R.string.wowbox64_preset)
+                        .setFlags(FLAG_DETAIL)
+                        .setDefaultSource(sourceType)
+                        .create();
+        model.getTrailingButtons().addAll(createPresetTrailingButtons(model));
+        refreshWowBox64PresetChoices(model);
+        dynamicModels.add(model);
+        return model;
+    }
+
+    private void refreshWowBox64PresetChoices(@NonNull SingleChoiceModel model) {
+        try {
+            List<Box64Preset> presets = Box64PresetManager.getAllPresets(context);
+            String[] names = new String[presets.size()];
+            String[] values = new String[presets.size()];
+            for (int i = 0; i < presets.size(); i++) {
+                Box64Preset preset = presets.get(i);
+                values[i] = preset.getName();
+                names[i] = preset.isBuiltin()
+                        ? getLocalizedPresetName(preset.getName()) : preset.getName();
+            }
+            model.setDynamicChoices(names, values);
+        } catch (IOException | Box64ProfileBadFormatException e) {
+            model.setDynamicChoices(new String[0], new String[0]);
+        }
     }
 
     @NonNull
@@ -1930,6 +2016,41 @@ public class ContainerSettingsProvider implements SettingsProvider {
      * @param type 当前驱动类型
      * @return 该类型对应的行键
      */
+    /**
+     * 模拟设置组的行列表。
+     * <p>
+     * FEX 是必需项，永远占前三行；32 位后端选了 wowbox64 时才在下面展开它自己的
+     * 版本、预设与管理入口。与图形页按驱动类型展开是同一套做法。
+     * </p>
+     *
+     * @param config 容器配置
+     * @return 该组当前应显示的行键
+     */
+    @NonNull
+    private static String[] buildFexChildren(@NonNull Config config) {
+        boolean wowBox64 = new SettingWrapper(config).isContainerWowBox64Selected();
+
+        String[] fexRows = {
+                SettingKeys.LabelFEXChoose.key(),
+                SettingKeys.ContainerFEXPreset.key(),
+                SettingKeys.LabelFEXManagePresets.key(),
+                SettingKeys.ContainerFEXHodll.key()
+        };
+        if (!wowBox64)
+            return fexRows;
+
+        String[] wowRows = {
+                SettingKeys.LabelWowBox64Choose.key(),
+                SettingKeys.ContainerWowBox64Preset.key(),
+                SettingKeys.LabelWowBox64ManagePresets.key()
+        };
+
+        String[] keys = new String[fexRows.length + wowRows.length];
+        System.arraycopy(fexRows, 0, keys, 0, fexRows.length);
+        System.arraycopy(wowRows, 0, keys, fexRows.length, wowRows.length);
+        return keys;
+    }
+
     @NonNull
     private static String[] buildGraphicsChildren(@NonNull String type,
                                                   @NonNull String directXType) {

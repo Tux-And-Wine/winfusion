@@ -238,11 +238,28 @@ public final class LaunchPlan {
         SettingWrapper wrapper = profile.getSettingWrapper();
         if (profile.isArm64EC()) {
             // ARM64EC 下由 FEX 转译 x86_64 PE。HODLL 决定 32 位（wow64）用哪个模拟器。
-            env.put("HODLL", wrapper.getContainerFexHodll() == 0
-                    ? "libwow64fex.dll" : "wowbox64.dll");
+            boolean wowBox64 = wrapper.isContainerWowBox64Selected();
+            env.put("HODLL", wowBox64 ? "wowbox64.dll" : "libwow64fex.dll");
+
+            // 64 位侧恒定注入 FEX 预设
             EnvVars fexEnv = FEXPresetManager.getEnvVars(context, wrapper.getContainerFexPreset());
             for (String key : fexEnv)
                 env.put(key, fexEnv.get(key));
+
+            // 32 位侧选了 wowbox64：它内部就是 box64，读的是同一批 BOX64_* 变量，
+            // 所以直接复用 box64 的预设体系，不另造一套。
+            //
+            // 这里只注入预设，不注入下面 x86_64 分支那两条 BOX64_LD_LIBRARY_PATH /
+            // BOX64_PREFER_EMULATED —— 那是给 ELF box64 定位 rootfs 库的路径变量，
+            // wowbox64.dll 跑在 wine 的 wow64 里，用不上。
+            if (wowBox64) {
+                Box64Preset wowPreset = Box64PresetManager.findPreset(
+                        context, wrapper.getContainerWowBox64Preset());
+                if (wowPreset != null) {
+                    for (EnvItem item : wowPreset.getEnvItems())
+                        env.put(item.getKey(), item.getValue());
+                }
+            }
         } else {
             // rootfs 里的库全部在 usr/lib：wrapper 库（wayland / xkbcommon / pulse 等）都是给
             // x86-64 程序 dlopen 的原生 aarch64 版本，没有 wrapper 的 x86-64 库也在同一棵树里。

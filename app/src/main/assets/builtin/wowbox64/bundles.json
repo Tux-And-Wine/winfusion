@@ -1,0 +1,19 @@
+{
+  "bundles": {
+    "wowbox64-0.3.9.tzst": {
+      "url": "",
+      "sha256": "94206c6c3540194d86342d99166b99c5e281811a2cf75bbee126012ff39f46ef",
+      "size": 989114
+    },
+    "wowbox64-0.4.0.tzst": {
+      "url": "",
+      "sha256": "55d2c03cace56bd4a8aa4231aabec0a760ccad6abc8b8131d32037186164bb14",
+      "size": 976267
+    },
+    "wowbox64-0.4.1.tzst": {
+      "url": "",
+      "sha256": "1a271117ed367f25a8087b976c2de495947548d1bfe69c15ec91ffba72de9011",
+      "size": 1023702
+    }
+  }
+}

@@ -7,8 +7,9 @@ import java.util.Objects;
 /**
  * wfp 组件类型。
  * <p>
- * 只有五类可安装的组件。{@code Unknown} 仅用于兜底：{@code info.json} 里的 {@code type}
- * 无法识别时落到这里，落盘路径会因为 id 为空串而缺少一级目录，因此安装阶段应直接拒绝。
+ * 可安装的组件按「解压产物落在哪」分类。{@code Unknown} 仅用于兜底：{@code info.json}
+ * 里的 {@code type} 无法识别时落到这里，落盘路径会因为 id 为空串而缺少一级目录，
+ * 因此安装阶段应直接拒绝。
  * </p>
  */
 public enum WfpType {
@@ -16,7 +17,14 @@ public enum WfpType {
     Wine("wine"),
     Box64("box64"),
 
-    // fex (arm64ec)
+    /**
+     * wowbox64：box64 的 32 位 wow64 后端（PE DLL），ARM64EC 下与 {@link #FEX} 的
+     * {@code libwow64fex.dll} 二选一。它有独立的版本线（如 {@code wowbox64-0.4.1}），
+     * 所以单独成类，不与 fex 包混装。
+     */
+    WowBox64("wowbox64"),
+
+    // fex (arm64ec)：libarm64ecfex.dll + libwow64fex.dll，同一批发布物
     FEX("fex"),
 
     // directx wrapper

@@ -19,6 +19,20 @@ public final class Constants {
     public static final String BUILTIN_FEX_VERSION = "FEX-2603";
 
     /**
+     * 内置 wowbox64 的版本标识。
+     * <p>
+     * wowbox64 是 ARM64EC 下可选的 32 位（wow64）模拟后端，取自 box64 的 PE 产物，
+     * 版本线与 FEX 无关（{@code wowbox64-0.4.1} 这类）。它只在容器的 HODLL 选择为
+     * wowbox64 时才解压，是 fex 包之外的增量包。
+     * </p>
+     */
+    public static final String BUILTIN_WOWBOX64_VERSION = "wowbox64-0.4.1";
+    // 内置三份 wowbox64 与内置 FEX 一一对应（都是从同一个 FEX 包里拆出来的）：
+    //   FEX-2512 → wowbox64-0.3.9
+    //   FEX-2601 → wowbox64-0.4.0
+    //   FEX-2603 → wowbox64-0.4.1
+
+    /**
      * DirectX 包装器选择中代表 Wine 自带实现的标记。
      * 选此项时不解压任何原生 DLL，而是把 Wine 本体的内置 d3d DLL 复制回前缀。
      */

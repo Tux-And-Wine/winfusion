@@ -42,6 +42,7 @@ public final class BuiltinManager {
     private static final String KEY_BUILTIN_BOX64 = "builtin_box64_version";
     private static final String KEY_BUILTIN_MESA = "builtin_mesa_version";
     private static final String KEY_BUILTIN_FEX = "builtin_fex_version";
+    private static final String KEY_BUILTIN_WOWBOX64 = "builtin_wowbox64_version";
 
     private static final String ASSET_PREFIX = "builtin/";
     private static final String DIR_WINE = "wine";
@@ -49,6 +50,7 @@ public final class BuiltinManager {
     private static final String DIR_MESA = "drivers";
     private static final String DIR_GRAPHIC = "graphic";
     private static final String DIR_FEX = "fex";
+    private static final String DIR_WOWBOX64 = "wowbox64";
 
     private static final String TZST_SUFFIX = ".tzst";
 
@@ -297,6 +299,39 @@ public final class BuiltinManager {
         recordVersion(context, KEY_BUILTIN_FEX, version);
     }
 
+    /**
+     * 解压内置 wowbox64 到指定目录（临时目录）。
+     * <p>
+     * 包内为 {@code system32/wowbox64.dll} 结构。它只在容器的 HODLL 选了 wowbox64
+     * 时才需要，是 fex 包之外的增量；是否解压由调用方判断，此处只执行解压。
+     * </p>
+     */
+    public static void extractWowBox64To(@NonNull Context context,
+                                         @NonNull String selectedVersion,
+                                         @NonNull Path targetDir)
+            throws IOException, CompressorException {
+        if (selectedVersion.isEmpty())
+            return;
+        extractAsset(context, assetPath(DIR_WOWBOX64, selectedVersion), targetDir, null);
+    }
+
+    /**
+     * 读取全局记录中最后解压的 wowbox64 版本。
+     *
+     * @return 最后解压的 wowbox64 版本，未记录时返回 null
+     */
+    @Nullable
+    public static String getRecordedWowBox64Version(@NonNull Context context) {
+        return recordedVersion(context, KEY_BUILTIN_WOWBOX64);
+    }
+
+    /**
+     * 记录最后解压的 wowbox64 版本。
+     */
+    public static void recordWowBox64Version(@NonNull Context context, @NonNull String version) {
+        recordVersion(context, KEY_BUILTIN_WOWBOX64, version);
+    }
+
     @NonNull
     public static Path getWineDir() {
         return Rootfs.INSTANCE.getRootfsDir().resolve("opt/wine");
@@ -339,6 +374,9 @@ public final class BuiltinManager {
             case "vkd3d" -> List.of(
                     "vkd3d-2.14.1", "vkd3d-3.0", "vkd3d-3.0.1", "vkd3d-3.1.0");
             case "fex" -> List.of("FEX-2512", "FEX-2601", "FEX-2603");
+            // 版本号即 wowbox64.dll 内的 "WowBox64 arm64 vX.Y.Z" 串，
+            // 三份内置包正是从 FEX-2512 / 2601 / 2603 里拆出来的 v0.3.9 / v0.4.0 / v0.4.1
+            case "wowbox64" -> List.of("wowbox64-0.3.9", "wowbox64-0.4.0", "wowbox64-0.4.1");
             default -> List.of();
         };
     }
