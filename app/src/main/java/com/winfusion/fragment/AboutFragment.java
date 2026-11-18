@@ -149,7 +149,7 @@ public class AboutFragment extends Fragment {
     }
 
     private void setupCommunity() {
-        String[] names = {"afeimod", "ewt45", "hostei33", "longjunyu2",
+        String[] names = {"ewt45", "hostei33", "longjunyu2",
                 "moze30", "nostalgia296", "Waim908"};
         List<AboutRowAdapter.Row> rows = new ArrayList<>();
         for (String name : names)
