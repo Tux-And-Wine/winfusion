@@ -194,6 +194,14 @@ public final class LaunchPlan {
         // 供容器内的程序识别自己跑在哪个桌面上；后面的用户列表可以覆盖它。
         env.put("XDG_CURRENT_DESKTOP", "tuxdesktop");
 
+        // DXVK 的 pipeline state cache。它默认落在 exe 所在目录（也就是游戏安装目录），
+        // 每个游戏各一份，容器删了这些文件还散在盘上；指到容器的 .cache 下，与 mesa 的
+        // shader cache、fontconfig 的缓存放在同一处，清缓存时一起清。
+        // 目录由 Launcher.checkDirs() 先建好：DXVK 对这条路径只做单层 mkdir，.cache 本身
+        // 不存在时它建不出来，缓存会静默不落盘。
+        env.put("DXVK_STATE_CACHE_PATH",
+                home.resolve(".cache").resolve("dxvk").toString());
+
         // GStreamer：HOME 已在上面给出，插件注册表缓存据此写到 $HOME/.cache/gstreamer-1.0；
         // 插件目录显式指向 rootfs——编译期默认路径也在该处，显式声明以便 prefix 变化后仍可用。
         // Wine（winegstreamer）与手工执行的 gst-inspect/gst-play 共用这套路径。
