@@ -156,6 +156,30 @@ public abstract class BaseListAdapter<T, VH extends BaseListAdapter.BaseViewHold
     }
 
     /**
+     * {@link #notifyAllItemsChanged()} 用的 payload。内容不重要，非空即可。
+     */
+    private static final Object PAYLOAD_REBIND = new Object();
+
+    /**
+     * 重绑全部列表项，不跑变更动画。
+     * <p>
+     * 行上的内容不一定只在提交新列表时才变：详情文本这类是 {@code bind} 里现场向模型求值的，
+     * 对话框把模型的值改完之后必须重绑一次，否则行上还是旧值，要等视图重建（退出页面再进）
+     * 才更新。
+     * </p>
+     * <p>
+     * 带 payload 只是为了让 {@code canReuseUpdatedViewHolder} 返回 true：视图原地重绑，
+     * 不跑「旧视图淡出、新视图淡入」的动画。整屏闪一下很吵，动画收尾还会把行上自己设的
+     * 透明度抹掉。
+     * </p>
+     */
+    public void notifyAllItemsChanged() {
+        int count = getItemCount();
+        if (count > 0)
+            notifyItemRangeChanged(0, count, PAYLOAD_REBIND);
+    }
+
+    /**
      * Returns a new list that is a copy of the current list. This method is used to provide a read-only
      * view of the list.
      *

@@ -416,7 +416,11 @@ public class ContainerPropertiesFragment extends Fragment {
     }
 
     /**
-     * 对话框关闭后把模型写入的配置落盘，并刷新 chip 文本与容器列表。
+     * 对话框关闭后把模型写入的配置落盘，并刷新 chip 文本、容器列表与属性列表。
+     *
+     * <p>属性列表必须重绑：根级那些能直接改值的行（「服务档位」最典型）把当前值写在详情位上，
+     * 而详情是 {@code bind} 里向模型现场求值的。只落盘不通知的话，模型的值已经变了、界面上
+     * 还是旧值，得退出页面再进来才刷新 —— 与设置页里同一项改完立刻变的观感对不上。</p>
      */
     private void onModelChanged() {
         if (binding == null)
@@ -425,6 +429,8 @@ public class ContainerPropertiesFragment extends Fragment {
         ContainerManager.getInstance().notifyContainersChanged();
         updateContainerName();
         setupContainerInfo();
+        if (adapter != null)
+            adapter.notifyAllItemsChanged();
     }
 
     private void updateContainerIcon() {

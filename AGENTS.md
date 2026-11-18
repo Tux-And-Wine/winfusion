@@ -151,6 +151,7 @@
 - **chip 必须显式 `android:checkable="false"`**：`Widget.Material3.Chip.Input` 的 style 第一条就是 `<item name="android:checkable">true</item>`（MD3 的 input chip 定义上可选中）。不关掉的话点 chip 主体会切到选中态、右侧冒出 `ic_m3_chip_checked_circle` 圆形勾，看着像第二套多选，实际没有任何后续操作。这类「展示已选值」的 chip 只该有叉是热区；主体点击要么不响应，要么转成 `viewHolderCallback.onItemClick(position)`（等同点整行打开多选对话框），别让它自己切状态。
 - **`+all` / `-all` 不做 chip**：它们是单个占位值，逐项删掉没有语义，继续走一行文字。
 - **容器属性页（`ContainerPropertiesFragment` 的根列表）按类型分流点击**：`GroupModel` → 进该组的设置页；`ActionModel` → 就地执行；直接改一项设置的行（`SingleChoiceModel` / `TextModel`）→ 就地弹它的编辑框（`showModelDialog`）。**不要**把这些行退回「进入设置根页」：那样点一次只是换到另一个界面里的同一条目，得再点一次才改得动 —— 同一件事挂两套界面，白多一跳（「服务档位」就是这么被报上来的）。
+- **改完值必须重绑列表，不能只落盘**：根级改值行的当前值画在详情位上，而详情是 `ContainerPropertyViewHolder.bind()` 里向模型现场求值的。`onModelChanged()` 里只 `saveConfig()` + 刷 chip，界面还停在旧值上，得退出页面再进来（视图重建）才刷新 —— 「服务档位」切完档位名不变就是这个原因。统一收口在 `ContainerPropertiesFragment#onModelChanged()` 末尾的 `adapter.notifyAllItemsChanged()`（`BaseListAdapter` 提供，写法与 §7.2 那条 payload notify 相同）。**新增任何「原地改值」入口都接到 `onModelChanged()`**，不要各自去重跑 `setupModelList()` 重建整个列表：那会整屏重来一遍、丢掉滚动位置，原地重绑已经足够。
 
 ### 7.3 设置列表的卡片与分组（强制标准）
 
