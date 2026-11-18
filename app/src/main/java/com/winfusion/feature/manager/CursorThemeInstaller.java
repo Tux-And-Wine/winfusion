@@ -101,6 +101,59 @@ public final class CursorThemeInstaller {
     }
 
     /**
+     * 列出已经装进 rootfs 的主题。
+     * <p>
+     * 判据与 {@link #install} 一致：一级目录下有 {@code cursors} 才算一套主题。只扫一层，
+     * 图标目录里还有 hicolor 这类非光标主题的目录，认它们没有意义。
+     * </p>
+     *
+     * @return 主题名，按字母序
+     */
+    @NonNull
+    public static List<String> listThemes() {
+        Path iconsDir = Rootfs.INSTANCE.getRootfsDir().resolve("usr/share/icons");
+        List<String> themes = new ArrayList<>();
+        if (!Files.isDirectory(iconsDir))
+            return themes;
+
+        try (Stream<Path> children = Files.list(iconsDir)) {
+            children.filter(Files::isDirectory)
+                    .filter(dir -> Files.isDirectory(dir.resolve("cursors")))
+                    /* 导入的中间目录（.import-XXXX）是点开头的，不该出现在列表里；
+                     * 正常情况它活不到这一步，但中断过一次就可能留下来。 */
+                    .map(dir -> dir.getFileName().toString())
+                    .filter(name -> !name.startsWith("."))
+                    .forEach(themes::add);
+        } catch (IOException e) {
+            /* 列不出来就当没有主题：这只是填一个选择列表，不值得把设置页弄崩 */
+            return themes;
+        }
+
+        themes.sort(Comparator.naturalOrder());
+        return themes;
+    }
+
+    /**
+     * 删掉一套已经装好的主题。
+     *
+     * @param themeName 主题名（{@link #listThemes()} 里的一项）
+     * @throws IOException 名字不合法、主题不存在、或者删不干净
+     */
+    public static void deleteTheme(@NonNull String themeName) throws IOException {
+        if (themeName.isEmpty() || themeName.contains("/") || themeName.contains(".."))
+            throw new IOException("主题名不合法：" + themeName);
+
+        Path iconsDir = Rootfs.INSTANCE.getRootfsDir().resolve("usr/share/icons");
+        Path target = iconsDir.resolve(themeName);
+        if (!Files.isDirectory(target.resolve("cursors")))
+            throw new IOException("找不到这套主题：" + themeName);
+
+        deleteRecursively(target);
+        if (Files.exists(target))
+            throw new IOException("删不掉：" + themeName);
+    }
+
+    /**
      * 解压到 {@code dest}，返回条目数。格式按内容判，认不出来就明确报错。
      */
     private static int extract(@NonNull Context context, @NonNull Uri uri,

@@ -50,8 +50,20 @@ public class GlobalSettingsFragment extends SettingsFragment {
     @Override
     protected SettingsProvider getProvider() {
         if (provider == null)
-            provider = new GlobalSettingsProvider(this::pickCursorTheme);
+            provider = new GlobalSettingsProvider(requireContext(),
+                    this::pickCursorTheme, this::confirmDeleteCursorTheme);
         return provider;
+    }
+
+    /**
+     * 主题列表变了（导入或删除）之后重建整页。
+     * <p>
+     * 主题选择行的选项是构造时扫 rootfs 生成的，不重建 provider 就看不到新装的那套。
+     * </p>
+     */
+    private void reloadProvider() {
+        provider = null;
+        rebuildSettingList();
     }
 
     @NonNull
@@ -89,6 +101,66 @@ public class GlobalSettingsFragment extends SettingsFragment {
      */
     private void pickCursorTheme() {
         cursorThemePicker.launch(new String[]{"*/*"});
+    }
+
+    /**
+     * 删掉当前选中的那套主题。先确认再动手：主题是整套目录，删了只能重新导入。
+     * <p>
+     * 行尾按钮是固定的，选着「跟随容器环境变量」时也点得到，所以这里要自己判断。
+     * </p>
+     */
+    private void confirmDeleteCursorTheme() {
+        if (!isAdded())
+            return;
+
+        String theme = GlobalSettingsConfig.getInstance().getCursorTheme();
+        if (theme.isEmpty()) {
+            Toast.makeText(requireContext(), R.string.cursor_theme_delete_none,
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.cursor_theme_delete)
+                .setMessage(getString(R.string.cursor_theme_delete_confirm_message, theme))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok,
+                        (dialog, which) -> deleteCursorTheme(theme))
+                .show();
+    }
+
+    private void deleteCursorTheme(@NonNull String theme) {
+        FragmentActivity activity = requireActivity();
+        Context appContext = requireContext().getApplicationContext();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        executor.execute(() -> {
+            String failure = null;
+            try {
+                CursorThemeInstaller.deleteTheme(theme);
+                /* 删掉的正好是当前选中的这套就必须把设置清空，否则下次启动会拿一个
+                 * 不存在的名字去加载，合成器只能退回内置图形。 */
+                if (theme.equals(GlobalSettingsConfig.getInstance().getCursorTheme()))
+                    GlobalSettingsConfig.getInstance().setCursorTheme("");
+            } catch (Exception e) {
+                failure = e.getMessage() == null ? e.toString() : e.getMessage();
+            } finally {
+                executor.shutdown();
+            }
+
+            final String error = failure;
+            LifecycleUi.post(activity, () -> {
+                if (!isAdded())
+                    return;
+                if (error != null) {
+                    Toast.makeText(appContext,
+                            appContext.getString(R.string.cursor_theme_delete_failed, error),
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Toast.makeText(appContext, R.string.cursor_theme_deleted, Toast.LENGTH_SHORT).show();
+                reloadProvider();
+            });
+        });
     }
 
     /** 选中包之后先确认再解压：同名主题会被整个覆盖，不能一步走完。 */
@@ -160,6 +232,8 @@ public class GlobalSettingsFragment extends SettingsFragment {
                     return;
 
                 if (success) {
+                    /* 新装的主题要出现在上面那行选择里，列表得重建一次。 */
+                    reloadProvider();
                     new MaterialAlertDialogBuilder(activity)
                             .setTitle(R.string.import_cursor_theme)
                             .setMessage(message)

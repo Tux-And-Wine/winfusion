@@ -624,7 +624,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .setIcon(R.drawable.ic_build)
                 .setTitle(R.string.services_level)
                 .setDescription(R.string.services_level_description)
-                .setFlags(FLAG_NORMAL)
+                // 行内要显示当前档位名：这一档改的是整张服务表，改完看不出选的是哪一档
+                // 就只能凭记忆，切回去还得再点开一次看。
+                .setFlags(FLAG_DETAIL)
                 .setChoiceNamesId(R.array.servicesLevelNames)
                 .setChoiceValuesId(R.array.servicesLevelValues)
                 .setDefaultSource(sourceType)

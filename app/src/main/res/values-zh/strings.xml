@@ -256,6 +256,14 @@
     <string name="import_cursor_theme_progress">正在导入光标主题…</string>
     <string name="import_cursor_theme_done">已导入「%1$s」（%2$d 个条目）到 usr/share/icons。\n\n重开一次容器即可生效。</string>
     <string name="import_cursor_theme_failed">导入失败：%1$s</string>
+    <string name="cursor_theme">光标主题</string>
+    <string name="cursor_theme_description">合成器用哪套 Xcursor 主题画标准光标。主题在下面导入；选第一项时沿用容器环境变量。</string>
+    <string name="cursor_theme_follow_container">跟随容器环境变量</string>
+    <string name="cursor_theme_delete">删除光标主题</string>
+    <string name="cursor_theme_delete_none">当前没有选中已导入的主题。</string>
+    <string name="cursor_theme_delete_confirm_message">把「%1$s」从 usr/share/icons 删掉？要恢复只能重新导入。</string>
+    <string name="cursor_theme_deleted">已删除光标主题</string>
+    <string name="cursor_theme_delete_failed">删除失败：%1$s</string>
     <string name="cursor_size">光标大小</string>
     <string name="cursor_size_description">标准光标的基准尺寸，高 DPI 屏上会再按输出缩放放大。只影响合成器画的标准光标。</string>
     <string name="pointer_speed">鼠标灵敏度</string>
@@ -689,7 +697,7 @@
     <string name="box64_log_debug">调试</string>
     <string name="box64_log_verbose">详细</string>
     <string name="write_log_file">写入日志到文件</string>
-    <string name="write_log_file_description">将容器输出实时写入 /sdcard/Download/WinFusion/wine_logs.txt。</string>
+    <string name="write_log_file_description">将容器输出实时写入 /sdcard/Download/WinFusion/wine_logs.txt，合成器日志写入同目录的 weston_logs.txt。</string>
     <string name="wineboot_log">Wine 前缀日志</string>
     <string name="wineboot_log_description">将 wine 前缀配置阶段（wineboot）的输出写入 /sdcard/Download/WinFusion/wineboot_log.txt。</string>
     <string name="log_enabled">启用日志</string>

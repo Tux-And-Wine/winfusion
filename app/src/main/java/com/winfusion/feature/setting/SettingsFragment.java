@@ -41,6 +41,8 @@ public abstract class SettingsFragment extends Fragment {
     private SettingAdapter adapter;
     private SettingAdapterAgent agent;
     private LinearLayoutManager layoutManager;
+    /** 分组圆角装饰器。重建列表时要先摘掉它，否则会一层层叠上去。 */
+    private CardGroupDecoration cardDecoration;
     protected Container container;
     protected Shortcut shortcut;
 
@@ -92,6 +94,7 @@ public abstract class SettingsFragment extends Fragment {
         binding = null;
         adapter = null;
         layoutManager = null;
+        cardDecoration = null;
     }
 
     @Override
@@ -247,8 +250,13 @@ public abstract class SettingsFragment extends Fragment {
         // 分组标题本身不是卡片，夹在两组之间，天然把上面的卡片块和下面的分开。
         int outerRadius = getResources().getDimensionPixelSize(R.dimen.radius_card_outer);
         int innerRadius = getResources().getDimensionPixelSize(R.dimen.radius_card_inner);
-        binding.listSettings.addItemDecoration(new CardGroupDecoration(outerRadius, innerRadius,
-                position -> adapter.getItemViewType(position) == SettingAdapter.VIEW_TYPE_LABEL));
+        /* 先摘掉上一份：rebuildSettingList() 会重新走一遍这里，装饰器是加在
+         * RecyclerView 上的，不清掉就变成两层、三层，圆角与间距会算重复。 */
+        if (cardDecoration != null)
+            binding.listSettings.removeItemDecoration(cardDecoration);
+        cardDecoration = new CardGroupDecoration(outerRadius, innerRadius,
+                position -> adapter.getItemViewType(position) == SettingAdapter.VIEW_TYPE_LABEL);
+        binding.listSettings.addItemDecoration(cardDecoration);
 
         onSettingAdapterCreated();
     }

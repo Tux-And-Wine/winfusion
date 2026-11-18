@@ -5,9 +5,12 @@ import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_DETAILS;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_ICON;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_TITLE;
 
+import android.content.Context;
+
 import androidx.annotation.NonNull;
 
 import com.winfusion.R;
+import com.winfusion.feature.manager.CursorThemeInstaller;
 import com.winfusion.feature.setting.GlobalSettingsConfig;
 import com.winfusion.feature.setting.key.SettingKeys;
 import com.winfusion.feature.setting.model.ActionModel;
@@ -19,7 +22,9 @@ import com.winfusion.feature.setting.model.SliderModel;
 import com.winfusion.feature.setting.model.action.ExecuteAction;
 import com.winfusion.feature.setting.model.common.DetailsFormatter;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -45,16 +50,28 @@ public class GlobalSettingsProvider implements SettingsProvider {
     /** 点「导入光标主题」时要执行的逻辑：选文件、解压、落配置。由界面层负责。 */
     private final Runnable importCursorThemeRequest;
 
+    /** 点主题行尾的删除按钮时要执行的逻辑：确认、删目录、清配置。由界面层负责。 */
+    private final Runnable deleteCursorThemeRequest;
+
+    /** 取选项名（「跟随容器环境变量」这类）用。 */
+    private final Context context;
+
     private GroupModel root;
     private final HashMap<String, BaseModel> modelMap = new HashMap<>();
 
     /**
      * 构造函数。
      *
+     * @param context                  用来取文案的 Context
      * @param importCursorThemeRequest 导入光标主题的入口，界面层实现（需要 Activity 结果回调）
+     * @param deleteCursorThemeRequest 删除当前光标主题的入口，界面层实现（需要弹确认框）
      */
-    public GlobalSettingsProvider(@NonNull Runnable importCursorThemeRequest) {
+    public GlobalSettingsProvider(@NonNull Context context,
+                                  @NonNull Runnable importCursorThemeRequest,
+                                  @NonNull Runnable deleteCursorThemeRequest) {
+        this.context = context.getApplicationContext();
         this.importCursorThemeRequest = importCursorThemeRequest;
+        this.deleteCursorThemeRequest = deleteCursorThemeRequest;
         build();
     }
 
@@ -76,6 +93,7 @@ public class GlobalSettingsProvider implements SettingsProvider {
                 .setChildrenKeys(
                         SettingKeys.GlobalOpenLink.key(),
                         SettingKeys.LabelGeneralMisc.key(),
+                        SettingKeys.GlobalCursorTheme.key(),
                         SettingKeys.GlobalCursorSize.key(),
                         SettingKeys.GlobalPointerSpeed.key(),
                         // 会动文件系统的导入放这一组最下面，防误触（AGENTS §7.3）
@@ -103,23 +121,58 @@ public class GlobalSettingsProvider implements SettingsProvider {
         add(new LabelModel.Builder(SettingKeys.LabelGeneralMisc.key(),
                 R.string.section_general_misc).create());
 
+        // global -> 杂项 -> 光标主题
+        // 选项就是 rootfs 里实际装着的那些（判据同 CursorThemeInstaller：一级目录带
+        // cursors/ 才算一套），第一项固定是「跟随容器环境变量」。行尾的删除按钮删的是
+        // 当前选中的这一套：主题是整套目录，删一半没有意义。
+        List<String> installedThemes = CursorThemeInstaller.listThemes();
+        String[] themeNames = new String[installedThemes.size() + 1];
+        String[] themeValues = new String[installedThemes.size() + 1];
+        themeNames[0] = context.getString(R.string.cursor_theme_follow_container);
+        themeValues[0] = "";
+        for (int i = 0; i < installedThemes.size(); i++) {
+            themeNames[i + 1] = installedThemes.get(i);
+            themeValues[i + 1] = installedThemes.get(i);
+        }
+
+        List<SingleChoiceModel.TrailingButton> themeButtons = new ArrayList<>();
+        themeButtons.add(new SingleChoiceModel.TrailingButton(R.drawable.ic_delete,
+                context.getString(R.string.cursor_theme_delete), deleteCursorThemeRequest));
+
+        SingleChoiceModel cursorThemeModel = new SingleChoiceModel.Builder(
+                SettingKeys.GlobalCursorTheme.key(),
+                GlobalSettingsConfig.getInstance().getConfig())
+                .setIcon(R.drawable.ic_tune)
+                .setTitle(R.string.cursor_theme)
+                .setDescription(R.string.cursor_theme_description)
+                .setFlags(FLAG_DETAIL)
+                .setChoiceNames(themeNames)
+                .setChoiceValues(themeValues)
+                .setTrailingButtons(themeButtons)
+                .create();
+        cursorThemeModel.setIconTintAttr(
+                com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(cursorThemeModel);
+
         // global -> 杂项 -> 导入光标主题
-        // 纯动作：选一个 zip，解到 rootfs 的 /usr/share/icons，然后把主题名写进
+        // 纯动作：选一个主题包，解到 rootfs 的 /usr/share/icons，然后把主题名写进
         // GlobalCursorTheme。解压与落配置都在界面层（要 Activity 结果回调）。
-        add(
+        ActionModel importModel =
                 new ActionModel.Builder(SettingKeys.ActionImportCursorTheme.key())
-                        .setIcon(R.drawable.ic_tune)
+                        .setIcon(R.drawable.ic_file_download)
                         .setTitle(R.string.import_cursor_theme)
                         .setDescription(R.string.import_cursor_theme_description)
                         .setFlags(FLAG_NORMAL)
                         .setActions(new ExecuteAction(importCursorThemeRequest))
-                        .create()
-        );
+                        .create();
+        importModel.setIconTintAttr(
+                com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(importModel);
 
         // global -> 杂项 -> 光标大小
         // 合成器按这个基准尺寸重采样主题图（见 libweston/cursor-shape.c），
         // 再乘输出缩放。步长 4：光标小，差 1px 看不出来，差 4px 才明显。
-        add(
+        SliderModel cursorSizeModel =
                 new SliderModel.Builder(SettingKeys.GlobalCursorSize.key(),
                         GlobalSettingsConfig.getInstance().getConfig())
                         .setIcon(R.drawable.ic_tune)
@@ -130,12 +183,14 @@ public class GlobalSettingsProvider implements SettingsProvider {
                         .setValueTo(96)
                         .setValueStep(4)
                         .setDetailsFormatter(element -> element.getAsInt() + " px")
-                        .create()
-        );
+                        .create();
+        cursorSizeModel.setIconTintAttr(
+                com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(cursorSizeModel);
 
         // global -> 杂项 -> 鼠标灵敏度
         // 只改安卓这一侧送进合成器的位移量，容器里看到的仍是普通绝对坐标。
-        add(
+        SliderModel pointerSpeedModel =
                 new SliderModel.Builder(SettingKeys.GlobalPointerSpeed.key(),
                         GlobalSettingsConfig.getInstance().getConfig())
                         .setIcon(R.drawable.ic_tune)
@@ -146,8 +201,10 @@ public class GlobalSettingsProvider implements SettingsProvider {
                         .setValueTo(300)
                         .setValueStep(10)
                         .setDetailsFormatter(percentageFormatter)
-                        .create()
-        );
+                        .create();
+        pointerSpeedModel.setIconTintAttr(
+                com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(pointerSpeedModel);
     }
 
     private void add(@NonNull BaseModel model) {

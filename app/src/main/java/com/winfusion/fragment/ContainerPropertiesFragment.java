@@ -638,14 +638,27 @@ public class ContainerPropertiesFragment extends Fragment {
                 };
             }
 
-            sourceList.add(
-                    new CommonPropertyModel.Builder()
-                            .setTitleId(titleId)
-                            .setDescriptionId(descId)
-                            .setIconId(finalIconId)
-                            .setClickTask(clickTask)
-                            .build()
-            );
+            CommonPropertyModel.Builder propertyBuilder = new CommonPropertyModel.Builder()
+                    .setTitleId(titleId)
+                    .setDescriptionId(descId)
+                    .setIconId(finalIconId)
+                    .setClickTask(clickTask);
+
+            /* 根级设置行以前只显示标题与描述，改完就看不出当前选的是哪一档
+             * （「服务档位」最明显）。值交给属性行的详情位，文本与设置页里同一行
+             * 的详情保持一致：单选用选项名，其余走各自的格式化器。 */
+            Context itemContext = requireContext();
+            if (finalModel instanceof SingleChoiceModel singleChoice) {
+                propertyBuilder.setDetailsSupplier(
+                        ignored -> singleChoice.getDisplayName(itemContext,
+                                singleChoice.getValue().getAsString()));
+            } else if (finalModel instanceof SavableModel savable) {
+                propertyBuilder.setDetailsSupplier(
+                        ignored -> savable.getDetailsFormatter()
+                                .getFormattedValue(savable.getValue()));
+            }
+
+            sourceList.add(propertyBuilder.build());
         }
     }
 

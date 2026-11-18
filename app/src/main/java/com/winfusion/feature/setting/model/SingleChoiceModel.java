@@ -1,5 +1,7 @@
 package com.winfusion.feature.setting.model;
 
+import android.content.Context;
+
 import androidx.annotation.ArrayRes;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
@@ -124,6 +126,39 @@ public class SingleChoiceModel extends SavableModel {
     public void setDynamicChoices(@NonNull String[] choiceNames, @NonNull String[] choiceValues) {
         this.choiceNames = choiceNames;
         this.choiceValues = choiceValues;
+    }
+
+    /**
+     * 取某个值在界面上该显示的名字。
+     * <p>
+     * 动态选项与资源数组两种来源都认。对不上时原样返回值本身：老配置里存的值可能
+     * 已经不在选项表里，显示原值比显示空白有用。
+     * </p>
+     *
+     * @param context 取资源用
+     * @param value   设置里存的值
+     * @return 选项名
+     */
+    @NonNull
+    public String getDisplayName(@NonNull Context context, @NonNull String value) {
+        String[] names;
+        String[] values;
+
+        if (hasDynamicChoices()) {
+            names = choiceNames;
+            values = choiceValues;
+        } else if (choiceNamesId != 0 && choiceValuesId != 0) {
+            names = context.getResources().getStringArray(choiceNamesId);
+            values = context.getResources().getStringArray(choiceValuesId);
+        } else {
+            return value;
+        }
+
+        for (int i = 0; i < values.length && i < names.length; i++) {
+            if (values[i].equals(value))
+                return names[i];
+        }
+        return value;
     }
 
     /**

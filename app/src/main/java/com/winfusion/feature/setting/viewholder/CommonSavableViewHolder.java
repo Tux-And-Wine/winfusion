@@ -196,25 +196,8 @@ public class CommonSavableViewHolder extends CommonViewHolder<SavableModel> {
     private String getDetailsText(@NonNull SavableModel model) {
         if (model instanceof SingleChoiceModel singleChoiceModel) {
             // 单选项的值一定是字符串（预设名/选项值），按选项名显示
-            String value = model.getValue().getAsString();
-            if (singleChoiceModel.hasDynamicChoices()) {
-                String[] values = singleChoiceModel.getChoiceValues();
-                String[] names = singleChoiceModel.getChoiceNames();
-                for (int i = 0; i < values.length && i < names.length; i++) {
-                    if (values[i].equals(value))
-                        return names[i];
-                }
-                return value;
-            }
-            String[] values = itemView.getResources().getStringArray(
-                    singleChoiceModel.getChoiceValuesId());
-            String[] names = itemView.getResources().getStringArray(
-                    singleChoiceModel.getChoiceNamesId());
-            for (int i = 0; i < values.length && i < names.length; i++) {
-                if (values[i].equals(value))
-                    return names[i];
-            }
-            return value;
+            return singleChoiceModel.getDisplayName(itemView.getContext(),
+                    model.getValue().getAsString());
         }
         if (model instanceof AutoTextModel autoTextModel) {
             // 自动文本的摘要也按预设名显示：值 "auto" 要显示成「自动」，而不是原样的小写值。
