@@ -190,6 +190,35 @@ public final class UiUtils {
         return Math.min(targetHz, limit);
     }
 
+    /** 「自动」档在设置里存的值，实际值由 {@link #resolveRefreshRate} 按屏幕能力算。 */
+    public static final int REFRESH_RATE_AUTO = 0;
+
+    /** 读不到显示屏能力时的兜底刷新率。 */
+    private static final int REFRESH_RATE_FALLBACK = 60;
+
+    /**
+     * 把设置里的刷新率解析成真正下发给合成器的值。
+     *
+     * <p>{@link #REFRESH_RATE_AUTO} 表示自动：取这块屏在当前分辨率下能跑的最高刷新率。
+     * 用「最高」而不是「此刻正在用的那个」，是因为当前值可能被系统按省电策略临时压低，
+     * 而容器要的是面板能兑现的上限；真要不到时 {@link #setWindowRefreshRate} 会退回到
+     * 实际给出的模式。正数表示用户指定，超过面板能力的仍然钳回上限。
+     * </p>
+     *
+     * <p>两头都读不到时给 60：宁可慢一点，也不能把 0 交给合成器去排 repaint 节拍。</p>
+     *
+     * @param context      任意上下文
+     * @param configuredHz 设置里存的值
+     * @return 实际要用的刷新率，永远为正
+     */
+    public static int resolveRefreshRate(@Nullable Context context, int configuredHz) {
+        if (configuredHz > 0)
+            return clampToDisplayRefreshRate(context, configuredHz);
+
+        float max = getDisplayMaxRefreshRate(context);
+        return max > 0f ? Math.round(max) : REFRESH_RATE_FALLBACK;
+    }
+
     /**
      * 设置 Activity 全屏，即隐藏状态栏和导航栏。
      *

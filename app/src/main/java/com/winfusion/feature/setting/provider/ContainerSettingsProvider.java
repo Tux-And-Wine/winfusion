@@ -296,6 +296,20 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setAutoMaxValue(
                                 UiUtils.clampToDisplayRefreshRate(context, Integer.MAX_VALUE))
                         .setElementCreator(IntegerElementCreator.INSTANCE)
+                        /* 值存的是 int，直接显示就是「0」「1000」这种。自动档与
+                         * 「无限制」都按名字显示，其余补上单位。 */
+                        .setDetailsFormatter(element -> {
+                            ConfigPrimitive primitive = element.getAsConfigPrimitive();
+                            if (!primitive.isInt())
+                                return primitive.toString();
+                            int hz = primitive.getAsInt();
+                            if (hz == UiUtils.REFRESH_RATE_AUTO)
+                                return context.getString(R.string.refresh_rate_auto);
+                            // 1000 是预设里表示「无限制」的哨兵值，与数组对应
+                            if (hz >= 1000)
+                                return context.getString(R.string.unlimited);
+                            return hz + "Hz";
+                        })
                         .setDefaultSource(sourceType)
                         .create()
         );
@@ -2095,6 +2109,14 @@ public class ContainerSettingsProvider implements SettingsProvider {
             } catch (NumberFormatException e) {
                 return false;
             }
+
+            if (rate < 0)
+                return false;
+
+            /* 0 是「自动」：实际值由 UiUtils.resolveRefreshRate() 在启动时按屏幕能力算，
+             * 这里不参与范围检查。预设里它排第一项，手打 0 也认。 */
+            if (rate == UiUtils.REFRESH_RATE_AUTO)
+                return true;
 
             if (rate < 30)
                 return false;

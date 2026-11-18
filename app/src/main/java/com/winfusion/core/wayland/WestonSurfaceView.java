@@ -185,14 +185,16 @@ public class WestonSurfaceView extends GLSurfaceView {
      * 上限再申请：申请一个做不到的模式只会一直失败。
      */
     private void requestRefreshRate(int refreshRate) {
-        if (refreshRate <= 0)
-            return;
-
-        int capped = UiUtils.clampToDisplayRefreshRate(getContext(), refreshRate);
-        if (capped != refreshRate) {
-            Log.w(TAG, "Refresh rate " + refreshRate + " Hz is above this display, using " +
-                    capped + " Hz instead.");
-            refreshRate = capped;
+        /* 0 是「自动」，按这块屏的上限解析；正数超过面板能力的也在这里钳回来。 */
+        int resolved = UiUtils.resolveRefreshRate(getContext(), refreshRate);
+        if (resolved != refreshRate) {
+            if (refreshRate > 0) {
+                Log.w(TAG, "Refresh rate " + refreshRate + " Hz is above this display, using " +
+                        resolved + " Hz instead.");
+            } else {
+                Log.i(TAG, "Refresh rate is automatic, using " + resolved + " Hz.");
+            }
+            refreshRate = resolved;
         }
 
         Activity activity = UiUtils.findActivity(getContext());

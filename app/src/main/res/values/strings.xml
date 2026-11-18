@@ -45,6 +45,7 @@
     <string name="screen_orientation">Screen orientation</string>
     <string name="scaling_mode">Scaling mode</string>
     <string name="refresh_rate">Refresh rate</string>
+    <string name="refresh_rate_auto">Auto</string>
     <string name="key">Key</string>
     <string name="scale">Scale</string>
     <string name="opacity">Opacity</string>

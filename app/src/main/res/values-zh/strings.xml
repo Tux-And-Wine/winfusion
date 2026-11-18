@@ -46,6 +46,7 @@
     <string name="screen_orientation">屏幕方向</string>
     <string name="scaling_mode">缩放模式</string>
     <string name="refresh_rate">刷新率</string>
+    <string name="refresh_rate_auto">自动</string>
     <string name="key">键</string>
     <string name="scale">缩放</string>
     <string name="opacity">不透明度</string>

@@ -1690,6 +1690,9 @@ public class Launcher {
             FileUtils.checkDirectory(rootfs.getRootfsDir());
             FileUtils.checkDirectory(rootfs.getTmpDir());
             FileUtils.checkDirectory(rootfs.getXkbDir());
+            /* DXVK 的 state cache 目录（见 LaunchPlan 的 DXVK_STATE_CACHE_PATH）。DXVK 自己
+             * 只做单层 mkdir，.cache 不存在时它建不出来，缓存就静默不落盘，所以先建好。 */
+            FileUtils.checkDirectory(profile.getContainer().getCacheDir().resolve("dxvk"));
             rootfs.createUserHomeSymlink(profile.getContainer().getHomeDir());
             createTmpSymlink(rootfs);
         } catch (IOException e) {
@@ -1772,12 +1775,12 @@ public class Launcher {
          * 已经没有意义，清掉让第一条位移只记录、不放大。 */
         lastPointerX = Float.NaN;
         lastPointerY = Float.NaN;
-        /* 容器配置的刷新率只作为「想要多高」的输入，真正下发给合成器的必须钳在
-         * 这块屏能兑现的上限以内：weston 用它排 repaint 定时器，设得比面板高时
-         * 每个节拍都兑现不了，合成器的采样时刻会散掉。自定义值和老容器的存量值
-         * 都从这条路上过一遍，不用改数据。 */
+        /* 容器配置的刷新率只作为「想要多高」的输入：0 是「自动」，按这块屏能跑的最高
+         * 刷新率解析；具体数值则钳在面板能兑现的上限以内。weston 用它排 repaint 定时器，
+         * 设得比面板高时每个节拍都兑现不了，合成器的采样时刻会散掉。自定义值、自动档与
+         * 老容器的存量值都从这条路上过一遍，不用改数据。 */
         westonConfig.setRenderRefreshRate(
-                UiUtils.clampToDisplayRefreshRate(context, wrapper.getContainerDisplayRefreshRate()));
+                UiUtils.resolveRefreshRate(context, wrapper.getContainerDisplayRefreshRate()));
         westonConfig.setRendererType(mapDisplayRenderer(wrapper.getContainerDisplayRendererBackend()));
         String[] resolution = wrapper.getContainerDisplayResolution().toLowerCase().split("x");
         westonConfig.setScreenWidth(Integer.parseInt(resolution[0]));

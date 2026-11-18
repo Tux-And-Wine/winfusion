@@ -38,7 +38,9 @@ public enum SettingKeys implements Key {
     // display
     ContainerDisplay(Container, "Display"),
     ContainerDisplayResolution(ContainerDisplay, "Resolution", v("1280x720")),
-    ContainerDisplayRefreshRate(ContainerDisplay, "RefreshRate", v(120)),
+    // 0 表示「自动」：启动时按这块屏在当前分辨率下的最高刷新率解析，见
+    // UiUtils.resolveRefreshRate()。新容器默认自动，存量容器存着具体数值的照旧。
+    ContainerDisplayRefreshRate(ContainerDisplay, "RefreshRate", v(0)),
     ContainerDisplayOrientation(ContainerDisplay, "Orientation",
             v(SettingOptions.DisplayOrientation.Landscape.option())),
     ContainerDisplayScalingMode(ContainerDisplay, "ScalingMode",
