@@ -1763,6 +1763,11 @@ public class Launcher {
         westonConfig.setCursorTheme(cursorTheme);
         westonConfig.setCursorSize(cursorSizeValue);
 
+        /* 合成器日志文件与容器日志共用「写入日志到文件」这一个开关：那个开关的字面
+         * 意思就是日志要不要落盘，只关掉 wine 那一半、weston_logs.txt 照旧生成的话，
+         * 用户关掉了还是会在 Download 里看到它。isWriteLogToFile() 本身已经含了总开关。 */
+        westonConfig.setLogFileEnabled(DebugSettingsConfig.getInstance().isWriteLogToFile());
+
         /* 灵敏度按位移放大，基准是"上一次送出去的位置"。容器重开时上一个容器的位置
          * 已经没有意义，清掉让第一条位移只记录、不放大。 */
         lastPointerX = Float.NaN;

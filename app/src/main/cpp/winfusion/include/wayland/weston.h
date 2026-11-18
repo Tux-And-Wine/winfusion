@@ -104,6 +104,12 @@ typedef struct {
     char cursor_theme[CURSOR_STR_MAX];
     char cursor_size[XKB_STR_MAX];
 
+    /* 是否把合成器日志另存一份到文件（weston_logs.txt）。
+     *
+     * 用否定语义：handle 是 zalloc 出来的，0 就是「照常写」，与加上这个开关之前
+     * 的行为一致；只有 Java 侧明确关掉才会变成 1。 */
+    int log_file_disabled;
+
     int screen_width;
     int screen_height;
 } weston_config_t;

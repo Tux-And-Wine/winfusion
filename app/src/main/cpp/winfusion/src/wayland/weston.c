@@ -254,8 +254,9 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
     weston_log_set_handler(weston_log_handler, weston_log_handler);
 
     // the compositor's own log lines, in a file next to the container's log,
-    // so that a run can be reported by sending one file
-    winfusion_log_file_open();
+    // so that a run can be reported by sending one file. 设置页的「写入日志到文件」
+    // 关掉时这里不建文件，日志只走 logcat
+    winfusion_log_file_open(!weston_config->log_file_disabled);
 
     // create compositor for display
     if (!(compositor = weston_compositor_create(display, log_context,

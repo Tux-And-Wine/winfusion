@@ -55,7 +55,7 @@ static const char *log_file_paths[] = {
 static pthread_mutex_t log_file_mutex = PTHREAD_MUTEX_INITIALIZER;
 static FILE *log_file = NULL;
 
-void winfusion_log_file_open(void) {
+void winfusion_log_file_open(int enabled) {
     size_t i;
     const char *opened = NULL;
 
@@ -64,6 +64,17 @@ void winfusion_log_file_open(void) {
     if (log_file) {
         fclose(log_file);
         log_file = NULL;
+    }
+
+    if (!enabled) {
+        pthread_mutex_unlock(&log_file_mutex);
+        /* 明说是"被设置关掉"，而不是"打不开"：这两种情况在报告里是完全不同的事，
+         * 后者意味着路径或权限有问题，前者是用户的选择。 */
+        LOGW("WinfusionLog", "compositor log file disabled in settings; the "
+                             "compositor's lines are in logcat only "
+                             "(adb logcat -s WinfusionWeston:D "
+                             "WinfusionWestonInput:D WinfusionLog:D *:S)");
+        return;
     }
 
     for (i = 0; i < sizeof(log_file_paths) / sizeof(log_file_paths[0]); i++) {

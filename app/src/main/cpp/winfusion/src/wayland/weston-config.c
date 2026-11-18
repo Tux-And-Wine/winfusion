@@ -144,6 +144,17 @@ Java_com_winfusion_core_wayland_WestonConfig_nativeSetCursorSize(JNIEnv *env, jo
     );
 }
 
+JNIEXPORT void JNICALL
+Java_com_winfusion_core_wayland_WestonConfig_nativeSetLogFileEnabled(JNIEnv *env, jobject thiz,
+                                                                    jlong handle,
+                                                                    jboolean enabled) {
+
+    get_config(
+            /* 存成否定语义：结构体是 zalloc 出来的，0 就等于改造前的"照常写"。 */
+            config->log_file_disabled = enabled ? 0 : 1;
+    );
+}
+
 static inline weston_config_t * get_config_from_handle(JNIEnv *env, jlong handle) {
     if (handle == 0) {
         throwJavaException(env, WaylandRuntimeExceptionClassName, "handle must not be null");

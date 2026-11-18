@@ -24,6 +24,8 @@ public class WestonConfig {
     protected String xkbLayout;
     protected String cursorTheme;
     protected String cursorSize;
+    /** 是否把合成器日志另存一份到 weston_logs.txt；默认与改造前一致（写）。 */
+    protected boolean logFileEnabled = true;
     protected int screenWidth;
     protected int screenHeight;
 
@@ -95,6 +97,24 @@ public class WestonConfig {
     public void setCursorSize(String cursorSize) {
         this.cursorSize = cursorSize;
         nativeSetCursorSize(jniHandle, cursorSize);
+    }
+
+    /**
+     * 是否把合成器的日志另存一份到 {@code weston_logs.txt}。
+     * <p>
+     * 与容器日志共用设置页的「写入日志到文件」：关掉之后合成器只往 logcat 写，
+     * 不再生成那个文件。默认开，与加上这个开关之前的行为一致。
+     * </p>
+     *
+     * @param logFileEnabled 是否写文件
+     */
+    public void setLogFileEnabled(boolean logFileEnabled) {
+        this.logFileEnabled = logFileEnabled;
+        nativeSetLogFileEnabled(jniHandle, logFileEnabled);
+    }
+
+    public boolean isLogFileEnabled() {
+        return logFileEnabled;
     }
 
     public void setScreenHeight(int height) {
@@ -173,4 +193,6 @@ public class WestonConfig {
     private native void nativeSetCursorTheme(long handle, String theme);
 
     private native void nativeSetCursorSize(long handle, String size);
+
+    private native void nativeSetLogFileEnabled(long handle, boolean enabled);
 }
