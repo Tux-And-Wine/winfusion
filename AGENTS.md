@@ -136,6 +136,7 @@
 - 不撑满窗口的对话框（`LaunchProgressDialogFragment` 宽度 45%、`EnvironmentProgressDialogFragment` 宽度 85%、各种输入框、`SettingDetailDialogFragment` 这类短文本弹窗）保持各自原有的尺寸策略，不要套用上面这套。
 - 布局里禁止硬编码大块高度（`layout_height="360dp"` 这类），确需上限用 `android:maxHeight`。
 - **一行文本要按最坏情况估算宽度**：`fitToScreen()` 之后的内容宽 = 屏宽 × 0.94 − 左右 padding，360dp 屏上通常只有 260dp 上下。多词条拼一行的状态条（`· ` 分隔的那种）必须先估最坏文案（中文 + 满配数值），放不下就**按语义固定分行**，不要靠 `ellipsize` 让它自己去截 —— 截掉的往往是排在最后的那个最有用的数字。
+- 图标部分必要情况下考虑深色/浅色主题适配
 
 **工具类位置：** `com.winfusion.utils.DialogSizeUtils`
 
