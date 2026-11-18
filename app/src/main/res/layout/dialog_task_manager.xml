@@ -33,7 +33,7 @@
             android:layout_width="22dp"
             android:layout_height="22dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_cpu"
+            android:src="@drawable/ic_monitor_heart"
             app:tint="?attr/colorPrimary" />
 
         <!-- 标题刻意用小号（TitleSmall）：它是这个弹窗里唯一不为用户提供信息的元素，

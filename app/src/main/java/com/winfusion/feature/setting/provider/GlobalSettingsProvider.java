@@ -175,7 +175,7 @@ public class GlobalSettingsProvider implements SettingsProvider {
         SliderModel cursorSizeModel =
                 new SliderModel.Builder(SettingKeys.GlobalCursorSize.key(),
                         GlobalSettingsConfig.getInstance().getConfig())
-                        .setIcon(R.drawable.ic_tune)
+                        .setIcon(R.drawable.ic_arrow_selector_tool)
                         .setTitle(R.string.cursor_size)
                         .setDescription(R.string.cursor_size_description)
                         .setFlags(FLAG_DETAIL)
@@ -193,7 +193,7 @@ public class GlobalSettingsProvider implements SettingsProvider {
         SliderModel pointerSpeedModel =
                 new SliderModel.Builder(SettingKeys.GlobalPointerSpeed.key(),
                         GlobalSettingsConfig.getInstance().getConfig())
-                        .setIcon(R.drawable.ic_tune)
+                        .setIcon(R.drawable.ic_ads_click)
                         .setTitle(R.string.pointer_speed)
                         .setDescription(R.string.pointer_speed_description)
                         .setFlags(FLAG_DETAIL)

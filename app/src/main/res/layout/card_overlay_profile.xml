@@ -5,7 +5,8 @@
     style="@style/WinfusionTheme.CardView.Outlined"
     android:layout_width="match_parent"
     android:layout_height="92dp"
-    android:layout_margin="12dp">
+    android:layout_marginHorizontal="8dp"
+    android:layout_marginVertical="3dp">
 
     <LinearLayout
         android:layout_width="match_parent"
