@@ -108,6 +108,16 @@
 - `/exec` 必须放在**最后一位**：helper 把后面剩下的一整段原样交给 `CreateProcessW`，写在它后面的开关都会被当成目标程序的参数。
 - `installWfm` 每次启动都覆盖复制：wfm 是随应用更新的桌面壳，只在缺失时复制会让旧版本一直留在容器里，而且从外面看不出为什么换了没生效。
 - 这两个开关都在 wine 侧 `winfusionhelper` 里（`wine-gura/patches/winfusion/winfusion-winfusionhelper.patch`），应用侧只负责传参。
+- **helper 的 stdout/stderr 就是整个容器的输出**：wfm 由 helper 拉起，游戏又从 wfm 起，孙进程直接继承这条管道。往 `wineLog` 里写的时候不能只接主 shell（`startShell`）那条 —— 只接主 shell 的话日志里只有启动横幅和 wineboot，游戏跑起来之后一片空白，而同一批输出在 logcat 里是完整的。开关打开时才写，与主 shell 走 `/dev/null` 的语义对齐。
+
+### 5.9 进程内合成器的跨轮状态（强制标准）
+
+合成器跑在 app 进程里，每个容器一份：`Launcher#startWeston()` 里 `new Weston()`，容器退出时 `weston_compositor_destroy()` + `wl_display_destroy()`。libweston 里的文件级 static（`cursor-shape.c` 的 `default_restore_timer`、`current_cursor`、`seat_created_listener` 与各 device 的动画定时器）**不会随 compositor 自动失效**，下一轮启动时仍指向上一轮已释放的 event loop 与 pointer。
+
+- 凡是 libweston 里持有 `wl_event_source` / `wl_signal` 监听、或缓存了 **pointer / view / surface 指针**的 static 状态，都必须在 compositor 的 destroy listener 里清掉。
+- 定时器用 `wl_event_source_remove()` 摘掉再置 NULL。这个时机是安全的：`weston_compositor_destroy()` 在 `wl_display_destroy()` 之前（见 `winfusion/src/wayland/weston.c`），loop 还活着。**不要**只在 `wl_resource` 的 destroy 里清 —— 那是客户端断开时，可能晚于 compositor。
+- 链表容器在下一轮 enable 时用 `wl_list_init()` 重建，缓存指针置 NULL（`current_cursor.valid = false`）。
+- 漏一条的表现：第一次启动正常，第二次启动容器后一销毁窗口就 SIGSEGV，而崩溃栈落在看着毫不相干的 focus 逻辑里（`weston_surface_unmap` → `weston_pointer_clear_focus` → `weston_pointer_set_focus` → `focus_signal` → 定时器）。
 
 ## 7. UI
 
@@ -174,6 +184,18 @@
 - 显示条件是「开关打开 且 容器已启动」（`updateBallVisibility`），与暂停入口同一个理由：启动阶段暴露它会把 `wineboot` 停住
 - 拖动范围要在顶部留出展开高度（两个按钮 + 间距，`BALL_EXPAND_HEIGHT_DP`），否则球拖到最上面时展开的两个按钮会顶出画面点不到
 - 屏幕尺寸变化（`onConfigurationChanged`）后要重新夹一次位置，否则原来那只球可能落在画面外
+
+### 7.5 高频日志 / 长文本渲染（强制标准）
+
+容器日志、解码自检输出这类「每秒可能上万行」的实时文本，渲染成本必须**只跟可见行成正比，跟总量无关**。历史上两次卡死闪退都是同一个反模式：把成百上千行塞进**单个 TextView**，每次 `append()` / `setText()` 都对整串文本重新测量布局（`textIsSelectable` 还会让它用更重的 Editable），行数越多每次刷新越慢，高峰时主线程被渲染占满，触摸事件排不上 → 卡死 → ANR → 闪退回主界面。
+
+- **禁止**用单个 TextView 累积渲染长日志 / 高频文本。一律用 **RecyclerView 虚拟化**：只绑定可见的几十行，追加走 `notifyItemRangeInserted`、裁头走 `notifyItemRangeRemoved`，批次再大成本也恒定。
+- 日志行渲染复用 `com.winfusion.feature.launcher.log.LogLineAdapter`（monospace 单行 + 按类别底色 + 有界缓冲裁头保尾）。容器日志弹窗 `LogDialogFragment` 与解码自检弹窗 `GstLiveOutputDialogFragment` 都用它；新增同类弹窗照抄，不要各自再拼 TextView。
+- **后台→主线程要成批节流**：逐行回调先把行入队（`pendingLines` + `pendingLock`），每个主线程消息周期只刷一批（`flushPosted` 保证同一时刻最多一个刷新任务），一次 `notifyItemRangeInserted` 上屏。**不要每行 post 一个 Runnable** —— 上万条消息会把主线程队列堆爆。参照 `LogDialogFragment.flushPendingLines()`。
+- **轮询式刷新**（`GstLiveOutputDialogFragment` 按固定间隔比对行数）也不能 `setText` 全量重建，换成 `adapter.replaceAll(tail)`；「是否跟随底部」用 `LinearLayoutManager.findLastVisibleItemPosition()` 判断，别再去量 ScrollView 的 `content.getHeight()`。
+- 高频插入的列表设 `setItemAnimator(null)`（逐项动画在高峰会堆积）与 `setHasFixedSize(true)`（列表区域尺寸不随内容增减变化）。
+- 判据：任何「行数越多、每次刷新越慢」的实现都是错的。空状态提示用叠在列表上的独立 TextView（`text_empty_hint`），不要往日志文本里掺说明行。
+- 取舍：按行渲染后不再支持整段 `textIsSelectable` 的跨行选择，复制全文走「导出」按钮 / 剪贴板（`TextUtils.copyTextToClipboard`）。需要单行复制再单独加，不要为了选择回退到单 TextView。
 
 ## 6. Git 管理
 
