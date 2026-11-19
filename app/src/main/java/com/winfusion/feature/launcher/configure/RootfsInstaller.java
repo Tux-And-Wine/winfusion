@@ -78,15 +78,22 @@ public final class RootfsInstaller {
                 Constants.BUILTIN_ROOTFS_VERSION);
     }
 
+    /**
+     * 内置 rootfs 两个包的合计大小（rootfs + rootfs-extra），用于进度总量。
+     * 调用方按这个数算百分比，所以必须与实际解压的总字节数一致。
+     */
     public static long getArchiveSize(@NonNull Context context) throws IOException {
-        return FileUtils.getAssetFileSize(context, Constants.ROOTFS_PACKAGE_NAME);
+        return FileUtils.getAssetFileSize(context, Constants.ROOTFS_PACKAGE_NAME)
+                + FileUtils.getAssetFileSize(context, Constants.ROOTFS_EXTRA_PACKAGE_NAME);
     }
 
     public static void install(@NonNull Context context, @Nullable CompressCallback callback)
             throws IOException, CompressorException {
         SharedPreferences sp = context.getSharedPreferences(Constants.CONFIG_NAME, MODE_PRIVATE);
         Path rootfsDir = Rootfs.INSTANCE.getRootfsDir();
-        long archiveSize = getArchiveSize(context);
+        long rootfsSize = FileUtils.getAssetFileSize(context, Constants.ROOTFS_PACKAGE_NAME);
+        long extraSize = FileUtils.getAssetFileSize(context, Constants.ROOTFS_EXTRA_PACKAGE_NAME);
+        long archiveSize = rootfsSize + extraSize;
         sp.edit().remove(Constants.KEY_BUILTIN_ROOTFS_VERSION).commit();
         try (InputStream inStream = context.getAssets().open(Constants.ROOTFS_PACKAGE_NAME)) {
             if (Files.isDirectory(rootfsDir)) {
@@ -94,12 +101,34 @@ public final class RootfsInstaller {
                 clearContainerCaches();
             }
             TarCompressor.extract(ArchiveType.TAR_ZST, inStream, Rootfs.INSTANCE.getFilesDir(),
-                    archiveSize, callback);
+                    rootfsSize, offsetProgress(callback, archiveSize, 0));
+        }
+
+        /* rootfs-extra 是同一份内置环境的补充包（字体、光标主题），条目比 rootfs
+         * 多套了一层 rootfs/：剥掉它、解到 <rootfs>/usr，内容就落在
+         * usr/share/fonts 与 usr/share/icons —— 与 fonts.conf、XCURSOR_PATH 的
+         * 约定一致。进度接在 rootfs 后面报，调用方按 getArchiveSize 算总量。 */
+        try (InputStream inStream = context.getAssets().open(Constants.ROOTFS_EXTRA_PACKAGE_NAME)) {
+            TarCompressor.extract(ArchiveType.TAR_ZST, inStream, rootfsDir.resolve("usr"),
+                    extraSize, 1, offsetProgress(callback, archiveSize, rootfsSize));
         }
 
         SharedPreferences.Editor editor = sp.edit();
         editor.putString(Constants.KEY_BUILTIN_ROOTFS_VERSION, Constants.BUILTIN_ROOTFS_VERSION);
         editor.apply();
+    }
+
+    /**
+     * 把两次解压的进度接成一条：{@code offset + currentRead}，总量统一报
+     * {@code totalSize}，调用方的百分比计算才不会被第二次解压重置。
+     */
+    @Nullable
+    private static CompressCallback offsetProgress(@Nullable CompressCallback callback,
+                                                   long totalSize, long offset) {
+        if (callback == null)
+            return null;
+        return (source, dest, size, currentRead) ->
+                callback.onProgress(source, dest, totalSize, offset + currentRead);
     }
 
     /**

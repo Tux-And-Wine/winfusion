@@ -108,6 +108,12 @@ public final class Constants {
     public static final String KEY_GST_FEATURE_RANK = "gst_feature_rank";
 
     public static final String ROOTFS_PACKAGE_NAME = "builtin/rootfs.tzst";
+
+    /**
+     * rootfs 的补充包：字体与光标主题。与 {@link #ROOTFS_PACKAGE_NAME} 一起安装，
+     * 条目多一层 {@code rootfs/}，解压时剥掉并落到 {@code <rootfs>/usr}。
+     */
+    public static final String ROOTFS_EXTRA_PACKAGE_NAME = "builtin/rootfs-extra.tzst";
     public static final String WFM_PACKAGE_NAME = "builtin/wineprefix/wfm.exe";
     public static final String WINE_DLL_OVERRIDES_ASSET = "builtin/wineprefix/wine_dll_overrides.json";
 
@@ -124,8 +130,6 @@ public final class Constants {
     public static final String DEFAULT_WIN_COMPONENTS =
             "direct3d=1,directsound=1,directmusic=1,directshow=0,directplay=0," +
                     "xaudio=1,vcrun2005=0,vcrun2010=1,wmdecoder=0";
-
-    public static final String FONTS_COMPONENT_ASSET = "builtin/wineprefix/fonts.tzst";
 
     public static final String USER_NAME = "tux";
 

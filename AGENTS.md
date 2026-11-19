@@ -33,6 +33,8 @@
 - wine：版本目录是否存在（`BuiltinManager.getWineVersionDir()`，即 `rootfs/opt/wine/<版本>`）
 - box64 / mesa：`Constants.BUILTIN_BOX64_VERSION` / `BUILTIN_MESA_VERSION` ↔ 各自版本记录 key
 
+`rootfs-extra.tzst`（关键字体与光标主题）属于 rootfs 的一部分，跟同一个版本标记走：`RootfsInstaller.install` 在 `rootfs.tzst` 之后解压它，条目多出来的一层 `rootfs/` 剥掉、落到 `<rootfs>/usr`。字体由 `WineConfigure#installFonts` 从 `<rootfs>/usr/share/fonts` 复制进容器前缀的 `windows/Fonts`，**不要再单独打 `fonts.tzst`**；光标主题直接落在 `<rootfs>/usr/share/icons`，合成器按 `XCURSOR_THEME` 找得到。新前缀 wineboot 完了还要删一次 `HKCU\Control Panel\Desktop\WindowMetrics`（`WineConfigure#deleteWindowMetrics`）：那套度量是 wineboot 按当时的字体算的，不删就不会按新字体重算，控件文字会一直发糊。只用 `wine reg delete`，别直接改 `user.reg`（wineserver 会回写覆盖）。
+
 **版本一致时不要动设备上已解压的产物**，哪怕 APK 里的 `.tzst` 重新打过包。需要让新产物生效时，**宁愿由用户在设置里手动触发重装**（当前是调试设置页的「重装 Rootfs」，会连带重解压 `rootfs/opt/wine`），不要替用户自动重装。
 
 原因：

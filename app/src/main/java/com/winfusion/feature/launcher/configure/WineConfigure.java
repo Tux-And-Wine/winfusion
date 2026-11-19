@@ -6,8 +6,6 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 
 import com.winfusion.R;
-import com.winfusion.core.compression.ArchiveType;
-import com.winfusion.core.compression.TarCompressor;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.env.Drives;
 import com.winfusion.core.gpu.DxvkConfig;
@@ -28,6 +26,7 @@ import com.winfusion.feature.launcher.WineBinaryUtils;
 import com.winfusion.feature.launcher.WineServerUtils;
 import com.winfusion.feature.launcher.log.WineLogFile;
 import com.winfusion.feature.manager.ContentManager;
+import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.DebugSettingsConfig;
 import com.winfusion.feature.setting.key.SettingOptions;
 import com.winfusion.feature.setting.key.SettingWrapper;
@@ -35,7 +34,6 @@ import com.winfusion.utils.FileUtils;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
@@ -71,11 +69,43 @@ public class WineConfigure extends Configure {
     /** box64 的 32 位（wow64）后端，HODLL 选 wowbox64 时来自它自己的增量包。 */
     private static final String WOWBOX64_DLL = "wowbox64.dll";
 
+    /**
+     * 要装进容器前缀的 Windows 字体：rootfs-extra 把它们放在
+     * {@code rootfs/usr/share/fonts}，这里按名字复制进前缀的
+     * {@code drive_c/windows/Fonts}（Windows 的字体目录）。
+     */
+    private static final String[] WINDOWS_FONT_FILES = {
+            "arialbd.ttf", "arial.ttf", "courbd.ttf", "cour.ttf", "georgia.ttf",
+            "malgun.ttf", "micross.ttf", "msgothic.ttc", "msyh.ttc", "nirmala.ttf",
+            "simsun.ttc", "times.ttf",
+    };
+
+    /**
+     * wineboot 按当时的字体算出来的桌面度量（行高、字宽、滚动条等）。
+     * 删掉它，下一次 wine 启动会按当前的 windows/Fonts 重新生成。
+     */
+    private static final String WINDOW_METRICS_KEY =
+            "HKEY_CURRENT_USER\\Control Panel\\Desktop\\WindowMetrics";
+
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context) throws LauncherException {
         setupWineBinaryPath(profile);
         setupFexBinary(profile, context);
-        setupWinePrefixIfNeeded(profile, context);
+        boolean prefixCreated = setupWinePrefixIfNeeded(profile, context);
+        /* 字体每次都对齐一遍：前缀可能是用旧包建的，或者 rootfs 刚换成带
+         * rootfs-extra 的版本。按「缺了才拷、大小变了才拷」判断，正常启动
+         * 只有十几次 stat，不会碰那几十 MB 的文件。 */
+        try {
+            installFonts(profile.getContainer().getWinePrefixDir());
+        } catch (IOException e) {
+            throw new LauncherException(e);
+        }
+        /* wineboot 建前缀时是拿当时的字体算的度量，之后把字体补进 windows/Fonts
+         * 不会让它重算。删掉这个键，下一次 wine 启动（就是马上要起的容器）会按
+         * 新字体重新生成，这是控件文字发糊的根因。只在前缀刚建好时做：已有前缀
+         * 的键可能是用户自己调过的，不能每次启动都抹掉。 */
+        if (prefixCreated)
+            deleteWindowMetrics(profile, context);
         // 结束可能残留的 wineserver（首次启动由 wineboot 拉起，或上次异常退出遗留）。
         // wineserver 会把注册表缓存在内存中，后续直接改写 user.reg 会被它无视甚至回写覆盖，
         // 导致壁纸等配置在首次启动时不生效 —— 所以必须排在下面那些写文件的动作之前。
@@ -584,13 +614,18 @@ public class WineConfigure extends Configure {
         }
     }
 
-    private void setupWinePrefixIfNeeded(@NonNull Profile profile, @NonNull Context context)
+    /**
+     * 前缀没建过就跑一遍 wineboot。
+     *
+     * @return 本次是否真的跑了 wineboot（true 表示这是一个新前缀）
+     */
+    private boolean setupWinePrefixIfNeeded(@NonNull Profile profile, @NonNull Context context)
             throws LauncherException {
         Path prefixPath = profile.getContainer().getWinePrefixDir();
         // 判断前缀是否已初始化：checkContainerDirs 会预创建空的 prefix 目录，
         // 所以不能只凭目录存在与否判断，必须以 wineboot 的产物为准。
         if (Files.isRegularFile(prefixPath.resolve("system.reg")))
-            return;
+            return false;
 
         if (!profile.isArm64EC() && profile.getBox64BinaryPath() == null)
             throw new LauncherException("Box64 must be configured before wine.");
@@ -628,9 +663,7 @@ public class WineConfigure extends Configure {
             }
 
             executor.exec().waitFor();
-
-            installFonts(profile.getContainer().getWinePrefixDir(), context);
-        } catch (IOException | InterruptedException | CompressorException e) {
+        } catch (IOException | InterruptedException e) {
             throw new LauncherException(e);
         } finally {
             if (winebootLog != null) {
@@ -645,21 +678,83 @@ public class WineConfigure extends Configure {
         SettingWrapper wrapper = profile.getSettingWrapper();
         wrapper.setContainerInfoWineVersionAtCreation(wrapper.getContainerWineVersion());
         profile.saveConfig();
+        return true;
     }
 
-    private void installFonts(@NonNull Path prefixPath, @NonNull Context context)
-            throws IOException, CompressorException {
-        Path fontsDir = prefixPath.resolve("drive_c/windows/Fonts");
-        if (Files.isRegularFile(fontsDir.resolve("msyh.ttc")))
-            return;
-
-        try (InputStream inStream = context.getAssets()
-                .open(Constants.FONTS_COMPONENT_ASSET)) {
-            TarCompressor.extract(ArchiveType.TAR_ZST, inStream,
-                    prefixPath.resolve("drive_c/windows"),
-                    FileUtils.getAssetFileSize(context, Constants.FONTS_COMPONENT_ASSET),
-                    getProgressCallback());
+    /**
+     * 删掉 wineboot 生成的 {@code HKCU\Control Panel\Desktop\WindowMetrics}。
+     * <p>
+     * 这个键里的行高、字宽、图标间距是 wineboot 在配置前缀时按当时的字体算出来的。
+     * 前缀建好之后才把 rootfs 里的字体复制进 {@code windows/Fonts}，wine 不会因此
+     * 重算，控件一直按默认字体的度量排版，于是字看着发糊。删掉键，下一次 wine
+     * 启动（就是马上要起的容器）会按当前字体重建。
+     * </p>
+     * <p>
+     * 走 {@code wine reg delete} 而不是直接改 {@code user.reg}：wineboot 刚退出的
+     * 时候 wineserver 可能还在，直接改文件会被它回写覆盖。这里删完之后再由
+     * {@link WineServerUtils#stop} 统一结束 server、让改动落盘。键不存在时 reg 返回
+     * 非 0，这是首次配置的正常情况，不当失败；进程起不来也只记一行警告，不拦容器。
+     * </p>
+     */
+    private void deleteWindowMetrics(@NonNull Profile profile, @NonNull Context context) {
+        String wineBinary = Objects.requireNonNull(profile.getWineBinaryPath()).toString();
+        ShellExecutor executor = new ShellExecutor()
+                .putEnv(LaunchPlan.env(profile, context))
+                .setDiscardOutput(true);
+        if (profile.isArm64EC()) {
+            executor.setCommand(wineBinary, "reg", "delete", WINDOW_METRICS_KEY, "/f");
+        } else {
+            executor.setCommand(profile.getBox64BinaryPath().toString(), wineBinary,
+                    "reg", "delete", WINDOW_METRICS_KEY, "/f");
         }
+        try {
+            executor.exec().waitFor();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            Log.w(TAG, "Deleting the desktop metrics key was interrupted.", e);
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to delete the desktop metrics key.", e);
+        }
+    }
+
+    /**
+     * 把 rootfs 里的 Windows 字体复制进容器前缀。
+     * <p>
+     * 字体不再单独打一个 {@code fonts.tzst}：rootfs-extra 已经把它们放进
+     * {@code <rootfs>/usr/share/fonts}，wine 要的是前缀里的
+     * {@code drive_c/windows/Fonts}，所以按名单逐个复制。
+     * </p>
+     * <p>
+     * 按「目标缺失、或大小和源不一样」才拷：字体加起来几十 MB，每次启动整份重拷
+     * 太浪费；而大小变了通常就是 rootfs 换了包，这时覆盖才是对的。
+     * rootfs-extra 没装（老 rootfs）时只记一行警告，不拦容器启动。
+     * </p>
+     */
+    private void installFonts(@NonNull Path prefixPath) throws IOException {
+        Path sourceDir = Rootfs.INSTANCE.getRootfsDir().resolve("usr/share/fonts");
+        Path targetDir = prefixPath.resolve("drive_c/windows/Fonts");
+        Files.createDirectories(targetDir);
+
+        int copied = 0, missing = 0;
+        for (String name : WINDOWS_FONT_FILES) {
+            Path source = sourceDir.resolve(name);
+            if (!Files.isRegularFile(source)) {
+                missing++;
+                continue;
+            }
+            Path target = targetDir.resolve(name);
+            if (Files.isRegularFile(target) && Files.size(target) == Files.size(source))
+                continue;
+            Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+            copied++;
+        }
+
+        if (copied > 0)
+            Log.i(TAG, "Installed " + copied + " Windows fonts from " + sourceDir);
+        if (missing > 0)
+            Log.w(TAG, missing + " of " + WINDOWS_FONT_FILES.length
+                    + " Windows fonts are missing under " + sourceDir
+                    + " (rootfs-extra not installed?)");
     }
 
     private static final class WinebootLogWriter implements AutoCloseable {

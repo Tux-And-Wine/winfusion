@@ -114,7 +114,8 @@ public class EnvironmentInstallViewModel extends ViewModel {
      * 手动重装 Rootfs（调试设置页的“重装 Rootfs”）。
      * <p>
      * 与 {@link #startIfNeeded} 的区别：这里不受一次性闸门限制，可以反复触发；
-     * 只重装 rootfs 本体，随后补齐被它清掉的内置组件（wine 位于
+     * 只重装 rootfs 本体（含 rootfs-extra 的字体与光标主题，两者由
+     * {@code RootfsInstaller} 一起解压），随后补齐被它清掉的内置组件（wine 位于
      * {@code rootfs/opt/wine} 内，必然要跟着重解压；box64 / mesa 在 rootfs 外，
      * 仍然存在时由 {@link BuiltinManager#installDefaults} 自动跳过）。
      * </p>

@@ -23,6 +23,7 @@ import org.apache.commons.compress.compressors.xz.XZCompressorInputStream;
 import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream;
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream;
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorOutputStream;
+import org.tukaani.xz.LZMA2Options;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -137,7 +138,7 @@ public final class TarCompressor {
         try (InputStream in = context.getContentResolver().openInputStream(source)) {
             if (in == null)
                 throw new FileNotFoundException("Failed to read uri: " + source);
-            extract(type, in, dest, recorder, null);
+            extract(type, in, dest, recorder, null, 0);
         }
     }
 
@@ -158,7 +159,7 @@ public final class TarCompressor {
         try (InputStream in = context.getContentResolver().openInputStream(source)) {
             if (in == null)
                 throw new FileNotFoundException("Failed to read uri: " + source);
-            extract(type, in, dest, recorder, stats);
+            extract(type, in, dest, recorder, stats, 0);
         }
         return stats;
     }
@@ -174,7 +175,7 @@ public final class TarCompressor {
         );
 
         try (InputStream in = internalGetBufferedFileInputStream(source)) {
-            extract(type, in, dest, recorder, null);
+            extract(type, in, dest, recorder, null, 0);
         }
     }
 
@@ -193,7 +194,26 @@ public final class TarCompressor {
         ProgressRecorder recorder = new ProgressRecorder(
                 "null", dest.toAbsolutePath().toString(), totalSize, 0, callback);
 
-        extract(type, inputStream, dest, recorder, null);
+        extract(type, inputStream, dest, recorder, null, 0);
+    }
+
+    /**
+     * 解压，并去掉条目路径开头的 {@code stripComponents} 级目录。
+     * <p>
+     * 给「包内多套了一层根目录」的场景用：rootfs-extra 的条目是
+     * {@code rootfs/share/fonts/...}，剥掉一级 {@code rootfs/}、解到
+     * {@code <rootfs>/usr} 之后正好落在 {@code usr/share/fonts}（图标同理）。
+     * </p>
+     */
+    public static void extract(@NonNull ArchiveType type, @NonNull InputStream inputStream,
+                               @NonNull Path dest, long totalSize, int stripComponents,
+                               @Nullable CompressCallback callback)
+            throws IOException, CompressorException {
+
+        ProgressRecorder recorder = new ProgressRecorder(
+                "null", dest.toAbsolutePath().toString(), totalSize, 0, callback);
+
+        extract(type, inputStream, dest, recorder, null, stripComponents);
     }
 
     @NonNull
@@ -220,7 +240,7 @@ public final class TarCompressor {
 
     private static void extract(@NonNull ArchiveType type, @NonNull InputStream source,
                                 @NonNull Path dest, @NonNull ProgressRecorder recorder,
-                                @Nullable ExtractStats stats)
+                                @Nullable ExtractStats stats, int stripComponents)
             throws IOException {
 
         Files.createDirectories(dest);
@@ -235,7 +255,7 @@ public final class TarCompressor {
                 if (!ais.canReadEntryData(entry))
                     continue;
 
-                String name = normalizeEntryName(entry.getName(), stats);
+                String name = normalizeEntryName(entry.getName(), stats, stripComponents);
 
                 /*
                  * 目录条目一律不落地。
@@ -309,17 +329,22 @@ public final class TarCompressor {
     }
 
     /**
-     * 去掉 {@code ./} 与构建系统打出来的套娃前缀。
+     * 去掉 {@code ./}、构建系统打出来的套娃前缀，以及调用方要求剥掉的若干级目录。
      * <p>
      * bionic-rootfs 的 package() 是 {@code cd ${destDir} && tar -cf ... .}，而 ${prefix} 里含
      * 绝对路径 {@code /data/data/<pkg>/files/rootfs/usr}，所以包内条目形如
      * {@code ./data/data/com.winfusion/files/rootfs/usr/lib/...}。原样解到 rootfs 根会得到
      * {@code files/rootfs/data/data/...}：导入「成功」，实际一个文件都没覆盖。
      * </p>
+     * <p>
+     * {@code stripComponents} 用来处理包内多套的那层根目录（见
+     * {@link #extract(ArchiveType, InputStream, Path, long, int, CompressCallback)}）。
+     * 剥完什么都不剩的条目返回空串，调用方按目录条目跳过。
+     * </p>
      */
     @NonNull
     private static String normalizeEntryName(@NonNull String entryName,
-                                             @Nullable ExtractStats stats) {
+                                             @Nullable ExtractStats stats, int stripComponents) {
         String name = entryName.startsWith("./") ? entryName.substring(2) : entryName;
         int idx = name.indexOf(FILES_ROOTFS_SEGMENT);
         if (idx > 0 && name.startsWith(DATA_DATA_SEGMENT)) {
@@ -327,6 +352,12 @@ public final class TarCompressor {
                 stats.strippedPrefix = name.substring(0, idx + FILES_ROOTFS_SEGMENT.length());
             }
             name = name.substring(idx + FILES_ROOTFS_SEGMENT.length());
+        }
+        for (int i = 0; i < stripComponents; i++) {
+            int slash = name.indexOf('/');
+            if (slash < 0)
+                return "";
+            name = name.substring(slash + 1);
         }
         return name;
     }
@@ -445,9 +476,17 @@ public final class TarCompressor {
         if (type == ArchiveType.TAR) {
             return internalGetBufferedFileOutputStream(dest);
         } else if (type == ArchiveType.TAR_XZ) {
-            return new XZCompressorOutputStream(internalGetBufferedFileOutputStream(dest), level);
+            /* 旧的 (OutputStream, int) 构造器在 commons-compress 1.28 已废弃，
+             * 它做的就是 new LZMA2Options(level)，这里按 builder 的写法照做。 */
+            return XZCompressorOutputStream.builder()
+                    .setOutputStream(internalGetBufferedFileOutputStream(dest))
+                    .setLzma2Options(new LZMA2Options(level))
+                    .get();
         } else if (type == ArchiveType.TAR_ZST) {
-            return new ZstdCompressorOutputStream(internalGetBufferedFileOutputStream(dest), level);
+            return ZstdCompressorOutputStream.builder()
+                    .setOutputStream(internalGetBufferedFileOutputStream(dest))
+                    .setLevel(level)
+                    .get();
         } else if (type == ArchiveType.TAR_GZ) {
             GzipParameters param = new GzipParameters();
             param.setCompressionLevel(level);
