@@ -490,9 +490,9 @@ public final class LaunchPlan {
         }
 
         if (profile.getExecPath() == null) {
-            // 容器默认跑桌面壳。这里不再把 wfm 追加到 explorer 的命令行上：wfm.exe 现在装在
-            // 前缀的 system32 里（等于进了 Windows 的 PATH），由容器侧的 winfusionhelper.exe
-            // 用 /exec 直接按名字起（见 Launcher#startHelperAgent），explorer 只负责建桌面。
+            // 容器默认跑桌面壳。wfm.exe 装在 drive_c/windows（Windows 的 PATH 里），由容器侧的
+            // winfusionhelper.exe 用 /exec 按名字起（见 Launcher#startHelperAgent）；explorer
+            // 只负责建虚拟桌面，命令行上不带任何程序。
             return command.toArray(new String[0]);
         }
         command.add(profile.getExecPath());

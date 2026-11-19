@@ -100,7 +100,7 @@ public class Launcher {
      * wfm 装进前缀的哪里：{@code drive_c/windows}。
      *
      * <p>Windows 目录本来就在 PATH 里，所以容器里任何程序都能只按名字找到它 ——
-     * 桌面壳由 {@code winfusionhelper.exe /exec wfm.exe} 起，命令行里不再拼绝对路径。</p>
+     * 桌面壳由 {@code winfusionhelper.exe /exec wfm.exe} 起，命令行里不拼绝对路径。</p>
      */
     private static final String WFM_INSTALL_DIR = "drive_c/windows";
     private static final String WFM_FILE_NAME = "wfm.exe";
@@ -1843,7 +1843,14 @@ public class Launcher {
                 // 不能靠"设了回调没人读"—— 子进程写满管道缓冲后会阻塞在 write 上，容器直接卡死。
                 .setDiscardOutput(!logEnabled)
                 .onStdOut(this::writeLog)
-                .onExit(i -> emit(cb -> cb.onShellExit(i)))
+                .onExit(i -> {
+                    /* 退出码落进容器日志：0 是 explorer 正常收到 WM_CLOSE 后退出（桌面被收），
+                     * 1 之类则要去看是哪个进程把 shell 按掉的。排查"关掉 wfm 容器跟着退"
+                     * 这类问题时，日志里能直接看到 shell 是什么时候、以什么码结束的。 */
+                    if (wineLog != null)
+                        wineLog.write("[winfusion] shell exit: " + i);
+                    emit(cb -> cb.onShellExit(i));
+                })
                 .exec();
         startHelperAgent();
         // wine 与容器侧 helper 都起来了，页面可以开始对容器动手（暂停按钮等）。
@@ -1927,9 +1934,11 @@ public class Launcher {
             if (containerMode && profile.getSettingWrapper().getContainerServicesLevel()
                     == SettingOptions.ServicesLevel.Aggressive)
                 command.add("/killservices");
-            /* 默认桌面壳由 helper 直接起：wfm.exe 装在 system32（Windows 的 PATH 里），
+            /* 默认桌面壳由 helper 直接起：wfm.exe 装在 drive_c/windows（Windows 的 PATH 里），
              * 只给名字，不拼路径。explorer 那边因此不带任何程序，只负责建虚拟桌面。
-             * /exec 必须放最后一位 —— helper 把后面剩下的一整段原样交给 CreateProcessW。 */
+             * /exec 必须放最后一位 —— helper 把后面剩下的一整段原样交给 CreateProcessW。
+             * helper 内部的顺序：先挂 shell 桌面并等 explorer 把桌面窗口建出来，再建目标；
+             * 见 wine-gura 里 winfusionhelper 补丁的 helper_exec()。 */
             if (containerMode && profile.getExecPath() == null) {
                 command.add("/exec");
                 command.add(LaunchPlan.WFM_COMMAND);
@@ -1938,10 +1947,10 @@ public class Launcher {
             // helper 也是这份 wine 名下的进程，环境与容器同一套。
             //
             // 它的 stdout/stderr 实际上是**整个容器**的输出：wfm 由 helper 拉起，游戏又从
-            // wfm 起，孙进程直接继承了这条管道。以前这两行只往 logcat 打，于是日志文件与
-            // 日志弹窗里只有主 shell 那一小段（启动横幅加 wineboot），游戏跑起来之后一片
-            // 空白 —— 调试频道开着也和没开一样，只能去 logcat 里捞。开关打开时同步写进
-            // 容器日志；关掉时不写，与主 shell 走 /dev/null 的语义保持一致。
+            // wfm 起，孙进程直接继承了这条管道。只往 logcat 打的话，日志文件与日志弹窗里
+            // 就只有主 shell 那一小段（启动横幅加 wineboot），游戏跑起来之后一片空白 ——
+            // 调试频道开着也和没开一样。开关打开时同步写进容器日志；关掉时不写，与主
+            // shell 走 /dev/null 的语义保持一致。
             boolean logEnabled = DebugSettingsConfig.getInstance().isLogEnabled();
             ShellExecutor executor = new ShellExecutor().putEnv(LaunchPlan.env(profile, context));
             executor.setCommand(command.toArray(new String[0]));
