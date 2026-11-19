@@ -513,8 +513,16 @@ error_free:
         winfusion_text_backend_destroy(weston_handle->text_backend);
         weston_handle->text_backend = NULL;
     }
-    if (compositor)
+    if (compositor) {
+        compositor->shutting_down = true;
+        /* Destroy clients while the compositor and shell are still alive:
+         * surface destroy listeners run into shell state. wl_display_destroy
+         * does not destroy clients itself and the loop is already stopped,
+         * so a client still connected here would leak its whole surface
+         * tree (subsurfaces included) into the next container round. */
+        wl_display_destroy_clients(display);
         weston_compositor_destroy(compositor);
+    }
 
     for (int i = 0; i < 3; i++) {
         if (weston_handle->signals[i]) {
@@ -577,6 +585,10 @@ Java_com_winfusion_core_wayland_Weston_destroy(JNIEnv *env, jobject thiz, jlong 
 
     if (compositor) {
         compositor->shutting_down = true;
+        /* Same as the initialize error path: clients must die while the
+         * shell is still there to answer their surface destroy listeners,
+         * and before the compositor they point at is freed. */
+        wl_display_destroy_clients(display);
         weston_compositor_destroy(compositor);
         weston_handle->compositor = NULL;
         weston_handle->output = NULL;
