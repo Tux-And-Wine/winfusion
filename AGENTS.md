@@ -106,6 +106,7 @@
 - `drive_c/winfusion` 这个目录仍然要建：容器侧的 `helper.shm` / `net.shm` / `controller.shm` 都落在那里（`Launcher` 在 `installWfm` 之前 `createDirectories`）。三个 shm 驱动各自也会建，但容器侧一上来就 `OpenFileMapping`，不能指望某个驱动先写过文件。
 - 桌面壳由容器侧 `winfusionhelper.exe` 起：`/daemon [/killservices] /exec wfm.exe`。`explorer.exe /desktop=shell,...` 只负责建虚拟桌面，命令行上不带任何程序（`manage_desktop` 没有 cmdline 时照样跑消息循环，桌面照常在）。
 - `/exec` 必须放在**最后一位**：helper 把后面剩下的一整段原样交给 `CreateProcessW`，写在它后面的开关都会被当成目标程序的参数。
+- `/daemon` 把桌面拉住靠的是**四条**在册线程（主线程 + 三条 hold 线程），不是一条。wineserver 的判据是 `desktop->users == 桌面窗口属主的 running_threads`，而 explorer 自己的两条 Wayland 驱动线程留在 Default 上不计入 `users`；只挂一条时，wfm 退出过程中这条等式会成立，1 秒关桌面定时器随之启动。改动 helper 的桌面逻辑时不要把这几个 hold 线程删掉（wine 侧见 `hold_thread()` 的注释）。
 - `installWfm` 每次启动都覆盖复制：wfm 是随应用更新的桌面壳，只在缺失时复制会让旧版本一直留在容器里，而且从外面看不出为什么换了没生效。
 - 这两个开关都在 wine 侧 `winfusionhelper` 里（`wine-gura/patches/winfusion/winfusion-winfusionhelper.patch`），应用侧只负责传参。
 - **helper 的 stdout/stderr 就是整个容器的输出**：wfm 由 helper 拉起，游戏又从 wfm 起，孙进程直接继承这条管道。往 `wineLog` 里写的时候不能只接主 shell（`startShell`）那条 —— 只接主 shell 的话日志里只有启动横幅和 wineboot，游戏跑起来之后一片空白，而同一批输出在 logcat 里是完整的。开关打开时才写，与主 shell 走 `/dev/null` 的语义对齐。
