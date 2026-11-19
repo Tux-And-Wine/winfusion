@@ -1,20 +1,21 @@
 package com.winfusion.feature.gst;
 
 import android.app.Dialog;
-import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.TypedValue;
 import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.DialogFragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.DialogGstLiveOutputBinding;
+import com.winfusion.feature.launcher.log.LogLineAdapter;
+import com.winfusion.utils.DialogSizeUtils;
 import com.winfusion.utils.TextUtils;
 import com.winfusion.utils.UiUtils;
 
@@ -34,6 +35,10 @@ import java.util.Locale;
  * 变了才重画。高输出量下这是唯一不会把主线程消息队列堆爆的做法，
  * 空闲时也几乎没有开销（会话结束时轮询自行停止）。
  * </p>
+ * <p>
+ * 渲染走 {@link LogLineAdapter}（RecyclerView 虚拟化）：每次只重绑可见行，
+ * 而不是把整段尾文本塞进单个 TextView 全量重排——后者在高频输出下会拖慢主线程。
+ * </p>
  */
 public class GstLiveOutputDialogFragment extends DialogFragment {
 
@@ -41,10 +46,8 @@ public class GstLiveOutputDialogFragment extends DialogFragment {
     private static final long REFRESH_INTERVAL_MS = 250;
 
 
-    /** 距底部不超过这个距离就认为用户在「跟随最新输出」。 */
-    private static final int FOLLOW_THRESHOLD_DP = 48;
-
     private DialogGstLiveOutputBinding binding;
+    private LogLineAdapter adapter;
 
     /** 会话由页面创建并持有；弹窗在进程重建等情况下可能拿到 null。 */
     @Nullable
@@ -89,6 +92,12 @@ public class GstLiveOutputDialogFragment extends DialogFragment {
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         binding = DialogGstLiveOutputBinding.inflate(getLayoutInflater());
+        adapter = new LogLineAdapter(binding.getRoot().getContext());
+        binding.listLog.setLayoutManager(new LinearLayoutManager(requireContext()));
+        // 列表区域固定占满日志区；逐项动画在高频刷新时会堆积，关掉。
+        binding.listLog.setHasFixedSize(true);
+        binding.listLog.setItemAnimator(null);
+        binding.listLog.setAdapter(adapter);
         setupActions();
         return new MaterialAlertDialogBuilder(requireContext())
                 .setView(binding.getRoot())
@@ -102,7 +111,8 @@ public class GstLiveOutputDialogFragment extends DialogFragment {
         // 与容器日志弹窗一致：点空白不关闭，避免误触丢掉正在滚动的现场
         if (dialog != null)
             dialog.setCanceledOnTouchOutside(false);
-        applyLogAreaColors();
+        if (dialog != null && binding != null)
+            DialogSizeUtils.fitToScreen(dialog, binding.getRoot());
 
         GstSelfTestSession current = session;
         if (current == null) {
@@ -123,6 +133,7 @@ public class GstLiveOutputDialogFragment extends DialogFragment {
     @Override
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        adapter = null;
         binding = null;
         super.onDestroy();
     }
@@ -172,14 +183,11 @@ public class GstLiveOutputDialogFragment extends DialogFragment {
      * 把界面预览换成给定的行集合。
      */
     private void renderTail(@NonNull List<String> lines) {
-        if (binding == null)
+        if (binding == null || adapter == null)
             return;
-        // 先判断是否在底部：setText 之后内容高度就变了，再判断会失真
+        // 先判断是否在底部：替换内容后再判断会失真
         boolean follow = isNearBottom();
-        StringBuilder builder = new StringBuilder(lines.size() * 48);
-        for (String line : lines)
-            builder.append(line).append('\n');
-        binding.textLog.setText(builder);
+        adapter.replaceAll(lines);
         if (follow)
             scrollToBottom();
     }
@@ -260,58 +268,22 @@ public class GstLiveOutputDialogFragment extends DialogFragment {
     }
 
     private boolean isNearBottom() {
-        if (binding == null)
+        if (binding == null || adapter == null)
             return true;
-        View content = binding.scrollLog.getChildAt(0);
-        if (content == null)
+        LinearLayoutManager lm = (LinearLayoutManager) binding.listLog.getLayoutManager();
+        int count = adapter.getItemCount();
+        if (lm == null || count == 0)
             return true;
-        int threshold = Math.round(FOLLOW_THRESHOLD_DP
-                * getResources().getDisplayMetrics().density);
-        int range = content.getHeight() + binding.scrollLog.getPaddingTop()
-                + binding.scrollLog.getPaddingBottom() - binding.scrollLog.getHeight();
-        return range - binding.scrollLog.getScrollY() <= threshold;
+        // 最后一行已在视口内（容差一行）就认为用户在跟随最新输出
+        return lm.findLastVisibleItemPosition() >= count - 2;
     }
 
     private void scrollToBottom() {
-        if (binding == null)
+        if (binding == null || adapter == null || adapter.getItemCount() == 0)
             return;
-        binding.scrollLog.post(() -> {
-            if (binding == null)
-                return;
-            View content = binding.scrollLog.getChildAt(0);
-            if (content == null)
-                return;
-            int range = Math.max(0, content.getHeight() + binding.scrollLog.getPaddingTop()
-                    + binding.scrollLog.getPaddingBottom() - binding.scrollLog.getHeight());
-            binding.scrollLog.scrollTo(0, range);
-        });
+        binding.listLog.scrollToPosition(adapter.getItemCount() - 1);
     }
 
-
-    /**
-     * 日志区配色走 MD3 color role：底色用 surfaceVariant，文字用 onSurfaceVariant。
-     *
-     * <p>以前这里按明暗模式硬编码了一组中性色（#242424 / #E9E9E9），那是 MD2 时代的
-     * 固定色思路。MD3 下背景与文字都由主题 token 提供，动态取色、对比度主题都能自动跟随，
-     * 不需要（也不应该）在代码里判断明暗。</p>
-     */
-    private void applyLogAreaColors() {
-        if (binding == null)
-            return;
-        Context context = requireContext();
-        binding.scrollLog.setBackgroundColor(resolveColor(context,
-                com.google.android.material.R.attr.colorSurfaceVariant));
-        binding.textLog.setTextColor(resolveColor(context,
-                com.google.android.material.R.attr.colorOnSurfaceVariant));
-    }
-
-    /** 解析主题属性对应的颜色值。 */
-    private static int resolveColor(@NonNull Context context, int attr) {
-        TypedValue value = new TypedValue();
-        if (context.getTheme().resolveAttribute(attr, value, true))
-            return value.data;
-        return 0;
-    }
 
     @NonNull
     private String formatSize(long bytes) {

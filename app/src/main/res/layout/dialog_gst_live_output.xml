@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:orientation="vertical"
     android:padding="20dp">
 
@@ -41,27 +41,19 @@
         android:textIsSelectable="true"
         tools:text="运行中… 已接收 1284 行（界面只保留最后 400 行）" />
 
-    <!-- 高度 wrap_content，与参考项目一致：内容多时由 ScrollView 自己滚动 -->
-    <ScrollView
-        android:id="@+id/scroll_log"
+    <!-- 日志区用 RecyclerView 虚拟化渲染（只绑定可见行）， weight=1 吃掉剩余高度。
+         旧实现把尾缓冲整段塞进单个 TextView 每次轮询全量 setText 重排，
+         GST_DEBUG 高档位下会拖慢主线程。窗口尺寸由 DialogSizeUtils.fitToScreen 定死。 -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/list_log"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
         android:layout_marginTop="8dp"
+        android:layout_weight="1"
         android:background="?attr/colorSurfaceVariant"
-        android:fillViewport="true"
+        android:clipToPadding="false"
         android:padding="8dp"
-        android:scrollbars="vertical">
-
-        <TextView
-            android:id="@+id/text_log"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:textIsSelectable="true"
-            android:textSize="12sp"
-            tools:text="Setting pipeline to PAUSED ..." />
-
-    </ScrollView>
+        android:scrollbars="vertical" />
 
     <LinearLayout
         android:id="@+id/layout_actions"
