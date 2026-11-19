@@ -76,6 +76,18 @@ public class WinComponentsConfigure extends Configure {
     /** 仅内建模式在 DllOverrides 中的覆盖值：只认 Wine 内建实现，不回落到原生库。 */
     private static final String BUILTIN_ONLY_OVERRIDE = "builtin";
 
+    /**
+     * 已生效记录的内容版本，写在记录文件首行。
+     * <p>
+     * 记录里只有「每个组件选了哪一档」，记不下注册表里实际写到的值。当档位没变、但该档对应的
+     * 注册表内容变了时（例如 Windows Media 解码器的 {@code InprocServer32} 曾指向
+     * {@code winegstreamer.dll}，而该模块自 wine 9.16 起已不再提供那两个 DMO 类），
+     * 比对结果一致、{@code configure} 会整段跳过，脏值就永远留在前缀里。
+     * 递增这个版本号让旧记录整体失效，触发一次完整重应用；没有版本行的老记录同理。
+     * </p>
+     */
+    private static final String APPLIED_RECORD_VERSION = "2";
+
     /** 已生效选择的记录文件，位于 wine 前缀根目录（随前缀一起被删除重建）。 */
     private static final String APPLIED_RECORD_FILE = ".wincomponents";
 
@@ -169,7 +181,8 @@ public class WinComponentsConfigure extends Configure {
         try {
             // writeBytesToFile 拒绝覆盖已存在的文件，记录文件是「重写」语义，直接用 Files.write
             Files.write(container.getWinePrefixDir().resolve(APPLIED_RECORD_FILE),
-                    state.selection().toString().getBytes(StandardCharsets.UTF_8));
+                    (APPLIED_RECORD_VERSION + "\n" + state.selection())
+                            .getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new LauncherException("Failed to write wine libraries record.", e);
         }
@@ -282,7 +295,8 @@ public class WinComponentsConfigure extends Configure {
     }
 
     /**
-     * 读取前缀中记录的已生效选择。记录不存在或内容为空时返回空集合（即所有组件都视为要应用）。
+     * 读取前缀中记录的已生效选择。记录不存在、内容为空，或首行不是当前
+     * {@link #APPLIED_RECORD_VERSION} 时返回空集合（即所有组件都视为要应用）。
      */
     @NonNull
     private static WinComponentsSelection readAppliedSelection(@NonNull Path prefixDir)
@@ -291,8 +305,12 @@ public class WinComponentsConfigure extends Configure {
         if (!Files.isRegularFile(record))
             return new WinComponentsSelection();
         try (InputStream in = Files.newInputStream(record)) {
-            return new WinComponentsSelection(new String(FileUtils.readAllBytes(in),
-                    StandardCharsets.UTF_8).trim());
+            String content = new String(FileUtils.readAllBytes(in), StandardCharsets.UTF_8).trim();
+            int newline = content.indexOf('\n');
+            if (newline < 0
+                    || !APPLIED_RECORD_VERSION.equals(content.substring(0, newline).trim()))
+                return new WinComponentsSelection();
+            return new WinComponentsSelection(content.substring(newline + 1).trim());
         } catch (IOException e) {
             throw new LauncherException("Failed to read wine libraries record.", e);
         }

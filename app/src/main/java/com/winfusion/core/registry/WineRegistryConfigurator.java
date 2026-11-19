@@ -94,9 +94,27 @@ public final class WineRegistryConfigurator {
     private static final String WMDECODER_WMVDECOD_KEY =
             "Software\\Classes\\Wow6432Node\\CLSID\\{82D353DF-90BD-4382-8BC2-3F6192B76E34}" +
                     "\\InprocServer32";
-    private static final String WMDECODER_NATIVE_WMADMOD = "C:\\windows\\syswow64\\wmadmod.dll";
-    private static final String WMDECODER_NATIVE_WMVDECOD = "C:\\windows\\syswow64\\wmvdecod.dll";
-    private static final String WMDECODER_BUILTIN = "C:\\windows\\syswow64\\winegstreamer.dll";
+
+    /**
+     * 两个 DMO 类各自所在的模块。
+     *
+     * <p>{@code InprocServer32} 只回答「哪个模块里能问到 DllGetClassObject」，与最终加载的是
+     * 微软那份实现还是 wine 内建实现无关 —— 后者由 {@code DllOverrides} 决定。因此原生与
+     * 内建两档写的是同一条路径：原生档下这个文件被 {@code wmdecoder.tzst} 覆盖成微软的，
+     * 内建档下由 {@code restoreBuiltinDlls} 换回 wine 自带的，指路不需要跟着变。</p>
+     *
+     * <p>不能指 {@code winegstreamer.dll}：{@code {82D353DF-…}} 与 {@code {2EEB4ADF-…}}
+     * 自 wine 9.16 起分别归 {@code wmvdecod} / {@code wmadmod}（上游 {@code 2d92d14de5d}
+     * 把 WMV 解码 DMO 从 winegstreamer 搬到了独立模块，WMA 同理），而 winegstreamer 的
+     * {@code DllGetClassObject} 只认自己的 {@code wg_*} 系列 GUID，其余一律回
+     * {@code CLASS_E_CLASSNOTAVAILABLE}。</p>
+     */
+    private static final String WMDECODER_WMADMOD_PATH = "C:\\windows\\syswow64\\wmadmod.dll";
+    private static final String WMDECODER_WMVDECOD_PATH = "C:\\windows\\syswow64\\wmvdecod.dll";
+
+    /** {@code InprocServer32} 下的线程模型值，以及两个 DMO 类共同的取值。 */
+    private static final String INPROC_THREADING_MODEL = "ThreadingModel";
+    private static final String INPROC_THREADING_BOTH = "Both";
 
     /** 服务表所在的键。{@code CurrentControlSet} 是符号链接，真正要写的是它指向的 ControlSet00N。 */
     private static final String CONTROL_SET_KEY = "System\\CurrentControlSet";
@@ -242,8 +260,9 @@ public final class WineRegistryConfigurator {
      * <ul>
      *     <li>DirectSound 原生：写入 CLSID / FilterData / FriendlyName；非原生（内建或
      *     游戏自带）：整个键删除，由 Wine 自己的实现顶上；</li>
-     *     <li>Windows Media 解码器原生：{@code InprocServer32} 指向
-     *     {@code wmadmod.dll} / {@code wmvdecod.dll}；非原生：指向 {@code winegstreamer.dll}。</li>
+     *     <li>Windows Media 解码器：{@code InprocServer32} 固定指向
+     *     {@code wmadmod.dll} / {@code wmvdecod.dll}，两档一致；加载哪一份实现由
+     *     {@code DllOverrides} 决定（见 {@link #WMDECODER_WMADMOD_PATH}）。</li>
      * </ul>
      * 仅在该组件的选择发生变化时由启动流程调用，故这里不比较「变化前后」，
      * 而是比较「目标值与现值」，完全一致时不写回。
@@ -251,7 +270,8 @@ public final class WineRegistryConfigurator {
      *
      * @param systemRegPath system.reg 文件路径
      * @param identifier    组件标识，只处理 {@code directsound} 与 {@code wmdecoder}
-     * @param useNative     该组件是否选择原生实现
+     * @param useNative     该组件是否选择原生实现；只对 {@code directsound} 有意义，
+     *                      Windows Media 解码器的注册表项与档位无关
      * @throws IOException       如果读写注册表文件失败
      * @throws RegistryException 如果解析或导出注册表失败
      */
@@ -269,7 +289,7 @@ public final class WineRegistryConfigurator {
         if (identifier.equals("directsound"))
             changed = applyDirectSoundKeys(registry, useNative);
         else
-            changed = applyWmDecoderKeys(registry, useNative);
+            changed = applyWmDecoderKeys(registry);
 
         if (changed)
             new WineRegExporter(registry).export(systemRegPath, WineRegExporter.RegType.System);
@@ -703,39 +723,49 @@ public final class WineRegistryConfigurator {
     /**
      * 同步 Windows Media 解码器的 InprocServer32 项。
      *
+     * <p>两档写同一条路径，见 {@link #WMDECODER_WMADMOD_PATH} 的说明。</p>
+     *
      * @return 是否修改了注册表
      */
-    private static boolean applyWmDecoderKeys(@NonNull Registry registry, boolean useNative) {
-        String wmadmod = useNative ? WMDECODER_NATIVE_WMADMOD : WMDECODER_BUILTIN;
-        String wmvdecod = useNative ? WMDECODER_NATIVE_WMVDECOD : WMDECODER_BUILTIN;
-
+    private static boolean applyWmDecoderKeys(@NonNull Registry registry) {
         boolean changed = false;
-        changed |= putDefaultStringIfChanged(registry,
-                RegistryKeys.getHkeyLocalMachine().resolve(WMDECODER_WMADMOD_KEY), wmadmod);
-        changed |= putDefaultStringIfChanged(registry,
-                RegistryKeys.getHkeyLocalMachine().resolve(WMDECODER_WMVDECOD_KEY), wmvdecod);
+        changed |= putInprocServerIfChanged(registry,
+                RegistryKeys.getHkeyLocalMachine().resolve(WMDECODER_WMADMOD_KEY), WMDECODER_WMADMOD_PATH);
+        changed |= putInprocServerIfChanged(registry,
+                RegistryKeys.getHkeyLocalMachine().resolve(WMDECODER_WMVDECOD_KEY), WMDECODER_WMVDECOD_PATH);
         return changed;
     }
 
     /**
-     * 写入项的默认字符串值，与现值一致时不改动。
+     * 写入一条 {@code InprocServer32} 项，与现值一致时不改动。
+     *
+     * <p>默认值是 dll 路径；同时补上 {@code ThreadingModel = Both}。两个 DMO 类在 wine 的
+     * idl 里都是 {@code threading(both)}（{@code dlls/wmvdecod/wmvdecod.idl}、
+     * {@code dlls/wmadmod/wmadmod.idl}）。缺这个值时 wine 会按 {@code ThreadingModel_No}
+     * 处理（{@code combase/apartment.c:get_threading_model}），从 MTA 创建会改走 host
+     * apartment 的编组路径 —— 而 quartz 的 DMO wrapper 正是在图线程里建它的。</p>
      *
      * @return 是否修改了注册表
      */
-    private static boolean putDefaultStringIfChanged(@NonNull Registry registry,
-                                                     @NonNull RegistryKey key,
-                                                     @NonNull String value) {
+    private static boolean putInprocServerIfChanged(@NonNull Registry registry,
+                                                    @NonNull RegistryKey key,
+                                                    @NonNull String value) {
         RegistryItemContext context = registry.getItemContext(key);
-        if (context == null)
+        boolean changed = false;
+        if (context == null) {
             context = registry.createItem(key);
+            changed = true;
+        }
 
         RegistryData data = context.getDefaultValue();
         String current = data != null && data.isData(DataType.REG_SZ)
                 ? data.getAsString().getString() : null;
-        if (value.equals(current))
-            return false;
-        context.setDefaultValue(new StringData(value));
-        return true;
+        if (!value.equals(current)) {
+            context.setDefaultValue(new StringData(value));
+            changed = true;
+        }
+        changed |= putStringIfChanged(context, INPROC_THREADING_MODEL, INPROC_THREADING_BOTH);
+        return changed;
     }
 
     /**
