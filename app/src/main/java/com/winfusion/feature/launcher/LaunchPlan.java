@@ -13,6 +13,7 @@ import com.winfusion.core.box64.EnvItem;
 import com.winfusion.core.env.EnvVarPresets;
 import com.winfusion.core.env.EnvVars;
 import com.winfusion.core.fex.FEXPresetManager;
+import com.winfusion.core.fs.CacheDirectory;
 import com.winfusion.core.gpu.DxvkConfig;
 import com.winfusion.core.net.WfNetDriver;
 import com.winfusion.feature.launcher.audio.FluidSynthServer;
@@ -194,13 +195,24 @@ public final class LaunchPlan {
         // 供容器内的程序识别自己跑在哪个桌面上；后面的用户列表可以覆盖它。
         env.put("XDG_CURRENT_DESKTOP", "tuxdesktop");
 
+        // 容器 home 下的 .cache：应用下发的几份可重建缓存都落在这里，目录名统一由
+        // CacheDirectory 给出——环境变量指到这里，作废判定也按同一份名字找（见该类注释），
+        // 两处一旦各写各的，清了 A 缓存却还读着 B 缓存，问题会非常难查。
+        Path cacheRoot = profile.getContainer().getCacheDir();
+
         // DXVK 的 pipeline state cache。它默认落在 exe 所在目录（也就是游戏安装目录），
         // 每个游戏各一份，容器删了这些文件还散在盘上；指到容器的 .cache 下，与 mesa 的
         // shader cache、fontconfig 的缓存放在同一处，清缓存时一起清。
-        // 目录由 Launcher.checkDirs() 先建好：DXVK 对这条路径只做单层 mkdir，.cache 本身
-        // 不存在时它建不出来，缓存会静默不落盘。
+        // 目录由启动期的 configure 阶段建好（见 CacheDirectory#sync）：DXVK 对这条路径只做
+        // 单层 mkdir，.cache 本身不存在时它建不出来，缓存会静默不落盘。
         env.put("DXVK_STATE_CACHE_PATH",
-                home.resolve(".cache").resolve("dxvk").toString());
+                CacheDirectory.dir(cacheRoot, CacheDirectory.DXVK).toString());
+
+        // vkd3d-proton 的 pipeline library 磁盘缓存。不给路径时落点由它自己拼（二进制里同时
+        // 有 %LOCALAPPDATA% 风格和 Z: 映射两套写法，实际落哪儿取决于跑在什么环境里），
+        // 这里与 DXVK 一样显式指到 .cache 下，位置固定了「清缓存」才清得到。
+        env.put("VKD3D_SHADER_CACHE_PATH",
+                CacheDirectory.dir(cacheRoot, CacheDirectory.VKD3D).toString());
 
         // GStreamer：HOME 已在上面给出，插件注册表缓存据此写到 $HOME/.cache/gstreamer-1.0；
         // 插件目录显式指向 rootfs——编译期默认路径也在该处，显式声明以便 prefix 变化后仍可用。
@@ -236,6 +248,18 @@ public final class LaunchPlan {
 
         // ---- 2. 模拟器 ----
         SettingWrapper wrapper = profile.getSettingWrapper();
+
+        // box64 的 DynaCache：翻译好的机器码落盘，下一次启动直接复用。0.4.3 的默认值就是
+        // 开启，这里显式写出来，是为了让「开没开」不取决于上游某个版本的默认值 ——
+        // 项目的「清缓存」和「按版本作废」（见 Box64Configure）都是按这个目录走的。
+        // 目录默认由 $XDG_CACHE_HOME 推出来，虽然当前指向的就是这里，但多一层推导；
+        // 写死之后落点和作废判定用的是同一个目录。
+        // arm64ec 下这段对 FEX 是空转，选了 wowbox64 时那半边照样读这几个变量；
+        // 放在预设之前，box64 预设与用户环境变量里写了同名项仍然覆盖这里。
+        env.put("BOX64_DYNACACHE", "1");
+        env.put("BOX64_DYNACACHE_FOLDER",
+                CacheDirectory.dir(cacheRoot, CacheDirectory.BOX64).toString());
+
         if (profile.isArm64EC()) {
             // ARM64EC 下由 FEX 转译 x86_64 PE。HODLL 决定 32 位（wow64）用哪个模拟器。
             boolean wowBox64 = wrapper.isContainerWowBox64Selected();

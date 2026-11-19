@@ -21,6 +21,7 @@ import androidx.annotation.StringRes;
 import com.winfusion.R;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.env.EnvVars;
+import com.winfusion.core.fs.CacheDirectory;
 import com.winfusion.core.net.WfNetDriver;
 import com.winfusion.core.net.WfNicIdentity;
 import com.winfusion.core.shell.ShellExecutor;
@@ -1691,8 +1692,10 @@ public class Launcher {
             FileUtils.checkDirectory(rootfs.getTmpDir());
             FileUtils.checkDirectory(rootfs.getXkbDir());
             /* DXVK 的 state cache 目录（见 LaunchPlan 的 DXVK_STATE_CACHE_PATH）。DXVK 自己
-             * 只做单层 mkdir，.cache 不存在时它建不出来，缓存就静默不落盘，所以先建好。 */
-            FileUtils.checkDirectory(profile.getContainer().getCacheDir().resolve("dxvk"));
+             * 只做单层 mkdir，.cache 不存在时它建不出来，缓存就静默不落盘，所以先建好。
+             * 目录名与 LaunchPlan / CacheDirectory 共用一份常量，避免两边改名走散。 */
+            FileUtils.checkDirectory(CacheDirectory.dir(profile.getContainer().getCacheDir(),
+                    CacheDirectory.DXVK));
             rootfs.createUserHomeSymlink(profile.getContainer().getHomeDir());
             createTmpSymlink(rootfs);
         } catch (IOException e) {
