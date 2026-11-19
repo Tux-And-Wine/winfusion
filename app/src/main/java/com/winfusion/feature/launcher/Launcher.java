@@ -1936,12 +1936,27 @@ public class Launcher {
             }
 
             // helper 也是这份 wine 名下的进程，环境与容器同一套。
+            //
+            // 它的 stdout/stderr 实际上是**整个容器**的输出：wfm 由 helper 拉起，游戏又从
+            // wfm 起，孙进程直接继承了这条管道。以前这两行只往 logcat 打，于是日志文件与
+            // 日志弹窗里只有主 shell 那一小段（启动横幅加 wineboot），游戏跑起来之后一片
+            // 空白 —— 调试频道开着也和没开一样，只能去 logcat 里捞。开关打开时同步写进
+            // 容器日志；关掉时不写，与主 shell 走 /dev/null 的语义保持一致。
+            boolean logEnabled = DebugSettingsConfig.getInstance().isLogEnabled();
             ShellExecutor executor = new ShellExecutor().putEnv(LaunchPlan.env(profile, context));
             executor.setCommand(command.toArray(new String[0]));
             helperExecutor = executor
                     .setWorkingDir(profile.getContainer().getUserHomeDir())
-                    .onStdOut(line -> Log.d(TAG, "winfusionhelper: " + line))
-                    .onStdErr(line -> Log.w(TAG, "winfusionhelper: " + line))
+                    .onStdOut(line -> {
+                        Log.d(TAG, "winfusionhelper: " + line);
+                        if (logEnabled)
+                            wineLog.write(line);
+                    })
+                    .onStdErr(line -> {
+                        Log.w(TAG, "winfusionhelper: " + line);
+                        if (logEnabled)
+                            wineLog.write(line);
+                    })
                     .onExit(code -> Log.i(TAG, "winfusionhelper exited: " + code))
                     .exec();
         } catch (IOException e) {
