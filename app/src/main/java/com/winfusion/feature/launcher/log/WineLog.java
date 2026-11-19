@@ -28,9 +28,14 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * 容器日志缓冲器。
  * <p>
- * 始终在内存中保留一份有界的最新日志，供日志弹窗实时展示；
+ * 始终在内存中保留一份有界的最新日志（最近 {@value #MAX_LINES} 行），供日志弹窗实时展示；
  * 当开启"写入日志文件"时，还会通过独立的写入线程实时追加到
  * {@code /sdcard/Download/WinFusion/wine_logs.txt}，避免阻塞进程输出读取线程。
+ * </p>
+ * <p>
+ * 两条出口的保留语义不同，诊断时不要当成同一份日志：内存与弹窗每一行都送达，
+ * 但只留最近 {@value #MAX_LINES} 行；文件持续追加、不受弹窗开关影响，但输出快过
+ * 存储 IO 时队列会丢最旧行，丢行以计数标记的形式写进文件（见 {@code dropMarker}）。
  * </p>
  */
 public class WineLog {
@@ -63,6 +68,15 @@ public class WineLog {
     private final ArrayDeque<String> lines = new ArrayDeque<>();
     private final List<WineLogListener> listeners = new ArrayList<>();
     private final AtomicBoolean closed = new AtomicBoolean(false);
+
+    /**
+     * 文件队列的丢行计数。丢行只发生在文件这条路上：内存缓冲与监听器
+     * 每一行都送达，不受影响。计数攒着，等队列腾出空位就补一条标记进
+     * 文件——诊断时看到的缺口因此有解释，而不是无声消失。
+     */
+    private final Object fileDropLock = new Object();
+    private long fileDroppedLines;
+    private long fileDroppedReported;
 
     private volatile BlockingQueue<String> fileQueue;
     private ExecutorService fileExecutor;
@@ -169,10 +183,16 @@ public class WineLog {
         if (!closed.compareAndSet(false, true))
             return;
         closeFile();
+        List<WineLogListener> snapshot;
         synchronized (lock) {
+            snapshot = new ArrayList<>(listeners);
             lines.clear();
             listeners.clear();
         }
+        /* 通知一声再散：绑着的弹窗据此清掉显示，诚实表达"这份日志结束了"，
+         * 而不是冻在旧内容上让人以为容器还在产出。 */
+        for (WineLogListener listener : snapshot)
+            listener.onLogCleared();
     }
 
     private void openFile(@NonNull Context context) {
@@ -191,6 +211,10 @@ public class WineLog {
                         Log.w(TAG, "Failed to close log writer.", e);
                     }
                     return;
+                }
+                synchronized (fileDropLock) {
+                    fileDroppedLines = 0;
+                    fileDroppedReported = 0;
                 }
                 fileQueue = queue;
                 fileWriter = writer;
@@ -221,8 +245,16 @@ public class WineLog {
             fileWriter = null;
         }
 
-        if (queue != null)
+        if (queue != null) {
+            /* 收尾时把还没报出去的丢行计数补进文件：这是最后一班车，
+             * 之后写入线程就退了，欠账再没机会落盘。 */
+            synchronized (fileDropLock) {
+                long unreported = fileDroppedLines - fileDroppedReported;
+                if (unreported > 0 && queue.offer(dropMarker(unreported, fileDroppedLines)))
+                    fileDroppedReported = fileDroppedLines;
+            }
             queue.offer(SHUTDOWN_TOKEN);
+        }
 
         if (executor != null) {
             executor.shutdown();
@@ -244,12 +276,27 @@ public class WineLog {
         }
     }
 
-    private static void enqueueFileWrite(@NonNull BlockingQueue<String> queue,
-                                         @NonNull String line) {
-        if (!queue.offer(line)) {
-            queue.poll();
-            queue.offer(line);
+    private void enqueueFileWrite(@NonNull BlockingQueue<String> queue,
+                                  @NonNull String line) {
+        synchronized (fileDropLock) {
+            if (!queue.offer(line)) {
+                queue.poll();
+                queue.offer(line);
+                fileDroppedLines++;
+            }
+            /* 标记本身也走这条队列：压力大时塞不进去就算了，压力一缓解
+             * 下一次写入就会把攒下的计数补进去，不会永久欠账。 */
+            long unreported = fileDroppedLines - fileDroppedReported;
+            if (unreported > 0 && queue.offer(dropMarker(unreported, fileDroppedLines)))
+                fileDroppedReported = fileDroppedLines;
         }
+    }
+
+    @NonNull
+    private static String dropMarker(long delta, long total) {
+        return "[" + LocalTime.now().format(TIME_FORMAT) + "] [winfusion] log file: dropped "
+                + delta + " lines since last report (" + total
+                + " total), output faster than storage";
     }
 
     private static void fileWriterLoop(@NonNull BlockingQueue<String> queue,

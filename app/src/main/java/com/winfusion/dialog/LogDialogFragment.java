@@ -135,14 +135,24 @@ public class LogDialogFragment extends DialogFragment {
     }
 
     /**
-     * 解析日志缓冲器：构造时拿到的实例为空时，再向宿主页面要一次。
+     * 解析日志缓冲器：以宿主页面手里的当前实例为准。
+     * <p>
+     * 构造时拿到的引用可能已经过期：容器收尾会关掉旧实例并换一个新的
+     * （{@code Launcher.clean()}），非空不代表还活着。所以每次 onStart 都向
+     * 宿主重新要一次，拿到不同的实例就换绑；宿主还没有（容器未启动）时
+     * 保留原值，等下次 onStart 再试。
+     * </p>
      */
     private void resolveWineLog() {
-        if (wineLog != null)
-            return;
         FragmentActivity activity = getActivity();
-        if (activity instanceof WineLogProvider provider)
-            wineLog = provider.getWineLog();
+        if (!(activity instanceof WineLogProvider provider))
+            return;
+        WineLog current = provider.getWineLog();
+        if (current == null || current == wineLog)
+            return;
+        if (wineLog != null)
+            wineLog.removeListener(listener);
+        wineLog = current;
     }
 
     @Override
