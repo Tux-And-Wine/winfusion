@@ -3,24 +3,20 @@ package com.winfusion.dialog;
 import android.app.Dialog;
 import android.content.Context;
 import android.os.Bundle;
-import android.text.SpannableString;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
-import android.text.style.BackgroundColorSpan;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.View;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.FragmentActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.DialogLogBinding;
+import com.winfusion.feature.launcher.log.LogLineAdapter;
 import com.winfusion.feature.launcher.log.WineLog;
 import com.winfusion.feature.launcher.log.WineLogFile;
 import com.winfusion.utils.DialogSizeUtils;
@@ -45,36 +41,28 @@ import java.util.concurrent.atomic.AtomicLong;
  * 实时展示容器日志，支持暂停滚动、清理、导出到
  * {@code /sdcard/Download/WinFusion/output_logs.txt} 与取消。
  * </p>
+ * <p>
+ * 渲染走 {@link LogLineAdapter}（RecyclerView 虚拟化）：日志行从子进程输出线程成批投递，
+ * 主线程每批只做一次 {@code notifyItemRangeInserted}，布局成本只跟可见行有关。
+ * 旧实现用单个 TextView 承载上千行带样式文本，每次追加都整串重排，输出高峰时主线程
+ * 被渲染占满，界面卡死乃至 ANR 闪退——那是要避免的反模式。
+ * </p>
  */
 public class LogDialogFragment extends DialogFragment {
 
     private static final String TAG = "LogDialogFragment";
-    private static final int MAX_RENDERED_LINES = 2000;
-    /** 我们自己往日志里写的行（启动 banner、写文件失败提示等）的行首标记。 */
-    private static final String SELF_PREFIX = "[winfusion]";
-    /** 行首时间戳 {@code [HH:mm:ss] } 的长度上限，用于快速跳过它。 */
-    private static final int TIMESTAMP_MAX_LENGTH = 12;
 
     private DialogLogBinding binding;
     private WineLog wineLog;
+    private LogLineAdapter adapter;
     private boolean paused;
-    private boolean showingHint;
-    private int renderedLines;
     private ExecutorService exportExecutor;
-
-    // 日志行按类别区分的底色（0 表示该类不上色）。
-    // 只在 onCreateDialog 里读一次：这些是静态资源，逐行 getColor 会拖慢输出高峰时的渲染。
-    private int colorErr;
-    private int colorWarn;
-    private int colorFixme;
-    private int colorTrace;
-    private int colorSelf;
 
     /**
      * 待渲染的日志行。
      * <p>
      * 日志行是从子进程的输出线程（{@code shell-io}）投递进来的，主线程成批取走渲染。
-     * 这个队列与 {@link #pendingLock} 一起，把"每行一次 {@code post} + 每行一次 {@code append}"
+     * 这个队列与 {@link #pendingLock} 一起，把"每行一次 {@code post} + 每行一次刷新"
      * 降成"每批一次"，是日志量大时不卡死的关键。
      * </p>
      */
@@ -107,10 +95,10 @@ public class LogDialogFragment extends DialogFragment {
                 flushPosted = false;
             }
             LifecycleUi.post(LogDialogFragment.this, () -> {
-                if (binding == null)
+                if (binding == null || adapter == null)
                     return;
-                binding.textLog.setText("");
-                renderedLines = 0;
+                adapter.clear();
+                updateEmptyHint();
             });
         }
     };
@@ -167,7 +155,12 @@ public class LogDialogFragment extends DialogFragment {
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         binding = DialogLogBinding.inflate(getLayoutInflater());
-        loadLogColors(binding.getRoot().getContext());
+        adapter = new LogLineAdapter(binding.getRoot().getContext());
+        binding.listLog.setLayoutManager(new LinearLayoutManager(requireContext()));
+        // 列表区域固定占满日志区，内容增减不改变它自身尺寸；逐项动画在高频插入时会堆积，关掉。
+        binding.listLog.setHasFixedSize(true);
+        binding.listLog.setItemAnimator(null);
+        binding.listLog.setAdapter(adapter);
         setupButtons();
         return new MaterialAlertDialogBuilder(requireContext())
                 .setView(binding.getRoot())
@@ -184,7 +177,6 @@ public class LogDialogFragment extends DialogFragment {
         // 明确设计：点击空白处不关闭弹窗，只能通过"取消"按钮关闭
         if (dialog != null)
             dialog.setCanceledOnTouchOutside(false);
-        applyDialogColors();
         if (dialog != null && binding != null)
             DialogSizeUtils.fitToScreen(dialog, binding.getRoot());
         renderSnapshot();
@@ -208,6 +200,7 @@ public class LogDialogFragment extends DialogFragment {
             exportExecutor.shutdownNow();
             exportExecutor = null;
         }
+        adapter = null;
         binding = null;
         super.onDestroy();
     }
@@ -228,41 +221,23 @@ public class LogDialogFragment extends DialogFragment {
         if (!paused) {
             // 恢复时跳到最新日志并跟随滚动
             renderSnapshot();
-            scrollToBottom();
         }
     }
 
     private void renderSnapshot() {
-        if (binding == null)
+        if (binding == null || adapter == null)
             return;
         List<String> snapshot = wineLog == null ? List.of() : wineLog.snapshot();
-        if (snapshot.isEmpty()) {
-            // 空弹窗最容易被当成"日志功能坏了"，这里明确写出当前是什么状态
-            binding.textLog.setText(R.string.log_empty_hint);
-            showingHint = true;
-            renderedLines = 0;
-        } else {
-            // 只渲染尾部：内存缓冲有 5000 行，全塞进 TextView 会让每次布局都很贵，
-            // 而用户看的是最新日志，旧行留着只会拖慢滚动。
-            int from = Math.max(0, snapshot.size() - MAX_RENDERED_LINES);
-            List<String> visible = snapshot.subList(from, snapshot.size());
-            SpannableStringBuilder builder = new SpannableStringBuilder();
-            for (String line : visible) {
-                builder.append(colorizeLine(line));
-                builder.append('\n');
-            }
-            binding.textLog.setText(builder);
-            showingHint = false;
-            renderedLines = visible.size();
-        }
+        adapter.replaceAll(snapshot);
+        updateEmptyHint();
         scrollToBottom();
     }
 
     /**
-     * 把这一轮攒下的日志一次性刷进文本框。
+     * 把这一轮攒下的日志一次性刷进列表。
      * <p>
-     * 关键在"一次"：一批几十上百行只做一次 {@code append}、一次布局、一次滚动，
-     * 而不是每行各来一遍。
+     * 关键在"一次"：一批几十上百行只做一次 {@code notifyItemRangeInserted}、一次布局、
+     * 一次滚动，而不是每行各来一遍。RecyclerView 只绑定可见行，批次再大渲染成本也恒定。
      * </p>
      */
     private void flushPendingLines() {
@@ -278,176 +253,29 @@ public class LogDialogFragment extends DialogFragment {
             // 于是天然形成"每个消息周期刷一批"的节流，不需要额外定时器。
             flushPosted = false;
         }
-        if (binding == null || paused)
+        if (binding == null || adapter == null || paused)
             return;
-        if (showingHint) {
-            // 状态说明不是日志行，第一批真日志到来时把它顶掉
-            binding.textLog.setText("");
-            showingHint = false;
-        }
-        // 一批拼成一个可带样式的段，最后只做一次 append：
-        // append 的参数是 Spannable，TextView 会就地追加而不是整串重建，
-        // 这是日志量大时仍然只付"增量"代价的前提。
-        SpannableStringBuilder builder = new SpannableStringBuilder();
-        for (String line : batch) {
-            builder.append(colorizeLine(line));
-            builder.append('\n');
-        }
-        binding.textLog.append(builder);
-        renderedLines += batch.size();
-        if (renderedLines > MAX_RENDERED_LINES)
-            trimRenderedLines();
+        adapter.appendBatch(batch);
+        updateEmptyHint();
         scrollToBottom();
     }
 
-    /**
-     * 把文本框裁剪到最多 {@link #MAX_RENDERED_LINES} 行（丢头保尾）。
-     * <p>
-     * 旧实现在行数超限时调 {@code renderSnapshot()} 全量重建，而它会把自己的
-     * {@code renderedLines} 设成快照总数（内存缓冲最多 5000 行）——于是缓冲一满就恒
-     * ≥ 上限，<b>之后每来一行都触发一次全量重建</b>（复制 5000 行数组 + 拼接字符串 +
-     * {@code setText} + 重新布局），输出高峰时直接卡死甚至 OOM。
-     * 这里改成只做一次"丢头保尾"的裁剪，并且裁到上限的一半，让下次裁剪隔得更久。
-     * </p>
-     */
-    private void trimRenderedLines() {
-        final int keep = MAX_RENDERED_LINES / 2;
-        CharSequence text = binding.textLog.getText();
-        int index = text.length();
-        int count = 0;
-        while (index > 0 && count <= keep) {
-            index--;
-            if (text.charAt(index) == '\n')
-                count++;
-        }
-        if (index <= 0)
+    /** 列表为空时显示状态说明，避免空弹窗被当成"日志功能坏了"。 */
+    private void updateEmptyHint() {
+        if (binding == null || adapter == null)
             return;
-        binding.textLog.setText(text.subSequence(index + 1, text.length()));
-        renderedLines = Math.max(0, count - 1);
+        binding.textEmptyHint.setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
     }
 
     /**
-     * 读取日志行高亮用的底色。只读一次。
+     * 跟随到最新一行。{@code scrollToPosition} 会把目标行带入视口，
+     * 配合追加时的 {@code notifyItemRangeInserted} 在同一次布局里生效。
      */
-    private void loadLogColors(@NonNull Context context) {
-        colorErr = ContextCompat.getColor(context, R.color.log_line_err);
-        colorWarn = ContextCompat.getColor(context, R.color.log_line_warn);
-        colorFixme = ContextCompat.getColor(context, R.color.log_line_fixme);
-        colorTrace = ContextCompat.getColor(context, R.color.log_line_trace);
-        colorSelf = ContextCompat.getColor(context, R.color.log_line_self);
-    }
-
-    /**
-     * 按类别给一行日志加文字背景色，便于在大量输出里一眼分辨。
-     * <p>
-     * 时间戳与正文一起上色，整行形成一个色块；没有归类的行原样返回，
-     * 连一个样式对象都不产生。判定只做前缀比较，是 O(1)，不引入正则。
-     * </p>
-     *
-     * @param line 已带时间戳的日志行
-     * @return 可直接渲染的文本
-     */
-    @NonNull
-    private CharSequence colorizeLine(@NonNull String line) {
-        int background = backgroundColorOf(line);
-        if (background == 0)
-            return line;
-        SpannableString spannable = new SpannableString(line);
-        spannable.setSpan(new BackgroundColorSpan(background), 0, line.length(),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        return spannable;
-    }
-
-    /**
-     * 取一行日志对应的底色；不属于任何已知类别时返回 0。
-     */
-    private int backgroundColorOf(@NonNull String line) {
-        int from = channelStart(line);
-        if (line.startsWith("err:", from))
-            return colorErr;
-        if (line.startsWith("warn:", from))
-            return colorWarn;
-        if (line.startsWith("fixme:", from))
-            return colorFixme;
-        if (line.startsWith("trace:", from))
-            return colorTrace;
-        if (line.startsWith(SELF_PREFIX, from))
-            return colorSelf;
-        return 0;
-    }
-
-    /**
-     * 找到日志正文的起点，也就是跳过行首的时间戳与 Wine 的线程号。
-     * <p>
-     * 打开 WINEDEBUG 后 Wine 的行首形如 {@code 0024:fixme:...}（4 位十六进制线程号），
-     * 也有直接 {@code fixme:...} 的形式，两种都要能跳过。
-     * </p>
-     */
-    private static int channelStart(@NonNull String line) {
-        int from = 0;
-        if (line.startsWith("[")) {
-            int close = line.indexOf("] ", 1);
-            if (close > 0 && close <= TIMESTAMP_MAX_LENGTH)
-                from = close + 2;
-        }
-        if (from + 5 <= line.length() && line.charAt(from + 4) == ':'
-                && isHexThreadId(line, from))
-            from += 5;
-        return from;
-    }
-
-    private static boolean isHexThreadId(@NonNull String line, int from) {
-        for (int i = 0; i < 4; i++) {
-            char c = line.charAt(from + i);
-            boolean hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-            if (!hex)
-                return false;
-        }
-        return true;
-    }
-
     private void scrollToBottom() {
-        binding.scrollLog.post(() -> {
-            if (binding == null)
-                return;
-            View content = binding.scrollLog.getChildAt(0);
-            if (content == null)
-                return;
-            int scrollRange = Math.max(0, content.getHeight() +
-                    binding.scrollLog.getPaddingTop() + binding.scrollLog.getPaddingBottom() -
-                    binding.scrollLog.getHeight());
-            binding.scrollLog.scrollTo(0, scrollRange);
-        });
-    }
-
-
-    /**
-     * 日志区配色走 MD3 color role。
-     *
-     * <p>以前这里按明暗模式硬编码了一组中性色（#242424 / #E9E9E9 / #D6D6D6），
-     * 还自己画了窗口背景（半透明 + 28dp 圆角）。那是 MD2 时代的固定色思路：
-     * 窗口背景应当由 {@code materialAlertDialogTheme} 提供，自绘会和主题的圆角、层级、
-     * 动态取色全部打架。现在只给日志区上色，窗口外观交回主题。</p>
-     */
-    private void applyDialogColors() {
-        if (binding == null)
+        if (binding == null || adapter == null || adapter.getItemCount() == 0)
             return;
-        Context context = requireContext();
-        binding.scrollLog.setBackgroundColor(resolveColor(context,
-                com.google.android.material.R.attr.colorSurfaceVariant));
-        binding.textLog.setTextColor(resolveColor(context,
-                com.google.android.material.R.attr.colorOnSurfaceVariant));
+        binding.listLog.scrollToPosition(adapter.getItemCount() - 1);
     }
-
-    /** 解析主题属性对应的颜色值。 */
-    private static int resolveColor(@NonNull Context context, int attr) {
-        TypedValue value = new TypedValue();
-        if (context.getTheme().resolveAttribute(attr, value, true))
-            return value.data;
-        return 0;
-    }
-
-
 
     private void exportLog() {
         if (wineLog == null) {

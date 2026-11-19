@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  日志弹窗里的一行。RecyclerView 只绑定可见的几十行，渲染成本与日志总量无关，
+  这是高频输出下不卡死的关键（旧实现把上千行塞进单个 TextView，每次追加都要整串重排）。
+  底色与文字色在 LogLineAdapter 里按类别设置，这里不写死。
+-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/text_line"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fontFamily="monospace"
+    android:paddingStart="2dp"
+    android:paddingEnd="2dp"
+    android:paddingTop="1dp"
+    android:paddingBottom="1dp"
+    android:textSize="12sp" />
