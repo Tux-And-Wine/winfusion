@@ -126,6 +126,7 @@ public class ContentManagerActivity extends AppCompatActivity {
                 modeFilter != Filter.Box64 &&
                 modeFilter != Filter.Wine &&
                 modeFilter != Filter.FEX &&
+                modeFilter != Filter.WowBox64 &&
                 modeFilter != Filter.DirectX_8_to_11 &&
                 modeFilter != Filter.DirectX_12 &&
                 modeFilter != Filter.Vulkan_Driver &&
@@ -296,7 +297,9 @@ public class ContentManagerActivity extends AppCompatActivity {
             return;
         WfpType type = model.getWfp().getWfpType();
         // 内置候选不会走到这里（它不是 WfpModel），所以 wfpHome 必然非空
-        boolean lazyExtract = type == WfpType.DXVK || type == WfpType.VKD3D || type == WfpType.FEX;
+        // FEX / wowbox64 的产物由启动链写入 wine 本体，选中时只落配置（见 WineConfigure）
+        boolean lazyExtract = type == WfpType.DXVK || type == WfpType.VKD3D
+                || type == WfpType.FEX || type == WfpType.WowBox64;
         if (lazyExtract) {
             selectContent(model);
             UiUtils.showShortToast(this, R.string.switch_content_success);
@@ -355,6 +358,10 @@ public class ContentManagerActivity extends AppCompatActivity {
                 getString(R.string.box64)));
         items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_winehq, R.string.wine, Filter.Wine,
                 getString(R.string.wine)));
+        items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_fex, R.string.fex, Filter.FEX,
+                getString(R.string.fex)));
+        items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_box64, R.string.wowbox64,
+                Filter.WowBox64, getString(R.string.wowbox64)));
         items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_dx,
                 R.string.directx_wrapper, Filter.DirectX_Wrapper, getString(R.string.directx_wrapper)));
         // 这一页是 Mesa 包页面：只列 Mesa 驱动包，用来换 turnip + zink 这一整包。
@@ -574,6 +581,8 @@ public class ContentManagerActivity extends AppCompatActivity {
             titleId = R.string.choose_box64;
         else if (modeFilter == Filter.FEX)
             titleId = R.string.choose_fex;
+        else if (modeFilter == Filter.WowBox64)
+            titleId = R.string.wowbox64;
         else if (modeFilter == Filter.Soundfont)
             titleId = R.string.choose_soundfont;
         else if (modeFilter == Filter.DirectX_8_to_11)
@@ -655,7 +664,8 @@ public class ContentManagerActivity extends AppCompatActivity {
                 // 白色填充的图标就变成白板 —— 「全部」那一项曾经就是这么白的。
                 boolean keepsOwnColor = item.iconId == R.drawable.ic_box64
                         || item.iconId == R.drawable.ic_winehq
-                        || item.iconId == R.drawable.ic_mesa;
+                        || item.iconId == R.drawable.ic_mesa
+                        || item.iconId == R.drawable.ic_fex;
                 if (!keepsOwnColor) {
                     binding.imageIcon.setImageTintList(ColorStateList.valueOf(
                             ThemeUtils.getColorFromAttr(parent.getContext(),

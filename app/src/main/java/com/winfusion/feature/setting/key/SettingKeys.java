@@ -331,11 +331,23 @@ public enum SettingKeys implements Key {
     ContainerBox64Preset(ContainerBox64, "Preset", v("compatibility")),
     ContainerBox64RunControlFile(ContainerBox64, "RunControlFile", v("builtin")),
 
-    // fex (arm64ec)
+    // 模拟设置 (arm64ec)
+    //
+    // 这一组在界面上叫「模拟设置」：FEX 是 ARM64EC 的必需项（64 位转译），
+    // HODLL 再决定 32 位（wow64）用哪套后端。选 wowbox64 时下面两项才出现，
+    // 它们是 FEX 的增量，所以键路径仍挂在 FEX 下面，不做配置迁移。
     ContainerFEX(Container, "FEX"), // group
     ContainerFEXVersion(ContainerFEX, "Version", v(Constants.BUILTIN_FEX_VERSION)),
     ContainerFEXPreset(ContainerFEX, "Preset", v("compatibility")),
     ContainerFEXHodll(ContainerFEX, "Hodll", v("0")),
+    /** wowbox64 包版本（仅 HODLL = wowbox64 时生效）。 */
+    ContainerWowBox64Version(ContainerFEX, "WowBox64Version",
+            v(Constants.BUILTIN_WOWBOX64_VERSION)),
+    /**
+     * wowbox64 预设。复用 box64 的预设体系 —— wowbox64 内部就是 box64，
+     * 读的是同一批 {@code BOX64_*} 变量。
+     */
+    ContainerWowBox64Preset(ContainerFEX, "WowBox64Preset", v("compatibility")),
 
     // input
     ContainerInput(Container, "Input"), // group
@@ -537,6 +549,9 @@ public enum SettingKeys implements Key {
     LabelFEX(Label, "FEX"),
     LabelFEXChoose(LabelFEX, "Choose"),
     LabelFEXManagePresets(LabelFEX, "ManagePresets"),
+    LabelWowBox64(LabelFEX, "WowBox64"),
+    LabelWowBox64Choose(LabelWowBox64, "Choose"),
+    LabelWowBox64ManagePresets(LabelWowBox64, "ManagePresets"),
     LabelEnvVars(Label, "EnvVars"),
     LabelDrives(Label, "Drives"),
     // 纯动作项：打开「Wine 函数库」页（选择结果写在 ContainerWinComponents 上）

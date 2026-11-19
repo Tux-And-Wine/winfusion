@@ -64,6 +64,13 @@ public class WineConfigure extends Configure {
 
     private static final String TAG = "WineConfigure";
 
+    /** ARM64EC 的 64 位转译器，fex 包恒定提供。 */
+    private static final String FEX_ARM64EC_DLL = "libarm64ecfex.dll";
+    /** FEX 自带的 32 位（wow64）后端，HODLL 选 FEX 时生效。 */
+    private static final String FEX_WOW64_DLL = "libwow64fex.dll";
+    /** box64 的 32 位（wow64）后端，HODLL 选 wowbox64 时来自它自己的增量包。 */
+    private static final String WOWBOX64_DLL = "wowbox64.dll";
+
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context) throws LauncherException {
         setupWineBinaryPath(profile);
@@ -332,12 +339,33 @@ public class WineConfigure extends Configure {
         if (wineHome == null)
             throw new LauncherException("Wine home is not configured.");
 
+        // 32 位侧到底要哪个后端：HODLL 决定。wowbox64.dll 从它自己的增量包来，
+        // libwow64fex.dll 从 fex 包来，两者不会同时需要。
+        boolean wowBox64 = profile.getSettingWrapper().isContainerWowBox64Selected();
+
+        installFexPackage(profile, context, fexVersion, wineHome, wowBox64);
+
+        if (wowBox64)
+            installWowBox64Package(profile, context, wineHome);
+    }
+
+    /**
+     * 解压 fex 包并写入 wine 本体与前缀。
+     * <p>
+     * 恒定提供 {@code libarm64ecfex.dll}（ARM64EC 的 64 位转译器，没有它 wine 起不来）；
+     * 32 位侧的 {@code libwow64fex.dll} 只在 HODLL 选 FEX 时才复制 —— 选了 wowbox64
+     * 的情况下它不会被加载，留在本体会变成用不上的文件。
+     * </p>
+     */
+    private void installFexPackage(@NonNull Profile profile, @NonNull Context context,
+                                   @NonNull String fexVersion, @NonNull Path wineHome,
+                                   boolean wowBox64) throws LauncherException {
         // 版本记录不能单独当作「已经装好了」：它是 SharedPreferences 里的全局值，产物却在
         // wine 本体里 —— rootfs 重装、换 wine 包、手动删目录都会把产物带走而记录仍在。
         // 只看版本号会在这里提前返回，让容器永远缺 FEX 而且没有自愈机会（唯一的手动绕过
         // 办法是改一次 FEX 版本号）。故与 ensureBox64 / ensureMesa 一致，一并校验产物本身。
         if (Objects.equals(fexVersion, BuiltinManager.getRecordedFexVersion(context))
-                && fexDllsInstalled(profile, wineHome))
+                && fexDllsInstalled(wineHome, wowBox64))
             return;
 
         Path tempDir = null;
@@ -348,17 +376,28 @@ public class WineConfigure extends Configure {
             if (!Files.isDirectory(fexSystem32))
                 throw new LauncherException("FEX package has no system32 dir: " + fexVersion);
 
+            // fex 包带两件：libarm64ecfex.dll 恒定要，libwow64fex.dll 看 HODLL。
+            // 选了 wowbox64 时先不复制它 —— 否则 HODLL 切回来时产物校验会被这份旧的混淆。
+            Path staging = tempDir.resolve("fex-selected");
+            Files.createDirectories(staging);
+            Files.copy(fexSystem32.resolve(FEX_ARM64EC_DLL), staging.resolve(FEX_ARM64EC_DLL),
+                    StandardCopyOption.REPLACE_EXISTING);
+            if (!wowBox64) {
+                Files.copy(fexSystem32.resolve(FEX_WOW64_DLL), staging.resolve(FEX_WOW64_DLL),
+                        StandardCopyOption.REPLACE_EXISTING);
+            }
+
             // wine 本体：64 位与 32 位目录都放一份，直接覆盖
-            copyFiles(fexSystem32, wineHome.resolve("lib/wine/aarch64-windows"));
-            copyFiles(fexSystem32, wineHome.resolve("lib/wine/i386-windows"));
+            copyFiles(staging, wineHome.resolve("lib/wine/aarch64-windows"));
+            copyFiles(staging, wineHome.resolve("lib/wine/i386-windows"));
 
             // wine 前缀：存在且 system32/syswow64 就位才写
             Path prefixDir = profile.getContainer().getWinePrefixDir();
             Path system32 = prefixDir.resolve("drive_c/windows/system32");
             Path syswow64 = prefixDir.resolve("drive_c/windows/syswow64");
             if (Files.isDirectory(system32) && Files.isDirectory(syswow64)) {
-                copyFiles(fexSystem32, system32);
-                copyFiles(fexSystem32, syswow64);
+                copyFiles(staging, system32);
+                copyFiles(staging, syswow64);
             }
 
             BuiltinManager.recordFexVersion(context, fexVersion);
@@ -375,21 +414,146 @@ public class WineConfigure extends Configure {
     }
 
     /**
-     * FEX 的 DLL 是否已就位在 wine 本体里。
+     * 解压 wowbox64 增量包并把 {@code wowbox64.dll} 写进 wine 本体与前缀。
      * <p>
-     * 只校验本次真正会被加载的那两件：x86_64 侧固定是 {@code libarm64ecfex.dll}，
-     * 32 位侧按 HODLL 取值取 {@code libwow64fex.dll} 或 {@code wowbox64.dll}
-     * （与 {@link LaunchPlan#env} 同一套取值）。两者由同一次复制整批写入，缺任意一个
-     * 都说明这套 FEX 没装好。
+     * 只在 HODLL 选了 wowbox64 时调用。包不存在时<b>不抛异常</b>，只打日志并让调用方
+     * 回落 —— 那时 wine 本体里已经有 {@code libwow64fex.dll} 吗？不一定（HODLL=1 时
+     * 上面没复制它）。所以这里失败会显式补一份 FEX 自带的 wow64 后端，保证 32 位能用。
      * </p>
      */
-    private boolean fexDllsInstalled(@NonNull Profile profile, @NonNull Path wineHome) {
+    private void installWowBox64Package(@NonNull Profile profile, @NonNull Context context,
+                                        @NonNull Path wineHome) {
+        String version = profile.getSettingWrapper().getContainerWowBox64Version();
+        if (version.isEmpty())
+            version = Constants.BUILTIN_WOWBOX64_VERSION;
+
+        // 与 fex 一样的双重判据：版本记录 + 产物本身都在，才跳过
         Path windowsDir = wineHome.resolve("lib/wine/aarch64-windows");
-        String hodll = profile.getSettingWrapper().getContainerFexHodll() == 0
-                ? "libwow64fex.dll"
-                : "wowbox64.dll";
-        return Files.isRegularFile(windowsDir.resolve("libarm64ecfex.dll"))
-                && Files.isRegularFile(windowsDir.resolve(hodll));
+        boolean installed = Files.isRegularFile(windowsDir.resolve(WOWBOX64_DLL))
+                && Files.isRegularFile(wineHome.resolve("lib/wine/i386-windows")
+                .resolve(WOWBOX64_DLL));
+        if (installed && Objects.equals(version, BuiltinManager.getRecordedWowBox64Version(context)))
+            return;
+
+        Path tempDir = null;
+        try {
+            tempDir = Files.createTempDirectory(profile.getFilesDir(), "wowbox64-extract-");
+            extractWowBox64Package(context, version, tempDir);
+            Path system32 = tempDir.resolve("system32");
+            if (!Files.isRegularFile(system32.resolve(WOWBOX64_DLL)))
+                throw new LauncherException(
+                        "wowbox64 package has no " + WOWBOX64_DLL + ": " + version);
+
+            Path staging = tempDir.resolve("wowbox64-selected");
+            Files.createDirectories(staging);
+            Files.copy(system32.resolve(WOWBOX64_DLL), staging.resolve(WOWBOX64_DLL),
+                    StandardCopyOption.REPLACE_EXISTING);
+
+            copyFiles(staging, wineHome.resolve("lib/wine/aarch64-windows"));
+            copyFiles(staging, wineHome.resolve("lib/wine/i386-windows"));
+
+            Path prefixDir = profile.getContainer().getWinePrefixDir();
+            Path prefixSystem32 = prefixDir.resolve("drive_c/windows/system32");
+            Path prefixSyswow64 = prefixDir.resolve("drive_c/windows/syswow64");
+            if (Files.isDirectory(prefixSystem32) && Files.isDirectory(prefixSyswow64)) {
+                copyFiles(staging, prefixSystem32);
+                copyFiles(staging, prefixSyswow64);
+            }
+
+            BuiltinManager.recordWowBox64Version(context, version);
+        } catch (IOException | CompressorException | WfpParser.BadWfpFormatException
+                 | LauncherException e) {
+            // 装了没法用：降级到 FEX 自带的 32 位后端，容器仍能起 32 位程序
+            Log.w(TAG, "Failed to install wowbox64, falling back to libwow64fex.dll: "
+                    + e.getMessage());
+            fallbackToFexWow64(profile, context, wineHome);
+        } finally {
+            if (tempDir != null) {
+                try {
+                    FileUtils.deleteDirectories(tempDir);
+                } catch (IOException ignored) {
+                }
+            }
+        }
+    }
+
+    /**
+     * wowbox64 不可用时，把 FEX 自带的 {@code libwow64fex.dll} 补回 wine 本体。
+     * <p>
+     * HODLL=1 时 {@link #installFexPackage} 不复制它，所以这里要单独补一次，
+     * 否则 32 位程序会缺 DLL。补不回来（连 fex 包都读不到）时记日志不再抛 ——
+     * 64 位程序仍然能跑。
+     * </p>
+     */
+    private void fallbackToFexWow64(@NonNull Profile profile, @NonNull Context context,
+                                    @NonNull Path wineHome) {
+        String fexVersion = profile.getSettingWrapper().getContainerFexVersion();
+        if (fexVersion.isEmpty())
+            return;
+        Path tempDir = null;
+        try {
+            tempDir = Files.createTempDirectory(profile.getFilesDir(), "fex-wow64-fallback-");
+            extractFexPackage(context, fexVersion, tempDir);
+            Path fexSystem32 = tempDir.resolve("system32");
+            Path staging = tempDir.resolve("fex-wow64-only");
+            Files.createDirectories(staging);
+            Files.copy(fexSystem32.resolve(FEX_WOW64_DLL), staging.resolve(FEX_WOW64_DLL),
+                    StandardCopyOption.REPLACE_EXISTING);
+
+            copyFiles(staging, wineHome.resolve("lib/wine/aarch64-windows"));
+            copyFiles(staging, wineHome.resolve("lib/wine/i386-windows"));
+
+            Path prefixDir = profile.getContainer().getWinePrefixDir();
+            Path prefixSystem32 = prefixDir.resolve("drive_c/windows/system32");
+            Path prefixSyswow64 = prefixDir.resolve("drive_c/windows/syswow64");
+            if (Files.isDirectory(prefixSystem32) && Files.isDirectory(prefixSyswow64)) {
+                copyFiles(staging, prefixSystem32);
+                copyFiles(staging, prefixSyswow64);
+            }
+            // 记录成 FEX 的版本，避免下次启动再次尝试 wowbox64 并再次失败
+            BuiltinManager.recordWowBox64Version(context, fexVersion);
+        } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
+            Log.w(TAG, "Fallback to libwow64fex.dll failed: " + e.getMessage());
+        } finally {
+            if (tempDir != null) {
+                try {
+                    FileUtils.deleteDirectories(tempDir);
+                } catch (IOException ignored) {
+                }
+            }
+        }
+    }
+
+    /**
+     * 把 wowbox64 包解压到临时目录。wfp 包走 {@code extractWfpTo}，内置包走内置 asset。
+     */
+    private void extractWowBox64Package(@NonNull Context context, @NonNull String version,
+                                        @NonNull Path targetDir)
+            throws IOException, CompressorException, WfpParser.BadWfpFormatException {
+        Wfp wfp = ContentManager.getInstance().loadWfp(version, WfpType.WowBox64);
+        if (wfp != null)
+            ContentManager.getInstance().extractWfpTo(version, WfpType.WowBox64, targetDir);
+        else
+            BuiltinManager.extractWowBox64To(context, version, targetDir);
+    }
+
+    /**
+     * FEX 的 DLL 是否已就位在 wine 本体里。
+     * <p>
+     * 恒定校验 {@code libarm64ecfex.dll}（ARM64EC 的 64 位转译器）。32 位侧按 HODLL：
+     * 选 FEX 后端时校验 {@code libwow64fex.dll}，选 wowbox64 时那条由
+     * {@link #installWowBox64Package} 自己的判据负责，这里不管。
+     * </p>
+     * <p>
+     * 只查 64 位模块目录：它和 32 位目录由同一批复制写入，不一致只可能来自人为破坏，
+     * 那种情况前面按版本号 + 64 位产物已经能自愈。
+     * </p>
+     */
+    private boolean fexDllsInstalled(@NonNull Path wineHome, boolean wowBox64) {
+        Path windowsDir = wineHome.resolve("lib/wine/aarch64-windows");
+        if (!Files.isRegularFile(windowsDir.resolve(FEX_ARM64EC_DLL)))
+            return false;
+        return wowBox64 || Files.isRegularFile(windowsDir.resolve(FEX_WOW64_DLL));
     }
 
     /**

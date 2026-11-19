@@ -1331,6 +1331,11 @@ public class SettingWrapper {
         setForLocalPriority(SettingKeys.ContainerFEXPreset, new ConfigPrimitive(preset));
     }
 
+    /** HODLL 取值：32 位（wow64）用 FEX 自带的 {@code libwow64fex.dll}。 */
+    public static final int HODLL_LIBWOW64FEX = 0;
+    /** HODLL 取值：32 位（wow64）用 box64 的 {@code wowbox64.dll}。 */
+    public static final int HODLL_WOWBOX64 = 1;
+
     /**
      * 获取容器的 HODLL 选择。
      * 关联 {@link SettingKeys#ContainerFEXHodll}
@@ -1349,6 +1354,58 @@ public class SettingWrapper {
      */
     public void setContainerFexHodll(int hodll) {
         setForLocalPriority(SettingKeys.ContainerFEXHodll, new ConfigPrimitive(String.valueOf(hodll)));
+    }
+
+    /**
+     * 容器的 32 位模拟器是否选了 wowbox64。
+     * 关联 {@link SettingKeys#ContainerFEXHodll}
+     *
+     * @return HODLL = wowbox64 时返回 true
+     */
+    public boolean isContainerWowBox64Selected() {
+        return getContainerFexHodll() == HODLL_WOWBOX64;
+    }
+
+    /**
+     * 获取容器的 wowbox64 版本。
+     * 关联 {@link SettingKeys#ContainerWowBox64Version}
+     *
+     * @return 容器的 wowbox64 版本标识
+     */
+    @NonNull
+    public String getContainerWowBox64Version() {
+        return getFromLocalPriority(SettingKeys.ContainerWowBox64Version).getAsString();
+    }
+
+    /**
+     * 设定容器的 wowbox64 版本。
+     * 关联 {@link SettingKeys#ContainerWowBox64Version}
+     *
+     * @param version 容器的 wowbox64 版本标识
+     */
+    public void setContainerWowBox64Version(@NonNull String version) {
+        setForLocalPriority(SettingKeys.ContainerWowBox64Version, new ConfigPrimitive(version));
+    }
+
+    /**
+     * 获取容器的 wowbox64 预设。
+     * 关联 {@link SettingKeys#ContainerWowBox64Preset}
+     *
+     * @return 容器的 wowbox64 预设标识
+     */
+    @NonNull
+    public String getContainerWowBox64Preset() {
+        return getFromLocalPriority(SettingKeys.ContainerWowBox64Preset).getAsString();
+    }
+
+    /**
+     * 设定容器的 wowbox64 预设。
+     * 关联 {@link SettingKeys#ContainerWowBox64Preset}
+     *
+     * @param preset 容器的 wowbox64 预设标识
+     */
+    public void setContainerWowBox64Preset(@NonNull String preset) {
+        setForLocalPriority(SettingKeys.ContainerWowBox64Preset, new ConfigPrimitive(preset));
     }
 
     /**
