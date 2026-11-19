@@ -275,7 +275,7 @@
     <string name="import_cursor_theme_done">Imported “%1$s” (%2$d entries) into usr/share/icons.\n\nRestart the container to see it.</string>
     <string name="import_cursor_theme_failed">Import failed: %1$s</string>
     <string name="cursor_theme">Cursor theme</string>
-    <string name="cursor_theme_description">Which Xcursor theme the compositor draws the standard cursor with. Import one below; the first item keeps using the container environment variable.</string>
+    <string name="cursor_theme_description">Which Xcursor theme the compositor draws the standard cursor with. Import one below; the first item keeps using the container environment variable, falling back to the built-in Notwaita-White.</string>
     <string name="cursor_theme_follow_container">Follow container environment</string>
     <string name="cursor_theme_delete">Delete cursor theme</string>
     <string name="cursor_theme_delete_none">No imported theme is selected.</string>

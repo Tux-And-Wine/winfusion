@@ -1748,12 +1748,14 @@ public class Launcher {
          *
          * 来源是「总设置 > 杂项」，容器环境变量只作兜底：主题在 app 里导入过就用导入的
          * 那套，光标尺寸拖过滑块就用滑块的值，没动过则仍按容器环境变量走。
-         * 没配就传空，合成器用内置图形或主题的 default。 */
+         * 两处都没有时用 app 侧默认主题（rootfs-extra 自带的那套），不再是空串。 */
         EnvVars westonEnvVars = new EnvVars(wrapper.getContainerEnvVars());
         GlobalSettingsConfig globalSettings = GlobalSettingsConfig.getInstance();
         String cursorTheme = globalSettings.getCursorTheme();
         if (cursorTheme.isEmpty())
             cursorTheme = westonEnvVars.get("XCURSOR_THEME");
+        if (cursorTheme.isEmpty())
+            cursorTheme = GlobalSettingsConfig.DEFAULT_CURSOR_THEME;
         int cursorSize = globalSettings.getCursorSize();
         /* 配置可能被手改过（settings.json 是纯文本）。离谱的值直接回默认，
          * 别把 0 或者 9999 送进合成器。 */

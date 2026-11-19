@@ -34,6 +34,12 @@ public class GlobalSettingsConfig {
     /** 光标尺寸默认值（像素）。容器环境变量没设时也用这个。 */
     public static final int DEFAULT_CURSOR_SIZE = 32;
 
+    /**
+     * 光标主题默认值。rootfs-extra 自带这套主题（usr/share/icons 下），
+     * 用户没选、容器环境变量也没设时用它，而不是退回合成器的内置箭头。
+     */
+    public static final String DEFAULT_CURSOR_THEME = "Notwaita-White";
+
     /** 鼠标灵敏度默认值（百分比）。等于它就是"用户没动过"。 */
     public static final int DEFAULT_POINTER_SPEED = 100;
 
