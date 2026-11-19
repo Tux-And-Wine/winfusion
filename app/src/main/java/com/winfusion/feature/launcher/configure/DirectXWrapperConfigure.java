@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 
 import com.winfusion.R;
 import com.winfusion.core.compression.exception.CompressorException;
+import com.winfusion.core.fs.CacheDirectory;
 import com.winfusion.core.registry.WineDllOverrides;
 import com.winfusion.core.registry.WineDllOverridesParser;
 import com.winfusion.core.registry.WineRegistryConfigurator;
@@ -45,6 +46,8 @@ import java.util.Objects;
  * </p>
  */
 public class DirectXWrapperConfigure extends Configure {
+
+    private static final String TAG = "DirectXWrapper";
 
     private static final String NATIVE = "native,builtin";
 
@@ -92,6 +95,8 @@ public class DirectXWrapperConfigure extends Configure {
             throw new LauncherException("Failed to apply dx wrapper: " + e.getMessage());
         }
 
+        syncShaderCaches(profile, wrapper, dx8_11, dx12);
+
         // wineboot/前面的步骤可能留下 wineserver，先结束它再直接改写 user.reg，
         // 否则会被 wineserver 的内存状态覆盖。
         WineServerUtils.stop(profile, context);
@@ -112,6 +117,51 @@ public class DirectXWrapperConfigure extends Configure {
         }
 
         profile.saveConfig();
+    }
+
+    /**
+     * 按「生成缓存的那几个输入」给 DXVK / vkd3d 的缓存目录打指纹，变了就整体作废。
+     *
+     * <p>
+     * 缓存里是编译产物，只有下面这组输入没变时才可信：
+     * </p>
+     * <ul>
+     *     <li><b>封装版本</b>：换掉 DXVK / vkd3d 的 dll，旧缓存里那些管线状态对新实现未必成立；</li>
+     *     <li><b>图形驱动</b>：Mesa 包或 adrenotools 驱动一换，同一份管线在 Vulkan 侧编出来的
+     *     东西就不一样了，而缓存文件本身没有任何字段记录这件事；</li>
+     *     <li><b>显卡伪装</b>：{@code dxvk.conf} 换成另一张卡，DXVK 会走不同的能力分支。</li>
+     * </ul>
+     *
+     * <p>
+     * 任何一个变了都清空重来；都没变时一个字都不动 —— 每次启动都清等于每次都要重新编译管线，
+     * 缓存就白做了。指纹只由人明确控制的版本号 / 驱动 id / 伪装档位拼成，不做内容探测。
+     * </p>
+     */
+    private static void syncShaderCaches(@NonNull Profile profile,
+                                         @NonNull SettingWrapper wrapper,
+                                         @NonNull String dx8_11, @NonNull String dx12) {
+        Path cacheRoot = profile.getContainer().getCacheDir();
+        String driver = wrapper.getContainerGraphicsDriverVulkan()
+                + '|' + wrapper.getContainerGraphicsAdrenoToolsDriver();
+        try {
+            CacheDirectory.sync(cacheRoot, CacheDirectory.DXVK,
+                    dx8_11 + '|' + driver + '|' + dxvkSpoofKey(wrapper));
+            CacheDirectory.sync(cacheRoot, CacheDirectory.VKD3D, dx12 + '|' + driver);
+        } catch (IOException | RuntimeException e) {
+            // 清不掉只是可能多读一次旧缓存，不值得因此拦住启动
+            Log.w(TAG, "Failed to sync shader cache.", e);
+        }
+    }
+
+    /**
+     * DXVK 缓存受哪套伪装影响：两档都开时才带具体显卡，否则 {@code dxvk.conf} 已被删掉、
+     * DXVK 按真实设备报，那本身就是另一套输入。
+     */
+    @NonNull
+    private static String dxvkSpoofKey(@NonNull SettingWrapper wrapper) {
+        if (!wrapper.getContainerGraphicsGpuSpoof() || !wrapper.getContainerGraphicsDxvkGpuSpoof())
+            return "no-spoof";
+        return wrapper.getContainerGraphicsGpuPreset();
     }
 
     /**
@@ -160,7 +210,7 @@ public class DirectXWrapperConfigure extends Configure {
             try {
                 ContentManager.getInstance().extractWfp(selected, type);
             } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
-                Log.d("DirectXWrapper", "Not an installed WFP package, fallback to builtin: "
+                Log.d(TAG, "Not an installed WFP package, fallback to builtin: "
                         + selected, e);
             }
             wfpDir = ContentManager.getInstance().getWfpDirIfExtracted(selected, type);

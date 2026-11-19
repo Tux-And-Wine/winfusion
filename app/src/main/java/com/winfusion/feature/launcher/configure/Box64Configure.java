@@ -1,19 +1,30 @@
 package com.winfusion.feature.launcher.configure;
 
 import static com.winfusion.feature.launcher.Constants.BUILTIN_BOX64_VERSION;
+import static com.winfusion.feature.launcher.Constants.BUILTIN_WOWBOX64_VERSION;
 
 import android.content.Context;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 
 import com.winfusion.R;
+import com.winfusion.core.box64.Box64Preset;
+import com.winfusion.core.box64.Box64PresetManager;
+import com.winfusion.core.box64.EnvItem;
+import com.winfusion.core.fs.CacheDirectory;
 import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.launcher.LauncherException;
 import com.winfusion.feature.launcher.Profile;
 import com.winfusion.feature.manager.ContentManager;
+import com.winfusion.feature.setting.key.SettingWrapper;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * box64 这一步：定位二进制并记进 profile。
@@ -22,15 +33,35 @@ import java.nio.file.Path;
  * 环境变量（{@code BOX64_LD_LIBRARY_PATH}、{@code BOX64_PREFER_EMULATED} 与预设里的那些）
  * 不在这里写 —— 由 {@link com.winfusion.feature.launcher.LaunchPlan} 一处算。
  * </p>
+ *
+ * <p>
+ * 这里只额外管一件事：box64 的 DynaCache 目录按 box64 版本作废。DynaCache 里存的是翻译好的
+ * 机器码，换版本后旧文件不是"过期"而是"错的那套代码"——box64 自己也会校验并删掉无效的，
+ * 但那是在它已经尝试加载之后；版本一变就先清掉，省掉这一轮。wowbox64 是 box64 编成的 dll，
+ * 同一批 {@code BOX64_*} 变量、同一个目录，所以跟着它自己的版本走。
+ * </p>
  */
 public class Box64Configure extends Configure {
+
+    private static final String TAG = "Box64Configure";
 
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context) throws LauncherException {
         // arm64ec 的 wine 是 aarch64 原生二进制，不经 box64
-        if (profile.isArm64EC())
+        SettingWrapper wrapper = profile.getSettingWrapper();
+
+        if (profile.isArm64EC()) {
+            // 只有 32 位（wow64）那半边选了 wowbox64 才是 box64 的代码在跑
+            if (wrapper.isContainerWowBox64Selected())
+                syncDynarecCache(profile, "wowbox64:" + wowBox64Version(profile)
+                        + '|' + presetItems(context, wrapper.getContainerWowBox64Preset()));
             return;
-        setupBox64BinaryPath(profile);
+        }
+
+        String box64Version = resolveBox64Version(profile);
+        setupBox64BinaryPath(profile, box64Version);
+        syncDynarecCache(profile, "box64:" + box64Version
+                + '|' + presetItems(context, wrapper.getContainerBox64Preset()));
     }
 
     @Override
@@ -38,11 +69,20 @@ public class Box64Configure extends Configure {
         return R.string.box64;
     }
 
-    private void setupBox64BinaryPath(@NonNull Profile profile) throws LauncherException {
-        String box64Version = profile.getSettingWrapper().getContainerBox64Version();
-        if (box64Version.isEmpty())
-            box64Version = BUILTIN_BOX64_VERSION;
+    @NonNull
+    private static String resolveBox64Version(@NonNull Profile profile) {
+        String version = profile.getSettingWrapper().getContainerBox64Version();
+        return version.isEmpty() ? BUILTIN_BOX64_VERSION : version;
+    }
 
+    @NonNull
+    private static String wowBox64Version(@NonNull Profile profile) {
+        String version = profile.getSettingWrapper().getContainerWowBox64Version();
+        return version.isEmpty() ? BUILTIN_WOWBOX64_VERSION : version;
+    }
+
+    private void setupBox64BinaryPath(@NonNull Profile profile, @NonNull String box64Version)
+            throws LauncherException {
         Path box64BinaryPath = BuiltinManager.getBox64Dir().resolve("box64");
         Path wfpDir = ContentManager.getInstance().getWfpDirIfExtracted(
                 box64Version, WfpType.Box64);
@@ -52,5 +92,44 @@ public class Box64Configure extends Configure {
             throw new LauncherException("Box64 binary is not found: " + box64Version);
 
         profile.setBox64BinaryPath(box64BinaryPath);
+    }
+
+    /**
+     * 预设里那些 {@code BOX64_DYNAREC_*} 是 DynaCache 的另一个输入：{@code BIGBLOCK}、
+     * {@code SAFEFLAGS}、{@code X87DOUBLE} 这类直接决定翻译出来的指令是什么，换一档设置，
+     * 旧缓存里那段机器码就是按另一套规则生成的。所以指纹里必须带上预设内容，不能只看版本号。
+     *
+     * <p>
+     * 拿不到预设时退化成只用名字：这种情况下宁可多清一次，也不要让两套设置共用一份缓存。
+     * </p>
+     */
+    @NonNull
+    private static String presetItems(@NonNull Context context, @NonNull String presetName) {
+        Box64Preset preset = Box64PresetManager.findPreset(context, presetName);
+        if (preset == null)
+            return "preset:" + presetName;
+
+        List<String> pairs = new ArrayList<>();
+        for (EnvItem item : preset.getEnvItems())
+            pairs.add(item.getKey() + '=' + item.getValue());
+        // 预设里参数的顺序不该影响指纹，排一下再拼
+        Collections.sort(pairs);
+        return "preset:" + presetName + '{' + String.join(",", pairs) + '}';
+    }
+
+    /**
+     * 按指纹同步 DynaCache 目录。
+     *
+     * <p>
+     * 失败只记日志：缓存清不掉顶多是接着用旧机器码，或者浪费一次翻译，不该因此让容器起不来。
+     * </p>
+     */
+    private static void syncDynarecCache(@NonNull Profile profile, @NonNull String fingerprint) {
+        try {
+            CacheDirectory.sync(profile.getContainer().getCacheDir(),
+                    CacheDirectory.BOX64, fingerprint);
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "Failed to sync box64 dynarec cache.", e);
+        }
     }
 }
