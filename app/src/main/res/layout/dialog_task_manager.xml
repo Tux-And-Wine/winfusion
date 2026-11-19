@@ -7,7 +7,7 @@
   几行，不再写死行数、也不再按屏幕比例估算 —— 之前那样算出来的高度总比窗口小一截，
   剩下的全变成底部空白。
 
-  操作按钮（取消 / 新任务）放在自己的布局里，不用 AlertDialog 的标准按钮栏：那一行
+  操作按钮（新任务 / 取消）放在自己的布局里，不用 AlertDialog 的标准按钮栏：那一行
   左右各留一大块 padding，两个词就要占掉五十多 dp；而且它和内容区同在一个垂直
   LinearLayout 里，内容区一旦 match_parent 就会把它挤成 0 高。
 
@@ -126,7 +126,7 @@
 
     </FrameLayout>
 
-    <!-- 取消 / 新任务。放在布局里而不是 AlertDialog 的按钮栏：省下按钮栏的左右 padding
+    <!-- 新任务 / 取消。放在布局里而不是 AlertDialog 的按钮栏：省下按钮栏的左右 padding
          与最小宽度，也不再和内容区抢同一个垂直 LinearLayout 的高度。 -->
     <LinearLayout
         android:layout_width="match_parent"
@@ -135,19 +135,6 @@
         android:gravity="end"
         android:orientation="horizontal"
         android:paddingBottom="4dp">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/text_cancel"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:minWidth="52dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="@android:string/cancel"
-            android:textSize="15sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/text_new_task"
@@ -160,6 +147,19 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:text="@string/new_task"
+            android:textSize="15sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/text_cancel"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="52dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="@android:string/cancel"
             android:textSize="15sp" />
 
     </LinearLayout>
