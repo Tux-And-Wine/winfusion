@@ -32,6 +32,11 @@ public final class BMPEncoder {
     /**
      * 编码为 24 位 BMP 文件。
      *
+     * <p>逐行写入，不把整张图展开成像素数组 + 文件缓冲：那个写法每像素要占 11 字节
+     * （Bitmap 4 + {@code int[]} 4 + BMP 缓冲 3），1080p 就是 22MB、4K 是 91MB，
+     * 壁纸一旦跟着桌面分辨率走，这里就是第一个撑爆的地方。逐行写之后额外内存只有
+     * 两行（{@code int[]} 与 BGR 字节），跟分辨率无关。</p>
+     *
      * @param bitmap     源位图，不能为 null
      * @param outputFile 目标 BMP 文件
      * @return 写入成功返回 true
@@ -42,56 +47,59 @@ public final class BMPEncoder {
         if (width <= 0 || height <= 0)
             return false;
 
-        int[] pixels = new int[width * height];
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
-
         int extraBytes = width % 4;
         int rowBytes = 3 * width + extraBytes;
         int imageSize = height * rowBytes;
 
-        ByteBuffer buffer = ByteBuffer.allocate(DATA_OFFSET + imageSize)
-                .order(ByteOrder.LITTLE_ENDIAN);
-
-        // BITMAPFILEHEADER
-        buffer.put(BMPConstants.BMPFileHeader);
-        buffer.putInt(DATA_OFFSET + imageSize);
-        buffer.putInt(0);
-        buffer.putInt(DATA_OFFSET);
-
-        // BITMAPINFOHEADER
-        buffer.putInt(BMPConstants.DIBHeaderSize);
-        buffer.putInt(width);
-        buffer.putInt(height);
-        buffer.putShort((short) 1);                 // planes
-        buffer.putShort((short) 24);                // bit count
-        buffer.putInt(BMPConstants.BI_RGB);
-        buffer.putInt(imageSize);
-        buffer.putInt(0);                           // horizontal resolution
-        buffer.putInt(0);                           // vertical resolution
-        buffer.putInt(0);                           // colors used
-        buffer.putInt(0);                           // colors important
-
-        // 像素数据：BMP 自底向上，BGR 顺序
-        for (int y = height - 1, i = 0; y >= 0; y--) {
-            for (int x = 0; x < width; x++) {
-                int offset = DATA_OFFSET + y * rowBytes + x * 3;
-                int pixel = pixels[i++];
-                buffer.put(offset, (byte) Color.blue(pixel));
-                buffer.put(offset + 1, (byte) Color.green(pixel));
-                buffer.put(offset + 2, (byte) Color.red(pixel));
-            }
-            if (extraBytes > 0) {
-                int fillOffset = DATA_OFFSET + y * rowBytes + width * 3;
-                for (int j = fillOffset; j < fillOffset + extraBytes; j++)
-                    buffer.put(j, (byte) 255);
-            }
-        }
-
         try (FileOutputStream fos = new FileOutputStream(outputFile)) {
-            fos.write(buffer.array());
+            fos.write(createHeader(width, height, imageSize));
+
+            int[] rowPixels = new int[width];
+            byte[] rowBuffer = new byte[rowBytes];
+            // 像素数据：BMP 自底向上，BGR 顺序
+            for (int y = height - 1; y >= 0; y--) {
+                bitmap.getPixels(rowPixels, 0, width, 0, y, width, 1);
+                for (int x = 0; x < width; x++) {
+                    int pixel = rowPixels[x];
+                    int offset = x * 3;
+                    rowBuffer[offset] = (byte) Color.blue(pixel);
+                    rowBuffer[offset + 1] = (byte) Color.green(pixel);
+                    rowBuffer[offset + 2] = (byte) Color.red(pixel);
+                }
+                for (int j = width * 3; j < rowBytes; j++)
+                    rowBuffer[j] = (byte) 255;
+                fos.write(rowBuffer);
+            }
             return true;
         } catch (IOException e) {
             return false;
         }
+    }
+
+    /**
+     * 生成 BMP 文件头与 DIB 头（共 {@link #DATA_OFFSET} 字节）。
+     */
+    @NonNull
+    private static byte[] createHeader(int width, int height, int imageSize) {
+        return ByteBuffer.allocate(DATA_OFFSET)
+                .order(ByteOrder.LITTLE_ENDIAN)
+                // BITMAPFILEHEADER
+                .put(BMPConstants.BMPFileHeader)
+                .putInt(DATA_OFFSET + imageSize)
+                .putInt(0)
+                .putInt(DATA_OFFSET)
+                // BITMAPINFOHEADER
+                .putInt(BMPConstants.DIBHeaderSize)
+                .putInt(width)
+                .putInt(height)
+                .putShort((short) 1)                // planes
+                .putShort((short) 24)               // bit count
+                .putInt(BMPConstants.BI_RGB)
+                .putInt(imageSize)
+                .putInt(0)                          // horizontal resolution
+                .putInt(0)                          // vertical resolution
+                .putInt(0)                          // colors used
+                .putInt(0)                          // colors important
+                .array();
     }
 }

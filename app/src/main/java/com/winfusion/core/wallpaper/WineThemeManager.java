@@ -3,7 +3,10 @@ package com.winfusion.core.wallpaper;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
+import android.graphics.Paint;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -39,7 +42,8 @@ import java.util.Map;
  * </p>
  * <ul>
  *     <li>用户选择的图片（PNG/JPEG）与内置默认壁纸（drawable 里的 PNG）都在运行时
- *     缩放并转成 24 位 BMP；</li>
+ *     按容器分辨率裁剪缩放并转成 24 位 BMP —— Wine 是直接铺满的，出图尺寸和桌面
+ *     对不上就会被硬拉伸，所以这里按分辨率出图、多余部分居中裁掉；</li>
  *     <li>把壁纸和配色写入容器的 {@code user.reg}；</li>
  *     <li>用容器 home 下的 {@code .cache/wallpaper.bmp} 作为 Wine 读取的壁纸文件。</li>
  * </ul>
@@ -65,8 +69,20 @@ public final class WineThemeManager {
     private static final String USER_WALLPAPER_FILE_NAME = "wallpaper.png";
     private static final String WALLPAPER_BMP_NAME = "wallpaper.bmp";
 
-    /** 生成的壁纸最大高度，避免大图占用过多内存。 */
-    private static final int MAX_WALLPAPER_HEIGHT = 720;
+    /**
+     * 壁纸的像素上限（4K）。
+     * <p>
+     * BMP 是未压缩的，一张 4K 就是 24MB 文件，每次启动都要重写一遍、Wine 那边还要
+     * 整张载入成位图；8K 直接翻到 100MB 文件、133MB 位图，纯属自找 OOM。所以超过
+     * 4K 出图就按 4K 封顶，剩下的倍率交给 Wine 自己插值 —— 反正源图基本也提供不了
+     * 更多细节。
+     * </p>
+     */
+    private static final long MAX_WALLPAPER_PIXELS = 3840L * 2160L;
+
+    /** 分辨率读不出来时按设置项的默认分辨率出图。 */
+    private static final int FALLBACK_WALLPAPER_WIDTH = 1280;
+    private static final int FALLBACK_WALLPAPER_HEIGHT = 720;
 
     private static final String DESKTOP_KEY = "Control Panel\\Desktop";
     private static final String COLORS_KEY = "Control Panel\\Colors";
@@ -164,7 +180,7 @@ public final class WineThemeManager {
             if (bitmap != null)
                 return bitmap;
         }
-        return decodeDefaultWallpaper(context);
+        return BitmapFactory.decodeResource(context.getResources(), DEFAULT_WALLPAPER_RES);
     }
 
     /**
@@ -174,13 +190,15 @@ public final class WineThemeManager {
      * 避免缓存把丢失的写入永久锁死。
      * </p>
      *
-     * @param context   上下文，用于读取内置默认壁纸资源
-     * @param container 目标容器
-     * @param value     主题设置字符串
+     * @param context    上下文，用于读取内置默认壁纸资源
+     * @param container  目标容器
+     * @param value      主题设置字符串
+     * @param resolution 容器的桌面分辨率（{@code <width>x<height>}），壁纸按它出图
      * @throws IOException 读写壁纸或注册表失败
      */
     public static void apply(@NonNull Context context, @NonNull Container container,
-                             @NonNull String value) throws IOException {
+                             @NonNull String value, @Nullable String resolution)
+            throws IOException {
         ThemeInfo info = new ThemeInfo(value);
 
         Path cacheDir = container.getCacheDir();
@@ -191,7 +209,7 @@ public final class WineThemeManager {
         String wallpaperPath = wallpaperBmp.toAbsolutePath().toString();
 
         if (info.backgroundType == BackgroundType.IMAGE)
-            createWallpaperBmp(context, info, wallpaperBmp);
+            createWallpaperBmp(context, info, wallpaperBmp, resolution);
 
         if (Files.isRegularFile(userReg)) {
             try {
@@ -202,46 +220,152 @@ public final class WineThemeManager {
         }
     }
 
+    /**
+     * 生成壁纸 BMP：按容器分辨率裁剪缩放。
+     *
+     * <p>Wine 把 {@code Wallpaper} 指向的图按桌面尺寸直接铺满，不做等比缩放 ——
+     * 给一张 1280x720 的图、桌面开 1920x1080，就是横竖各拉 1.5 倍，线条发虚；
+     * 桌面开 4:3 而图是 16:9 时还会整体变形。所以这里不再按固定高度出图，
+     * 而是按实际分辨率出图：先等比放大到能盖满，再居中裁掉多出来的部分
+     * （cover + 居中裁剪），既不变形也不留边。</p>
+     */
     private static void createWallpaperBmp(@NonNull Context context, @NonNull ThemeInfo info,
-                                           @NonNull Path wallpaperBmp) throws IOException {
-        Bitmap bitmap = null;
+                                           @NonNull Path wallpaperBmp,
+                                           @Nullable String resolution) throws IOException {
+        // 先只读尺寸（不分配像素）：出图分辨率要拿它算出这张图到底能提供多少细节
+        int[] size = resolveWallpaperSize(resolution);
+        int targetWidth = size[0];
+        int targetHeight = size[1];
 
-        if (info.stamp > 0) {
-            File userWallpaper = getUserWallpaperFile(context);
-            if (userWallpaper.isFile())
-                bitmap = BitmapFactory.decodeFile(userWallpaper.getPath());
-        }
-        if (bitmap == null)
-            bitmap = decodeDefaultWallpaper(context);
-        if (bitmap == null)
+        Bitmap source = decodeWallpaperSource(context, info, targetWidth, targetHeight);
+        if (source == null)
             throw new IOException("Failed to decode wallpaper source image.");
 
-        Bitmap scaled = scaleToHeight(bitmap, MAX_WALLPAPER_HEIGHT);
-        boolean ok = BMPEncoder.encode(scaled, wallpaperBmp.toFile());
-        if (scaled != bitmap)
-            scaled.recycle();
-        bitmap.recycle();
+        Bitmap output = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888);
+        try {
+            float scale = Math.max((float) targetWidth / source.getWidth(),
+                    (float) targetHeight / source.getHeight());
+            Matrix matrix = new Matrix();
+            matrix.setScale(scale, scale);
+            matrix.postTranslate((targetWidth - source.getWidth() * scale) / 2f,
+                    (targetHeight - source.getHeight() * scale) / 2f);
+
+            Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+            new Canvas(output).drawBitmap(source, matrix, paint);
+        } finally {
+            source.recycle();
+        }
+
+        boolean ok = BMPEncoder.encode(output, wallpaperBmp.toFile());
+        output.recycle();
         if (!ok)
             throw new IOException("Failed to encode wallpaper BMP.");
     }
 
     /**
-     * 解码内置默认壁纸（drawable 资源中的 PNG）。
+     * 解码当前生效的壁纸源图，并按目标尺寸二次采样。
+     *
+     * <p>用户选的图可能是手机拍的几千万像素，直接整张解出来光位图就要几十 MB，
+     * 而最终只会用到目标分辨率那么大 —— 先读尺寸算 {@code inSampleSize}，
+     * 让解码结果刚好还能盖满目标尺寸即可。</p>
      */
     @Nullable
-    private static Bitmap decodeDefaultWallpaper(@NonNull Context context) {
-        return BitmapFactory.decodeResource(context.getResources(), DEFAULT_WALLPAPER_RES);
+    private static Bitmap decodeWallpaperSource(@NonNull Context context,
+                                                @NonNull ThemeInfo info,
+                                                int targetWidth, int targetHeight) {
+        if (info.stamp > 0) {
+            File userWallpaper = getUserWallpaperFile(context);
+            if (userWallpaper.isFile()) {
+                Bitmap bitmap = decodeFileSampled(userWallpaper, targetWidth, targetHeight);
+                if (bitmap != null)
+                    return bitmap;
+            }
+        }
+        return decodeResourceSampled(context, DEFAULT_WALLPAPER_RES, targetWidth, targetHeight);
     }
 
-    @NonNull
-    private static Bitmap scaleToHeight(@NonNull Bitmap source, int maxHeight) {
-        int width = source.getWidth();
-        int height = source.getHeight();
-        if (height <= maxHeight)
-            return source;
+    @Nullable
+    private static Bitmap decodeFileSampled(@NonNull File file,
+                                            int targetWidth, int targetHeight) {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(file.getPath(), bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0)
+            return null;
 
-        int targetWidth = Math.max(1, Math.round((float) width * maxHeight / height));
-        return Bitmap.createScaledBitmap(source, targetWidth, maxHeight, true);
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight,
+                targetWidth, targetHeight);
+        return BitmapFactory.decodeFile(file.getPath(), options);
+    }
+
+    @Nullable
+    private static Bitmap decodeResourceSampled(@NonNull Context context, int resId,
+                                                int targetWidth, int targetHeight) {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeResource(context.getResources(), resId, bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0)
+            return null;
+
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight,
+                targetWidth, targetHeight);
+        return BitmapFactory.decodeResource(context.getResources(), resId, options);
+    }
+
+    /**
+     * 求解码时能用的最大 2 的幂采样率：解码结果仍要能盖满目标尺寸。
+     */
+    private static int calculateInSampleSize(int sourceWidth, int sourceHeight,
+                                             int targetWidth, int targetHeight) {
+        int sampleSize = 1;
+        while (sourceWidth / (sampleSize * 2) >= targetWidth
+                && sourceHeight / (sampleSize * 2) >= targetHeight) {
+            sampleSize *= 2;
+        }
+        return sampleSize;
+    }
+
+    /**
+     * 算出壁纸 BMP 的出图尺寸。
+     *
+     * <p><b>必须正好等于桌面分辨率。</b>Wine 画壁纸时是按原尺寸居中贴上去的，不做任何
+     * 缩放：图比桌面小，四周就会留出一圈 {@code Control Panel\Colors\Background} 的底色；
+     * 图比桌面大就被裁掉。所以这里只按分辨率出图，超预算才收口。</p>
+     *
+     * <p>上限 {@link #MAX_WALLPAPER_PIXELS} 只用来兜住手填的极端值（8K 桌面 BMP 是
+     * 100MB 文件、133MB 位图，Wine 那边也载不动）。2K / 2.5K / 4K 都在预算内，出图
+     * 与桌面 1:1，不会有边框。</p>
+     */
+    @NonNull
+    private static int[] resolveWallpaperSize(@Nullable String resolution) {
+        int width = FALLBACK_WALLPAPER_WIDTH;
+        int height = FALLBACK_WALLPAPER_HEIGHT;
+
+        if (resolution != null) {
+            String[] parts = resolution.trim().split("x");
+            if (parts.length == 2) {
+                try {
+                    int parsedWidth = Integer.parseInt(parts[0].trim());
+                    int parsedHeight = Integer.parseInt(parts[1].trim());
+                    if (parsedWidth > 0 && parsedHeight > 0) {
+                        width = parsedWidth;
+                        height = parsedHeight;
+                    }
+                } catch (NumberFormatException ignored) {
+                    // 配置被手改坏了就按默认分辨率出图，不该因为壁纸中断启动
+                }
+            }
+        }
+
+        long pixels = (long) width * height;
+        if (pixels > MAX_WALLPAPER_PIXELS) {
+            double factor = Math.sqrt((double) MAX_WALLPAPER_PIXELS / pixels);
+            width = Math.max(1, (int) Math.round(width * factor));
+            height = Math.max(1, (int) Math.round(height * factor));
+        }
+        return new int[]{width, height};
     }
 
     private static void applyRegistry(@NonNull Path userReg, @NonNull ThemeInfo info,
