@@ -115,7 +115,23 @@ public final class Constants {
      */
     public static final String ROOTFS_EXTRA_PACKAGE_NAME = "builtin/rootfs-extra.tzst";
     public static final String WFM_PACKAGE_NAME = "builtin/wineprefix/wfm.exe";
+    /**
+     * 测试工具：随启动复制进前缀的 {@code windows} 目录，开始菜单「测试工具」里的
+     * 条目指向 {@code C:\windows\Tux-Tools.exe}。
+     */
+    public static final String TUX_TOOLS_PACKAGE_NAME = "builtin/wineprefix/Tux-Tools.exe";
     public static final String WINE_DLL_OVERRIDES_ASSET = "builtin/wineprefix/wine_dll_overrides.json";
+
+    /**
+     * 开始菜单的条目描述，按应用语言二选一（中文 / 英文）。
+     * <p>
+     * 两个文件结构相同、条目一一对应，由
+     * {@link com.winfusion.feature.launcher.configure.WineStartMenuInstaller}
+     * 铺成前缀里的开始菜单目录与 {@code .lnk}。
+     * </p>
+     */
+    public static final String STARTMENU_ZH_ASSET = "builtin/wineprefix/startmenu_zh.json";
+    public static final String STARTMENU_EN_ASSET = "builtin/wineprefix/startmenu_en.json";
 
     /** Wine 函数库包所在目录，每个组件一个同名的 {@code .tzst}。 */
     public static final String WINCOMPONENTS_ASSET_DIR = "builtin/wineprefix/wincomponents/";

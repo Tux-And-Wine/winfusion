@@ -764,6 +764,7 @@
     <string name="launch_warning_step_failed">A setup step failed (%1$s); the container will still start.</string>
     <string name="launch_warning_audio_driver">Could not write the audio driver name to the registry; Wine may keep using the previous one.</string>
     <string name="launch_warning_audio">Audio could not be initialised; the container may be silent.</string>
+    <string name="launch_warning_startmenu">Could not generate the Start Menu entries. Skipped.</string>
     <string name="wallpaper">Wallpaper</string>
     <string name="container_wallpaper_description">Desktop wallpaper and color theme.</string>
     <!-- Android-side HUD (independent of the MangoHud overlay itself) -->

@@ -1,0 +1,73 @@
+[
+    {
+        "name": "我的电脑",
+        "path": "C:/windows/wfm.exe"
+    },
+    {
+        "name": "程序",
+        "children": [
+            {
+                "name": "记事本",
+                "path": "C:/windows/system32/notepad.exe"
+            },
+            {
+                "name": "写字板",
+                "path": "C:/windows/system32/write.exe"
+            },
+            {
+                "name": "时钟",
+                "path": "C:/windows/system32/clock.exe"
+            },
+            {
+                "name": "游戏",
+                "children": [
+                    {
+                        "name": "扫雷",
+                        "path": "C:/windows/system32/winemine.exe"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "name": "系统工具",
+        "children": [
+            {
+                "name": "命令提示符",
+                "path": "C:/windows/system32/cmd.exe"
+            },
+            {
+                "name": "资源管理器",
+                "path": "C:/windows/system32/explorer.exe"
+            },
+            {
+                "name": "注册表编辑器",
+                "path": "C:/windows/regedit.exe"
+            },
+            {
+                "name": "Wine 配置",
+                "path": "C:/windows/system32/winecfg.exe"
+            },
+            {
+                "name": "任务管理器",
+                "path": "C:/windows/system32/taskmgr.exe"
+            },
+            {
+                "name": "程序与功能",
+                "path": "C:/windows/system32/control.exe",
+                "args": "appwiz.cpl",
+                "icon": "shell32.dll",
+                "iconIndex": -25
+            }
+        ]
+    },
+    {
+        "name": "测试工具",
+        "children": [
+            {
+                "name": "Tux-Tools",
+                "path": "C:/windows/Tux-Tools.exe"
+            }
+        ]
+    }
+]

@@ -755,6 +755,7 @@
     <string name="launch_warning_step_failed">有一步设置未能应用（%1$s），容器仍会启动。</string>
     <string name="launch_warning_audio_driver">音频驱动名未能写入注册表，wine 可能沿用旧驱动。</string>
     <string name="launch_warning_audio">音频未能初始化，容器里可能没有声音。</string>
+    <string name="launch_warning_startmenu">开始菜单条目未能生成，已跳过（不影响启动）。</string>
     <string name="wallpaper">桌面壁纸</string>
     <string name="container_wallpaper_description">桌面壁纸与配色主题。</string>
     <!-- 安卓侧 HUD（与 MangoHud 自己的 HUD 无关） -->

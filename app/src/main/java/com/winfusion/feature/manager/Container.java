@@ -25,6 +25,23 @@ public class Container {
     public static final String SHORTCUT_DIR = "shortcuts";
     public static final String ICON_DIR = "icons";
     public static final String CACHE_DIR = ".cache";
+    /**
+     * 前缀里「所有用户」的开始菜单程序目录，相对前缀根。
+     * <p>
+     * 只铺这一处：用户自己的开始菜单在各用户的 {@code AppData} 下，生成的条目
+     * 是给整个前缀共用的系统工具，不按用户区分。
+     * </p>
+     */
+    public static final String START_MENU_PROGRAMS_DIR =
+            "drive_c/ProgramData/Microsoft/Windows/Start Menu/Programs";
+    /**
+     * 上一轮生成到开始菜单的条目快照，相对容器数据目录。
+     * <p>
+     * 存的是那一轮生效的描述原文；下一轮按它反推要删哪些条目，所以不能删掉——
+     * 没有它就只能整目录清空，会把用户自己放的快捷方式一起干掉。
+     * </p>
+     */
+    public static final String START_MENU_STATE_FILE = ".startmenu.json";
     public static final String PROFILE_JSON = "profile.json";
     public static final String REG_SYSTEM = "system.reg";
     public static final String REG_USER = "user.reg";
@@ -172,6 +189,33 @@ public class Container {
         return getWinePrefixDir().resolve("drive_c/users")
                 .resolve(Rootfs.INSTANCE.getUserName())
                 .resolve("Desktop");
+    }
+
+    /**
+     * 获取前缀里「所有用户」的开始菜单程序目录。
+     * <p>
+     * 即 {@code prefix/drive_c/ProgramData/Microsoft/Windows/Start Menu/Programs}，
+     * 开始菜单条目都铺在这里。
+     * </p>
+     *
+     * @return 开始菜单程序目录路径
+     */
+    @NonNull
+    public Path getStartMenuProgramsDir() {
+        return getWinePrefixDir().resolve(START_MENU_PROGRAMS_DIR);
+    }
+
+    /**
+     * 获取开始菜单条目的状态文件路径。
+     * <p>
+     * 即容器数据目录下的 {@code .startmenu.json}，记录上一轮实际铺进前缀的描述。
+     * </p>
+     *
+     * @return 状态文件路径
+     */
+    @NonNull
+    public Path getStartMenuStatePath() {
+        return home.resolve(START_MENU_STATE_FILE);
     }
 
     /**

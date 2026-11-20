@@ -98,13 +98,16 @@ public class Launcher {
 
     private static final String TAG = "Launcher";
     /**
-     * wfm 装进前缀的哪里：{@code drive_c/windows}。
+     * 随应用分发的 Windows 程序装进前缀的哪里：{@code drive_c/windows}。
      *
      * <p>Windows 目录本来就在 PATH 里，所以容器里任何程序都能只按名字找到它 ——
-     * 桌面壳由 {@code winfusionhelper.exe /exec wfm.exe} 起，命令行里不拼绝对路径。</p>
+     * 桌面壳由 {@code winfusionhelper.exe /exec wfm.exe} 起，命令行里不拼绝对路径；
+     * 测试工具（Tux-Tools.exe）同理，开始菜单条目按 {@code C:\windows\Tux-Tools.exe}
+     * 指过来，不走 {@code Z:} 盘。</p>
      */
-    private static final String WFM_INSTALL_DIR = "drive_c/windows";
+    private static final String WINDOWS_DIR = "drive_c/windows";
     private static final String WFM_FILE_NAME = "wfm.exe";
+    private static final String TUX_TOOLS_FILE_NAME = "Tux-Tools.exe";
     /**
      * 容器侧共享内存文件所在的目录（{@code helper.shm} / {@code net.shm} / {@code controller.shm}）。
      *
@@ -480,6 +483,7 @@ public class Launcher {
                 Files.createDirectories(profile.getContainer().getWinePrefixDir()
                         .resolve(SHM_DIR_IN_PREFIX));
                 installWfm(context);
+                installTuxTools(context);
                 if (!launched)
                     return;
                 startShell();
@@ -1722,7 +1726,7 @@ public class Launcher {
     }
 
     private void installWfm(@NonNull Context context) throws IOException {
-        Path directory = profile.getContainer().getWinePrefixDir().resolve(WFM_INSTALL_DIR);
+        Path directory = profile.getContainer().getWinePrefixDir().resolve(WINDOWS_DIR);
         Files.createDirectories(directory);
         Path target = directory.resolve(WFM_FILE_NAME);
         /* 每次都覆盖，不再"存在就跳过"：wfm 是随应用一起更新的桌面壳，只在缺失时复制会让
@@ -1730,6 +1734,15 @@ public class Launcher {
          * 文件五百来 KB，一次启动写一次比排查这个划算。写的时候 wine 还没起（本方法在
          * startShell() 之前），不会撞上正在运行的 wfm.exe。 */
         FileUtils.copyFileFromAssets(context, Constants.WFM_PACKAGE_NAME, target);
+    }
+
+    private void installTuxTools(@NonNull Context context) throws IOException {
+        Path directory = profile.getContainer().getWinePrefixDir().resolve(WINDOWS_DIR);
+        Files.createDirectories(directory);
+        /* 与 wfm 同一个理由：这个文件也随应用更新，只在缺失时复制会让换过版本之后
+         * 容器里还留着旧的那个。写的时候 wine 还没起（本方法在 startShell() 之前）。 */
+        FileUtils.copyFileFromAssets(context, Constants.TUX_TOOLS_PACKAGE_NAME,
+                directory.resolve(TUX_TOOLS_FILE_NAME));
     }
 
     private void startWeston() throws WaylandException {

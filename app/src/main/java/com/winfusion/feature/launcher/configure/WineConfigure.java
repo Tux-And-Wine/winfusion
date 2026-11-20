@@ -115,6 +115,15 @@ public class WineConfigure extends Configure {
         applyGpuSpoof(profile, context);
         applyRuntimeSettings(profile);
         applyServicesLevel(profile);
+        /* 开始菜单每次启动对齐一遍：十几次文件操作，换掉「改描述还得动版本号」那套。
+         * 与注册表无关，所以放在 wineserver 已停之后没有额外约束。失败只影响菜单
+         * 外观，容器照常启动。 */
+        try {
+            WineStartMenuInstaller.install(context, profile.getContainer());
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to generate the start menu.", e);
+            warn(context.getString(R.string.launch_warning_startmenu));
+        }
     }
 
     @Override
