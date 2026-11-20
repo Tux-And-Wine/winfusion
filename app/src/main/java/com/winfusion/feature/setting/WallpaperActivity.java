@@ -58,7 +58,19 @@ public class WallpaperActivity extends AppCompatActivity {
             0xFF607D8B, 0xFF000000, 0xFFFFFFFF
     };
 
-    private static final int MAX_DECODE_SIZE = 1920;
+    /**
+     * 导入时保留的最长边。
+     * <p>
+     * 要跟 {@link WineThemeManager} 的出图上限对齐（4K）：壁纸是按桌面分辨率出图的，
+     * 存下来的图比桌面还小，就只能由我们硬放大，那就白存了。原先取 1920，而采样率只能
+     * 按 1/2、1/4 这样整档缩，4000 宽的照片会被直接砍到 1000 —— 在 4K 桌面上要放大近
+     * 4 倍，比内置那张 1080p 壁纸还糊。
+     * </p>
+     * <p>
+     * 代价是存下来的 PNG 会大一些（4K 十几 MB），但就一个文件，且只在导入时写一次。
+     * </p>
+     */
+    private static final int MAX_DECODE_SIZE = 3840;
 
     private ActivityWallpaperBinding binding;
     private SettingWrapper settingWrapper;
