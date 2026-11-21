@@ -185,6 +185,15 @@ public class Launcher {
      */
     private boolean pointerCaptureRequested;
     /**
+     * 上一次请求指针捕获的时刻，用来给「请求了但系统没给」的兜底重试限流。
+     *
+     * <p>{@link #pointerCaptureRequested} 只表示"发出过请求"，请求可能被系统静默丢掉
+     * （窗口没焦点时服务端直接 return，不回调），也可能还在异步途中。这里按系统实际的
+     * {@code hasPointerCapture()} 判断，没拿到就隔 {@link #POINTER_CAPTURE_RETRY_MS}
+     * 再要一次，避免标记一直为 true 把后续请求全挡掉。
+     */
+    private long pointerCaptureRequestedAt;
+    /**
      * 已经送进容器、还没有松开的那些外接键盘按键。
      *
      * <p>抬起事件靠不住：窗口失去焦点、容器收尾时，按着的那几个键的 {@code ACTION_UP}
@@ -249,6 +258,14 @@ public class Launcher {
      * 表现就是「指针只能动一下」，只能重开容器。这条兜底宁可多发一次，也不让标记卡住。
      */
     private static final long POINTER_FLUSH_STALL_MS = 1000;
+    /**
+     * 指针捕获没拿到时的重试间隔。
+     *
+     * <p>一次请求的授予一般一帧内就回来；超过这个时间还没拿到，就当那次请求落空了
+     * （被系统丢掉或时序错开），再要一次。不能用一次性的标记死等：相对鼠标在没有捕获时
+     * 连悬停事件都收不到，标记卡住就再也没有事件来触发重试，表现为鼠标彻底不动。
+     */
+    private static final long POINTER_CAPTURE_RETRY_MS = 200;
     /** 合批窗口里容器收尾，位移被丢掉时打点的限流字段。 */
     private long pointerDropLoggedAt;
     private int pointerDropCount;
@@ -1371,12 +1388,23 @@ public class Launcher {
      * 操作，但那是一次跨进程调用，每个 move 都来一次不值当。
      */
     private void ensurePointerCapture() {
-        if (pointerCaptureRequested || !inputReady())
+        if (!inputReady())
             return;
 
         WestonSurfaceView view = westonSurfaceView;
         if (view == null)
             return;
+
+        // 以系统状态为准，不拿"请求过"当"已经拿着"：窗口没焦点时请求会被服务端直接丢掉
+        // （不回调），异步时序也可能让某次请求落空。标记一直为 true 时这里再不会请求，
+        // 而相对鼠标没有捕获就连悬停事件都没有，等于指针彻底不动。
+        if (pointerCaptureRequested) {
+            if (view.hasPointerCapture())
+                return;
+            if (SystemClock.uptimeMillis() - pointerCaptureRequestedAt < POINTER_CAPTURE_RETRY_MS)
+                return;
+        }
+
         // 窗口没有焦点时请求会被系统**静默忽略**，而我们就会以为"已经要过了"、再也不请求。
         // 先挡一道：等真有焦点时（下一次鼠标事件）自然会再走到这里。
         if (!view.hasWindowFocus()) {
@@ -1389,6 +1417,7 @@ public class Launcher {
         }
 
         pointerCaptureRequested = true;
+        pointerCaptureRequestedAt = SystemClock.uptimeMillis();
         view.requestPointerCapture();
     }
 

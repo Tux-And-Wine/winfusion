@@ -214,6 +214,20 @@ public class OverlayController implements WidgetProvider {
     }
 
     /**
+     * 清空当前方案，但保留覆盖层本身。
+     *
+     * <p>「关闭虚拟按键」只应该停掉按键。触摸板是触屏用户移动指针的唯一入口，它挂在
+     * {@link OverlayView} 上（没有单独的控件条目），覆盖层一旦被藏起来，触摸板就跟着
+     * 失效，屏幕上的指针再也动不了。所以这里只把控件列表清空、把按着的键补松开，
+     * 视图继续可见、继续收触摸。
+     */
+    public void clearProfile() {
+        resetInputState();
+        setSelectedWidget(null);
+        setProfile(new OverlayProfile());
+    }
+
+    /**
      * 从当前状态生成覆盖层配置文件。
      *
      * @return 配置文件对象

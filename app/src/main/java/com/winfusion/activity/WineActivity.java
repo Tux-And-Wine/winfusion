@@ -321,10 +321,14 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     private void updatePointerCapture(boolean containerOwnsMouse) {
         if (binding == null)
             return;
-        if (containerOwnsMouse && launcher != null && launcher.isInputReady())
-            binding.surface.requestPointerCapture();
-        else
-            binding.surface.releasePointerCapture();
+        if (containerOwnsMouse && launcher != null && launcher.isInputReady()) {
+            // 窗口没焦点时系统的 requestPointerCapture 会被直接丢掉（服务端只认焦点窗口），
+            // 拿不回捕获、也没有回调；等 onWindowFocusChanged 拿到焦点时这里会再走一次。
+            if (binding.surface.hasWindowFocus())
+                binding.surface.requestPointerCapture();
+            return;
+        }
+        binding.surface.releasePointerCapture();
     }
 
     @Override
@@ -910,6 +914,9 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                 // 就一直留着它们，之后每个键都带着，组合键全跟着变形。
                 if (launcher != null)
                     launcher.releasePhysicalKeys();
+                // 虚拟按键同理：抽屉开着时触摸事件归抽屉，按着的控件收不到抬起，也要补一次。
+                if (binding != null)
+                    binding.overlay.resetInputState();
             }
 
             @Override
@@ -975,7 +982,10 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                                 return;
                             }
                             if (which == 1) {
-                                binding.overlay.setVisibility(GONE);
+                                // 只停掉虚拟按键，不把覆盖层一起藏掉：触摸板就挂在覆盖层上，
+                                // 视图 GONE 之后屏幕上就再没有能移动指针的入口了。
+                                binding.overlay.getController().clearProfile();
+                                binding.overlay.setVisibility(VISIBLE);
                                 return;
                             }
                             showOverlayActionDialog(overlays.get(which - 2));
@@ -1024,8 +1034,13 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                                 binding.overlay.getController().setFinishEditListener(null);
                                 binding.overlay.getController().updateStatus(
                                         WidgetProvider.Status.Control);
+                                // 和「关闭」同一个道理：只清掉控件，覆盖层留着给触摸板用。
+                                binding.overlay.getController().clearProfile();
                                 editingOverlay = null;
-                                binding.overlay.setVisibility(GONE);
+                                binding.overlay.setVisibility(VISIBLE);
+                                // 退出编辑态要把指针还给容器，不然系统指针和捕获状态会停在编辑时。
+                                updateSystemPointer(true);
+                                updatePointerCapture(true);
                             }
                         })
                         .setNegativeButton(android.R.string.cancel, null)
