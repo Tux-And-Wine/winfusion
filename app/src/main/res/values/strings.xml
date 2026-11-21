@@ -825,7 +825,8 @@
     <string name="open_link_ignore">Ignore</string>
     <string name="wallpaper_theme">Theme</string>
     <string name="wallpaper_theme_light">Light</string>
-    <string name="wallpaper_theme_dark">Dark</string>
+    <string name="wallpaper_theme_light_classic">Light (no theme)</string>
+    <string name="wallpaper_theme_dark">Dark (no theme)</string>
     <string name="wallpaper_background">Background</string>
     <string name="wallpaper_background_image">Image</string>
     <string name="wallpaper_background_color">Solid color</string>

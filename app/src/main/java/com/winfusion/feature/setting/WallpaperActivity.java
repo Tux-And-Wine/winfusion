@@ -17,6 +17,7 @@ import android.widget.LinearLayout;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -41,7 +42,7 @@ import java.io.OutputStream;
 /**
  * 桌面壁纸与配色设置界面。
  * <p>
- * 允许为容器选择浅色/深色主题、图片或纯色背景，并选择自定义壁纸图片。
+ * 允许为容器选择浅色、无主题浅色或无主题深色主题、图片或纯色背景，并选择自定义壁纸图片。
  * 壁纸参数以 {@code THEME,BackgroundType,#RRGGBB,stamp} 字符串保存在容器设置中，
  * 容器启动时由 {@link com.winfusion.feature.launcher.configure.WineConfigure}
  * 生成 BMP 并写入注册表。
@@ -150,14 +151,15 @@ public class WallpaperActivity extends AppCompatActivity {
         backgroundColor = info.backgroundColor;
         wallpaperStamp = info.stamp;
 
-        binding.groupTheme.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (!isChecked)
-                return;
-            theme = checkedId == R.id.btn_theme_dark
-                    ? WineThemeManager.Theme.DARK : WineThemeManager.Theme.LIGHT;
+        binding.groupTheme.setOnCheckedChangeListener((group, checkedId) -> {
+            if (checkedId == R.id.btn_theme_light_classic)
+                theme = WineThemeManager.Theme.LIGHT_CLASSIC;
+            else if (checkedId == R.id.btn_theme_dark)
+                theme = WineThemeManager.Theme.DARK;
+            else if (checkedId == R.id.btn_theme_light)
+                theme = WineThemeManager.Theme.LIGHT;
         });
-        binding.groupTheme.check(theme == WineThemeManager.Theme.DARK
-                ? R.id.btn_theme_dark : R.id.btn_theme_light);
+        binding.groupTheme.check(themeButtonId(theme));
 
         binding.groupBackground.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (!isChecked)
@@ -180,6 +182,25 @@ public class WallpaperActivity extends AppCompatActivity {
         });
 
         buildColorSwatches();
+    }
+
+    /**
+     * 把主题映射到对应的切换按钮。
+     *
+     * @param theme 主题
+     * @return 按钮 id
+     */
+    @IdRes
+    private static int themeButtonId(@NonNull WineThemeManager.Theme theme) {
+        switch (theme) {
+            case LIGHT_CLASSIC:
+                return R.id.btn_theme_light_classic;
+            case DARK:
+                return R.id.btn_theme_dark;
+            case LIGHT:
+            default:
+                return R.id.btn_theme_light;
+        }
     }
 
     private void buildColorSwatches() {

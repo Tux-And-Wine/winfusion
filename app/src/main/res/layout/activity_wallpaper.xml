@@ -31,29 +31,33 @@
                 android:layout_height="wrap_content"
                 android:text="@string/wallpaper_theme" />
 
-            <com.google.android.material.button.MaterialButtonToggleGroup
+            <!-- 三档主题的文案长短不一，横排在窄屏上会挤出去，用单选列表竖排最稳。 -->
+            <RadioGroup
                 android:id="@+id/group_theme"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/spacing_small"
-                app:selectionRequired="true"
-                app:singleSelection="true">
+                android:orientation="vertical">
 
-                <com.google.android.material.button.MaterialButton
+                <com.google.android.material.radiobutton.MaterialRadioButton
                     android:id="@+id/btn_theme_light"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/wallpaper_theme_light" />
 
-                <com.google.android.material.button.MaterialButton
+                <com.google.android.material.radiobutton.MaterialRadioButton
+                    android:id="@+id/btn_theme_light_classic"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/wallpaper_theme_light_classic" />
+
+                <com.google.android.material.radiobutton.MaterialRadioButton
                     android:id="@+id/btn_theme_dark"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/wallpaper_theme_dark" />
 
-            </com.google.android.material.button.MaterialButtonToggleGroup>
+            </RadioGroup>
 
             <com.google.android.material.textview.MaterialTextView
                 style="?attr/textAppearanceTitleSmall"

@@ -53,10 +53,25 @@ import java.util.Map;
  * 最后修改时间（0 表示使用内置默认壁纸），用于选择图片来源。
  * 每次启动都会重新生成 BMP 并写入注册表，不做缓存。
  * </p>
+ * <p>
+ * 配色之外还要管 {@code HKCU\Software\Microsoft\Windows\CurrentVersion\ThemeManager}：
+ * wine 建前缀时默认 {@code ThemeActive=1} 并加载 {@code light.msstyles}，视觉样式会用它
+ * 自己的颜色覆盖 {@code Control Panel\Colors}，深色配色调好了也看不见。所以只有
+ * {@link Theme#LIGHT} 保留视觉样式，另外两档都把 {@code ThemeActive} 置 0，让控件退回
+ * 经典绘制，直接使用 {@code Control Panel\Colors} 里的配色。
+ * </p>
  */
 public final class WineThemeManager {
 
-    public enum Theme { LIGHT, DARK }
+    /**
+     * 桌面配色主题。
+     * <p>
+     * {@link #LIGHT} / {@link #LIGHT_CLASSIC} / {@link #DARK} 依次对应
+     * 「light.msstyles 浅色」「无主题浅色」「无主题深色」三档。{@code DARK} 是历史值，
+     * 以前就代表深色，现在统一按「无主题深色」处理，老配置不用迁移。
+     * </p>
+     */
+    public enum Theme { LIGHT, LIGHT_CLASSIC, DARK }
 
     public enum BackgroundType { IMAGE, COLOR }
 
@@ -88,6 +103,22 @@ public final class WineThemeManager {
     private static final String COLORS_KEY = "Control Panel\\Colors";
     private static final String WALLPAPER_VALUE = "Wallpaper";
     private static final String BACKGROUND_VALUE = "Background";
+
+    private static final String THEME_MANAGER_KEY =
+            "Software\\Microsoft\\Windows\\CurrentVersion\\ThemeManager";
+    private static final String THEME_ACTIVE_VALUE = "ThemeActive";
+    private static final String THEME_DLL_VALUE = "DllName";
+    private static final String THEME_COLOR_VALUE = "ColorName";
+    private static final String THEME_SIZE_VALUE = "SizeName";
+
+    /**
+     * 前缀里 wine 自带的视觉样式路径（wine.inf 把它装在 {@code %windir%\resources\themes\light}）。
+     * 启用的主题就必须指向它，不能沿用用户用 winecfg 换过的样式。
+     */
+    private static final String LIGHT_THEME_PATH =
+            "C:\\windows\\resources\\themes\\light\\light.msstyles";
+    private static final String LIGHT_THEME_COLOR = "Blue";
+    private static final String LIGHT_THEME_SIZE = "NormalSize";
 
     private WineThemeManager() {
     }
@@ -395,8 +426,36 @@ public final class WineThemeManager {
         for (Map.Entry<String, String> entry : colors.entrySet())
             changed |= setStringValue(colorsContext, entry.getKey(), entry.getValue());
 
+        changed |= applyThemeManager(registry, info);
+
         if (changed)
             new WineRegExporter(registry).export(userReg, WineRegExporter.RegType.User);
+    }
+
+    /**
+     * 写入视觉样式开关。
+     * <p>
+     * {@link Theme#LIGHT} 启用 light.msstyles；其余两档只把 {@code ThemeActive} 置 0，
+     * 让 wine 退回经典控件绘制，{@code Control Panel\Colors} 里的配色才会生效。
+     * 非浅色档不动 {@code DllName}，切回浅色主题时还能直接复用。
+     * </p>
+     */
+    private static boolean applyThemeManager(@NonNull Registry registry,
+                                             @NonNull ThemeInfo info)
+            throws RegistryException {
+        RegistryKey themeManagerKey = RegistryKeys.getHkeyCurrentUser().resolve(THEME_MANAGER_KEY);
+        RegistryItemContext context = registry.getItemContext(themeManagerKey);
+        if (context == null)
+            context = registry.createItem(themeManagerKey);
+
+        boolean themed = info.theme == Theme.LIGHT;
+        boolean changed = setStringValue(context, THEME_ACTIVE_VALUE, themed ? "1" : "0");
+        if (themed) {
+            changed |= setStringValue(context, THEME_DLL_VALUE, LIGHT_THEME_PATH);
+            changed |= setStringValue(context, THEME_COLOR_VALUE, LIGHT_THEME_COLOR);
+            changed |= setStringValue(context, THEME_SIZE_VALUE, LIGHT_THEME_SIZE);
+        }
+        return changed;
     }
 
     private static boolean setStringValue(@NonNull RegistryItemContext context,
@@ -423,9 +482,10 @@ public final class WineThemeManager {
                 + Color.green(info.backgroundColor) + " "
                 + Color.blue(info.backgroundColor);
 
-        if (info.theme == Theme.LIGHT) {
+        if (info.theme != Theme.DARK) {
             colors.put("ActiveBorder", "245 245 245");
             colors.put("ActiveTitle", "96 125 139");
+            colors.put("AppWorkSpace", "128 128 128");
             colors.put(BACKGROUND_VALUE, background);
             colors.put("ButtonAlternateFace", "245 245 245");
             colors.put("ButtonDkShadow", "158 158 158");
@@ -457,6 +517,7 @@ public final class WineThemeManager {
         } else {
             colors.put("ActiveBorder", "48 48 48");
             colors.put("ActiveTitle", "33 33 33");
+            colors.put("AppWorkSpace", "25 25 25");
             colors.put(BACKGROUND_VALUE, background);
             colors.put("ButtonAlternateFace", "33 33 33");
             colors.put("ButtonDkShadow", "0 0 0");
