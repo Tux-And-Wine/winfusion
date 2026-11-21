@@ -62,6 +62,18 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class ContentManager {
 
     private static final String TAG = "ContentsManager";
+
+    /**
+     * 入库归档的固定文件名。
+     * <p>
+     * 后续解压用 {@link #findWfpFile} 按 {@code *.wfp} 查找归档，清理载荷时也只保留
+     * {@code info.json} 与 {@code *.wfp}。导入/下载时的临时文件名（本地导入的原始名、
+     * 远程下载的 {@code remote-<uuid>}）都不可靠，统一改成固定名字，避免包入库后
+     * 找不到归档。
+     * </p>
+     */
+    private static final String ARCHIVE_FILE_NAME = "package.wfp";
+
     private static ContentManager instance;
 
     private final AtomicBoolean cacheCleaned = new AtomicBoolean(false);
@@ -239,13 +251,11 @@ public final class ContentManager {
         if (!checkWfpUnique(wfp))
             throw new WfpAlreadyExistsException(wfp);
 
-        String fileName = UriUtils.getFileNameFromUri(WinfusionApplication.getInstance(), source);
-        if (fileName == null)
-            throw new IOException("Failed to read file name.");
-
         Path cachePath = contentsPath.resolve(Cache).resolve(UUID.randomUUID().toString());
         Files.createDirectories(cachePath);
-        Path cachedFile = cachePath.resolve(fileName);
+        // 缓存文件名固定：入库时会统一改名为 <name>.wfp（见 WfpInstaller#install），
+        // 源文件名既不参与识别，也不该被 content provider 的显示名带进路径。
+        Path cachedFile = cachePath.resolve(ARCHIVE_FILE_NAME);
         try (InputStream inputStream = WinfusionApplication.getInstance().getContentResolver()
                 .openInputStream(source)) {
             if (inputStream == null)
@@ -253,7 +263,7 @@ public final class ContentManager {
             Files.copy(inputStream, cachedFile);
         }
 
-        return new WfpInstaller(wfp, contentsPath, fileName, type, cachedFile);
+        return new WfpInstaller(wfp, contentsPath, type, cachedFile);
     }
 
     /**
@@ -300,7 +310,7 @@ public final class ContentManager {
         if (!checkWfpUnique(wfp))
             throw new WfpAlreadyExistsException(wfp);
 
-        return new WfpInstaller(wfp, contentsPath, source.getFileName().toString(), type, source);
+        return new WfpInstaller(wfp, contentsPath, type, source);
     }
 
     /**
@@ -550,6 +560,7 @@ public final class ContentManager {
      */
     public void extractWfp(@NonNull String id, @NonNull WfpType type)
             throws IOException, CompressorException, WfpParser.BadWfpFormatException {
+        ensureArchiveFileName(getWfpSourceDir(type, id));
         Path wfpFile = findWfpFile(getWfpSourceDir(type, id));
         if (wfpFile == null)
             throw new IOException("Wfp archive is not found: " + id);
@@ -575,6 +586,7 @@ public final class ContentManager {
     public void extractWfpTo(@NonNull String id, @NonNull WfpType type,
                              @NonNull Path targetDir)
             throws IOException, CompressorException, WfpParser.BadWfpFormatException {
+        ensureArchiveFileName(getWfpSourceDir(type, id));
         Path wfpFile = findWfpFile(getWfpSourceDir(type, id));
         if (wfpFile == null)
             throw new IOException("Wfp archive is not found: " + id);
@@ -672,6 +684,8 @@ public final class ContentManager {
         // wine 的产物目录首次切换时还不存在
         if (!Files.isDirectory(home))
             return;
+        // 先给旧版本入库的归档改名：清理逻辑只保留 *.wfp，否则旧归档会被当成载荷删掉
+        ensureArchiveFileName(home);
         try (DirectoryStream<Path> paths = Files.newDirectoryStream(home)) {
             for (Path path : paths) {
                 String name = path.getFileName().toString();
@@ -683,6 +697,62 @@ public final class ContentManager {
                     Files.deleteIfExists(path);
             }
         }
+    }
+
+    /**
+     * 把旧版本入库的归档改名成固定的 {@link #ARCHIVE_FILE_NAME}。
+     * <p>
+     * 旧代码按导入/下载时的文件名保存归档：本地导入可能留下 {@code *.tar.xz} 之类的名字，
+     * 远程安装则留下不带后缀的 {@code remote-<uuid>}。这些文件既不会被
+     * {@link #findWfpFile} 找到，也会在清理载荷时被当成产物删掉。这里在解压或清理前
+     * 就地改名，让升级前已经导入的包继续可用。
+     * </p>
+     * <p>
+     * 只认导入入口可能产生的名字，并再用归档探测确认一次，避免把载荷里的普通文件
+     * 改名成归档。已经有 {@code *.wfp} 时什么都不做。
+     * </p>
+     *
+     * @param home 包目录（或包目录与产物目录重合的产品目录）
+     */
+    private static void ensureArchiveFileName(@NonNull Path home) {
+        try {
+            if (!Files.isDirectory(home) || findWfpFile(home) != null)
+                return;
+            try (DirectoryStream<Path> paths = Files.newDirectoryStream(home)) {
+                for (Path path : paths) {
+                    if (!Files.isRegularFile(path))
+                        continue;
+                    String name = path.getFileName().toString();
+                    if (name.equals(WfpProfile) || !looksLikeArchiveName(name))
+                        continue;
+                    if (ArchiveTypeDetector.detect(path) == null)
+                        continue;
+                    Files.move(path, home.resolve(ARCHIVE_FILE_NAME),
+                            StandardCopyOption.REPLACE_EXISTING);
+                    Log.i(TAG, "Renamed legacy wfp archive: " + name);
+                    return;
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            // 改名只是兼容旧数据，失败时让后续流程按「归档不存在」报错即可
+            Log.d(TAG, "Failed to normalize wfp archive name.", e);
+        }
+    }
+
+    /**
+     * 文件名是否像导入入口可能保存下来的归档名。
+     * <p>
+     * {@code remote-} 是远程下载的临时名；其余是导入入口放行的后缀。大小写不敏感，
+     * 因为导入时按小写判断后缀，但保存的是原始文件名。
+     * </p>
+     */
+    private static boolean looksLikeArchiveName(@NonNull String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        return lower.endsWith(".wfp")
+                || lower.endsWith(".tar.xz")
+                || lower.endsWith(".tar.zst")
+                || lower.endsWith(".tar.gz")
+                || lower.startsWith("remote-");
     }
 
     @Nullable
@@ -784,16 +854,13 @@ public final class ContentManager {
 
         private final com.winfusion.core.wfp.Wfp wfp;
         private final Path contentsPath;
-        private final String fileName;
         private final ArchiveType type;
         private final Path source;
 
         public WfpInstaller(@NonNull Wfp wfp, @NonNull Path contentsPath,
-                            @NonNull String fileName, @NonNull ArchiveType type,
-                            @NonNull Path source) {
+                            @NonNull ArchiveType type, @NonNull Path source) {
             this.wfp = wfp;
             this.contentsPath = contentsPath;
-            this.fileName = fileName;
             this.type = type;
             this.source = source;
         }
@@ -804,7 +871,8 @@ public final class ContentManager {
                 Path target = contentsPath.resolve(Wfp)
                         .resolve(wfp.getWfpType().getId()).resolve(wfp.toIdentifier());
                 Files.createDirectories(target);
-                Files.copy(source, target.resolve(fileName), StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(source, target.resolve(ARCHIVE_FILE_NAME),
+                        StandardCopyOption.REPLACE_EXISTING);
                 try (InputStream inputStream = TarCompressor.extractFile(type, source,
                         Paths.get(WfpProfile));
                      OutputStream outputStream = Files.newOutputStream(
