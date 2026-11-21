@@ -115,6 +115,8 @@ public final class WfHelperShm implements AutoCloseable {
     private static final int HUD_FLAGS = 0x20;
     private static final int HUD_GPU_NAME = 0x24;
     private static final int HUD_GPU_NAME_SIZE = 48;
+    /** HUD 块实际用到的字节数，宿主建映射时按它整体清零。 */
+    private static final int HUD_BLOCK_SIZE = HUD_GPU_NAME + HUD_GPU_NAME_SIZE;
 
     /** HUD 块里有有效数据。 */
     public static final int HUD_FLAG_VALID = 0x00000001;
@@ -168,6 +170,8 @@ public final class WfHelperShm implements AutoCloseable {
         public int engine;
         /** 引擎版本，{@code major<<16 | minor<<8 | patch}；0 表示没有。 */
         public int engineVersion;
+        /** 应用程序版本（MangoHud 从 VkApplicationInfo 读到的值）；0 表示没有。 */
+        public int appVersion;
         /** 写方的进程 ID。 */
         public int pid;
         /** 写方自己的 tick，用来判「还在写」。 */
@@ -292,7 +296,12 @@ public final class WfHelperShm implements AutoCloseable {
         // （心跳检查能挡住大部分，但"上一次是几秒前退出的"这种刚好落在阈值内）。
         // 清零本身不会打断已打开的 helper：它只在 wf_open() 时校验一次头，
         // 校验失败就 500ms 后重试，等我们写完 MAGIC 自然就能开。
-        for (int off = 0; off < OFF_PROCS + MAX_PROCESSES * PROC_STRIDE; off += 4) {
+        // HUD 块必须一起清：等长的旧文件会原样复用，上一次运行留下的 VALID/fps
+        // 会让宿主在容器刚启动、写方还没发布时先显示一帧旧数据；如果这次没开
+        // 安卓 HUD，那个 VALID 甚至永远不会被新写方覆盖。
+        int zeroEnd = Math.max(OFF_PROCS + MAX_PROCESSES * PROC_STRIDE,
+                OFF_HUD + HUD_BLOCK_SIZE);
+        for (int off = 0; off < zeroEnd; off += 4) {
             map.putInt(off, 0);
         }
 
@@ -345,9 +354,9 @@ public final class WfHelperShm implements AutoCloseable {
     /**
      * 读一次 HUD 采样。
      *
-     * <p>与 {@link #readProcesses()} 同一套 seqlock：写方写之前把 seq 变成奇数、
-     * 写完变回偶数，这里读前后各取一次序号，相等且为偶数才认。这样即使写到一半被
-     * 读，也不会拿到半新半旧的 fps。
+     * <p>不用 seqlock：容器里可能有多个进程同时写这一块，seqlock 要求写方独占序号，
+     * 多写方会把序号互相覆盖。写方改成「清 VALID → 写数据 → 置 VALID」，这里在
+     * 读字段前后各取一次 FLAGS/TICK：前后都 VALID 且 tick 没变，才认为这一帧自洽。
      * </p>
      *
      * <p>注意「有效」有两层：这里的 {@link Hud#valid} 只表示读到的这一帧自洽，
@@ -364,9 +373,8 @@ public final class WfHelperShm implements AutoCloseable {
         // 不用 seqlock：容器里可能有多个进程同时写这一块（explorer / helper / 游戏进程
         // 各一份 MangoHud），seqlock 要求写方独占序号，多写方会把序号互相覆盖，
         // 一旦某个进程停在奇数上宿主就永远读不到。写方改成「清 VALID → 写数据 → 置 VALID」，
-        // 这里看到 VALID 就是完整一帧。
-        int flags = map.getInt(OFF_HUD + HUD_FLAGS);
-        if ((flags & HUD_FLAG_VALID) == 0)
+        // 这里读前后各取一次 FLAGS/TICK，保证中间没有开始新的一帧。
+        if ((map.getInt(OFF_HUD + HUD_FLAGS) & HUD_FLAG_VALID) == 0)
             return hud;
 
         int tick = map.getInt(OFF_HUD + HUD_TICK);
@@ -374,6 +382,7 @@ public final class WfHelperShm implements AutoCloseable {
         float frametime = map.getFloat(OFF_HUD + HUD_FRAMETIME);
         int engine = map.getInt(OFF_HUD + HUD_ENGINE);
         int engineVersion = map.getInt(OFF_HUD + HUD_ENGINE_VER);
+        int appVersion = map.getInt(OFF_HUD + HUD_APP_VERSION);
         int pid = map.getInt(OFF_HUD + HUD_PID);
 
         // GPU 型号：定长 C 字符串，逐字节找 0 结尾，避免把未初始化的尾巴读进去
@@ -384,15 +393,23 @@ public final class WfHelperShm implements AutoCloseable {
         int gpuLen = 0;
         while (gpuLen < gpuBytes.length && gpuBytes[gpuLen] != 0)
             gpuLen++;
-        hud.gpuName = new String(gpuBytes, 0, gpuLen, StandardCharsets.UTF_8);
+        String gpuName = new String(gpuBytes, 0, gpuLen, StandardCharsets.UTF_8);
+
+        // 读字段期间写方可能清掉 VALID 并开始下一帧：tick 变了或 VALID 没了，
+        // 这份数据就是新旧混合的，直接丢弃，下一轮轮询再读。
+        if ((map.getInt(OFF_HUD + HUD_FLAGS) & HUD_FLAG_VALID) == 0
+                || map.getInt(OFF_HUD + HUD_TICK) != tick)
+            return hud;
 
         hud.valid = true;
         hud.fps = fps;
         hud.frametime = frametime;
         hud.engine = engine;
         hud.engineVersion = engineVersion;
+        hud.appVersion = appVersion;
         hud.pid = pid;
         hud.tick = tick;
+        hud.gpuName = gpuName;
         return hud;
     }
 
