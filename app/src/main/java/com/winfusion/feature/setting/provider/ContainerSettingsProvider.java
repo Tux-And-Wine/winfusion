@@ -359,6 +359,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setFlags(FLAG_DETAIL)
                         .setChildrenKeys(
                                 SettingKeys.ContainerDisplayAndroidHud.key(),
+                                SettingKeys.ContainerDisplayMangohudWrapper.key(),
+                                SettingKeys.ContainerDisplayMangohudHud.key(),
+                                SettingKeys.ContainerDisplayMangohudConfig.key(),
                                 SettingKeys.ContainerDisplayAndroidHudItems.key(),
                                 SettingKeys.ContainerDisplayAndroidHudStyle.key(),
                                 SettingKeys.ContainerDisplayAndroidHudBgAlpha.key(),
@@ -371,7 +374,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
 
         // container -> display -> android hud -> 总开关
         // 与「屏幕常亮」同理：这是这个容器运行时怎么显示，与虚拟显示器参数无关。打开后
-        // LaunchPlan 会给容器下发 WINFUSION_HUD / WINFUSION_HELPER_SHM，容器里的
+        // LaunchPlan 会给容器下发 WINFUSION_HUD / WINFUSION_HUD_SHM，容器里的
         // MangoHud 节点据此把帧率与图形 API 写进共享映射，宿主这边负责画。
         add(
                 new SwitchModel.Builder(SettingKeys.ContainerDisplayAndroidHud.key(), config)
@@ -381,6 +384,43 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setDefaultSource(sourceType)
                         .create()
         );
+
+        // container -> display -> android hud -> mangohud 包装器
+        // 只有走包装器才会预加载 EGL/OpenGL 注入；纯 OpenGL 驱动靠它把帧交给
+        // WINFUSION_HUD 节点。画不画 MangoHud 自己的 HUD 由下面两个开关决定。
+        add(
+                new SwitchModel.Builder(SettingKeys.ContainerDisplayMangohudWrapper.key(), config)
+                        .setTitle(R.string.mangohud_wrapper)
+                        .setDescription(R.string.mangohud_wrapper_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
+        // container -> display -> android hud -> mangohud 自己的 HUD
+        // 与安卓侧 HUD 是两套叠加层，可以同时开。配置串那条只在它打开时可编辑；
+        // 关掉时 LaunchPlan 下发 no_display=1，包装器只采集不绘制。
+        SwitchModel mangohudHudModel =
+                new SwitchModel.Builder(SettingKeys.ContainerDisplayMangohudHud.key(), config)
+                        .setTitle(R.string.mangohud_hud)
+                        .setDescription(R.string.mangohud_hud_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setDefaultSource(sourceType)
+                        .create();
+        TextModel mangohudConfigModel =
+                new TextModel.Builder(SettingKeys.ContainerDisplayMangohudConfig.key(), config)
+                        .setTitle(R.string.mangohud_config)
+                        .setDescription(R.string.mangohud_config_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setEditable(true)
+                        .setDefaultSource(sourceType)
+                        .create();
+        Runnable refreshMangohudConfigEnabled = () ->
+                mangohudConfigModel.setDisabled(!mangohudHudModel.getValue().getAsBool());
+        mangohudHudModel.setAfterValueChange(refreshMangohudConfigEnabled);
+        refreshMangohudConfigEnabled.run();
+        add(mangohudHudModel);
+        add(mangohudConfigModel);
 
         // container -> display -> android hud -> 显示哪些项
         add(

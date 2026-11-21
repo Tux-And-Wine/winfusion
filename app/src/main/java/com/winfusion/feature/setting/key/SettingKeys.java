@@ -55,7 +55,7 @@ public enum SettingKeys implements Key {
      * 安卓侧 HUD：在容器画面上方叠加显示帧率与图形 API。
      * <p>
      * 默认关。打开后启动这个容器时会额外下发 {@code WINFUSION_HUD} 与
-     * {@code WINFUSION_HELPER_SHM}，容器里的 MangoHud 节点据此把数据写进共享映射；
+     * {@code WINFUSION_HUD_SHM}，容器里的 MangoHud 节点据此把数据写进共享映射；
      * 关掉时那两个环境变量都不下发，节点连文件都不会打开，不会白跑。
      * </p>
      * <p>
@@ -121,6 +121,44 @@ public enum SettingKeys implements Key {
     ContainerDisplayAndroidHudLabelColors(ContainerDisplay, "AndroidHudLabelColors"),
     /** 内容颜色三级页入口（页面键，非数据项）。 */
     ContainerDisplayAndroidHudValueColors(ContainerDisplay, "AndroidHudValueColors"),
+    /**
+     * 通过 mangohud 包装器启动 wine。
+     * <p>
+     * 打开后命令行变成 {@code mangohud [box64] wine ...}。包装器会设置
+     * {@code MANGOHUD=1} 并预加载 {@code libMangoHud_shim.so}，由 shim 接管
+     * EGL 的 swap。纯 OpenGL 驱动（不经 zink 转译 Vulkan）只有走这条路径
+     * MangoHud 才拿得到帧；只靠 Vulkan 层时生效的永远是 zink 生成的那个
+     * Vulkan 实例。
+     * </p>
+     * <p>
+     * 放在性能监控页里。它只负责启动方式和 EGL 注入；MangoHud 自己的 HUD
+     * 由 {@link #ContainerDisplayMangohudHud} 单独控制：那个开关关着时
+     * LaunchPlan 下发 {@code no_display=1}，包装器只采集不绘制；打开后才用
+     * {@link #ContainerDisplayMangohudConfig} 里的项目去画。
+     * </p>
+     */
+    ContainerDisplayMangohudWrapper(ContainerDisplay, "MangohudWrapper", v(false)),
+    /**
+     * 是否在游戏窗口里显示 MangoHud 自己的 HUD。
+     * <p>
+     * 与安卓侧 HUD 互不冲突，可以同时开。Vulkan/zink 只要 {@code MANGOHUD=1}
+     * 就能加载层；纯 OpenGL 驱动还需要同时打开 {@link #ContainerDisplayMangohudWrapper}，
+     * 否则 shim 不会预加载，GL 的 swap 没人接管。
+     * </p>
+     */
+    ContainerDisplayMangohudHud(ContainerDisplay, "MangohudHud", v(false)),
+    /**
+     * MangoHud 自己的 HUD 显示哪些项目。
+     * <p>
+     * 直接存 {@code MANGOHUD_CONFIG} 的逗号分隔配置串，交给 MangoHud 自己解析。
+     * 用配置串而不是固定多选，是因为 MangoHud 的条目和修饰项（position、font_size、
+     * background_alpha 等）远多于安卓侧 HUD 那几行；用户按 MangoHud 文档填即可。
+     * 仅在 {@link #ContainerDisplayMangohudHud} 打开时用于绘制；只采集时
+     * LaunchPlan 会下发 {@code no_display=1}。
+     * </p>
+     */
+    ContainerDisplayMangohudConfig(ContainerDisplay, "MangohudConfig",
+            v(EnvVarPresets.DEFAULT_MANGOHUD_CONFIG)),
 
     // network
     /**

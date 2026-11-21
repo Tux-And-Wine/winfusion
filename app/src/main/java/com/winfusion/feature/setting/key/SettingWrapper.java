@@ -291,6 +291,70 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取容器是否通过 mangohud 包装器启动 wine。
+     * 关联 {@link SettingKeys#ContainerDisplayMangohudWrapper}
+     *
+     * @return 是否使用包装器
+     */
+    public boolean getContainerDisplayMangohudWrapper() {
+        return getFromLocalPriority(SettingKeys.ContainerDisplayMangohudWrapper).getAsBool();
+    }
+
+    /**
+     * 设定容器是否通过 mangohud 包装器启动 wine。
+     * 关联 {@link SettingKeys#ContainerDisplayMangohudWrapper}
+     *
+     * @param enabled 是否使用包装器
+     */
+    public void setContainerDisplayMangohudWrapper(boolean enabled) {
+        setForLocalPriority(SettingKeys.ContainerDisplayMangohudWrapper,
+                new ConfigPrimitive(enabled));
+    }
+
+    /**
+     * 获取是否显示 MangoHud 自己的 HUD。
+     * 关联 {@link SettingKeys#ContainerDisplayMangohudHud}
+     *
+     * @return 是否显示
+     */
+    public boolean getContainerDisplayMangohudHud() {
+        return getFromLocalPriority(SettingKeys.ContainerDisplayMangohudHud).getAsBool();
+    }
+
+    /**
+     * 设定是否显示 MangoHud 自己的 HUD。
+     * 关联 {@link SettingKeys#ContainerDisplayMangohudHud}
+     *
+     * @param enabled 是否显示
+     */
+    public void setContainerDisplayMangohudHud(boolean enabled) {
+        setForLocalPriority(SettingKeys.ContainerDisplayMangohudHud,
+                new ConfigPrimitive(enabled));
+    }
+
+    /**
+     * 获取 MangoHud 自己的 HUD 配置串（逗号分隔的 MANGOHUD_CONFIG）。
+     * 关联 {@link SettingKeys#ContainerDisplayMangohudConfig}
+     *
+     * @return 配置串；空串时调用方回退到默认配置
+     */
+    @NonNull
+    public String getContainerDisplayMangohudConfig() {
+        return getFromLocalPriority(SettingKeys.ContainerDisplayMangohudConfig).getAsString();
+    }
+
+    /**
+     * 设定 MangoHud 自己的 HUD 配置串。
+     * 关联 {@link SettingKeys#ContainerDisplayMangohudConfig}
+     *
+     * @param config 逗号分隔的配置串
+     */
+    public void setContainerDisplayMangohudConfig(@NonNull String config) {
+        setForLocalPriority(SettingKeys.ContainerDisplayMangohudConfig,
+                new ConfigPrimitive(config));
+    }
+
+    /**
      * 获取安卓侧 HUD 要显示哪些项（逗号分隔的名字列表）。
      * 关联 {@link SettingKeys#ContainerDisplayAndroidHudItems}
      *

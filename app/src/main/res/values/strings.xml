@@ -771,7 +771,13 @@
     <string name="container_wallpaper_description">Desktop wallpaper and color theme.</string>
     <!-- Android-side HUD (independent of the MangoHud overlay itself) -->
     <string name="android_hud">Performance Monitor (HUD)</string>
-    <string name="android_hud_description">Overlays frame rate, graphics API and other runtime information on the container screen.</string>
+    <string name="android_hud_description">Overlays performance data on the container screen, and controls MangoHud\'s own in-game HUD.</string>
+    <string name="mangohud_wrapper">MangoHud wrapper</string>
+    <string name="mangohud_wrapper_description">Launch Wine through the mangohud wrapper. It sets MANGOHUD=1 and preloads the EGL/OpenGL hook, which real OpenGL drivers need for the performance monitor to receive frame data.</string>
+    <string name="mangohud_hud">MangoHud HUD</string>
+    <string name="mangohud_hud_description">Show MangoHud\'s own overlay inside the game window. It can be combined with the performance monitor; real OpenGL drivers also need the MangoHud wrapper.</string>
+    <string name="mangohud_config">MangoHud options</string>
+    <string name="mangohud_config_description">Comma-separated MangoHud options, e.g. fps,gpu_stats,cpu_stats,position=top-left. Used only when the MangoHud HUD is shown.</string>
     <string name="android_hud_enable">Enable performance monitor</string>
     <string name="android_hud_enable_description">When enabled, the selected monitor information is overlaid on the container screen at runtime.</string>
     <string name="android_hud_items">Displayed items</string>

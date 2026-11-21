@@ -1966,6 +1966,9 @@ public class Launcher {
             if (!profile.isArm64EC())
                 command.add(profile.getBox64BinaryPath().toString());
             command.add(profile.getWineBinaryPath().toString());
+            /* 容器模式下 wfm 和游戏都由 helper 拉起，光包装主 shell 的 explorer 不会
+             * 把 MANGOHUD/LD_PRELOAD 带到游戏里；helper 也走包装器，子进程继承。 */
+            LaunchPlan.prependMangohudWrapper(command, profile);
             command.add("winfusionhelper.exe");
             /* 只有正常启动容器才守护桌面；快捷方式/standalone 跑完目标就该收尾。
              * 不带的模式下这条参数自然不存在。 */

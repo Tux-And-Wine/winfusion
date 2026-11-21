@@ -41,6 +41,17 @@ public final class EnvVarPresets {
      */
     public static final String GAMEPAD_API = "WINFUSION_GAMEPAD_API";
 
+    /**
+     * MangoHud 自己的 HUD 默认配置串。
+     * <p>
+     * 容器设置里的「MangoHud 参数」也以它为默认值；两者共用一份，避免设置项和
+     * 环境变量预设各写一套、改一处漏一处。
+     * </p>
+     */
+    public static final String DEFAULT_MANGOHUD_CONFIG =
+            "fps,frame_timing=0,ram,gpu_name,vulkan_driver,cpu_mhz,arch,exec_name,swap,"
+            + "font_size=24,engine_version,position=top-left,background_alpha=0.0,hud_no_margin";
+
     private EnvVarPresets() {
     }
 
@@ -131,8 +142,7 @@ public final class EnvVarPresets {
                     Arrays.asList("1", "0"), false, "", true),
             new Preset("GST_DEBUG", "0",
                     Arrays.asList("0", "1", "2", "3", "4", "5"), false, "", true),
-            new Preset("MANGOHUD_CONFIG",
-                    "fps,frame_timing=0,ram,gpu_name,vulkan_driver,cpu_mhz,arch,exec_name,swap,font_size=24,engine_version,position=top-left,background_alpha=0.0,hud_no_margin",
+            new Preset("MANGOHUD_CONFIG", DEFAULT_MANGOHUD_CONFIG,
                     Collections.<String>emptyList(), false, "", false),
 
             new Preset("DXVK_HUD", "devinfo,fps,gpuload,version,api",

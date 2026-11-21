@@ -78,6 +78,9 @@ public final class LaunchPlan {
      */
     public static final String WFM_COMMAND = "wfm.exe";
 
+    /** mangohud 包装器在 rootfs 里的相对路径（Meson 的 bindir）。 */
+    public static final String MANGOHUD_WRAPPER_PATH = "usr/bin/mangohud";
+
     /** 环境变量名：Wine 侧内置合成器加载的音色库（.sf2 文件或存放 .sf2 的目录）。 */
     public static final String ENV_MIDI_SOUNDFONT = "WINE_MIDI_SOUNDFONT";
     /** 环境变量名：Wine 侧内置合成器的音频驱动（空表示不注入，由 Wine 侧自己挑）。 */
@@ -377,16 +380,8 @@ public final class LaunchPlan {
                     optMesa.resolve("share/vulkan/icd.d/freedreno_icd.aarch64.json").toString());
             env.put("LIBGL_DRIVERS_PATH", optMesa.resolve("lib/dri").toString());
         }
-        /* Vulkan 层的搜索路径。
-         *
-         * MangoHud 的层清单装在 rootfs 的 usr/share/vulkan/implicit_layer.d 下，而
-         * loader 只搜它内置的系统路径（/system/etc/... 之类），不会自己走进 rootfs——
-         * 不显式指这里，层就等于没装：清单文件在，但没人读。
-         *
-         * 这一条始终下发（不跟安卓 HUD 开关走）：MangoHud 自己的 HUD 也靠同一个路径，
-         * 那是它的开关（MANGOHUD）的事，不该被这边影响。 */
-        env.put("VK_LAYER_PATH",
-                rootfsDir.resolve("usr/share/vulkan/implicit_layer.d").toString());
+        // Vulkan 层的搜索路径与启用列表不在这里下发：rootfs 里的标准 loader 会自己
+        // 处理 usr/share/vulkan/implicit_layer.d 下的清单。
         // OpenGL 后端。mesa 包是 turnip + zink 的整体构建，OpenGL 侧只能是 zink；
         // wrapper 类型下改用 rootfs 自带 Mesa 里的驱动，zink（经包装层）与 kgsl
         // （直接驱动 GPU）可选，取值由容器设置决定。
@@ -417,24 +412,49 @@ public final class LaunchPlan {
 
         /* 安卓侧 HUD 的数据出口。
          *
-         * 与 MangoHud 自己的 HUD 完全独立：这里不下发 MANGOHUD。
+         * 只下发节点自己的开关与映射路径，不碰 Vulkan 层变量：
+         *   - VK_LAYER_PATH 会收窄 loader 的层搜索路径，其他 layer 插件被挤掉；
+         *   - VK_INSTANCE_LAYERS 把整条实例层链写死成 MangoHud，多个 layer 无法共存。
+         * rootfs 里的标准 loader 会读 usr/share/vulkan/implicit_layer.d 下的清单；
+         * 需要额外层时由用户在容器环境变量里自己维护。
          *
-         * 加载层用 VK_INSTANCE_LAYERS 按层名强制启用（loader 的精确名匹配，与
-         * enable_environment 无关）。不用 enable_environment 的原因：rootfs 里那个
-         * Vulkan loader 是旧版，解析 enable_environment 时只认第一个键，并列两个
-         * 变量只会读到 MANGOHUD —— WINFUSION_HUD 单独开永远不会加载层。
-         *
-         * 节点（src/winfusion_hud.c）只认 WINFUSION_HUD；MangoHud 自己的绘制由
-         * no_display 强制关掉（见 overlay_params.cpp）—— 用户只想开安卓 HUD 时，
-         * 游戏窗口里不会出现 MangoHud 的 HUD；想开 MangoHud 的 HUD 照旧自己设
-         * MANGOHUD=1（或容器环境变量预设），两个开关互不干扰。 */
-        if (wrapper.getContainerDisplayAndroidHud()) {
-            env.put("VK_INSTANCE_LAYERS", "VK_LAYER_MANGOHUD_overlay_aarch64");
+         * 节点（src/winfusion_hud.c）只认 WINFUSION_HUD；层被加载后 MangoHud 自己
+         * 的绘制仍由 overlay_params.cpp 的 no_display 逻辑控制，两个开关互不干扰。 */
+        boolean androidHud = wrapper.getContainerDisplayAndroidHud();
+        if (androidHud) {
             env.put("WINFUSION_HUD", "1");
-            env.put("WINFUSION_HELPER_SHM", profile.getContainer().getWinePrefixDir()
+            env.put("WINFUSION_HUD_SHM", profile.getContainer().getWinePrefixDir()
                     .resolve(WfHelperDriver.SHM_DIR_IN_PREFIX)
                     .resolve(WfHelperDriver.SHM_FILE_NAME)
                     .toString());
+        }
+
+        /* MangoHud 的层加载与自己的 HUD。
+         *
+         * MANGOHUD=1 走层清单的 enable_environment（和包装器同一套），不再由 app
+         * 写死 VK_LAYER_PATH / VK_INSTANCE_LAYERS；其他 layer 插件可以共存。
+         *
+         * MANGOHUD_CONFIG 决定画不画：
+         *   - 「MangoHud HUD」打开：用设置里的配置串；
+         *   - 只要采集/注入（安卓 HUD 或只有包装器）：no_display=1。
+         * 节点不读 MANGOHUD_CONFIG，采集照常。
+         *
+         * 不能用 MANGOHUD=0 来隐藏 HUD：包装器会把它改回 1，而且 0 会让层清单的
+         * enable_environment 不成立，连层都不加载，自然没有 OpenGL 数据。
+         * 用户在容器环境变量里写了 MANGOHUD / MANGOHUD_CONFIG 时最后覆盖这两项。 */
+        boolean mangohudHud = wrapper.getContainerDisplayMangohudHud();
+        boolean mangohudWrapper = wrapper.getContainerDisplayMangohudWrapper();
+        if (androidHud || mangohudHud || mangohudWrapper) {
+            env.put("MANGOHUD", "1");
+            String mangohudConfig;
+            if (mangohudHud) {
+                mangohudConfig = wrapper.getContainerDisplayMangohudConfig();
+                if (mangohudConfig.isBlank())
+                    mangohudConfig = EnvVarPresets.DEFAULT_MANGOHUD_CONFIG;
+            } else {
+                mangohudConfig = "no_display=1";
+            }
+            env.put("MANGOHUD_CONFIG", mangohudConfig);
         }
 
         // ---- 5. 音频与 MIDI ----
@@ -504,6 +524,36 @@ public final class LaunchPlan {
     }
 
     /**
+     * 需要时把 mangohud 包装器插到命令行最前面，得到
+     * {@code sh <rootfs>/usr/bin/mangohud [box64] wine ...}。
+     *
+     * <p>
+     * 包装器负责 {@code MANGOHUD=1} 与预加载 {@code libMangoHud_shim.so}。只有这条路径
+     * 能接管纯 OpenGL 驱动的 EGL swap；只靠 Vulkan 层时，能抓到的是 zink 转译出来的
+     * Vulkan，不是真正走 GL 的驱动。
+     * </p>
+     *
+     * <p>
+     * 用 {@code /system/bin/sh} 解释而不直接 exec 脚本：bionic rootfs 不是 chroot，
+     * 脚本的 {@code #!/bin/sh} 会在 Android 的真根上解析，老系统不一定有 {@code /bin/sh}。
+     * </p>
+     *
+     * @throws IllegalArgumentException 开了开关但 rootfs 里没有包装器
+     */
+    static void prependMangohudWrapper(@NonNull List<String> command, @NonNull Profile profile) {
+        if (!profile.getSettingWrapper().getContainerDisplayMangohudWrapper())
+            return;
+
+        Path wrapper = profile.getRootfs().getRootfsDir().resolve(MANGOHUD_WRAPPER_PATH);
+        if (!Files.isRegularFile(wrapper))
+            throw new IllegalArgumentException(
+                    "MangoHud wrapper is missing from rootfs: " + wrapper);
+
+        command.add(0, wrapper.toString());
+        command.add(0, "/system/bin/sh");
+    }
+
+    /**
      * 算出这次启动要执行的命令行。
      *
      * <p>
@@ -521,6 +571,7 @@ public final class LaunchPlan {
         if (!profile.isArm64EC())
             command.add(profile.getBox64BinaryPath().toString());
         command.add(profile.getWineBinaryPath().toString());
+        prependMangohudWrapper(command, profile);
         command.add("explorer.exe");
         command.add("/desktop=shell,"
                 + profile.getSettingWrapper().getContainerDisplayResolution().toLowerCase());

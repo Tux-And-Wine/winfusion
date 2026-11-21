@@ -762,7 +762,13 @@
     <string name="container_wallpaper_description">桌面壁纸与配色主题。</string>
     <!-- 安卓侧 HUD（与 MangoHud 自己的 HUD 无关） -->
     <string name="android_hud">性能监控(HUD)</string>
-    <string name="android_hud_description">在容器画面叠加显示帧率、图形 API 等运行信息。</string>
+    <string name="android_hud_description">在容器画面上叠加性能信息，并控制 MangoHud 自己的游戏内 HUD。</string>
+    <string name="mangohud_wrapper">MangoHud 包装器</string>
+    <string name="mangohud_wrapper_description">通过 mangohud 包装器启动 Wine。它会设置 MANGOHUD=1 并预加载 EGL/OpenGL 注入；纯 OpenGL 驱动下性能监控要靠它才能拿到帧数据。</string>
+    <string name="mangohud_hud">MangoHud HUD</string>
+    <string name="mangohud_hud_description">在游戏窗口里显示 MangoHud 自己的叠加层。可以与性能监控同时开启；纯 OpenGL 驱动还需要打开 MangoHud 包装器。</string>
+    <string name="mangohud_config">MangoHud 参数</string>
+    <string name="mangohud_config_description">逗号分隔的 MangoHud 配置项，例如 fps,gpu_stats,cpu_stats,position=top-left。仅在显示 MangoHud HUD 时使用。</string>
     <string name="android_hud_enable">启用性能监控</string>
     <string name="android_hud_enable_description">开启后，容器运行时将在画面上方叠加显示所选的监控信息。</string>
     <string name="android_hud_items">显示项目</string>
