@@ -164,18 +164,10 @@ public class ContainerSettingsProvider implements SettingsProvider {
             AdrenoToolsDriver.Meta meta = AdrenoToolsDriver.readMeta(id);
             return meta != null ? meta.name : id;
         };
-        // OpenGL 侧只有 zink，用哪一份 Mesa 由驱动类型决定：
-        //   mesa        跟着整包走，显示包版本（启动链把 LD_LIBRARY_PATH /
-        //               LIBGL_DRIVERS_PATH 指到它解压出来的 opt/mesa）；
-        //   wrapper     rootfs 自带的 usr/lib；
-        //   adrenotools 同样是 rootfs 自带的 Mesa（社区驱动只管 Vulkan 侧）。
-        this.openglDriverFormatter = element -> {
-            String value = element.getAsString();
-            if (Constants.BUILTIN_VULKAN_WRAPPER.equals(value)
-                    || value.startsWith(Constants.ADRENOTOOLS_DRIVER_PREFIX))
-                return context.getString(R.string.opengl_driver_zink_rootfs);
-            return context.getString(R.string.opengl_driver_zink_mesa, value);
-        };
+        // mesa 类型下的 OpenGL 只读行：OpenGL 固定是 zink，版本跟随所选 Mesa 包。
+        // wrapper 类型不走这条格式化，它的 OpenGL 后端是一个独立的可选项。
+        this.openglDriverFormatter = element ->
+                context.getString(R.string.opengl_driver_zink_mesa, element.getAsString());
         // 音色库那一行显示的是勾中的一组文件名（配置里逗号分隔）；一个都没有时
         // 实际会落到内置音色库（见 SettingWrapper#setContainerAudioMIDISoundFonts）。
         this.soundfontListFormatter = element -> {
@@ -790,9 +782,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
         //
         // 驱动相关的前几行按「驱动类型」成套替换，所以交给动态提供者（切换驱动类型后
         // 当场重新组装，不必等设置页 resume）：
-        //   mesa        驱动类型 + 整包版本（turnip 与 zink 同包，拆不开）
-        //   wrapper     驱动类型 + Vulkan（锁定）+ OpenGL（只读）
-        //   adrenotools 驱动类型 + Adrenotools 驱动（可选）+ OpenGL（只读）
+        //   mesa        驱动类型 + 整包版本（turnip 与 zink 同包，拆不开）+ OpenGL（只读 zink）
+        //   wrapper     驱动类型 + Vulkan（锁定）+ OpenGL（zink / kgsl 可选）
+        //   adrenotools 驱动类型 + Adrenotools 驱动（可选）+ OpenGL（zink / kgsl 可选）
         // DirectX 封装与显卡伪装与驱动类型无关，三种界面都跟在后面。
         //
         // 注意：三种界面的行都是 modelMap 里的同一个模型，所以每一项都必须无条件 add。
@@ -913,17 +905,32 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .create()
         );
 
-        // container -> graphics -> opengl driver（只读展示）
-        // OpenGL 侧只有 zink，没有可选项：它用的 Mesa 跟着上面的 Vulkan 驱动走，
-        // 所以这里不放进内容管理页，只把「现在到底是哪一份 Mesa」写清楚。
+        // container -> graphics -> opengl driver
+        //
+        // 两种类型下这一行的含义不同，由 buildGraphicsChildren 决定显示哪一个：
+        //   wrapper 单选 zink / kgsl。rootfs 自带的 Mesa 两个后端都有，用户按需选；
+        //   mesa    只读展示。OpenGL 固定 zink，版本跟随整包。
+        // 两个模型都要无条件注册，否则切类型时 modelMap 里找不到对应的键。
         add(
                 new LabelModel.Builder(SettingKeys.LabelOpenGL.key(), R.string.opengl_driver)
                         .create()
         );
 
+        add(
+                new SingleChoiceModel.Builder(SettingKeys.LabelOpenGLChoose.key(),
+                        SettingKeys.ContainerGraphicsDriverOpenGLBackend.key(), config)
+                        .setTitle(R.string.opengl_driver)
+                        .setDescription(R.string.opengl_driver_wrapper_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.openglBackendNames)
+                        .setChoiceValuesId(R.array.openglBackendValues)
+                        .setDefaultSource(sourceType)
+                        .create()
+        );
+
         ActionModel openglInfoModel = new ActionModel.Builder(SettingKeys.LabelOpenGLInfo.key())
                 .setTitle(R.string.opengl_driver)
-                .setDescription(R.string.opengl_driver_description)
+                .setDescription(R.string.opengl_driver_mesa_description)
                 .setFlags(FLAG_DETAIL)
                 .setSubModel(
                         new SubModel.Builder(
@@ -933,7 +940,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 )
                 .setDetailsFormatter(openglDriverFormatter)
                 .create();
-        // 只读行：zink 没有可选的独立包，摘要已经说明用的是哪一份 Mesa，点击不做事。
+        // 只读行：OpenGL 固定 zink，摘要已经说明用的是哪一份 Mesa，点击不做事。
         openglInfoModel.setOnClickInterceptor(() -> {
         });
         add(openglInfoModel);
@@ -2002,8 +2009,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
      * <p>
      * 两类共用同一个页面键（标题仍是「图形」），但驱动相关的行不同：
      * <ul>
-     *   <li>mesa：驱动类型 + 整包版本。turnip 与 zink 是一次构建的产物，拆不开；</li>
-     *   <li>wrapper：驱动类型 + Adrenotools 驱动 + OpenGL（只读）。</li>
+     *   <li>mesa：驱动类型 + 整包版本 + OpenGL（只读 zink）。turnip 与 zink 是一次构建的产物，拆不开；</li>
+     *   <li>wrapper：驱动类型 + Adrenotools 驱动 + OpenGL（zink / kgsl）。</li>
      * </ul>
      * Adrenotools 不是独立的类型，而是 wrapper 的 Vulkan 子选项：不选就是包装层直接
      * 调用系统 Vulkan，选了就 dlopen 导入的 zip 驱动。所以 wrapper 界面里它占的正是
@@ -2056,14 +2063,16 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                                   @NonNull String directXType) {
         String[] driverRows = switch (type) {
             // wrapper：Vulkan 侧分「不使用」与「用导入的驱动包」两种，都在这一行里表达；
-            // OpenGL 侧沿用现状的只读展示。
+            // OpenGL 侧在 zink / kgsl 之间选（rootfs 自带 Mesa 的两个后端）。
             case SettingWrapper.DRIVER_TYPE_WRAPPER -> new String[]{
                     SettingKeys.LabelVulkanAdrenoToolsChoose.key(),
-                    SettingKeys.LabelOpenGLInfo.key()
+                    SettingKeys.LabelOpenGLChoose.key()
             };
-            // mesa：turnip 与 zink 同包，只有「整包版本」这一个入口。
+            // mesa：turnip 与 zink 同包，只有「整包版本」这一个入口；OpenGL 固定 zink，
+            // 用只读行把版本信息展示出来。
             default -> new String[]{
-                    SettingKeys.LabelVulkanChoose.key()
+                    SettingKeys.LabelVulkanChoose.key(),
+                    SettingKeys.LabelOpenGLInfo.key()
             };
         };
 

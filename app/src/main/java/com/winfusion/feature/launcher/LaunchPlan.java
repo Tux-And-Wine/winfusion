@@ -387,8 +387,14 @@ public final class LaunchPlan {
          * 那是它的开关（MANGOHUD）的事，不该被这边影响。 */
         env.put("VK_LAYER_PATH",
                 rootfsDir.resolve("usr/share/vulkan/implicit_layer.d").toString());
-        env.put("MESA_LOADER_DRIVER_OVERRIDE", "zink");
-        env.put("GALLIUM_DRIVER", "zink");
+        // OpenGL 后端。mesa 包是 turnip + zink 的整体构建，OpenGL 侧只能是 zink；
+        // wrapper 类型下改用 rootfs 自带 Mesa 里的驱动，zink（经包装层）与 kgsl
+        // （直接驱动 GPU）可选，取值由容器设置决定。
+        String openglBackend = vulkanWrapper
+                ? wrapper.getContainerGraphicsDriverOpenGLBackend()
+                : SettingWrapper.OPENGL_BACKEND_ZINK;
+        env.put("MESA_LOADER_DRIVER_OVERRIDE", openglBackend);
+        env.put("GALLIUM_DRIVER", openglBackend);
 
         // ---- 4. wine 本体 ----
         env.put("WINEPREFIX", profile.getContainer().getWinePrefixDir().toString());

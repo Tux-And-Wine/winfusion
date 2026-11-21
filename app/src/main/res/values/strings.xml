@@ -102,9 +102,11 @@
     <string name="driver_type_mesa">Mesa</string>
     <string name="driver_type_wrapper">Wrapper</string>
     <string name="opengl_driver">OpenGL driver</string>
-    <string name="opengl_driver_description">OpenGL is limited to zink. Which Mesa it uses follows the Vulkan driver above: the selected Mesa package, or the Mesa bundled in the rootfs when Vulkan Wrapper is selected.</string>
+    <string name="opengl_driver_mesa_description">OpenGL is always zink here. Its version follows the selected Mesa package above.</string>
     <string name="opengl_driver_zink_mesa">zink · Mesa %1$s</string>
-    <string name="opengl_driver_zink_rootfs">zink · Mesa bundled in rootfs</string>
+    <string name="opengl_driver_wrapper_description">OpenGL backend from the Mesa bundled in the rootfs. Zink renders through the Vulkan wrapper; KGSL drives the GPU directly.</string>
+    <string name="opengl_driver_zink">Zink</string>
+    <string name="opengl_driver_kgsl">KGSL</string>
 
     <string name="choose_wine">Choose Wine</string>
     <string name="choose_box64">Choose Box64</string>

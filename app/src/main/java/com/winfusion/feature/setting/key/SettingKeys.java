@@ -212,6 +212,17 @@ public enum SettingKeys implements Key {
      */
     ContainerGraphicsAdrenoToolsDriver(ContainerGraphicsDriver, "AdrenoToolsDriver", v("")),
     ContainerGraphicsDriverOpenGL(ContainerGraphicsDriver, "OpenGL", v(Constants.BUILTIN_MESA_VERSION)),
+    /**
+     * wrapper 类型下 OpenGL 后端（{@code zink} / {@code kgsl}），落成
+     * {@code MESA_LOADER_DRIVER_OVERRIDE} 与 {@code GALLIUM_DRIVER}。
+     * <p>
+     * 只在驱动类型为 wrapper 时有意义：mesa 包是 turnip + zink 的整体构建，
+     * OpenGL 侧固定 zink，不读这一项。与 {@link #ContainerGraphicsDriverOpenGL}
+     * 分开存，是为了让那一项继续专指 Mesa 包版本（{@code Launcher#pickMesaVersion}
+     * 会拿它去查驱动包）。
+     * </p>
+     */
+    ContainerGraphicsDriverOpenGLBackend(ContainerGraphicsDriver, "OpenGLBackend", v("zink")),
     ContainerGraphicsDirectXWrapper(ContainerGraphics, "DirectXWrapper"),
     ContainerGraphicsDirectXWrapper8_11(ContainerGraphicsDirectXWrapper, "8_11", v(Constants.BUILTIN_DXVK_VERSION)),
     ContainerGraphicsDirectXWrapper12(ContainerGraphicsDirectXWrapper, "12", v(Constants.BUILTIN_VKD3D_VERSION)),

@@ -900,6 +900,41 @@ public class SettingWrapper {
         setForLocalPriority(SettingKeys.ContainerGraphicsDriverOpenGL, new ConfigPrimitive(driver));
     }
 
+    /** wrapper 类型下的 OpenGL 后端：经 Vulkan 包装层渲染（rootfs 自带 Mesa 的 zink）。 */
+    public static final String OPENGL_BACKEND_ZINK = "zink";
+
+    /** wrapper 类型下的 OpenGL 后端：直接使用 Mesa 的 kgsl Gallium 驱动。 */
+    public static final String OPENGL_BACKEND_KGSL = "kgsl";
+
+    /**
+     * 获取 wrapper 类型下 OpenGL 使用的后端。
+     * 关联 {@link SettingKeys#ContainerGraphicsDriverOpenGLBackend}
+     * <p>
+     * 只在驱动类型为 {@link #DRIVER_TYPE_WRAPPER} 时有意义，mesa 类型固定 zink。
+     * 存量配置里没有这个键，缺省值即 {@link #OPENGL_BACKEND_ZINK}；读到不认识的值
+     * （手改配置）也按 zink 处理，避免下发一个 Mesa 不认识的驱动名导致 OpenGL 起不来。
+     * </p>
+     *
+     * @return {@link #OPENGL_BACKEND_ZINK} 或 {@link #OPENGL_BACKEND_KGSL}
+     */
+    @NonNull
+    public String getContainerGraphicsDriverOpenGLBackend() {
+        String backend = getFromLocalPriority(
+                SettingKeys.ContainerGraphicsDriverOpenGLBackend).getAsString();
+        return OPENGL_BACKEND_KGSL.equals(backend) ? OPENGL_BACKEND_KGSL : OPENGL_BACKEND_ZINK;
+    }
+
+    /**
+     * 设定 wrapper 类型下 OpenGL 使用的后端。
+     * 关联 {@link SettingKeys#ContainerGraphicsDriverOpenGLBackend}
+     *
+     * @param backend {@link #OPENGL_BACKEND_ZINK} 或 {@link #OPENGL_BACKEND_KGSL}
+     */
+    public void setContainerGraphicsDriverOpenGLBackend(@NonNull String backend) {
+        setForLocalPriority(SettingKeys.ContainerGraphicsDriverOpenGLBackend,
+                new ConfigPrimitive(backend));
+    }
+
     /** 用 DXVK（DX 8-11）+ VKD3D（DX 12）作为 DirectX 封装。 */
     public static final String DIRECTX_TYPE_DXVK = "dxvk";
 

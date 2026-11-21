@@ -420,6 +420,18 @@
         <item>wrapper</item>
     </string-array>
 
+    <!-- wrapper 类型下的 OpenGL 后端（取值与 SettingWrapper.OPENGL_BACKEND_* 一致） -->
+
+    <string-array name="openglBackendNames">
+        <item>@string/opengl_driver_zink</item>
+        <item>@string/opengl_driver_kgsl</item>
+    </string-array>
+
+    <string-array name="openglBackendValues">
+        <item>zink</item>
+        <item>kgsl</item>
+    </string-array>
+
     <!-- DirectX 封装类型（二选一，决定 DirectX 页出现哪些行） -->
 
     <string-array name="directXTypeNames">

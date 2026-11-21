@@ -103,9 +103,11 @@
     <string name="driver_type_mesa">Mesa</string>
     <string name="driver_type_wrapper">Wrapper</string>
     <string name="opengl_driver">OpenGL 驱动</string>
-    <string name="opengl_driver_description">OpenGL 只提供 zink。它用哪一份 Mesa 跟随上面的 Vulkan 驱动：选 Mesa 包时用该版本，选 Vulkan 包装层时用 rootfs 自带的 Mesa。</string>
+    <string name="opengl_driver_mesa_description">OpenGL 固定使用所选 Mesa 包中的 zink，版本跟随上面的整包版本。</string>
     <string name="opengl_driver_zink_mesa">zink · Mesa %1$s</string>
-    <string name="opengl_driver_zink_rootfs">zink · rootfs 自带的 Mesa</string>
+    <string name="opengl_driver_wrapper_description">使用 rootfs 自带 Mesa 的 OpenGL 后端。Zink 经 Vulkan 包装层渲染，KGSL 直接驱动 GPU。</string>
+    <string name="opengl_driver_zink">Zink</string>
+    <string name="opengl_driver_kgsl">KGSL</string>
 
     <string name="choose_wine">选择Wine</string>
     <string name="choose_box64">选择Box64</string>
