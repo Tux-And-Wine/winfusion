@@ -38,6 +38,7 @@ import com.winfusion.core.wayland.WestonConfig;
 import com.winfusion.core.wayland.WestonSurfaceView;
 import com.winfusion.core.wayland.WestonInput;
 import com.winfusion.core.wayland.exception.WaylandException;
+import com.winfusion.core.wfp.WfpType;
 import com.winfusion.feature.input.event.ControllerAxisEvent;
 import com.winfusion.feature.input.event.ControllerButtonEvent;
 import com.winfusion.feature.input.event.KeyboardEvent;
@@ -69,6 +70,7 @@ import com.winfusion.feature.launcher.configure.WinComponentsConfigure;
 import com.winfusion.feature.launcher.configure.WineConfigure;
 import com.winfusion.feature.launcher.log.WineLog;
 import com.winfusion.feature.launcher.log.WineLogFile;
+import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.DebugSettingsConfig;
 import com.winfusion.feature.setting.GlobalSettingsConfig;
@@ -392,10 +394,15 @@ public class Launcher {
                 // ELF 头，见 WineBinaryUtils.ensureArchResolved），这里排在前面是为了路径。
                 WineBinaryUtils.resolve(profile);
                 SettingWrapper settingWrapper = profile.getSettingWrapper();
-                if (!profile.isArm64EC())
-                    BuiltinManager.ensureBox64(context, settingWrapper.getContainerBox64Version());
-                BuiltinManager.ensureMesa(context,
-                        pickMesaVersion(settingWrapper));
+                // 导入的 WFP 包不能拿版本名去内置 assets 里找：Box64Configure /
+                // GraphicsDriverConfigure 会自己从包目录读产物，这里识别到 WFP 就跳过
+                // ensure，否则会因为没有同名 .tzst 直接中断启动。
+                String box64Version = settingWrapper.getContainerBox64Version();
+                if (!profile.isArm64EC() && !isWfpPackage(box64Version, WfpType.Box64))
+                    BuiltinManager.ensureBox64(context, box64Version);
+                String mesaVersion = pickMesaVersion(settingWrapper);
+                if (!isWfpPackage(mesaVersion, WfpType.Mesa))
+                    BuiltinManager.ensureMesa(context, mesaVersion);
             } catch (LauncherException e) {
                 // wine 二进制找不到（包被删、换包没成功）：启动的硬前提，直接报错退出
                 emit(cb -> cb.onLaunchFailed(e.getMessage()));
@@ -513,6 +520,24 @@ public class Launcher {
                 && !vulkan.startsWith(Constants.ADRENOTOOLS_DRIVER_PREFIX))
             return vulkan;
         return Constants.BUILTIN_MESA_VERSION;
+    }
+
+    /**
+     * 该版本标识是否对应一个已安装的 WFP 包。
+     * <p>
+     * 内置组件的 ensure 方法按名字到 assets 里找 {@code builtin/.../<版本>.tzst}；
+     * WFP 包的版本标识是 {@code info.json} 的 name，在内置 assets 里不存在，直接调用
+     * 会以「找不到资产」中断启动。WFP 的产物由对应的 Configure 从包目录读取，所以
+     * 识别到 WFP 就跳过内置组件的解压。
+     * </p>
+     *
+     * @param identifier 配置里保存的版本标识
+     * @param type       期望的组件类型
+     * @return 是否是一个已安装的 WFP 包
+     */
+    private static boolean isWfpPackage(@NonNull String identifier, @NonNull WfpType type) {
+        return !identifier.isEmpty()
+                && ContentManager.getInstance().loadWfp(identifier, type) != null;
     }
 
     @NonNull
