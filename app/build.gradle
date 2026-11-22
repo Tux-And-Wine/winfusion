@@ -4,9 +4,17 @@ plugins {
 }
 
 // 内置组件包体（rootfs / wine / dxvk 等 .tzst）不进主仓库，统一清单在 gradle/bundles.json。
-// 同步包体用 ./gradlew syncPackages（按清单建目录、下载、校验 sha256），
-// 构建不会自动跑它，也不会改动包体。详见 gradle/fetch-bundles.gradle 头部说明。
-apply from: rootProject.file('gradle/fetch-bundles.gradle')
+// 同步包体用 ./gradlew syncPackages（按清单建目录、下载、校验 sha256）。
+//
+// 只在显式请求 syncPackages 时才把这个脚本纳入构建：它是个纯增量能力，不参与编译，
+// 也没有任何理由在 assembleDebug / IDE 同步时被加载。写成无条件的 apply from: 会让它
+// 在每次构建的配置阶段被求值——文件里任何一处问题都会连带把正常构建拖死。
+// 未请求时这里连解析都不会发生，隔离是结构性的，不依赖脚本自己守规矩。
+// 副作用：./gradlew tasks 里不会出现 syncPackages，得直接写全名（不支持缩写）。
+// 详见 gradle/fetch-bundles.gradle 头部说明。
+if (gradle.startParameter.taskNames.any { it.tokenize(':').last() == 'syncPackages' }) {
+    apply from: rootProject.file('gradle/fetch-bundles.gradle')
+}
 
 android {
     namespace = "com.winfusion"
