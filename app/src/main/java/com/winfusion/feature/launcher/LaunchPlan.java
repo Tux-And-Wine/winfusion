@@ -252,7 +252,7 @@ public final class LaunchPlan {
         // ---- 2. 模拟器 ----
         SettingWrapper wrapper = profile.getSettingWrapper();
 
-        // box64 的 DynaCache：翻译好的机器码落盘，下一次启动直接复用。0.4.3 的默认值就是
+        // box64 的 DynaCache：翻译好的机器码落盘，下一次启动直接复用。0.4.x 的默认值就是
         // 开启，这里显式写出来，是为了让「开没开」不取决于上游某个版本的默认值 ——
         // 项目的「清缓存」和「按版本作废」（见 Box64Configure）都是按这个目录走的。
         // 目录默认由 $XDG_CACHE_HOME 推出来，虽然当前指向的就是这里，但多一层推导；
