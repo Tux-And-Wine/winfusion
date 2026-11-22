@@ -3,8 +3,8 @@ plugins {
     id 'androidx.navigation.safeargs'
 }
 
-// 内置组件包体（rootfs / wine / dxvk 等 .tzst）不进主仓库，builtin 各目录只留
-// bundles.json 清单（它同时也是目录占位文件）。同步包体用 ./gradlew syncPackages，
+// 内置组件包体（rootfs / wine / dxvk 等 .tzst）不进主仓库，统一清单在 gradle/bundles.json。
+// 同步包体用 ./gradlew syncPackages（按清单建目录、下载、校验 sha256），
 // 构建不会自动跑它，也不会改动包体。详见 gradle/fetch-bundles.gradle 头部说明。
 apply from: rootProject.file('gradle/fetch-bundles.gradle')
 

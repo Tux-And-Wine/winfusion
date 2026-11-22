@@ -1,0 +1,64 @@
+{
+  "release": "https://github.com/Tux-And-Wine/wfp-winfusion/releases/download",
+  "releases": {
+    "rootfs": {
+      "files": {
+        "rootfs.tzst": "86a3f92e6fbe87695ab73fdfe0d47b49ae6344ce2422348cab0272ebfa5388f5"
+      }
+    },
+    "wine": {
+      "dir": "wine",
+      "files": {
+        "wine-10.10_arm64ec.tzst": "4f89b42edb649eb0a5cca31a112e793cea171d053371d3ae8184aafaee17f469",
+        "wine-10.10_x86_64.tzst": "c03659e2e2ccfe6beca9468f0b4bbc6e1db50c4148c452fd21a092769cdf61b7"
+      }
+    },
+    "box64": {
+      "dir": "box64",
+      "files": {
+        "box64-0.4.0.tzst": "d11c2853f44bc68d08ab166908e46f5bcc949099088bd7d263d25390691a37fb",
+        "box64-0.4.2.tzst": "0082cf5a414f3136fccbecb55763501aa2bdbab4af8183ea6e71459436a5b982",
+        "box64-0.4.4.tzst": "6f83b03fa800f69475deb1957f6a183fee8ab5dbc027212d57ea5e34b369776b"
+      }
+    },
+    "fex-dll": {
+      "dir": "fex",
+      "files": {
+        "FEX-2512.tzst": "0045062f26948b4b059625c891d750fbbb9290ef91949be921fb172d3b0816c3",
+        "FEX-2601.tzst": "e43ff4c45c8ca071947b0eee424ac886c7987fa47af42c1432209f3a69336df1",
+        "FEX-2603.tzst": "d59c2557464a87e239262cd43d3acedb7e75df73723aebd7f9a652702e06b64e"
+      }
+    },
+    "wowbox64": {
+      "dir": "wowbox64",
+      "files": {
+        "wowbox64-0.3.9.tzst": "94206c6c3540194d86342d99166b99c5e281811a2cf75bbee126012ff39f46ef",
+        "wowbox64-0.4.0.tzst": "55d2c03cace56bd4a8aa4231aabec0a760ccad6abc8b8131d32037186164bb14",
+        "wowbox64-0.4.1.tzst": "1a271117ed367f25a8087b976c2de495947548d1bfe69c15ec91ffba72de9011"
+      }
+    },
+    "mesa": {
+      "dir": "drivers",
+      "files": {
+        "mesa-26.2.0.tzst": "3a7d560eddb3c58c3da5378531053722cf364f7bbc9ff634bb4ec5307a25304e"
+      }
+    },
+    "dxvk": {
+      "dir": "graphic",
+      "files": {
+        "dxvk-1.10.3.tzst": "70598a5c1aaed7f3813854a65a5144c2ea54602876e6c9468031c7fe6facf555",
+        "dxvk-2.3.1.tzst": "b64490c49878251c6d21db84b9a22b144f12117e51685757d7aaaad6054bbaf0",
+        "dxvk-2.4.1.tzst": "899a4d5c319d3387fa577ac1378146970ac41ad7f95d3b391baf2cf1fd4c0505"
+      }
+    },
+    "vkd3d": {
+      "dir": "graphic",
+      "files": {
+        "vkd3d-2.14.1.tzst": "b124577279ee79b7f3cee5c414f34a72fa5ee0c869bc1b26971b31809f8ef560",
+        "vkd3d-3.0.1.tzst": "a2e1e8372c9f98b54b636b30937ab49e0e589cb04ecdfd16e2c2903fa1b82a27",
+        "vkd3d-3.0.tzst": "35108279ee47f11bfc08de6f21b888d1d64ed42a771dfb7b8a2c0f2aed488cfa",
+        "vkd3d-3.1.0.tzst": "f419142687fdc7941ff13eeb03f0a3539c67011b02f6c08bb083dfc30d5f780e"
+      }
+    }
+  }
+}
