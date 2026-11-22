@@ -56,7 +56,7 @@ set(HAVE_WEBP 0)
 set(HAVE_XWAYLAND_LISTENFD 0)
 set(BUILD_XWAYLAND 0)
 set(XSERVER_PATH 0)
-set(WESTON_SHELL_CLIENT "winfusion-desktop.so")
+set(WESTON_SHELL_CLIENT "libwinfusion-desktop.so")
 check_function_exists(mkostemp HAVE_MKOSTEMP)
 check_function_exists(strchrnul HAVE_STRCHRNUL)
 check_function_exists(initgroups HAVE_INITGROUPS)
@@ -411,6 +411,8 @@ target_include_directories(
 )
 
 # libwinfusion-backend
+# 模块名统一带 lib 前缀：非 debuggable 的 APK 在 Android 9~15 上安装时，
+# PackageManager 只解压 lib/<abi>/lib*.so，其它名字不会落到 nativeLibraryDir。
 add_library(
         winfusion-backend SHARED
         ${WESTON_SRC_DIR}/backend-winfusion/winfusion.c
@@ -428,8 +430,6 @@ target_include_directories(
         ${WESTON_DIR}/repo
         ${AUTOGEN_DIR}/config
 )
-
-set_target_properties(winfusion-backend PROPERTIES PREFIX "")
 
 # libwinfusion-frontend
 add_library(
@@ -481,8 +481,6 @@ target_include_directories(
         ${AUTOGEN_DIR}/config
 )
 
-set_target_properties(desktop-shell PROPERTIES PREFIX "")
-
 # libgl-renderer
 add_library(
         gl-renderer SHARED
@@ -515,8 +513,6 @@ target_include_directories(
         ${AUTOGEN_DIR}/config
         ${AUTOGEN_DIR}/shaders
 )
-
-set_target_properties(gl-renderer PROPERTIES PREFIX "")
 
 # libweston-window-kit
 add_library(
@@ -571,7 +567,7 @@ target_include_directories(
         ${AUTOGEN_DIR}/config
 )
 
-set_target_properties(winfusion-desktop PROPERTIES OUTPUT_NAME "winfusion-desktop.so")
+set_target_properties(winfusion-desktop PROPERTIES OUTPUT_NAME "libwinfusion-desktop.so")
 
 # client winfusion-desktop-full (debug: full Weston desktop-shell client)
 add_executable(
@@ -596,7 +592,7 @@ target_include_directories(
         ${WESTON_DIR}/../cairo/autogen/include
 )
 
-set_target_properties(winfusion-desktop-full PROPERTIES OUTPUT_NAME "winfusion-desktop-full.so")
+set_target_properties(winfusion-desktop-full PROPERTIES OUTPUT_NAME "libwinfusion-desktop-full.so")
 
 # client weston-simple-shm
 add_executable(
@@ -619,7 +615,7 @@ target_include_directories(
         ${AUTOGEN_DIR}/config
 )
 
-set_target_properties(weston-simple-shm PROPERTIES OUTPUT_NAME "weston-simple-shm.so")
+set_target_properties(weston-simple-shm PROPERTIES OUTPUT_NAME "libweston-simple-shm.so")
 
 # client weston-simple-damage
 add_executable(
@@ -642,7 +638,7 @@ target_include_directories(
         ${AUTOGEN_DIR}/config
 )
 
-set_target_properties(weston-simple-damage PROPERTIES OUTPUT_NAME "weston-simple-damage.so")
+set_target_properties(weston-simple-damage PROPERTIES OUTPUT_NAME "libweston-simple-damage.so")
 
 # client weston-simple-egl
 add_executable(
@@ -672,7 +668,7 @@ target_include_directories(
         ${AUTOGEN_DIR}/config
 )
 
-set_target_properties(weston-simple-egl PROPERTIES OUTPUT_NAME "weston-simple-egl.so")
+set_target_properties(weston-simple-egl PROPERTIES OUTPUT_NAME "libweston-simple-egl.so")
 
 # client weston-simple-touch
 add_executable(
@@ -694,7 +690,7 @@ target_include_directories(
         ${AUTOGEN_DIR}/config
 )
 
-set_target_properties(weston-simple-touch PROPERTIES OUTPUT_NAME "weston-simple-touch.so")
+set_target_properties(weston-simple-touch PROPERTIES OUTPUT_NAME "libweston-simple-touch.so")
 
 # client weston-terminal
 add_executable(
@@ -715,4 +711,4 @@ target_include_directories(
         ${AUTOGEN_DIR}/config
 )
 
-set_target_properties(weston-terminal PROPERTIES OUTPUT_NAME "weston-terminal.so")
+set_target_properties(weston-terminal PROPERTIES OUTPUT_NAME "libweston-terminal.so")

@@ -18,11 +18,11 @@ public class WestonSimpleClient {
     public static final String TAG = "SimpleClient";
 
     public enum Name {
-        WESTON_SIMPLE_DAMAGE("weston-simple-damage.so"),
-        WESTON_SIMPLE_EGL("weston-simple-egl.so"),
-        WESTON_SIMPLE_SHM("weston-simple-shm.so"),
-        WESTON_SIMPLE_TOUCH("weston-simple-touch.so"),
-        WESTON_TERMINAL("weston-terminal.so");
+        WESTON_SIMPLE_DAMAGE("libweston-simple-damage.so"),
+        WESTON_SIMPLE_EGL("libweston-simple-egl.so"),
+        WESTON_SIMPLE_SHM("libweston-simple-shm.so"),
+        WESTON_SIMPLE_TOUCH("libweston-simple-touch.so"),
+        WESTON_TERMINAL("libweston-terminal.so");
 
         public final String library;
 

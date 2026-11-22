@@ -21,7 +21,7 @@
 
 #define TAG "WinfusionWeston"
 #define WINFUSION_HEAD_NAME "winfusion"
-#define WESTON_DESKTOP_SHELL_LIB "desktop-shell.so"
+#define WESTON_DESKTOP_SHELL_LIB "libdesktop-shell.so"
 #define WESTON_FULLSCREEN_SHELL_LIB "fullscreen-shell.so"
 #define WESTON_SHELL_ENTRY "wet_shell_init"
 #define PIXMAN_RENDER_TIMEOUT_SECONDS 5
