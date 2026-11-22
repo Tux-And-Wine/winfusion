@@ -30,7 +30,8 @@ import java.util.regex.Pattern;
  * <p>
  * 描述文件按应用语言二选一（{@link Constants#STARTMENU_ZH_ASSET} 与
  * {@link Constants#STARTMENU_EN_ASSET}）。节点有 {@code children} 就建一级目录，
- * 叶子节点写一个 {@code .lnk}，都落在 {@link Container#getStartMenuProgramsDir()}。
+ * 叶子节点写一个 {@code .lnk}，都落在 {@link Container#getStartMenuDir()}（即
+ * {@code Start Menu} 根下，不套 {@code Programs}）。
  * 快捷方式由 {@link ShellLinkCreator} 生成：目标路径走 Unicode 的相对路径字段，
  * 含中文的路径在任何容器区域设置下都能解析。
  * </p>
@@ -46,6 +47,8 @@ public final class WineStartMenuInstaller {
 
     private static final String TAG = "WineStartMenu";
     private static final String LINK_SUFFIX = ".lnk";
+    /** 早期版本把条目铺在这层子目录下，启动时顺手清掉（迁移用，条目布局稳定后可删）。 */
+    private static final String LEGACY_PROGRAMS_DIR = "Programs";
     /** Windows 文件名里不能出现的字符，描述里写进来会被剔掉。 */
     private static final Pattern ILLEGAL_NAME_CHARS = Pattern.compile("[/\\\\:*?\"<>|\\r\\n]");
 
@@ -64,27 +67,32 @@ public final class WineStartMenuInstaller {
 
         String description = FileUtils.readTextFromAssets(context, resolveAssetPath());
         List<Entry> entries = parse(description);
-        Path programsDir = container.getStartMenuProgramsDir();
+        Path startMenuDir = container.getStartMenuDir();
         Path statePath = container.getStartMenuStatePath();
+
+        /* 旧布局迁移：早期版本铺在 Start Menu\Programs 下，现在直接铺在 Start Menu 根下。
+         * 按当前描述把旧位置再删一遍，老容器里不会同一批条目留两份；空了连目录一并收掉。
+         * 放在快路径之前，描述没变的老容器也会走到这里。 */
+        removeLegacyEntries(entries, startMenuDir);
 
         String previous = readState(statePath);
         if (description.equals(previous)) {
             /* 描述没变：条目理应都已经在了，只补缺失的那些（上一轮中途失败，
              * 或者用户在资源管理器里删过）。不重建整棵树，省掉一轮删除加写入。 */
-            write(entries, programsDir, true);
+            write(entries, startMenuDir, true);
             return;
         }
 
         if (previous != null) {
             try {
-                remove(parse(previous), programsDir);
+                remove(parse(previous), startMenuDir);
             } catch (IOException e) {
                 // 旧描述坏了就不知道上一轮建过什么，清不掉的那部分只能留着，记一笔继续。
                 Log.w(TAG, "Stale start menu state is unreadable, old entries are kept.", e);
             }
         }
 
-        int written = write(entries, programsDir, false);
+        int written = write(entries, startMenuDir, false);
         Files.write(statePath, description.getBytes(StandardCharsets.UTF_8));
         Log.i(TAG, "Start menu entries written: " + written);
     }
@@ -204,6 +212,29 @@ public final class WineStartMenuInstaller {
             Path link = dir.resolve(entry.name + LINK_SUFFIX);
             if (Files.isRegularFile(link))
                 Files.delete(link);
+        }
+    }
+
+    /**
+     * 清掉旧布局（{@code Start Menu\Programs}）下的条目。
+     * <p>
+     * 这是迁移用的：早期版本把条目铺在那层子目录里，现在直接铺在 {@code Start Menu}
+     * 根下。按当前描述在旧位置再删一遍，老容器里不会同一批条目留两份；删空之后把
+     * {@code Programs} 目录也收掉。失败只记日志——留着旧条目不影响新菜单能用。
+     * </p>
+     */
+    private static void removeLegacyEntries(@NonNull List<Entry> entries,
+                                            @NonNull Path startMenuDir) {
+        Path legacyDir = startMenuDir.resolve(LEGACY_PROGRAMS_DIR);
+        if (!Files.isDirectory(legacyDir))
+            return;
+
+        try {
+            remove(entries, legacyDir);
+            if (FileUtils.isDirectoryEmpty(legacyDir))
+                Files.delete(legacyDir);
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to clean the legacy Programs folder.", e);
         }
     }
 

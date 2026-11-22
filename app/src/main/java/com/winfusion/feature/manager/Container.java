@@ -26,14 +26,15 @@ public class Container {
     public static final String ICON_DIR = "icons";
     public static final String CACHE_DIR = ".cache";
     /**
-     * 前缀里「所有用户」的开始菜单程序目录，相对前缀根。
+     * 前缀里「所有用户」的开始菜单目录，相对前缀根。
      * <p>
      * 只铺这一处：用户自己的开始菜单在各用户的 {@code AppData} 下，生成的条目
-     * 是给整个前缀共用的系统工具，不按用户区分。
+     * 是给整个前缀共用的系统工具，不按用户区分。条目直接落在 {@code Start Menu}
+     * 根下，不再套一层 {@code Programs}。
      * </p>
      */
-    public static final String START_MENU_PROGRAMS_DIR =
-            "drive_c/ProgramData/Microsoft/Windows/Start Menu/Programs";
+    public static final String START_MENU_DIR =
+            "drive_c/ProgramData/Microsoft/Windows/Start Menu";
     /**
      * 上一轮生成到开始菜单的条目快照，相对容器数据目录。
      * <p>
@@ -192,17 +193,17 @@ public class Container {
     }
 
     /**
-     * 获取前缀里「所有用户」的开始菜单程序目录。
+     * 获取前缀里「所有用户」的开始菜单目录。
      * <p>
-     * 即 {@code prefix/drive_c/ProgramData/Microsoft/Windows/Start Menu/Programs}，
+     * 即 {@code prefix/drive_c/ProgramData/Microsoft/Windows/Start Menu}，
      * 开始菜单条目都铺在这里。
      * </p>
      *
-     * @return 开始菜单程序目录路径
+     * @return 开始菜单目录路径
      */
     @NonNull
-    public Path getStartMenuProgramsDir() {
-        return getWinePrefixDir().resolve(START_MENU_PROGRAMS_DIR);
+    public Path getStartMenuDir() {
+        return getWinePrefixDir().resolve(START_MENU_DIR);
     }
 
     /**
