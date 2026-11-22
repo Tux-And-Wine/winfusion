@@ -12,7 +12,7 @@ public final class Constants {
 
     public static final String BUILTIN_ROOTFS_VERSION = "2";
     public static final String BUILTIN_WINE_VERSION = "wine-10.10_arm64ec";
-    public static final String BUILTIN_BOX64_VERSION = "box64-0.4.3";
+    public static final String BUILTIN_BOX64_VERSION = "box64-0.4.4";
     public static final String BUILTIN_MESA_VERSION = "mesa-26.2.0";
     public static final String BUILTIN_DXVK_VERSION = "dxvk-2.3.1";
     public static final String BUILTIN_VKD3D_VERSION = "vkd3d-3.1.0";

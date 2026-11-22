@@ -362,12 +362,12 @@ public final class BuiltinManager {
      * 内置包随 APK 打包，版本列表固定写死，新增/删除需同步修改此处与 assets。
      *
      * @param category 组件类别（box64 / wine / dxvk / vkd3d / mesa）
-     * @return 版本标识列表，如 {@code [box64-0.4.0, box64-0.4.3]}
+     * @return 版本标识列表，如 {@code [box64-0.4.0, box64-0.4.4]}
      */
     @NonNull
     public static List<String> getCandidateVersions(@NonNull String category) {
         return switch (category) {
-            case "box64" -> List.of("box64-0.4.0", "box64-0.4.2", "box64-0.4.3");
+            case "box64" -> List.of("box64-0.4.0", "box64-0.4.2", "box64-0.4.4");
             case "wine" -> List.of("wine-10.10_x86_64", "wine-10.10_arm64ec");
             case "mesa" -> List.of("mesa-26.2.0");
             case "dxvk" -> List.of("dxvk-1.10.3", "dxvk-2.3.1", "dxvk-2.4.1");
