@@ -4,6 +4,11 @@
         "path": "C:/windows/wfm.exe"
     },
     {
+        "name": "更新 Wine 组件",
+        "path": "C:/windows/system32/wineboot.exe",
+        "args": "-u"
+    },
+    {
         "name": "程序",
         "children": [
             {
@@ -17,6 +22,10 @@
             {
                 "name": "时钟",
                 "path": "C:/windows/system32/clock.exe"
+            },
+            {
+                "name": "IE 浏览器",
+                "path": "C:/windows/system32/iexplore.exe"
             },
             {
                 "name": "游戏",
@@ -56,6 +65,20 @@
                 "name": "程序与功能",
                 "path": "C:/windows/system32/control.exe",
                 "args": "appwiz.cpl",
+                "icon": "shell32.dll",
+                "iconIndex": -25
+            },
+            {
+                "name": "安装 Wine Mono",
+                "path": "C:/windows/system32/control.exe",
+                "args": "appwiz.cpl install_mono",
+                "icon": "shell32.dll",
+                "iconIndex": -25
+            },
+            {
+                "name": "安装 Wine Gecko",
+                "path": "C:/windows/system32/control.exe",
+                "args": "appwiz.cpl install_gecko",
                 "icon": "shell32.dll",
                 "iconIndex": -25
             }

@@ -4,6 +4,11 @@
         "path": "C:/windows/wfm.exe"
     },
     {
+        "name": "Update Wine Components",
+        "path": "C:/windows/system32/wineboot.exe",
+        "args": "-u"
+    },
+    {
         "name": "Programs",
         "children": [
             {
@@ -17,6 +22,10 @@
             {
                 "name": "Clock",
                 "path": "C:/windows/system32/clock.exe"
+            },
+            {
+                "name": "IE Browser",
+                "path": "C:/windows/system32/iexplore.exe"
             },
             {
                 "name": "Games",
@@ -56,6 +65,20 @@
                 "name": "Programs and Features",
                 "path": "C:/windows/system32/control.exe",
                 "args": "appwiz.cpl",
+                "icon": "shell32.dll",
+                "iconIndex": -25
+            },
+            {
+                "name": "Install Wine Mono",
+                "path": "C:/windows/system32/control.exe",
+                "args": "appwiz.cpl install_mono",
+                "icon": "shell32.dll",
+                "iconIndex": -25
+            },
+            {
+                "name": "Install Wine Gecko",
+                "path": "C:/windows/system32/control.exe",
+                "args": "appwiz.cpl install_gecko",
                 "icon": "shell32.dll",
                 "iconIndex": -25
             }
