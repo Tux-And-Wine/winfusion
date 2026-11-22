@@ -9,8 +9,6 @@ import android.util.TypedValue;
 import android.view.Display;
 import android.view.View;
 import android.view.Window;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.Toast;
 
@@ -19,6 +17,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
@@ -89,6 +90,8 @@ public final class UiUtils {
      * 显式申请。只在与当前模式同分辨率的模式里挑选，避免顺带改变分辨率；优先取
      * 达标模式中最低的一档，达不到目标时退而取最快的一档。
      */
+    // API 30 起才有 Activity#getDisplay()，更低版本只能用 WindowManager 的旧接口。
+    @SuppressWarnings("deprecation")
     public static float setWindowRefreshRate(@NonNull Activity activity, float targetHz) {
         Display display;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
@@ -225,19 +228,13 @@ public final class UiUtils {
      * @param activity 活动对象
      */
     public static void setActivityFullscreen(@NonNull Activity activity) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowInsetsController controller;
-            controller = activity.getWindow().getInsetsController();
-            if (controller != null) {
-                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
-                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            }
-        } else {
-            activity.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN |
-                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-            );
-        }
+        Window window = activity.getWindow();
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
+                window, window.getDecorView());
+        controller.hide(WindowInsetsCompat.Type.statusBars()
+                | WindowInsetsCompat.Type.navigationBars());
+        controller.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
     }
 
     /**
@@ -245,6 +242,8 @@ public final class UiUtils {
      *
      * @param activity 活动对象
      */
+    // targetSdk 仍是 28，这两个颜色在旧系统上有效；API 35 起由系统按边到边处理。
+    @SuppressWarnings("deprecation")
     public static void setActivityNotFullscreen(@NonNull Activity activity) {
         Window window = activity.getWindow();
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);

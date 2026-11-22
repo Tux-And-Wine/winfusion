@@ -292,6 +292,7 @@ public final class FileUtils {
      * @return 下载目录路径
      * @throws IOException 如果创建目录失败
      */
+    @SuppressWarnings("deprecation")
     @NonNull
     public static Path getOrCreateWinFusionDir() throws IOException {
         Path downloadDir = Paths.get(
@@ -310,6 +311,7 @@ public final class FileUtils {
      * @param suffix 文件名后缀
      * @return 可用的文件路径
      */
+    @SuppressWarnings("deprecation")
     public static Path getStoragePath(@Nullable String prefix, @Nullable String suffix) {
         Path downloadDir;
         try {

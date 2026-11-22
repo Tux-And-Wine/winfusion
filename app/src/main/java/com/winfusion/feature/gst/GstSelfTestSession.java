@@ -304,6 +304,7 @@ public final class GstSelfTestSession {
     /**
      * 日志文件的实际路径（与容器日志同目录，见 {@link WineLogFile}）。
      */
+    @SuppressWarnings("deprecation")
     @NonNull
     private static String resolveLogPath() {
         File downloads;

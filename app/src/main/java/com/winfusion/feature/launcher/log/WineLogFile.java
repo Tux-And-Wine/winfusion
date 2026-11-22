@@ -82,6 +82,7 @@ public final class WineLogFile {
         }
     }
 
+    @SuppressWarnings("deprecation")
     @NonNull
     private static OutputStream openDirect(@NonNull String fileName) throws IOException {
         Path directory = Paths.get(

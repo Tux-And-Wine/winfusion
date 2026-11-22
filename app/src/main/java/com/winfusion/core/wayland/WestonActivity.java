@@ -7,13 +7,9 @@ import static com.winfusion.core.wayland.Constants.WL_TOUCH_MOTION;
 import static com.winfusion.core.wayland.Constants.WL_TOUCH_UP;
 
 import android.annotation.SuppressLint;
-import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.MotionEvent;
-import android.view.View;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.widget.Button;
 
 import androidx.annotation.NonNull;
@@ -26,6 +22,7 @@ import com.winfusion.core.wayland.exception.WaylandRuntimeException;
 import com.winfusion.databinding.ActivityWestonBinding;
 import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.utils.LifecycleUi;
+import com.winfusion.utils.UiUtils;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -50,7 +47,7 @@ public class WestonActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         binding = ActivityWestonBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
-        setupWindow();
+        UiUtils.setActivityFullscreen(this);
         setupWeston();
         setupClients();
         setupButtons();
@@ -187,21 +184,5 @@ public class WestonActivity extends AppCompatActivity {
                 Log.e(TAG, "Failed to run " + clientName, e);
             }
         });
-    }
-
-    private void setupWindow() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowInsetsController controller;
-            controller = getWindow().getInsetsController();
-            if (controller != null) {
-                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
-                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            }
-        } else {
-            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN |
-                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-            );
-        }
     }
 }

@@ -149,6 +149,7 @@ public final class Constants {
 
     public static final String USER_NAME = "tux";
 
+    @SuppressWarnings("deprecation")
     public static final String DEFAULT_DRIVES = "D:" +
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) +
             "E:" + Environment.getExternalStorageDirectory();

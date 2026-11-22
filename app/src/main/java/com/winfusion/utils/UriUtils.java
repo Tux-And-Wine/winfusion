@@ -103,6 +103,7 @@ public final class UriUtils {
      * @param uri     Uri 对象
      * @return 真实路径，无法解析时返回 null
      */
+    @SuppressWarnings("deprecation")
     @Nullable
     public static String getRealPathFromUri(@NonNull Context context, @NonNull Uri uri) {
         String scheme = uri.getScheme();

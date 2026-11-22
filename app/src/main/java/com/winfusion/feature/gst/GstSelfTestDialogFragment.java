@@ -302,6 +302,7 @@ public class GstSelfTestDialogFragment extends DialogFragment {
     /**
      * 外部存储卷的挂载点。
      */
+    @SuppressWarnings("deprecation")
     @Nullable
     private static String volumeRoot(@NonNull String volume) {
         if ("primary".equalsIgnoreCase(volume)) {
