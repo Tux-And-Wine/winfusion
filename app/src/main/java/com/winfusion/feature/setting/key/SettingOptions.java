@@ -628,4 +628,43 @@ public final class SettingOptions {
             return Normal;
         }
     }
+
+    /**
+     * 应用界面的深浅色模式。
+     *
+     * <p>三档：跟随系统 / 固定浅色 / 固定深色。不提供「省电时自动」与「按日出日落自动」——
+     * 那两档会让界面在用户没动的时刻自己变色，出了问题也说不清是哪一环。</p>
+     */
+    public enum DarkMode implements Option<String> {
+        /** 跟随系统设置。 */
+        FollowSystem("follow_system"),
+        /** 固定浅色。 */
+        Light("light"),
+        /** 固定深色。 */
+        Dark("dark");
+
+        private final String v;
+
+        DarkMode(@NonNull String v) {
+            this.v = v;
+        }
+
+        @NonNull
+        @Override
+        public String option() {
+            return v;
+        }
+
+        /**
+         * 取值转枚举。空串、老配置里没有这个键时都落到 {@link #FollowSystem}。
+         */
+        @NonNull
+        public static DarkMode from(@Nullable String v) {
+            if (v != null)
+                for (DarkMode o : DarkMode.values())
+                    if (Objects.equals(o.v, v.trim()))
+                        return o;
+            return FollowSystem;
+        }
+    }
 }

@@ -230,6 +230,21 @@
         <item>debug</item>
     </string-array>
 
+    <!-- 应用深浅色模式（选项值与 SettingOptions.DarkMode 逐条对应） -->
+
+    <string-array name="darkModeNames">
+        <item>@string/appearance_theme_follow_system</item>
+        <item>@string/appearance_theme_light</item>
+        <item>@string/appearance_theme_dark</item>
+    </string-array>
+
+    <string-array name="darkModeValues">
+        <item>follow_system</item>
+        <item>light</item>
+        <item>dark</item>
+    </string-array>
+
+
     <!-- Open Link Action（选项值与 SettingOptions.OpenLinkAction 逐条对应） -->
 
     <string-array name="openLinkActionNames">

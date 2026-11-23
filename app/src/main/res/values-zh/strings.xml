@@ -805,6 +805,15 @@
     <string name="android_hud_color_temp_value">温度内容颜色</string>
     <string name="android_hud_color_time_value">时间内容颜色</string>
 
+    <string name="appearance">外观</string>
+    <string name="appearance_description">应用主题与配色来源。</string>
+    <string name="appearance_dark_mode">应用主题</string>
+    <string name="appearance_theme_follow_system">跟随系统</string>
+    <string name="appearance_theme_light">浅色</string>
+    <string name="appearance_theme_dark">深色</string>
+    <string name="appearance_dynamic_color">动态取色</string>
+    <string name="appearance_dynamic_color_description">用系统壁纸的配色给界面着色，Android 12 以下不支持。</string>
+
     <string name="open_link">打开链接</string>
     <string name="open_link_description">容器里点开的链接（http / https / mailto）怎么处理。</string>
     <string name="open_link_ask">每次询问</string>

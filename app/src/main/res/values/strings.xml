@@ -814,6 +814,15 @@
     <string name="android_hud_color_temp_value">Temp value color</string>
     <string name="android_hud_color_time_value">Time value color</string>
 
+    <string name="appearance">Appearance</string>
+    <string name="appearance_description">App theme and where the colors come from.</string>
+    <string name="appearance_dark_mode">App theme</string>
+    <string name="appearance_theme_follow_system">Follow system</string>
+    <string name="appearance_theme_light">Light</string>
+    <string name="appearance_theme_dark">Dark</string>
+    <string name="appearance_dynamic_color">Dynamic color</string>
+    <string name="appearance_dynamic_color_description">Colors the UI from the system wallpaper. Requires Android 12 or later.</string>
+
     <string name="open_link">Open links</string>
     <string name="open_link_description">What to do with links (http / https / mailto) clicked inside the container.</string>
     <string name="open_link_ask">Ask every time</string>

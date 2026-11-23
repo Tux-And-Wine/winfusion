@@ -102,6 +102,39 @@ public class GlobalSettingsConfig {
     }
 
     /**
+     * 应用界面的深浅色模式。
+     * <p>
+     * 和 {@link #isDynamicColorEnabled()} 一样要在 {@code Application#onCreate()} 里读，
+     * 那时界面还没起来，所以配置里是不认识的值时按「跟随系统」处理，不抛。
+     * </p>
+     *
+     * @return 深浅色模式
+     */
+    @NonNull
+    public SettingOptions.DarkMode getDarkMode() {
+        ConfigElement element = config.getGlobal().get(SettingKeys.GlobalDarkMode.key());
+        if (element == null)
+            element = config.getDefault().get(SettingKeys.GlobalDarkMode.key());
+        return SettingOptions.DarkMode.from(element == null ? null : element.getAsString());
+    }
+
+    /**
+     * 是否跟随系统壁纸取色。
+     * <p>
+     * 在 {@code Application#onCreate()} 里就要读，那时还没有任何界面可用，所以这里必须
+     * 自己兜默认值、不能抛：配置里是个不认识的值时按「开」处理。
+     * </p>
+     *
+     * @return true 表示应用动态取色
+     */
+    public boolean isDynamicColorEnabled() {
+        ConfigElement element = config.getGlobal().get(SettingKeys.GlobalDynamicColor.key());
+        if (element == null)
+            element = config.getDefault().get(SettingKeys.GlobalDynamicColor.key());
+        return element == null || element.getAsBool();
+    }
+
+    /**
      * 获取「容器里点开的链接」的处理方式。
      * <p>
      * 这条在容器运行期被链接回调路径读到，所以不能抛：配置文件里是个不认识的值时

@@ -32,7 +32,8 @@ import java.util.Map;
  * <p>
  * 总设置页（不是容器设置）：这里的项与具体容器无关，对所有容器生效，落在
  * {@link GlobalSettingsConfig}（settings.json）里。目前有「打开链接」与「杂项」
- * （光标主题导入 / 光标大小 / 鼠标灵敏度）。
+ * （光标主题导入 / 光标大小 / 鼠标灵敏度）。外观（深浅色 / 动态取色）虽然也存在这里，
+ * 但展示在单独的「外观」页，见 {@link AppearanceSettingsProvider}。
  * </p>
  */
 public class GlobalSettingsProvider implements SettingsProvider {

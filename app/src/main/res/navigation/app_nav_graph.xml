@@ -15,6 +15,11 @@
         tools:layout="@layout/fragment_settings" />
 
     <fragment
+        android:id="@+id/nav_appearance_settings"
+        android:name="com.winfusion.fragment.AppearanceSettingsFragment"
+        tools:layout="@layout/fragment_settings" />
+
+    <fragment
         android:id="@+id/nav_debug_settings"
         android:name="com.winfusion.fragment.DebugSettingsFragment"
         tools:layout="@layout/fragment_settings" />

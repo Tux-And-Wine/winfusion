@@ -5,7 +5,8 @@
 
       这里刻意不写任何 color* 覆盖：Theme.Material3.Light.NoActionBar 已经绑定了完整的
       MD3 基线色板（colorPrimary / colorSurfaceContainerLow / colorOutlineVariant ... 共 48 个
-      color role），动态取色在 Android 12+ 再换一套。历史版本曾在此处覆盖 50 条 color role
+      color role）。动态取色（Android 12+）默认开，开时由系统壁纸取色整体替换这套色板；
+      用户可在「通用设置 > 外观」关掉，关掉后看到的就是这层基线色板。历史版本曾在此处覆盖 50 条 color role
       指向 Material Design 2 的调色板色值（#448AFF / #03A9F4 / #0288D1），那是全项目 UI
       偏离 MD3 的起点：色板一错，组件画出来的就不再是 MD3，只能靠逐页内联补丁往回找，
       补丁越打越多，最终失去一致性。不要再往这里加 color role。

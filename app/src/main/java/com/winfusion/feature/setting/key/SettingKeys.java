@@ -498,6 +498,25 @@ public enum SettingKeys implements Key {
      * </p>
      */
     GlobalPointerSpeed(Global, "PointerSpeed", v(GlobalSettingsConfig.DEFAULT_POINTER_SPEED)),
+    /**
+     * 应用界面的深浅色模式，见 {@link SettingOptions.DarkMode}。
+     * <p>
+     * 与容器里那个 Windows 桌面主题（{@link #ContainerWallpaper}）无关：那一项管的是
+     * 容器内窗口的配色，这一项是安卓这一侧的界面。
+     * </p>
+     */
+    GlobalDarkMode(Global, "DarkMode", v(SettingOptions.DarkMode.FollowSystem.option())),
+    /**
+     * 是否跟随系统壁纸取色（Material You 动态取色）。
+     * <p>
+     * 默认开：Android 12 及以上系统本来就是这个观感，关掉反而要用户自己去发现。
+     * 关掉后回落到 {@code Theme.Material3} 的基线色板。
+     * </p>
+     * <p>
+     * 只在 Android 12 及以上有效，更低版本系统没有壁纸取色，这一项置灰。
+     * </p>
+     */
+    GlobalDynamicColor(Global, "DynamicColor", v(true)),
     // 总设置：导入一套 Xcursor 光标主题（纯动作，不落配置）
     ActionImportCursorTheme(Global, "ImportCursorTheme"),
     // debug (global)

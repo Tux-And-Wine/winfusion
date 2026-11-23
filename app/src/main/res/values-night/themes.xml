@@ -3,6 +3,10 @@
     <!--
       夜间主题：只换父主题，其余与 values/themes.xml 逐项对应。
       理由见 values/themes.xml 顶部说明 —— 不要再往这里加 color role 覆盖。
+
+      深浅色由「通用设置 > 外观 > 深色模式」决定（跟随系统 / 浅色 / 深色），
+      应用在 Application 里通过 AppCompatDelegate.setDefaultNightMode 落地；
+      这里只负责「进入夜间时换成哪套父主题」。
     -->
     <style name="WinfusionTheme" parent="Theme.Material3.Dark.NoActionBar">
         <item name="android:colorBackground">?attr/colorSurface</item>

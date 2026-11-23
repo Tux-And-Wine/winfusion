@@ -113,6 +113,20 @@ public class HomeSettingFragment extends Fragment {
                         .build()
         );
 
+        // 外观：深浅色与动态取色。单独一页 —— 改完要立刻整页重建（换肤），
+        // 和通用设置里那些改完下次启动才生效的项放一起会让人以为也得重启。
+        models.add(
+                new HomeSettingModel.Builder()
+                        .setTitleId(R.string.appearance)
+                        .setDescriptionId(R.string.appearance_description)
+                        .setIconId(R.drawable.ic_dark_mode)
+                        .setClickTask(() -> {
+                            Navigation.findNavController(requireActivity(), R.id.fragment_container)
+                                    .navigate(R.id.nav_appearance_settings);
+                        })
+                        .build()
+        );
+
         // 通用设置（总设置）：与具体容器无关的项都归这里，比如「容器里点开的链接怎么处理」。
         models.add(
                 new HomeSettingModel.Builder()
