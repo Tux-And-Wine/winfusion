@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -12,23 +13,28 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
+        <!--
+          变量名用自动完成：项目里登记过的预设变量有二十来个（mesa_glthread、ZINK_DEBUG、
+          DXVK_HUD 这些），名字又长又难记，直接给候选。末尾的箭头是 Material 的
+          「展开下拉」图标，点一下列出全部；也可以边打边过滤。
+        -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/text_layout_name"
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="@string/env_var_name">
+            android:hint="@string/env_var_name"
+            app:endIconMode="dropdown_menu">
 
-            <com.google.android.material.textfield.TextInputEditText
+            <com.google.android.material.textfield.MaterialAutoCompleteTextView
                 android:id="@+id/edit_name"
-                style="@style/Widget.Material3.TextInputEditText.OutlinedBox.Dense"
+                style="@style/Widget.Material3.AutoCompleteTextView.OutlinedBox.Dense"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="start|top"
-                android:inputType="textMultiLine|textNoSuggestions"
-                android:maxLines="4"
-                android:minHeight="56dp"
-                tools:text="MY_VERY_LONG_ENVIRONMENT_VARIABLE_NAME" />
+                android:completionThreshold="1"
+                android:inputType="textNoSuggestions"
+                android:maxLines="1"
+                tools:text="MESA_SHADER_CACHE_DISABLE" />
 
         </com.google.android.material.textfield.TextInputLayout>
 

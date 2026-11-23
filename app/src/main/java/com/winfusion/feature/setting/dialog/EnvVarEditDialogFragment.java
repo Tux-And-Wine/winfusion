@@ -10,6 +10,7 @@ import androidx.fragment.app.DialogFragment;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
+import com.winfusion.core.env.EnvVarPresets;
 import com.winfusion.databinding.DialogEnvVarEditBinding;
 import com.winfusion.utils.TextUtils;
 import com.winfusion.utils.UiUtils;
@@ -62,6 +63,7 @@ public class EnvVarEditDialogFragment extends DialogFragment {
             binding.editName.setText(args.getString(ARG_NAME, ""));
             binding.editValue.setText(args.getString(ARG_VALUE, ""));
         }
+        setupNameCandidates();
 
         return new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.env_var_edit)
@@ -80,6 +82,17 @@ public class EnvVarEditDialogFragment extends DialogFragment {
     }
 
 
+
+    /**
+     * 变量名的候选列表：项目里登记过的预设变量。
+     * <p>
+     * 只负责挑名字，值不动 —— 同一个变量的值要按容器实际情况填，替用户先填一个
+     * 默认值反而容易被当成已经配好了。
+     * </p>
+     */
+    private void setupNameCandidates() {
+        binding.editName.setSimpleItems(EnvVarPresets.getPresetNames());
+    }
 
     @Override
     public void onDestroyView() {

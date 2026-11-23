@@ -181,6 +181,7 @@
     <string name="remove">Remove</string>
     <string name="env_var_add">Add variable</string>
     <string name="env_vars_empty">No environment variables yet. Tap + to add one.</string>
+    <string name="env_var_exists">Variable already exists.</string>
     <string name="preset_custom">Custom…</string>
     <string name="drives">Drives</string>
     <string name="container_drives_description">Drives mounted into the Wine prefix.</string>

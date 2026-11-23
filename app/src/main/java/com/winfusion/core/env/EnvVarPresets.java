@@ -168,6 +168,24 @@ public final class EnvVarPresets {
     ));
 
     /**
+     * 全部预设变量名，顺序与预设表一致。
+     * <p>
+     * 给「新建环境变量」时的候选下拉用：这些名字又长又难记，让人从列表里挑比手打
+     * 靠谱。只给名字，不带说明 —— 预设表里本来就没有描述字段，硬编一套说明等于把
+     * 同一个变量的定义写在两处。
+     * </p>
+     *
+     * @return 预设变量名数组
+     */
+    @NonNull
+    public static String[] getPresetNames() {
+        String[] names = new String[PRESETS.size()];
+        for (int i = 0; i < PRESETS.size(); i++)
+            names[i] = PRESETS.get(i).name;
+        return names;
+    }
+
+    /**
      * 按变量名查找预设配置（不区分大小写）。
      *
      * @param name 变量名

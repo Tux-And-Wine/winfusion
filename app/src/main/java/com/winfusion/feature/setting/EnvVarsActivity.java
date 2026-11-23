@@ -128,6 +128,12 @@ public class EnvVarsActivity extends AppCompatActivity {
         fragment.setEnvVarEditListener((name, value) -> {
             if (adapter == null)
                 return;
+            // 同名变量再加一遍会变成两行，而保存时 EnvVars 是 LinkedHashMap，
+            // 只有最后一条能留下 —— 界面上看着加成功了，实际前面那条被悄悄吃掉。
+            if (adapter.hasName(name, -1)) {
+                UiUtils.showShortToast(this, getString(R.string.env_var_exists));
+                return;
+            }
             adapter.add(name, value);
             updateEmptyState();
         });
@@ -159,8 +165,14 @@ public class EnvVarsActivity extends AppCompatActivity {
         String value = adapter.getValue(position);
         EnvVarEditDialogFragment fragment =
                 EnvVarEditDialogFragment.newInstance(name, value);
-        fragment.setEnvVarEditListener((newName, newValue) ->
-                adapter.update(position, newName.trim(), newValue.trim()));
+        fragment.setEnvVarEditListener((newName, newValue) -> {
+            // 改名撞上另一行同样是重复：那条会被这一条覆盖掉。
+            if (adapter.hasName(newName, position)) {
+                UiUtils.showShortToast(this, getString(R.string.env_var_exists));
+                return;
+            }
+            adapter.update(position, newName.trim(), newValue.trim());
+        });
         fragment.show(getSupportFragmentManager(), EDIT_DIALOG_TAG);
     }
 
@@ -392,6 +404,28 @@ public class EnvVarsActivity extends AppCompatActivity {
             values.add(TextUtils.collapseLineBreaks(value).trim());
             needSave = true;
             notifyItemInserted(names.size() - 1);
+        }
+
+        /**
+         * 判断某个变量名是否已经在列表里。
+         *
+         * <p>按原名比较（区分大小写）：容器里的环境变量名本来就区分大小写，
+         * 预设表里 {@code mesa_glthread} 与小写的 {@code vblank_mode} 都是正式名字。
+         * </p>
+         *
+         * @param name 待查的变量名
+         * @param ignorePosition 忽略这一行（编辑时排除它自己），没有则传 -1
+         * @return 已存在返回 true
+         */
+        boolean hasName(@NonNull String name, int ignorePosition) {
+            String target = TextUtils.collapseLineBreaks(name).trim();
+            if (target.isEmpty())
+                return false;
+            for (int i = 0; i < names.size(); i++) {
+                if (i != ignorePosition && names.get(i).equals(target))
+                    return true;
+            }
+            return false;
         }
 
         void update(int position, @NonNull String name, @NonNull String value) {
