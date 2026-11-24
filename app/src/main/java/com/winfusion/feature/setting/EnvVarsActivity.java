@@ -34,6 +34,7 @@ import com.winfusion.feature.manager.ContainerManager;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.setting.dialog.EnvVarEditDialogFragment;
+import com.winfusion.feature.setting.dialog.EnvVarImportDialogFragment;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.TextUtils;
@@ -41,6 +42,7 @@ import com.winfusion.utils.UiUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 public class EnvVarsActivity extends AppCompatActivity {
 
@@ -48,6 +50,7 @@ public class EnvVarsActivity extends AppCompatActivity {
     public static final String EXTRA_UUID = "uuid";
 
     private static final String EDIT_DIALOG_TAG = "env_var_edit_dialog";
+    private static final String IMPORT_DIALOG_TAG = "env_var_import";
 
     /** 面板宽度上限：屏幕宽度的 2/3。 */
     private static final float PANEL_MAX_WIDTH_RATIO = 2f / 3f;
@@ -117,6 +120,10 @@ public class EnvVarsActivity extends AppCompatActivity {
                 addEnvVar();
                 return true;
             }
+            if (item.getItemId() == R.id.action_import) {
+                pickImportSource();
+                return true;
+            }
             return false;
         });
     }
@@ -142,6 +149,143 @@ public class EnvVarsActivity extends AppCompatActivity {
 
     private boolean isEditDialogShowing() {
         return getSupportFragmentManager().findFragmentByTag(EDIT_DIALOG_TAG) != null;
+    }
+
+    /**
+     * 选择要导入的容器。
+     * <p>
+     * 列出除自己以外的全部容器。快捷方式那一侧没有「自己的容器」可排除，就列全部。
+     * </p>
+     */
+    private void pickImportSource() {
+        if (binding == null || adapter == null || isEditDialogShowing()
+                || isImportDialogShowing())
+            return;
+
+        String selfUuid = container == null ? null : container.getUUID();
+        List<Container> sources = new ArrayList<>();
+        for (Container candidate : ContainerManager.getInstance().getContainers()) {
+            if (selfUuid != null && selfUuid.equals(candidate.getUUID()))
+                continue;
+            sources.add(candidate);
+        }
+        if (sources.isEmpty()) {
+            UiUtils.showShortToast(this, getString(R.string.env_var_import_no_container));
+            return;
+        }
+
+        // 显示容器名而不是 UUID：这页只有用户自己分得清哪台是哪台。
+        CharSequence[] labels = new CharSequence[sources.size()];
+        for (int i = 0; i < sources.size(); i++)
+            labels[i] = containerDisplayName(sources.get(i));
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.env_var_import_source)
+                .setItems(labels, (dialog, which) -> importFrom(sources.get(which)))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private boolean isImportDialogShowing() {
+        return getSupportFragmentManager().findFragmentByTag(IMPORT_DIALOG_TAG) != null;
+    }
+
+    /**
+     * 把来源容器的变量合并进来。
+     * <p>
+     * 不重名的直接加进来；重名的先列出来让用户决定用哪一边的值 —— 直接覆盖会把
+     * 用户在当前容器里调好的参数抹掉，直接跳过又让人以为导入成功了。
+     * </p>
+     *
+     * @param source 来源容器
+     */
+    private void importFrom(@NonNull Container source) {
+        if (adapter == null)
+            return;
+
+        EnvVars incoming = new EnvVars(
+                new SettingWrapper(source.getConfig()).getContainerEnvVars());
+        if (incoming.isEmpty()) {
+            UiUtils.showShortToast(this, getString(R.string.env_var_import_empty));
+            return;
+        }
+
+        List<String> newNames = new ArrayList<>();
+        List<String> newValues = new ArrayList<>();
+        List<String> conflictNames = new ArrayList<>();
+        List<String> currentValues = new ArrayList<>();
+        List<String> incomingValues = new ArrayList<>();
+
+        for (String name : incoming) {
+            String value = incoming.get(name);
+            int index = adapter.indexOf(name);
+            if (index >= 0) {
+                conflictNames.add(name);
+                currentValues.add(adapter.getValue(index));
+                incomingValues.add(value);
+            } else {
+                newNames.add(name);
+                newValues.add(value);
+            }
+        }
+
+        // 先给清单再落改动：新增的也列出来。只列冲突、其余悄悄加进去的话，
+        // 用户点完确定回到列表才发现多了几条，反而更困惑。
+        EnvVarImportDialogFragment dialog = EnvVarImportDialogFragment.newInstance(
+                containerDisplayName(source), newNames, newValues,
+                conflictNames, currentValues, incomingValues);
+        dialog.setOnImportListener(overwriteNames ->
+                applyImport(newNames, newValues, conflictNames, incomingValues, overwriteNames));
+        dialog.show(getSupportFragmentManager(), IMPORT_DIALOG_TAG);
+    }
+
+    /**
+     * 把预览里确认过的变量写进列表。
+     *
+     * @param newNames       新增的变量名
+     * @param newValues      与 newNames 一一对应的值
+     * @param conflictNames  两边都有的变量名
+     * @param incomingValues 与 conflictNames 一一对应的来源值
+     * @param overwriteNames 用户选择覆盖的变量名
+     */
+    private void applyImport(@NonNull List<String> newNames, @NonNull List<String> newValues,
+                             @NonNull List<String> conflictNames,
+                             @NonNull List<String> incomingValues,
+                             @NonNull Set<String> overwriteNames) {
+        if (adapter == null)
+            return;
+
+        int applied = 0;
+        for (int i = 0; i < newNames.size(); i++) {
+            adapter.add(newNames.get(i), newValues.get(i));
+            applied++;
+        }
+        for (int i = 0; i < conflictNames.size(); i++) {
+            if (!overwriteNames.contains(conflictNames.get(i)))
+                continue;
+            int index = adapter.indexOf(conflictNames.get(i));
+            if (index < 0)
+                continue;
+            adapter.update(index, conflictNames.get(i), incomingValues.get(i));
+            applied++;
+        }
+        updateEmptyState();
+        UiUtils.showShortToast(this, getString(R.string.env_var_import_done, applied));
+    }
+
+    /**
+     * 容器在选择列表与对话框标题里的显示名。
+     * <p>
+     * 名字为空（配置被手改过）时退回 UUID 前 8 位，免得出现一行空白。
+     * </p>
+     */
+    @NonNull
+    private static String containerDisplayName(@NonNull Container container) {
+        String name = new SettingWrapper(container.getConfig()).getContainerInfoName();
+        if (!name.isEmpty())
+            return name;
+        String uuid = container.getUUID();
+        return uuid.substring(0, Math.min(8, uuid.length()));
     }
 
     private void setupList() {
@@ -418,14 +562,25 @@ public class EnvVarsActivity extends AppCompatActivity {
          * @return 已存在返回 true
          */
         boolean hasName(@NonNull String name, int ignorePosition) {
+            int index = indexOf(name);
+            return index >= 0 && index != ignorePosition;
+        }
+
+        /**
+         * 按变量名找行号（区分大小写）。
+         *
+         * @param name 变量名
+         * @return 行号；不存在返回 -1
+         */
+        int indexOf(@NonNull String name) {
             String target = TextUtils.collapseLineBreaks(name).trim();
             if (target.isEmpty())
-                return false;
+                return -1;
             for (int i = 0; i < names.size(); i++) {
-                if (i != ignorePosition && names.get(i).equals(target))
-                    return true;
+                if (names.get(i).equals(target))
+                    return i;
             }
-            return false;
+            return -1;
         }
 
         void update(int position, @NonNull String name, @NonNull String value) {
