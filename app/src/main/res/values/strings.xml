@@ -753,6 +753,14 @@
     <string name="reinstall_wine">Reinstall Wine</string>
     <string name="reinstall_wine_description">Delete and re-extract the built-in Wine. Containers and their Wine prefixes are kept, and the rootfs itself is left untouched.</string>
     <string name="reinstall_wine_confirm_message">The built-in Wine will be deleted and extracted again. Containers and their Wine prefixes are preserved. Continue?</string>
+    <string name="reinstall_box64">Re-extract Box64</string>
+    <string name="reinstall_box64_description">Delete and re-extract the built-in Box64 that is currently in effect on the device, regardless of the version a container selects. Use it when the built-in package changed but its version did not.</string>
+    <string name="reinstall_box64_confirm_message">The built-in Box64 currently in effect (%1$s) will be deleted and extracted again. That is the copy installed on the device, not a version selected per container. Containers and their Wine prefixes are preserved; stop running containers first. Continue?</string>
+    <string name="reinstall_mesa">Re-extract Mesa driver</string>
+    <string name="reinstall_mesa_description">Delete and re-extract the built-in Mesa driver currently in effect on the device and rebuild its rootfs/opt/mesa link, regardless of the version a container selects.</string>
+    <string name="reinstall_box64_progress">Re-extracting Box64</string>
+    <string name="reinstall_mesa_progress">Re-extracting Mesa driver</string>
+    <string name="reinstall_mesa_confirm_message">The built-in Mesa driver currently in effect (%1$s) will be deleted and extracted again and its link re-created. That is the copy installed on the device, not a version selected per container. Containers and their Wine prefixes are preserved; stop running containers first. Continue?</string>
     <string name="reextract_win_components">Re-extract container components</string>
     <string name="reextract_win_components_description">Extract the native Wine libraries of one container again, ignoring the applied record. Use it when a component package changed but its identifier did not.</string>
     <string name="reextract_win_components_confirm_message">The native components of %1$s will be extracted again and its DLL overrides rewritten. That container must not be running. Continue?</string>

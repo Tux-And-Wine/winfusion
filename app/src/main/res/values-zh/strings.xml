@@ -744,6 +744,14 @@
     <string name="reinstall_wine">重装 wine</string>
     <string name="reinstall_wine_description">删除并重新解压内置 wine。容器与 Wine 前缀保留，rootfs 本体不受影响。</string>
     <string name="reinstall_wine_confirm_message">将删除并重新解压内置 wine。容器与 Wine 前缀会保留，是否继续？</string>
+    <string name="reinstall_box64">重新解包 Box64</string>
+    <string name="reinstall_box64_description">删除并重新解压设备上当前生效的那份内置 Box64（不看容器的版本选择）。内置包内容改了、版本号却没变时用它。</string>
+    <string name="reinstall_box64_confirm_message">将删除并重新解压设备上当前生效的内置 Box64（%1$s）。换掉的是设备上已装的这一份，不是容器里另选的版本；容器与 Wine 前缀保留。请先退出正在运行的容器。是否继续？</string>
+    <string name="reinstall_mesa">重新解包 Mesa 驱动</string>
+    <string name="reinstall_mesa_description">删除并重新解压设备上当前生效的那份内置 Mesa 驱动，并重建 rootfs/opt/mesa 软链（不看容器的版本选择）。</string>
+    <string name="reinstall_box64_progress">正在重新解包 Box64</string>
+    <string name="reinstall_mesa_progress">正在重新解包 Mesa 驱动</string>
+    <string name="reinstall_mesa_confirm_message">将删除并重新解压设备上当前生效的内置 Mesa 驱动（%1$s），并重建其软链。换掉的是设备上已装的这一份，不是容器里另选的版本；容器与 Wine 前缀保留。请先退出正在运行的容器。是否继续？</string>
     <string name="reextract_win_components">重新解包容器组件</string>
     <string name="reextract_win_components_description">按当前选择把某个容器的原生 wine 库重新解包一遍，忽略前缀里的已生效记录。用于组件包内容改了、但标识没变的情况。</string>
     <string name="reextract_win_components_confirm_message">将重新解包容器 %1$s 的原生组件并重写其 DLL override。目标容器必须处于停止状态，是否继续？</string>

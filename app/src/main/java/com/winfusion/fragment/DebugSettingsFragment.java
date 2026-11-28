@@ -34,6 +34,7 @@ import com.winfusion.dialog.EnvironmentProgressDialogFragment;
 import com.winfusion.dialog.InfiniteProgressDialogFragment;
 import com.winfusion.dialog.InfiniteProgressDialogFragmentArgs;
 import com.winfusion.feature.launcher.Profile;
+import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.feature.launcher.configure.RootfsInstaller;
 import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.launcher.configure.WinComponentsConfigure;
@@ -63,9 +64,10 @@ import java.util.concurrent.Executors;
 /**
  * 全局调试设置页。
  * 提供 Wine 调试、Box64 日志、日志文件写入等全局调试设置，
- * 以及四个就地执行的动作入口：不必改版本号即可换 rootfs 的「重装 Rootfs」、
+ * 以及六个就地执行的动作入口：不必改版本号即可换 rootfs 的「重装 Rootfs」、
  * 把构建系统产出的 tar 直接解到 rootfs 上的「导入 tar 包」、只换内置 wine 的
- * 「重装 wine」，与按容器强制解包原生组件的「重新解包容器组件」。
+ * 「重装 wine」、只换内置 Box64 / Mesa 驱动的「重新解包 Box64 / Mesa 驱动」，
+ * 与按容器强制解包原生组件的「重新解包容器组件」。
  */
 public class DebugSettingsFragment extends Fragment {
 
@@ -136,7 +138,7 @@ public class DebugSettingsFragment extends Fragment {
         binding.listSettings.setLayoutManager(layoutManager);
         SettingsProvider provider = new DebugSettingsProvider(requireContext(),
                 this::confirmRootfsReinstall, this::pickArchive, this::confirmWineReinstall,
-                this::chooseContainerForReextract);
+                this::confirmBuiltinReinstall, this::chooseContainerForReextract);
         adapter = new SettingAdapter(provider.models(), provider.root().getLabelKey(),
                 createAgent());
         binding.listSettings.setAdapter(adapter);
@@ -177,7 +179,7 @@ public class DebugSettingsFragment extends Fragment {
         if (!viewModel.reinstallRootfs())
             return;
 
-        showInstallProgressDialog();
+        showInstallProgressDialog(getString(R.string.environment_configuring));
     }
 
     /**
@@ -336,7 +338,58 @@ public class DebugSettingsFragment extends Fragment {
         if (!viewModel.reinstallWine())
             return;
 
-        showInstallProgressDialog();
+        showInstallProgressDialog(getString(R.string.environment_configuring));
+    }
+
+    /**
+     * 确认后重新解包全局内置组件（Box64 / Mesa 驱动）。
+     * <p>
+     * 只清掉该组件的版本记录与解压产物再解压一遍，不碰 rootfs 本体、容器与前缀，
+     * 所以比「重装 Rootfs」快得多。确认框里顺带写清要换掉的版本 —— 调试时正是要核对
+     * 「设备上现在这份是不是我以为的那个」。
+     * </p>
+     *
+     * @param component 组件标识，见 {@link BuiltinManager#COMPONENT_BOX64} /
+     *                  {@link BuiltinManager#COMPONENT_MESA}
+     */
+    private void confirmBuiltinReinstall(@NonNull String component) {
+        boolean mesa = BuiltinManager.COMPONENT_MESA.equals(component);
+        int titleRes = mesa ? R.string.reinstall_mesa : R.string.reinstall_box64;
+        int messageRes = mesa ? R.string.reinstall_mesa_confirm_message
+                : R.string.reinstall_box64_confirm_message;
+        String version = BuiltinManager.getGlobalComponentVersion(requireContext(), component);
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(titleRes)
+                .setMessage(getString(messageRes, version))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok,
+                        (dialog, which) -> startBuiltinReinstall(component))
+                .show();
+    }
+
+    /**
+     * 发起重解包并弹出进度对话框。
+     * <p>
+     * 与「重装 wine」共用同一个 {@link EnvironmentInstallViewModel}：两者都动内置产物，
+     * 不能并行，由 ViewModel 里同一个闸门保证；进度对话框的进度与关闭也统一由
+     * {@code MainActivity} 的回调处理。
+     * </p>
+     */
+    private void startBuiltinReinstall(@NonNull String component) {
+        if (isInstallDialogShowing())
+            return;
+
+        EnvironmentInstallViewModel viewModel = new ViewModelProvider(requireActivity())
+                .get(EnvironmentInstallViewModel.class);
+        if (!viewModel.reinstallBuiltinComponent(component))
+            return;
+
+        boolean mesa = BuiltinManager.COMPONENT_MESA.equals(component);
+        // 用独立的两条「正在重新解包 X」而不是拿动作名去拼：动作名本身带"重新解包"，
+        // 拼进 "正在重新解包 %1$s" 会变成「正在重新解包 重新解包 Box64」
+        showInstallProgressDialog(getString(mesa ? R.string.reinstall_mesa_progress
+                : R.string.reinstall_box64_progress));
     }
 
     /**
@@ -479,11 +532,14 @@ public class DebugSettingsFragment extends Fragment {
      * FragmentManager 上并使用 {@link EnvironmentInstallViewModel#PROGRESS_DIALOG_TAG}，
      * 正是为了让那个结束回调能关掉这里弹出的对话框。
      * </p>
+     *
+     * @param title 对话框标题：重装 Rootfs / wine 用「正在配置环境」，单个内置组件用
+     *              「正在重新解包 X」，与确认框、调试日志里的说法保持一致
      */
-    private void showInstallProgressDialog() {
+    private void showInstallProgressDialog(@NonNull String title) {
         FragmentManager fragmentManager = requireActivity().getSupportFragmentManager();
         EnvironmentProgressDialogFragment progressDialog = new EnvironmentProgressDialogFragment();
-        progressDialog.setTitle(getString(R.string.environment_configuring));
+        progressDialog.setTitle(title);
         progressDialog.setIndeterminate();
         progressDialog.show(fragmentManager, EnvironmentInstallViewModel.PROGRESS_DIALOG_TAG);
     }

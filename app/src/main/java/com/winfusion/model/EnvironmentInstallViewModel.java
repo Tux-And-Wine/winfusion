@@ -195,6 +195,39 @@ public class EnvironmentInstallViewModel extends ViewModel {
         return true;
     }
 
+    /**
+     * 手动重装全局内置组件（调试设置页的「重新解包 Box64 / Mesa 驱动」）。
+     * <p>
+     * 与 {@link #reinstallWine} 同类：只清掉该组件的产物与版本记录再重新解压，不碰
+     * rootfs 本体、容器与前缀。用于「内置包内容改了、但版本号没变、设备上仍是旧产物」
+     * 这一场景 —— 按项目约定不按包内容自动判定，改由用户手动触发。
+     * </p>
+     *
+     * @param component 组件标识，见 {@link BuiltinManager#COMPONENT_BOX64} /
+     *                  {@link BuiltinManager#COMPONENT_MESA}
+     * @return 本次是否真的启动了重装；上一次（含 Rootfs / wine 重装）尚未结束时返回 false
+     */
+    public boolean reinstallBuiltinComponent(@NonNull String component) {
+        if (!reinstalling.compareAndSet(false, true))
+            return false;
+
+        Context app = WinfusionApplication.getInstance();
+        WinfusionApplication.getInstance().getExecutor().execute(() -> {
+            boolean success = false;
+            try {
+                BuiltinManager.reinstallGlobalComponent(app, component);
+                success = true;
+            } catch (IOException | CompressorException | RuntimeException ignored) {
+            } finally {
+                reinstalling.set(false);
+            }
+            if (!success)
+                errorData.postValue(true);
+            finishedData.postValue(true);
+        });
+        return true;
+    }
+
     private void postProgress(int percent) {
         progressData.postValue(percent);
     }

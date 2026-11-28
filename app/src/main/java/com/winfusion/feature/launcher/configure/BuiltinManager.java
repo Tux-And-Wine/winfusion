@@ -54,6 +54,16 @@ public final class BuiltinManager {
 
     private static final String TZST_SUFFIX = ".tzst";
 
+    /**
+     * 全局唯一、内容由版本记录决定的内置组件标识。
+     * <p>
+     * 取值与 {@link #getCandidateVersions(String)} 的类别名一致，调试设置页的
+     * 「重新解包」用它指代目标组件。
+     * </p>
+     */
+    public static final String COMPONENT_BOX64 = "box64";
+    public static final String COMPONENT_MESA = "mesa";
+
     private BuiltinManager() {
     }
 
@@ -138,6 +148,71 @@ public final class BuiltinManager {
         for (String version : getCandidateVersions("wine"))
             FileUtils.deletePath(getWineVersionDir(version));
         installDefaults(context, callback);
+    }
+
+    /**
+     * 强制重新解压全局内置组件（box64 / mesa），忽略已装版本记录。
+     * <p>
+     * 这两个组件在设备上各只有一份解压目录，正常启动时按「版本记录与容器选择一致」直接
+     * 跳过（{@link #ensureBox64} / {@link #ensureMesa}）。内置包内容改了、版本号却没变时，
+     * 那份旧产物就永远不会被替换。与「重装 wine」一样，这里不做任何包内容探测
+     * （见 AGENTS.md §3.1），只把这个动作交给用户在调试设置页手动触发。
+     * </p>
+     * <p>
+     * 换掉的是<strong>版本记录里的那个版本</strong>，也就是设备上当前生效的那一份，而不是
+     * 某个容器单独准备的版本；两者不一致时（例如容器选 0.4.0 而记录停在 0.4.4），要换
+     * 容器选的那个得先让容器用它启动一次。rootfs 本体、容器与 Wine prefix 都不动。
+     * </p>
+     * <p>
+     * 实现上只清掉版本记录，随后走正常安装路径 —— {@code ensure*} 在记录缺失时会自己删掉
+     * 旧产物（mesa 连 {@code rootfs/opt/mesa} 软链一起）再重新解压。
+     * </p>
+     *
+     * @param component 组件标识，见 {@link #COMPONENT_BOX64} / {@link #COMPONENT_MESA}
+     */
+    public static void reinstallGlobalComponent(@NonNull Context context,
+                                                @NonNull String component)
+            throws IOException, CompressorException {
+        if (!COMPONENT_MESA.equals(component) && !COMPONENT_BOX64.equals(component))
+            throw new IllegalArgumentException("Unknown builtin component: " + component);
+
+        boolean mesa = COMPONENT_MESA.equals(component);
+        String key = mesa ? KEY_BUILTIN_MESA : KEY_BUILTIN_BOX64;
+        String version = getGlobalComponentVersion(context, component);
+        // 失败时把记录写回去：解压抛异常时产物目录已经被删掉，记录要是也丢了，设备就停在
+        // "既没产物也没记录"的状态上。写回旧记录不影响自愈（ensure* 见目录不存在仍会重解），
+        // 但保留了"这台设备本来该用哪个版本"这个信息。
+        String previous = recordedVersion(context, key);
+        clearVersion(context, key);
+        try {
+            if (mesa)
+                ensureMesa(context, version);
+            else
+                ensureBox64(context, version);
+        } catch (IOException | CompressorException | RuntimeException e) {
+            if (previous != null)
+                recordVersion(context, key, previous);
+            throw e;
+        }
+    }
+
+    /**
+     * 全局内置组件当前在设备上生效的版本。
+     * <p>
+     * 取版本记录；记录缺失、或记录的不是内置版本（容器选了 WFP 包时，记录可能停在旧的
+     * 内置版本上）时回落到默认版本 —— 那个版本一定有对应的内置包，解压不会找不到 asset。
+     * </p>
+     *
+     * @param component 组件标识，见 {@link #COMPONENT_BOX64} / {@link #COMPONENT_MESA}
+     */
+    @NonNull
+    public static String getGlobalComponentVersion(@NonNull Context context,
+                                                   @NonNull String component) {
+        boolean mesa = COMPONENT_MESA.equals(component);
+        String recorded = recordedVersion(context, mesa ? KEY_BUILTIN_MESA : KEY_BUILTIN_BOX64);
+        if (recorded != null && getCandidateVersions(component).contains(recorded))
+            return recorded;
+        return mesa ? Constants.BUILTIN_MESA_VERSION : Constants.BUILTIN_BOX64_VERSION;
     }
 
     /**
@@ -418,5 +493,10 @@ public final class BuiltinManager {
     private static String recordedVersion(@NonNull Context context, @NonNull String key) {
         SharedPreferences sp = context.getSharedPreferences(Constants.CONFIG_NAME, MODE_PRIVATE);
         return sp.getString(key, null);
+    }
+
+    private static void clearVersion(@NonNull Context context, @NonNull String key) {
+        SharedPreferences sp = context.getSharedPreferences(Constants.CONFIG_NAME, MODE_PRIVATE);
+        sp.edit().remove(key).apply();
     }
 }

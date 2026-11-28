@@ -12,6 +12,7 @@ import androidx.annotation.NonNull;
 
 import com.winfusion.R;
 import com.winfusion.feature.gst.GstToolsActivity;
+import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.feature.midi.MidiTestActivity;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.DebugSettingsConfig;
@@ -28,6 +29,7 @@ import com.winfusion.feature.setting.model.action.ExecuteAction;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * 全局调试设置项提供器。
@@ -37,7 +39,8 @@ import java.util.Map;
  * <ul>
  *   <li>日志：总开关、Wine 调试频道、Box64 日志级别、DXVK 日志等级、写日志文件、wineboot 日志；</li>
  *   <li>工具：GStreamer 工具、MIDI 测试（跳转页面）；</li>
- *   <li>维护：重装 Rootfs、导入 tar 包、重装 wine、重新解包容器组件（都是就地执行）。</li>
+ *   <li>维护：重装 Rootfs、导入 tar 包、重装 wine、重新解包 Box64、重新解包 Mesa 驱动、
+ *   重新解包容器组件（都是就地执行）。</li>
  * </ul>
  * <p>
  * 日志那一组由总开关统管：总开关关掉时，组内各项置灰不可改（{@code BaseModel#setDisabled}）。
@@ -67,6 +70,7 @@ public class DebugSettingsProvider implements SettingsProvider {
     private final Runnable rootfsReinstallRequest;
     private final Runnable archiveImportRequest;
     private final Runnable wineReinstallRequest;
+    private final Consumer<String> builtinReinstallRequest;
     private final Runnable reextractWinComponentsRequest;
     private final HashMap<String, BaseModel> modelMap = new HashMap<>();
 
@@ -79,18 +83,23 @@ public class DebugSettingsProvider implements SettingsProvider {
      * @param archiveImportRequest        点击“导入 tar 包”时要执行的逻辑，
      *                                    由界面层先让用户选文件、确认后再解压
      * @param wineReinstallRequest        点击“重装 wine”时要执行的逻辑，同样由界面层负责确认与进度展示
+     * @param builtinReinstallRequest     点击“重新解包 Box64 / Mesa 驱动”时要执行的逻辑，
+     *                                    参数为组件标识（{@code BuiltinManager.COMPONENT_*}），
+     *                                    确认与进度同样由界面层负责
      * @param reextractWinComponentsRequest 点击“重新解包容器组件”时要执行的逻辑，由界面层先让用户选容器
      */
     public DebugSettingsProvider(@NonNull Context context,
                                  @NonNull Runnable rootfsReinstallRequest,
                                  @NonNull Runnable archiveImportRequest,
                                  @NonNull Runnable wineReinstallRequest,
+                                 @NonNull Consumer<String> builtinReinstallRequest,
                                  @NonNull Runnable reextractWinComponentsRequest) {
         this.context = context;
         this.config = DebugSettingsConfig.getInstance().getConfig();
         this.rootfsReinstallRequest = rootfsReinstallRequest;
         this.archiveImportRequest = archiveImportRequest;
         this.wineReinstallRequest = wineReinstallRequest;
+        this.builtinReinstallRequest = builtinReinstallRequest;
         this.reextractWinComponentsRequest = reextractWinComponentsRequest;
         build();
     }
@@ -125,6 +134,8 @@ public class DebugSettingsProvider implements SettingsProvider {
                         SettingKeys.DebugReinstallRootfs.key(),
                         SettingKeys.DebugImportArchive.key(),
                         SettingKeys.DebugReinstallWine.key(),
+                        SettingKeys.DebugReinstallBox64.key(),
+                        SettingKeys.DebugReinstallMesa.key(),
                         SettingKeys.DebugReextractWinComponents.key()
                 )
                 .create();
@@ -235,6 +246,32 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .setDescription(R.string.reinstall_wine_description)
                         .setFlags(FLAG_NORMAL)
                         .setActions(new ExecuteAction(wineReinstallRequest))
+                        .create()
+        );
+
+        // debug -> reinstall box64
+        // 与「重装 wine」同类的纯动作项：清掉 box64 的版本记录，让 ensureBox64 把旧产物
+        // 删掉重解压一遍。box64 在设备上只有一份目录，按「版本记录一致就跳过」判定，
+        // 内置包改了内容而版本号没变时旧产物不会被替换，只能由这里手动触发。
+        add(
+                new ActionModel.Builder(SettingKeys.DebugReinstallBox64.key())
+                        .setTitle(R.string.reinstall_box64)
+                        .setDescription(R.string.reinstall_box64_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setActions(new ExecuteAction(() ->
+                                builtinReinstallRequest.accept(BuiltinManager.COMPONENT_BOX64)))
+                        .create()
+        );
+
+        // debug -> reinstall mesa
+        // 同上，mesa 还牵涉 rootfs/opt/mesa 这条软链，由 ensureMesa 一并重建。
+        add(
+                new ActionModel.Builder(SettingKeys.DebugReinstallMesa.key())
+                        .setTitle(R.string.reinstall_mesa)
+                        .setDescription(R.string.reinstall_mesa_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setActions(new ExecuteAction(() ->
+                                builtinReinstallRequest.accept(BuiltinManager.COMPONENT_MESA)))
                         .create()
         );
 

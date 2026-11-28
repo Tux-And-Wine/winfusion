@@ -550,6 +550,10 @@ public enum SettingKeys implements Key {
     DebugImportArchive(Debug, "ImportArchive"),
     // 纯动作项，没有值，仅用于标识“重装 wine”这一条设置
     DebugReinstallWine(Debug, "ReinstallWine"),
+    // 纯动作项，没有值，仅用于标识“重新解包 Box64”这一条设置
+    DebugReinstallBox64(Debug, "ReinstallBox64"),
+    // 纯动作项，没有值，仅用于标识“重新解包 Mesa 驱动”这一条设置
+    DebugReinstallMesa(Debug, "ReinstallMesa"),
     // 纯动作项，没有值，仅用于标识“重新解包容器组件”这一条设置
     DebugReextractWinComponents(Debug, "ReextractWinComponents"),
     // 纯动作项，没有值，仅用于标识“GStreamer 工具”这一条设置
