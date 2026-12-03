@@ -38,6 +38,7 @@ import com.winfusion.dialog.LaunchProgressDialogFragment;
 import com.winfusion.dialog.LogDialogFragment;
 import com.winfusion.dialog.TaskManagerDialogFragment;
 import com.winfusion.dialog.WrappedDialogFragment;
+import com.winfusion.core.wayland.Weston;
 import com.winfusion.core.wayland.WestonInputConnection;
 import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.launcher.Launcher;
@@ -52,6 +53,7 @@ import com.winfusion.feature.manager.ShortcutManager;
 import com.winfusion.feature.input.overlay.OverlayController;
 import com.winfusion.feature.input.overlay.widget.WidgetProvider;
 import com.winfusion.feature.setting.Config;
+import com.winfusion.feature.setting.GlobalSettingsConfig;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.feature.taskmanager.shm.WfHelperDriver;
@@ -151,7 +153,19 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
      * <p>{@link #handleHostKey} 目前**没有接线**（用户要求不要宿主键），这个字段跟着一并留着备用。
      */
     private boolean hostKeyHeld;
-
+    /**
+     * 自动弹输入法的防抖时长。
+     *
+     * <p>容器里切一次窗口会连着来好几条状态（disable、enter 的 0 矩形占位、然后才是
+     * 控件立起 caret），不防抖就是键盘收一下弹一下，看着像闪。</p>
+     */
+    private static final long AUTO_IME_DEBOUNCE_MS = 300L;
+    /** 排着还没执行的输入法弹收任务，页面销毁时要摘掉（见 {@link #onDestroy()}）。 */
+    @Nullable
+    private Runnable textInputFocusTask;
+    /** 容器最近一次报上来的文本输入状态，防抖结束后按这个值执行。 */
+    @Nullable
+    private Weston.TextInputState lastTextInputState;
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -621,6 +635,12 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         updatePointerCapture(false);
         // 驱动活到容器结束，这里必须注销，否则它会一直挂着本 Activity
         stopHudUpdates();
+        // 排着还没执行的弹 / 收输入法动作要摘掉：它捕获着本页，晚一步执行还会去动视图
+        if (textInputFocusTask != null) {
+            handler.removeCallbacks(textInputFocusTask);
+            textInputFocusTask = null;
+        }
+        lastTextInputState = null;
         if (launcher != null) {
             launcher.terminator();
             launcher = null;
@@ -745,6 +765,61 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             moveBallTo(prefs().getFloat(PREF_BALL_X, 0f),
                     prefs().getFloat(PREF_BALL_Y, 0f));
         });
+    }
+
+    /**
+     * 容器报上来的文本输入状态变了：先记下，防抖之后再动输入法。
+     *
+     * <p>只记最后一次状态、不按次数排队：一次切窗口会连着来好几条，排队执行就变成
+     * 收一下弹一下。</p>
+     */
+    private void onTextInputStateChanged(@NonNull Weston.TextInputState state) {
+        lastTextInputState = state;
+        if (binding == null)
+            return;
+        if (textInputFocusTask != null)
+            handler.removeCallbacks(textInputFocusTask);
+        textInputFocusTask = () -> {
+            textInputFocusTask = null;
+            Weston.TextInputState latest = lastTextInputState;
+            if (latest != null)
+                applyTextInputState(latest);
+        };
+        handler.postDelayed(textInputFocusTask, AUTO_IME_DEBOUNCE_MS);
+    }
+
+    /**
+     * 按容器状态弹 / 收输入法。
+     *
+     * <p>弹的判据是 {@link Weston.TextInputState#hasCaret()}，不是「窗口在收文本输入」：
+     * wine 只要窗口拿到键盘焦点就 enable，用那个信号等于「一进容器就弹键盘」，
+     * 而且用户把键盘收掉之后再点输入框也不会再弹（状态一直是 enable，没有新变化）。
+     * 光标矩形是控件把 caret 立起来时客户端才发的那一条，才是「点进了输入框」。</p>
+     *
+     * <p>「聚焦但没有光标」什么都不做：不主动弹，也不去收用户手动点开的键盘。</p>
+     *
+     * <p>开关关掉时两个方向都不动。</p>
+     */
+    private void applyTextInputState(@NonNull Weston.TextInputState state) {
+        if (binding == null || !autoImeEnabled())
+            return;
+        if (!state.isFocused()) {
+            binding.textInput.hideKeyboard();
+            return;
+        }
+        if (!state.hasCaret())
+            return;
+        // 与键鼠派发同一判据：抽屉开着、正在编辑控件时，弹上来的输入法只会盖住
+        // 界面自己的输入框；容器还没起来时也没有窗口在收输入。
+        if (!containerStarted || !inputGoesToContainer())
+            return;
+        binding.textInput.showKeyboard();
+    }
+
+
+    /** 「自动弹出输入法」开关，同在总设置的「通用设置」里。 */
+    private boolean autoImeEnabled() {
+        return GlobalSettingsConfig.getInstance().isAutoImeEnabled();
     }
 
     private void toggleBallExpanded() {
@@ -1235,6 +1310,12 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                     updateBallVisibility();
                     applySuspendState(WineSuspender.isSuspended());
                 });
+            }
+            @Override
+            public void onTextInputState(@NonNull Weston.TextInputState state) {
+                /* 这条来自合成器线程，而 showKeyboard/hideKeyboard 要动视图焦点与输入法，
+                 * 必须在主线程。LifecycleUi 在页面销毁后会自动丢掉任务。 */
+                LifecycleUi.post(WineActivity.this, () -> onTextInputStateChanged(state));
             }
 
             @Override

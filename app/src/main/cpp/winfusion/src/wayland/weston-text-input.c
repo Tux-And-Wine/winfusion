@@ -16,6 +16,11 @@ struct winfusion_text_input {
     uint32_t commit_count;
     bool pending_enabled;
     bool enabled;
+    /* 客户端最后一次报上来的光标矩形，surface 自己的像素。 */
+    int32_t cursor_x;
+    int32_t cursor_y;
+    int32_t cursor_width;
+    int32_t cursor_height;
 };
 
 struct winfusion_text_backend {
@@ -26,7 +31,44 @@ struct winfusion_text_backend {
     struct wl_global *global;
     struct wl_list inputs;
     struct wl_listener keyboard_focus_listener;
+    const struct winfusion_text_backend_host *host;
+    /* 上一次报给宿主的状态。只在真的变了时才回调，避免每次焦点抖动都去动输入法。 */
+    bool host_focused;
+    int32_t host_x;
+    int32_t host_y;
+    int32_t host_width;
+    int32_t host_height;
 };
+
+/* 「现在有没有窗口在收文本」= 有一个已 enter 且已 enable 的活动输入，
+ * 连带把它报过的光标矩形一起交出去（没 enable 就报全 0，表示没有光标）。
+ * enable 与矩形都是客户端在 commit 里结算的，所以本函数在它们之后调。 */
+static void sync_host(struct winfusion_text_backend *backend) {
+    struct winfusion_text_input *input;
+    bool focused;
+    int32_t x, y, width, height;
+
+    if (!backend)
+        return;
+    input = backend->active;
+    focused = input && input->enabled;
+    x = focused ? input->cursor_x : 0;
+    y = focused ? input->cursor_y : 0;
+    width = focused ? input->cursor_width : 0;
+    height = focused ? input->cursor_height : 0;
+
+    if (focused == backend->host_focused && x == backend->host_x &&
+        y == backend->host_y && width == backend->host_width &&
+        height == backend->host_height)
+        return;
+    backend->host_focused = focused;
+    backend->host_x = x;
+    backend->host_y = y;
+    backend->host_width = width;
+    backend->host_height = height;
+    if (backend->host && backend->host->state_changed)
+        backend->host->state_changed(backend->host->data, focused, x, y, width, height);
+}
 
 static void sync_focus(struct winfusion_text_backend *backend,
                        struct weston_surface *surface) {
@@ -43,9 +85,17 @@ static void sync_focus(struct winfusion_text_backend *backend,
         input->entered_surface = NULL;
         input->enabled = false;
         input->pending_enabled = false;
+        /* 光标矩形跟着 leave 作废：下一个窗口不一定会再发，留着旧值会误弹输入法 */
+        input->cursor_x = 0;
+        input->cursor_y = 0;
+        input->cursor_width = 0;
+        input->cursor_height = 0;
     }
     backend->active = NULL;
     backend->focused_surface = surface;
+    /* 换窗口就是要重新走一遍 leave/enter/enable，先按「没人收输入」报出去。
+     * 客户端随后自己 commit，sync_host 会在结算成 true 时再报一次。 */
+    sync_host(backend);
 
     if (!surface || !surface->resource)
         return;
@@ -125,12 +175,19 @@ static void text_input_set_cursor_rectangle(struct wl_client *client,
                                             struct wl_resource *resource,
                                             int32_t x, int32_t y,
                                             int32_t width, int32_t height) {
+    struct winfusion_text_input *input = wl_resource_get_user_data(resource);
+
     (void) client;
-    (void) resource;
-    (void) x;
-    (void) y;
-    (void) width;
-    (void) height;
+    if (!input)
+        return;
+    input->cursor_x = x;
+    input->cursor_y = y;
+    input->cursor_width = width;
+    input->cursor_height = height;
+    /* 光标落进输入框就是这个请求（EDIT 拿到光标时 wine 会 ShowCaret /
+     * ImmSetCompositionWindow，并把子窗口升到 GA_ROOT 过掉那道 focused_hwnd 门）。
+     * 宿主靠它区分「这个窗口能收字」和「光标真的在输入框里」。 */
+    sync_host(input->backend);
 }
 
 static void text_input_commit(struct wl_client *client,
@@ -144,11 +201,17 @@ static void text_input_commit(struct wl_client *client,
 
     input->commit_count++;
     backend = input->backend;
+    if (!backend)
+        return;
     if (!input->entered_surface ||
         input->entered_surface != backend->focused_surface) {
         input->enabled = false;
         if (backend->active == input)
             backend->active = NULL;
+        /* 协议要求客户端每次 commit 都能收到一个 done。这里没状态可发，
+         * 就发一个空的：客户端只是等确认，不会因为状态没变而做什么。 */
+        zwp_text_input_v3_send_done(resource, input->commit_count);
+        sync_host(backend);
         return;
     }
 
@@ -159,6 +222,7 @@ static void text_input_commit(struct wl_client *client,
     } else if (!backend->active || backend->active == input) {
         backend->active = input;
     }
+    sync_host(backend);
 }
 
 static const struct zwp_text_input_v3_interface text_input_implementation = {
@@ -175,11 +239,18 @@ static const struct zwp_text_input_v3_interface text_input_implementation = {
 static void destroy_text_input_resource(struct wl_resource *resource) {
     struct winfusion_text_input *input = wl_resource_get_user_data(resource);
 
+    struct winfusion_text_backend *backend;
+
     if (!input)
         return;
-    if (input->backend && input->backend->active == input)
-        input->backend->active = NULL;
+    backend = input->backend;
+    if (backend && backend->active == input)
+        backend->active = NULL;
     wl_list_remove(&input->link);
+    /* 客户端断开时把状态报回去，否则宿主一直以为还有人等着收文本。
+     * backend 正在销毁时 host 已先被置空，sync_host 只更新标志、不会回调。 */
+    if (backend)
+        sync_host(backend);
     free(input);
 }
 
@@ -277,11 +348,31 @@ struct winfusion_text_backend *winfusion_text_backend_create(
     return backend;
 }
 
+/* 挂上 / 摘掉宿主回调。挂的时候按当前状态补报一次（传 NULL 就是摘掉，不报）：
+ * 循环还没跑起来时不会有客户端请求，这一趟通常什么也不发，留着是为了让
+ * 「挂上之后状态一定与 backend 一致」这条成立，不再依赖调用时机。 */
+void winfusion_text_backend_set_host(struct winfusion_text_backend *backend,
+        const struct winfusion_text_backend_host *host) {
+    if (!backend)
+        return;
+    backend->host = host;
+    backend->host_focused = false;
+    backend->host_x = 0;
+    backend->host_y = 0;
+    backend->host_width = 0;
+    backend->host_height = 0;
+    if (host)
+        sync_host(backend);
+}
+
 void winfusion_text_backend_destroy(struct winfusion_text_backend *backend) {
     struct winfusion_text_input *input, *tmp;
 
     if (!backend)
         return;
+    /* 先摘掉宿主回调：下面销毁资源会走到 sync_host，那时 Java 侧的对象
+     * 可能已经在拆了，回调进去就是访问已释放的东西。 */
+    backend->host = NULL;
     if (backend->global)
         wl_global_destroy(backend->global);
     wl_list_for_each_safe(input, tmp, &backend->inputs, link)

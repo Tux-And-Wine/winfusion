@@ -38,6 +38,8 @@ public class Weston {
     private final WestonConfig westonConfig;
     private final WestonInput westonInput;
     private WestonCallback westonCallback;
+    @Nullable
+    private volatile TextInputListener textInputListener;
     private WestonSurfaceView westonSurfaceView;
     private volatile boolean surfaceConfigured;
     private volatile boolean destroying;
@@ -45,6 +47,71 @@ public class Weston {
     private boolean pixmanSurfaceAvailable;
     private CountDownLatch outputReleasedLatch;
     private long outputReleasedGeneration;
+
+    /**
+     * 容器里的文本输入状态，由合成器线程发出。
+     *
+     * <p>{@code focused} 是 Wayland 客户端把 zwp_text_input_v3 置成了 enable。注意 wine 的
+     * 判据是「窗口拿到键盘焦点」，所以它只能说明这个窗口*能*收字，不能说明光标在输入框里。</p>
+     *
+     * <p>{@code width/height} 是客户端最后报上来的光标矩形（surface 自己的像素）。EDIT 这类
+     * 控件拿到光标时 wine 会 ShowCaret / ImmSetCompositionWindow，把真实的光标位置发过来，
+     * 所以 <b>非零矩形才是「光标进了输入框」</b>，也就是 {@link #hasCaret()}。</p>
+     *
+     * <p>实现方只做转发（切到主线程），不要在这里回碰合成器。</p>
+     */
+    public static final class TextInputState {
+
+        private final boolean focused;
+        private final int x;
+        private final int y;
+        private final int width;
+        private final int height;
+
+        public TextInputState(boolean focused, int x, int y, int width, int height) {
+            this.focused = focused;
+            this.x = x;
+            this.y = y;
+            this.width = width;
+            this.height = height;
+        }
+
+        public boolean isFocused() {
+            return focused;
+        }
+
+        /** 光标矩形左上角，容器 surface 内的像素坐标。 */
+        public int getX() {
+            return x;
+        }
+
+        public int getY() {
+            return y;
+        }
+
+        public int getWidth() {
+            return width;
+        }
+
+        public int getHeight() {
+            return height;
+        }
+
+        /**
+         * 光标是不是真的落在一个可编辑位置里。
+         *
+         * <p>enable 时客户端会先发一个 0,0,0,0 占位，那不算光标；
+         * 尺寸有一个不为 0 才算控件把 caret 立起来了。</p>
+         */
+        public boolean hasCaret() {
+            return focused && (width > 0 || height > 0);
+        }
+    }
+
+    public interface TextInputListener {
+
+        void onTextInputState(@NonNull TextInputState state);
+    }
 
     private final Runnable pixmanRenderDone = this::completePixmanRender;
     private final PixmanBufferRenderer.FrameReleaseCallback asyncRenderDone =
@@ -115,6 +182,26 @@ public class Weston {
         synchronized (lifecycleLock) {
             this.westonCallback = westonCallback;
         }
+    }
+
+    /**
+     * 注册文本输入状态监听。
+     *
+     * <p>与 {@link #setCallback} 分开：那个是显示循环的生命周期回调，这一个来自合成器
+     * 线程上的输入法状态变化，两者时机完全不同。</p>
+     *
+     * <p>字段用 volatile 而不是 lifecycleLock：回调是在合成器线程上读的，
+     * 不去抢生命周期锁，免得与正在等表面释放的那条路形成新的锁序。</p>
+     */
+    public void setTextInputListener(@Nullable TextInputListener listener) {
+        textInputListener = listener;
+    }
+
+    @SuppressWarnings("unused")
+    private void JNINotifyTextInputState(boolean focused, int x, int y, int width, int height) {
+        TextInputListener listener = textInputListener;
+        if (listener != null)
+            listener.onTextInputState(new TextInputState(focused, x, y, width, height));
     }
 
     public void start(@NonNull ExecutorService executorService)
@@ -202,6 +289,8 @@ public class Weston {
 
             destroying = true;
             surfaceConfigured = false;
+            // 监听者可能持有页面引用，先摘掉：合成器在下面才真正拆，中间还会发状态回调
+            textInputListener = null;
             if (westonSurfaceView != null)
                 westonSurfaceView.getHolder().removeCallback(surfaceHolderCallback);
         }

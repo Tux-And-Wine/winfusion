@@ -1806,6 +1806,9 @@ public class Launcher {
 
         weston = new Weston();
         westonInput = weston.getInput();
+        /* 容器里的文本输入状态（有没有窗口在收字 + 光标矩形）由合成器报上来，页面据此决定
+         * 要不要自动弹输入法。回调在合成器线程上，这里只做转发，页面自己切主线程。 */
+        weston.setTextInputListener(state -> emit(cb -> cb.onTextInputState(state)));
 
         SettingWrapper wrapper = profile.getSettingWrapper();
         WestonConfig westonConfig = weston.getConfig();
@@ -2367,6 +2370,24 @@ public class Launcher {
          * <p>默认空实现：不关心的地方可以不管。</p>
          */
         default void onContainerStarted() {
+        }
+
+        /**
+         * 容器里的文本输入状态变了（有没有窗口在收字、以及光标矩形）。
+         *
+         * <p>
+         * 由合成器线程回调，页面要自己切主线程再动输入法。
+         * </p>
+         *
+         * <p>
+         * 判断该不该弹键盘要看 {@code state.hasCaret()}，不要只看 focused：wine 的 enable
+         * 判据是「窗口拿到键盘焦点」，进了容器就是 true，跟光标在不在输入框里无关；
+         * 真正表示「光标落进了可编辑位置」的是客户端发来的非零光标矩形。
+         * </p>
+         *
+         * <p>默认空实现：不关心的地方可以不管。</p>
+         */
+        default void onTextInputState(@NonNull Weston.TextInputState state) {
         }
     }
 }

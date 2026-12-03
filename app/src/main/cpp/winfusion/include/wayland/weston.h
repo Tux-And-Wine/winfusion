@@ -11,9 +11,8 @@
 #include <android/native_window.h>
 #include <android/surface_control.h>
 #include <libweston/backend-winfusion.h>
+#include <wayland/weston-text-input.h>
 #include <common/ring_buffer.h>
-
-struct winfusion_text_backend;
 
 #define XKB_STR_MAX 32
 #define CURSOR_STR_MAX 64
@@ -25,6 +24,8 @@ struct winfusion_text_backend;
 #define WestonNotifyHardwareBufferUpdateAsyncMethodSign "(Landroid/hardware/HardwareBuffer;IIIJ)V"
 #define WestonNotifyOutputStateMethodName "JNINotifyOutputState"
 #define WestonNotifyOutputStateMethodSign "(JZZ)V"
+#define WestonNotifyTextInputStateMethodName "JNINotifyTextInputState"
+#define WestonNotifyTextInputStateMethodSign "(ZIIII)V"
 #define INPUT_EVENT_QUEUE_SIZE 4096
 #define OUTPUT_RELEASE_QUEUE_SIZE 16
 
@@ -133,6 +134,8 @@ typedef struct {
     jmethodID pixman_updated_method_id;
     jmethodID buffer_updated_async_method_id;
     jmethodID output_state_method_id;
+    jmethodID text_input_state_method_id;
+    struct winfusion_text_backend_host text_input_host;
     sem_t pixman_updated_sem;
     bool pixman_updated_sem_initialized;
 

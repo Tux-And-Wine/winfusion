@@ -257,6 +257,29 @@ public class GlobalSettingsConfig {
     }
 
     /**
+     * 是否自动弹出输入法（容器里的光标落进输入框时）。
+     *
+     * @return true 表示自动弹；配置里是坏值时按「关」处理
+     */
+    public boolean isAutoImeEnabled() {
+        return getBool(SettingKeys.GlobalAutoIme, false);
+    }
+
+    /**
+     * 读一个布尔设置项：先查配置文件，再查默认值，类型不对就当没配过走兜底。
+     *
+     * <p>与 {@link #getInt} 同一个理由——这些值在启动流程里被读，抛出去就是容器进不去。</p>
+     */
+    private boolean getBool(@NonNull SettingKeys key, boolean defaultValue) {
+        ConfigElement element = config.getGlobal().get(key.key());
+        if (element == null)
+            element = config.getDefault().get(key.key());
+        if (!(element instanceof ConfigPrimitive primitive) || !primitive.isBool())
+            return defaultValue;
+        return primitive.getAsBool();
+    }
+
+    /**
      * 读一个整数设置项。
      *
      * @param key          设置项键

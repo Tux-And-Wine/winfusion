@@ -399,6 +399,13 @@
     <string name="container_input_description">Virtual control settings.</string>
     <string name="container_input_rumble">Gamepad rumble</string>
     <string name="container_input_rumble_description">Vibrate the device when the game makes the gamepad rumble.</string>
+    <string name="global_auto_ime">Auto keyboard</string>
+    <string name="global_auto_ime_description">Open the phone keyboard when the caret lands in a text field inside the container.</string>
+    <string name="global_auto_ime_detail">Shows the phone keyboard as soon as a program inside the container puts a caret into an input box, instead of having to tap the keyboard button in the sidebar or on the floating ball. It hides again when that window loses keyboard focus.
+
+Only programs that report a caret position trigger this. Games with custom-drawn input fields, or that disable the system IME, will not pop it — use the keyboard button there.
+
+With it on, tapping into an input box pops the keyboard over the picture. Turn it off if that is too noisy.</string>
     <string name="container_input_gamepad_api">Gamepad API</string>
     <string name="container_input_gamepad_api_description">Which Windows API exposes the gamepad to the container.</string>
     <string name="container_input_gamepad_api_both">Both (XInput + DirectInput)</string>

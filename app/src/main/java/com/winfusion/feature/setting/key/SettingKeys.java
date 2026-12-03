@@ -460,6 +460,19 @@ public enum SettingKeys implements Key {
     // 默认「每次询问」：既不该替用户决定要不要跳出 App，也不该默认把功能关掉。
     GlobalOpenLink(Global, "OpenLink", v(SettingOptions.OpenLinkAction.DEFAULT.option())),
     /**
+     * 容器里的程序把光标落进输入框时，自动弹出手机输入法。
+     *
+     * <p>判据是合成器上报的 zwp_text_input_v3 状态：enable 且客户端发来**非零光标矩形**。
+     * 只看 enable 是不够的——wine 是「窗口拿到键盘焦点就 enable」，那样等于一进容器
+     * 就弹键盘，而且用户把键盘收掉之后再点输入框也不会再弹（状态一直是 enable）。
+     * 非零矩形才是「光标真的在输入框里」：控件拿到光标时 wine 会 ShowCaret /
+     * ImmSetCompositionWindow，把子窗口升到 GA_ROOT 发过来。</p>
+     *
+     * <p>默认关：开着的代价是容器里点任何有输入框的窗口都会弹键盘盖住画面。
+     * 关掉不影响手动输入，侧栏与悬浮球上的键盘按钮照旧。</p>
+     */
+    GlobalAutoIme(Global, "AutoIme", v(false)),
+    /**
      * 上一次启动过的容器 UUID（空串 = 还没启动过任何容器）。
      * <p>
      * 容器页据此给那一张卡片打「上次使用」标记：页面上十来个容器长得一模一样，光靠名字与

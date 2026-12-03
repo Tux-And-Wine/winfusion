@@ -390,6 +390,13 @@
     <string name="container_input_description">虚拟控件设置。</string>
     <string name="container_input_rumble">手柄震动</string>
     <string name="container_input_rumble_description">游戏让手柄震动时震动设备。</string>
+    <string name="global_auto_ime">自动弹出输入法</string>
+    <string name="global_auto_ime_description">容器里的光标落进输入框时自动弹出手机键盘。</string>
+    <string name="global_auto_ime_detail">容器里的程序把光标立进输入框（EDIT 一类控件拿到焦点）时就弹出手机键盘，不用再去侧栏或悬浮球上点键盘按钮；容器窗口失去键盘焦点后自动收起。
+
+只对会报光标位置的程序有效。用自绘输入框、或者自己关掉系统输入法的游戏不会弹，那种情况仍然用侧栏或悬浮球上的键盘按钮。
+
+开着之后在容器里点进输入框就会弹键盘盖住画面，嫌吵可以关掉。</string>
     <string name="container_input_gamepad_api">手柄 API</string>
     <string name="container_input_gamepad_api_description">手柄经哪条 Windows API 暴露给容器。</string>
     <string name="container_input_gamepad_api_both">两条都开（XInput + DirectInput）</string>

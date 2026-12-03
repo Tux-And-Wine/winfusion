@@ -16,6 +16,7 @@ import com.winfusion.feature.setting.key.SettingKeys;
 import com.winfusion.feature.setting.model.ActionModel;
 import com.winfusion.feature.setting.model.BaseModel;
 import com.winfusion.feature.setting.model.GroupModel;
+import com.winfusion.feature.setting.model.SwitchModel;
 import com.winfusion.feature.setting.model.LabelModel;
 import com.winfusion.feature.setting.model.SingleChoiceModel;
 import com.winfusion.feature.setting.model.SliderModel;
@@ -98,7 +99,8 @@ public class GlobalSettingsProvider implements SettingsProvider {
                         SettingKeys.GlobalCursorSize.key(),
                         SettingKeys.GlobalPointerSpeed.key(),
                         // 会动文件系统的导入放这一组最下面，防误触（AGENTS §7.3）
-                        SettingKeys.ActionImportCursorTheme.key()
+                        SettingKeys.ActionImportCursorTheme.key(),
+                        SettingKeys.GlobalAutoIme.key()
                 )
                 .create();
         add(root);
@@ -206,6 +208,22 @@ public class GlobalSettingsProvider implements SettingsProvider {
         pointerSpeedModel.setIconTintAttr(
                 com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(pointerSpeedModel);
+
+        // global -> 杂项 -> 自动弹输入法
+        // 读在 WineActivity 的输入法状态回调里（见 GlobalSettingsConfig.isAutoImeEnabled()）。
+        // 默认关：开着就是容器里点进任何输入框都会弹键盘盖住画面，需要的人自己打开。
+        SwitchModel autoImeModel =
+                new SwitchModel.Builder(SettingKeys.GlobalAutoIme.key(),
+                        GlobalSettingsConfig.getInstance().getConfig())
+                        .setIcon(R.drawable.ic_keyboard)
+                        .setTitle(R.string.global_auto_ime)
+                        .setDescription(R.string.global_auto_ime_description)
+                        .setFlags(FLAG_NORMAL)
+                        .create();
+        autoImeModel.setIconTintAttr(
+                com.google.android.material.R.attr.colorOnSurfaceVariant);
+        autoImeModel.setDetailId(R.string.global_auto_ime_detail);
+        add(autoImeModel);
     }
 
     private void add(@NonNull BaseModel model) {

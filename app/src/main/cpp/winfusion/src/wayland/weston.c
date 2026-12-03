@@ -101,6 +101,7 @@ static void release_native_window(weston_handle_t *);
 static int output_event_handler(int, uint32_t, void *);
 static void display_started_handler(void *);
 static void notify_output_state(weston_handle_t *, uint64_t, bool);
+static void text_input_state_changed(void *, bool, int32_t, int32_t, int32_t, int32_t);
 static bool queue_output_request(weston_handle_t *, output_request_type,
                                  ANativeWindow *, uint64_t);
 static void discard_pending_output_request(weston_handle_t *);
@@ -411,6 +412,18 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
         goto error_free;
     }
 
+    /* 输入法焦点上报。缺了只是「不会自动弹输入法」，文本输入本身照旧可用，
+     * 所以与下面的异步上屏一样按可选处理，不让容器起不来。 */
+    weston_handle->text_input_state_method_id = (*env)->GetMethodID(
+            env, clazz, WestonNotifyTextInputStateMethodName,
+            WestonNotifyTextInputStateMethodSign);
+    if (!weston_handle->text_input_state_method_id) {
+        if ((*env)->ExceptionCheck(env))
+            (*env)->ExceptionClear(env);
+        LOGD(TAG, "Text input focus callback unavailable; "
+                  "the soft keyboard will not open automatically.");
+    }
+
     weston_handle->buffer_updated_async_method_id = (*env)->GetMethodID(
             env, clazz, WestonNotifyHardwareBufferUpdateAsyncMethodName,
             WestonNotifyHardwareBufferUpdateAsyncMethodSign);
@@ -462,6 +475,13 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
         ThrowWaylandException("Failed to retain Weston instance.");
         goto error_free;
     }
+
+    /* 文本输入的焦点变化报给 Java，用来自动弹/收输入法。回调结构体放在 handle 里：
+     * backend 在 weston_handle 之前销毁（见 error_free 与 destroy），指针不会先失效。 */
+    weston_handle->text_input_host.data = weston_handle;
+    weston_handle->text_input_host.state_changed = text_input_state_changed;
+    winfusion_text_backend_set_host(weston_handle->text_backend,
+                                    &weston_handle->text_input_host);
 
     weston_handle->compositor = compositor;
     weston_handle->output = output;
@@ -695,6 +715,29 @@ static void notify_output_state(weston_handle_t *weston_handle,
     (*env)->CallVoidMethod(env, weston_handle->weston_object,
                            weston_handle->output_state_method_id,
                            (jlong) generation, enabled, direct);
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+    }
+}
+
+/* 文本输入状态（有没有窗口在收字 + 光标矩形）变化，从合成器线程报给 Java。
+ * 这里只做一次转发：Java 侧只负责把动作甩到主线程，不回调进合成器、也不阻塞，
+ * 否则会卡在 wl_display 的派发里。异常按现有回调的写法就地清掉。 */
+static void text_input_state_changed(void *data, bool focused, int32_t x, int32_t y,
+                                     int32_t width, int32_t height) {
+    weston_handle_t *weston_handle = (weston_handle_t *) data;
+    JNIEnv *env;
+
+    if (!weston_handle || !weston_handle->weston_thread ||
+        !weston_handle->weston_object || !weston_handle->text_input_state_method_id)
+        return;
+
+    env = weston_handle->weston_thread;
+    (*env)->CallVoidMethod(env, weston_handle->weston_object,
+                           weston_handle->text_input_state_method_id,
+                           focused ? JNI_TRUE : JNI_FALSE,
+                           (jint) x, (jint) y, (jint) width, (jint) height);
     if ((*env)->ExceptionCheck(env)) {
         (*env)->ExceptionDescribe(env);
         (*env)->ExceptionClear(env);
