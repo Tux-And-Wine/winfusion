@@ -283,6 +283,7 @@
     <string name="section_graphics_directx">DirectX</string>
     <string name="section_graphics_spoof">Device spoofing</string>
     <string name="section_general_misc">Misc</string>
+    <string name="section_general_input">Input and clipboard</string>
 
     <string name="import_cursor_theme">Import cursor theme</string>
     <string name="import_cursor_theme_description">Pick a Linux cursor theme package (zip, tar.xz, tar.gz or tar). Download one from a KDE or XFCE theme site (for example store.kde.org or xfce-look.org), then import it here — it is unpacked into usr/share/icons inside the container.</string>

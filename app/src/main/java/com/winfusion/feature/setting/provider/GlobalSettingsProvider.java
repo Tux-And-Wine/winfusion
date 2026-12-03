@@ -100,6 +100,7 @@ public class GlobalSettingsProvider implements SettingsProvider {
                         SettingKeys.GlobalPointerSpeed.key(),
                         // 会动文件系统的导入放这一组最下面，防误触（AGENTS §7.3）
                         SettingKeys.ActionImportCursorTheme.key(),
+                        SettingKeys.LabelGeneralInput.key(),
                         SettingKeys.GlobalAutoIme.key(),
                         SettingKeys.GlobalClipboardShare.key()
                 )
@@ -210,7 +211,12 @@ public class GlobalSettingsProvider implements SettingsProvider {
                 com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(pointerSpeedModel);
 
-        // global -> 杂项 -> 自动弹输入法
+        // global -> 输入与剪贴板（分组标题）
+        // 这两条都是"容器运行期跟宿主之间的事"，跟光标外观没关系，单开一组。
+        add(new LabelModel.Builder(SettingKeys.LabelGeneralInput.key(),
+                R.string.section_general_input).create());
+
+        // global -> 输入与剪贴板 -> 自动弹输入法
         // 读在 WineActivity 的输入法状态回调里（见 GlobalSettingsConfig.isAutoImeEnabled()）。
         // 默认关：开着就是容器里点进任何输入框都会弹键盘盖住画面，需要的人自己打开。
         SwitchModel autoImeModel =
@@ -226,7 +232,7 @@ public class GlobalSettingsProvider implements SettingsProvider {
         autoImeModel.setDetailId(R.string.global_auto_ime_detail);
         add(autoImeModel);
 
-        // global -> 杂项 -> 共享剪贴板
+        // global -> 输入与剪贴板 -> 共享剪贴板
         // 决定合成器发不发布 zwlr_data_control_manager_v1，只能在启动前改（下次进容器生效）。
         // 只搬文本：容器里复制什么都往安卓剪贴板塞太吵，图片与富文本没做。
         SwitchModel clipboardModel =

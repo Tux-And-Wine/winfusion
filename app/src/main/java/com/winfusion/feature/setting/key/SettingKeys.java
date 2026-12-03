@@ -616,6 +616,7 @@ public enum SettingKeys implements Key {
 
     /** 总设置「杂项」分组的标题（光标主题 / 光标大小 / 鼠标灵敏度）。 */
     LabelGeneralMisc(Label, "GeneralMisc"),
+    LabelGeneralInput(Label, "GeneralInput"),
     LabelMIDI(Label, "MIDI"),
     // 纯动作项：打开「要加载哪些音色库」的多选对话框（本身没有值，
     // 勾选结果写在 ContainerAudioMIDISoundFont 上）。

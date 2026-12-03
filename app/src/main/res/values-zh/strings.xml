@@ -274,6 +274,7 @@
     <string name="section_graphics_directx">DirectX</string>
     <string name="section_graphics_spoof">设备伪装</string>
     <string name="section_general_misc">杂项</string>
+    <string name="section_general_input">输入与剪贴板</string>
 
     <string name="import_cursor_theme">导入光标主题</string>
     <string name="import_cursor_theme_description">选一个 Linux 光标主题包（zip、tar.xz、tar.gz、tar 都认）。可以去 KDE / XFCE 的主题站（例如 store.kde.org、xfce-look.org）下载，再导入这里——会解压到容器里的 usr/share/icons。</string>
