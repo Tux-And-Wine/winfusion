@@ -406,6 +406,11 @@
 Only programs that report a caret position trigger this. Games with custom-drawn input fields, or that disable the system IME, will not pop it — use the keyboard button there.
 
 With it on, tapping into an input box pops the keyboard over the picture. Turn it off if that is too noisy.</string>
+    <string name="global_clipboard_share">Share text clipboard</string>
+    <string name="global_clipboard_share_description">Text copied in the container lands on the system clipboard, and text copied there can be pasted inside.</string>
+    <string name="global_clipboard_share_detail">Plain text only: Ctrl+C inside the container reaches the system clipboard, and text copied on Android can be pasted with Ctrl+V inside. Images, files and rich text are not shared.
+
+Changing this takes effect on the next container start: sharing depends on a Wayland clipboard interface the compositor advertises, and which interfaces exist is decided when the compositor is built.</string>
     <string name="container_input_gamepad_api">Gamepad API</string>
     <string name="container_input_gamepad_api_description">Which Windows API exposes the gamepad to the container.</string>
     <string name="container_input_gamepad_api_both">Both (XInput + DirectInput)</string>

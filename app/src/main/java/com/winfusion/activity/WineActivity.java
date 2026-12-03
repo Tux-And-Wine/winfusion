@@ -4,6 +4,8 @@ import static android.content.Context.MODE_PRIVATE;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.res.Configuration;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
@@ -166,6 +168,39 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     /** 容器最近一次报上来的文本输入状态，防抖结束后按这个值执行。 */
     @Nullable
     private Weston.TextInputState lastTextInputState;
+    /** 系统剪贴板监听，随页面可见性注册 / 注销（onResume / onPause）。 */
+    @Nullable
+    private ClipboardManager.OnPrimaryClipChangedListener clipListener;
+    /**
+     * 我们刚替容器写进系统剪贴板的那份文本。
+     *
+     * <p>写系统剪贴板必然回来一次 onChanged，那一次不能再推回容器——否则内容与容器
+     * 自己那份绕一圈回来，白跑一趟还可能把容器里更新的值盖掉。用内容比对而不是
+     * 一次性布尔标记：有些 ROM 不一定回那次 onChanged，标记就会一直挂着，
+     * 把用户下一次真正复制吞掉。</p>
+     */
+    @Nullable
+    private String clipboardWrittenByContainer;
+    /** 上面那次写入的时刻（elapsedRealtime）。 */
+    private long clipboardWrittenAt;
+    /**
+     * 自己写进系统剪贴板之后，多久之内的同内容变化算回声。
+     *
+     * <p>不能"匹配一次就清标记"：一次 setPrimaryClip 在部分 ROM（这台 vivo 实测）会回
+     * 两次 onPrimaryClipChanged，第二次没得比就把容器刚复制的内容当成"手机侧新复制"
+     * 再推回容器，把 host 那份钉死成上一次的内容。</p>
+     */
+    private static final long CLIPBOARD_ECHO_WINDOW_MS = 2000L;
+    /**
+     * 「光标进输入框 / 窗口重新拿到焦点」这类顺带同步的最小间隔。
+     *
+     * <p>光标每动一次 wine 就发一次 set_cursor_rectangle，不夹一下就是每跳一次闪一次
+     * binder 调用；一秒足够，用户从别处复制回来再点到输入框肯定落在新的那一秒里。</p>
+     */
+    private static final long CLIPBOARD_REFRESH_MIN_MS = 1000L;
+    /** 上一次顺带同步剪贴板的时刻（elapsedRealtime）。 */
+    private long clipboardRefreshAt;
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -512,7 +547,15 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        // 安卓 10 起读剪贴板要窗口有焦点，所以只在恢复的时候读一次
+        registerClipboardListener();
+    }
+
+    @Override
     protected void onPause() {
+        unregisterClipboardListener();
         if (binding != null)
             binding.overlay.resetInputState();
         super.onPause();
@@ -610,6 +653,9 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
+            /* 重新拿到窗口焦点：可能是从别的应用/通知栏/小窗回来，而这条路径不一定走
+             * onResume，剪贴板监听也不一定会送回调过来，所以在这里补一次同步。 */
+            refreshClipboardIfNeeded();
             // 窗口重新拿到焦点：系统在失焦时已经把指针捕获收走了（它自己收的，不留给我们选），
             // 该给容器的话在这里重新要一次。容器还没起到能收输入时这一步只会"还回去"，无副作用。
             //
@@ -801,6 +847,11 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
      * <p>开关关掉时两个方向都不动。</p>
      */
     private void applyTextInputState(@NonNull Weston.TextInputState state) {
+        /* 光标落进输入框，说明用户大概率马上要粘：先把手机侧最新的文本推过去。
+         * 剪贴板监听在 Activity 没走 onPause/onResume 的情况下（下拉通知栏、小窗、
+         * 分屏、输入法自己的剪贴板面板）不一定收得到回调，这里是另一个必过的入口。 */
+        if (state.hasCaret())
+            refreshClipboardIfNeeded();
         if (binding == null || !autoImeEnabled())
             return;
         if (!state.isFocused()) {
@@ -816,6 +867,95 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         binding.textInput.showKeyboard();
     }
 
+    /**
+     * 注册系统剪贴板监听，并把当前内容先推一份给容器。
+     *
+     * <p>容器起来之前系统剪贴板里可能已经有东西了，不等下一次复制就永远同步不上。</p>
+     */
+    private void registerClipboardListener() {
+        ClipboardManager manager = clipboardManager();
+        if (manager == null || clipListener != null)
+            return;
+        clipListener = this::onSystemClipboardChanged;
+        manager.addPrimaryClipChangedListener(clipListener);
+        onSystemClipboardChanged();
+    }
+
+    private void unregisterClipboardListener() {
+        ClipboardManager manager = clipboardManager();
+        if (manager != null && clipListener != null)
+            manager.removePrimaryClipChangedListener(clipListener);
+        clipListener = null;
+    }
+
+    @Nullable
+    private ClipboardManager clipboardManager() {
+        return (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+    }
+
+    /**
+     * 顺带同步一次系统剪贴板（焦点回来、光标进输入框），按秒夹频。
+     */
+    private void refreshClipboardIfNeeded() {
+        long now = SystemClock.elapsedRealtime();
+        if (now - clipboardRefreshAt < CLIPBOARD_REFRESH_MIN_MS)
+            return;
+        clipboardRefreshAt = now;
+        onSystemClipboardChanged();
+    }
+
+    /** 系统剪贴板变了：把最近一条剪贴板的文本推进容器。 */
+    private void onSystemClipboardChanged() {
+        String text = readSystemClipboard();
+        Log.i(TAG, "clipboard push: share=" + clipboardShareEnabled()
+                + " launcher=" + (launcher != null)
+                + " text=" + (text == null ? "null" : text.length() + " chars"));
+        if (!clipboardShareEnabled() || launcher == null)
+            return;
+        if (text == null || text.isEmpty())
+            return;
+        if (text.equals(clipboardWrittenByContainer) &&
+                SystemClock.elapsedRealtime() - clipboardWrittenAt < CLIPBOARD_ECHO_WINDOW_MS) {
+            // 是容器自己复制、我们刚写回去的那一份，不再推回去（标记留着，
+            // 因为一次写入可能回好几次 onChanged）
+            return;
+        }
+        launcher.pushClipboardText(text);
+    }
+
+    /**
+     * 容器复制了文本，写进系统剪贴板。
+     *
+     * <p>只在主线程用（合成器线程的回调由 LifecycleUi 转过来）。</p>
+     */
+    private void applyContainerClipboard(@Nullable String text) {
+        if (text == null || text.isEmpty() || !clipboardShareEnabled())
+            return;
+        ClipboardManager manager = clipboardManager();
+        if (manager == null)
+            return;
+        clipboardWrittenByContainer = text;
+        clipboardWrittenAt = SystemClock.elapsedRealtime();
+        manager.setPrimaryClip(ClipData.newPlainText(getText(R.string.app_name), text));
+        Log.i(TAG, "clipboard applied from container: " + text.length() + " chars");
+    }
+
+    @Nullable
+    private String readSystemClipboard() {
+        ClipboardManager manager = clipboardManager();
+        if (manager == null || !manager.hasPrimaryClip())
+            return null;
+        ClipData data = manager.getPrimaryClip();
+        if (data == null || data.getItemCount() == 0)
+            return null;
+        CharSequence text = data.getItemAt(0).getText();
+        return text == null ? null : text.toString();
+    }
+
+    /** 「共享文本剪贴板」开关，在总设置的「通用设置」里，不按容器分。 */
+    private boolean clipboardShareEnabled() {
+        return GlobalSettingsConfig.getInstance().isClipboardShareEnabled();
+    }
 
     /** 「自动弹出输入法」开关，同在总设置的「通用设置」里。 */
     private boolean autoImeEnabled() {
@@ -1309,8 +1449,18 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                         suspendMenuItem.setEnabled(true);
                     updateBallVisibility();
                     applySuspendState(WineSuspender.isSuspended());
+                    /* 合成器这会儿才接得住剪贴板推送：进容器之前在安卓复制的内容
+                     * 在 onResume 那一次推是空的（launcher 还没建），这里补一次。 */
+                    onSystemClipboardChanged();
                 });
             }
+
+            @Override
+            public void onClipboardText(@Nullable String text) {
+                // 合成器线程上来的，剪贴板 API 要在主线程用
+                LifecycleUi.post(WineActivity.this, () -> applyContainerClipboard(text));
+            }
+
             @Override
             public void onTextInputState(@NonNull Weston.TextInputState state) {
                 /* 这条来自合成器线程，而 showKeyboard/hideKeyboard 要动视图焦点与输入法，

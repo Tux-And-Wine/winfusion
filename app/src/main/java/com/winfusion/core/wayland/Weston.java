@@ -10,6 +10,7 @@ import androidx.annotation.Nullable;
 
 import com.winfusion.core.wayland.exception.WaylandException;
 import com.winfusion.core.wayland.exception.WaylandRuntimeException;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -40,6 +41,8 @@ public class Weston {
     private WestonCallback westonCallback;
     @Nullable
     private volatile TextInputListener textInputListener;
+    @Nullable
+    private volatile ClipboardListener clipboardListener;
     private WestonSurfaceView westonSurfaceView;
     private volatile boolean surfaceConfigured;
     private volatile boolean destroying;
@@ -204,6 +207,47 @@ public class Weston {
             listener.onTextInputState(new TextInputState(focused, x, y, width, height));
     }
 
+    /** 容器里复制了文本，由合成器线程发出。实现方只做转发（切主线程再写系统剪贴板）。 */
+    public interface ClipboardListener {
+
+        /**
+         * @param text UTF-8 解出来的文本，null 表示这次没内容可交
+         */
+        void onClipboardText(@Nullable String text);
+    }
+
+    public void setClipboardListener(@Nullable ClipboardListener listener) {
+        clipboardListener = listener;
+    }
+
+    /**
+     * 把安卓剪贴板的文本交给容器。
+     *
+     * <p>不直接调进合成器：native 侧会走 input ring buffer，由合成循环自己执行
+     * （libwayland 不是线程安全的，主线程不能直接往它的对象上写）。</p>
+     *
+     * @param text 文本，null 或空串表示清空
+     */
+    public void setTextClipboard(@Nullable String text) {
+        long handle;
+        synchronized (lifecycleLock) {
+            if (destroying || jniHandle == NullPtr)
+                return;
+            handle = jniHandle;
+        }
+        nativeSetClipboardText(handle,
+                text == null || text.isEmpty() ? null : text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @SuppressWarnings("unused")
+    private void JNINotifyClipboardText(byte[] text) {
+        ClipboardListener listener = clipboardListener;
+        if (listener == null)
+            return;
+        listener.onClipboardText(text == null || text.length == 0 ? null
+                : new String(text, StandardCharsets.UTF_8));
+    }
+
     public void start(@NonNull ExecutorService executorService)
             throws WaylandException {
 
@@ -291,6 +335,7 @@ public class Weston {
             surfaceConfigured = false;
             // 监听者可能持有页面引用，先摘掉：合成器在下面才真正拆，中间还会发状态回调
             textInputListener = null;
+            clipboardListener = null;
             if (westonSurfaceView != null)
                 westonSurfaceView.getHolder().removeCallback(surfaceHolderCallback);
         }
@@ -573,6 +618,8 @@ public class Weston {
 
     private native void onHardwareBufferRenderFinished(
             long handle, int bufferId, long frameId, int fenceFd);
+
+    private native void nativeSetClipboardText(long handle, @Nullable byte[] text);
 
     private static native void closeReleaseFence(int fenceFd);
 }

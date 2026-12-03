@@ -11,6 +11,7 @@
 #include <android/native_window.h>
 #include <android/surface_control.h>
 #include <libweston/backend-winfusion.h>
+#include <wayland/weston-clipboard.h>
 #include <wayland/weston-text-input.h>
 #include <common/ring_buffer.h>
 
@@ -26,6 +27,8 @@
 #define WestonNotifyOutputStateMethodSign "(JZZ)V"
 #define WestonNotifyTextInputStateMethodName "JNINotifyTextInputState"
 #define WestonNotifyTextInputStateMethodSign "(ZIIII)V"
+#define WestonNotifyClipboardTextMethodName "JNINotifyClipboardText"
+#define WestonNotifyClipboardTextMethodSign "([B)V"
 #define INPUT_EVENT_QUEUE_SIZE 4096
 #define OUTPUT_RELEASE_QUEUE_SIZE 16
 
@@ -41,7 +44,8 @@ typedef enum {
     WINFUSION_EVENT_POINTER,
     WINFUSION_EVENT_BUTTON,
     WINFUSION_EVENT_AXIS,
-    WINFUSION_EVENT_TEXT
+    WINFUSION_EVENT_TEXT,
+    WINFUSION_EVENT_CLIPBOARD
 } input_event_type;
 
 typedef struct {
@@ -78,6 +82,11 @@ typedef struct {
             int cursor_end;
             char *commit;
         } text;
+        struct {
+            /* UTF-8，不带结尾 NUL；length 为 0 表示清空剪贴板 */
+            char *text;
+            int length;
+        } clipboard;
     } data;
 } input_event_t;
 
@@ -105,6 +114,10 @@ typedef struct {
     char cursor_theme[CURSOR_STR_MAX];
     char cursor_size[XKB_STR_MAX];
 
+    /* 剪贴板共享开关的否定形式：zalloc 出来的 handle 里 0 就是「共享开着」，
+     * 与加这个开关之前的行为一致，只有 Java 侧明确关掉才会变成 1。 */
+    int clipboard_share_disabled;
+
     /* 是否把合成器日志另存一份到文件（weston_logs.txt）。
      *
      * 用否定语义：handle 是 zalloc 出来的，0 就是「照常写」，与加上这个开关之前
@@ -124,6 +137,7 @@ typedef struct {
     struct weston_output *output;
     struct weston_log_context *log_context;
     struct winfusion_text_backend *text_backend;
+    struct winfusion_clipboard_backend *clipboard_backend;
     struct wl_event_source *signals[3];
 
     atomic_bool display_running;
@@ -135,7 +149,9 @@ typedef struct {
     jmethodID buffer_updated_async_method_id;
     jmethodID output_state_method_id;
     jmethodID text_input_state_method_id;
+    jmethodID clipboard_text_method_id;
     struct winfusion_text_backend_host text_input_host;
+    struct winfusion_clipboard_backend_host clipboard_host;
     sem_t pixman_updated_sem;
     bool pixman_updated_sem_initialized;
 

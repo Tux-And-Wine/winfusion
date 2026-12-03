@@ -397,6 +397,11 @@
 只对会报光标位置的程序有效。用自绘输入框、或者自己关掉系统输入法的游戏不会弹，那种情况仍然用侧栏或悬浮球上的键盘按钮。
 
 开着之后在容器里点进输入框就会弹键盘盖住画面，嫌吵可以关掉。</string>
+    <string name="global_clipboard_share">共享文本剪贴板</string>
+    <string name="global_clipboard_share_description">容器里复制的文本进系统剪贴板，系统剪贴板里的文本也能在容器里粘。</string>
+    <string name="global_clipboard_share_detail">只搬纯文本：容器里 Ctrl+C 的文本进系统剪贴板，安卓侧复制的文本在容器里 Ctrl+V 就能粘出来。图片、文件、富文本没做。
+
+改这条要下次进容器才生效：共享靠的是合成器对外发布的那个 wayland 剪贴板接口，发布哪些接口是建合成器那一刻定下来的。</string>
     <string name="container_input_gamepad_api">手柄 API</string>
     <string name="container_input_gamepad_api_description">手柄经哪条 Windows API 暴露给容器。</string>
     <string name="container_input_gamepad_api_both">两条都开（XInput + DirectInput）</string>

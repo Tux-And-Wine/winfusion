@@ -102,6 +102,7 @@ static int output_event_handler(int, uint32_t, void *);
 static void display_started_handler(void *);
 static void notify_output_state(weston_handle_t *, uint64_t, bool);
 static void text_input_state_changed(void *, bool, int32_t, int32_t, int32_t, int32_t);
+static void clipboard_text_copied(void *, const char *, size_t);
 static bool queue_output_request(weston_handle_t *, output_request_type,
                                  ANativeWindow *, uint64_t);
 static void discard_pending_output_request(weston_handle_t *);
@@ -338,6 +339,16 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
         goto error_free;
     }
 
+    /* 剪贴板共享关着就不发布 zwlr_data_control_manager_v1：wine 一旦看到这个 global
+     * 就整体改走 data-control，关着的时候让它继续用 wl_data_device，行为与改造前一致。
+     * 建不起来只是少一个功能，不拖垮容器。 */
+    if (!weston_handle->weston_config.clipboard_share_disabled) {
+        weston_handle->clipboard_backend = winfusion_clipboard_backend_create(compositor);
+        if (!weston_handle->clipboard_backend)
+            LOGE(TAG, "Failed to create clipboard backend; "
+                      "clipboard sharing will stay off.");
+    }
+
     // create head for output and check the result
     if (!(api = weston_windowed_output_get_api(compositor, WESTON_WINDOWED_OUTPUT_WINFUSION))) {
         ThrowWaylandException("Failed to get weston windowed output api.");
@@ -424,6 +435,16 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
                   "the soft keyboard will not open automatically.");
     }
 
+    weston_handle->clipboard_text_method_id = (*env)->GetMethodID(
+            env, clazz, WestonNotifyClipboardTextMethodName,
+            WestonNotifyClipboardTextMethodSign);
+    if (!weston_handle->clipboard_text_method_id) {
+        if ((*env)->ExceptionCheck(env))
+            (*env)->ExceptionClear(env);
+        LOGD(TAG, "Clipboard callback unavailable; "
+                  "clipboard sharing will stay off.");
+    }
+
     weston_handle->buffer_updated_async_method_id = (*env)->GetMethodID(
             env, clazz, WestonNotifyHardwareBufferUpdateAsyncMethodName,
             WestonNotifyHardwareBufferUpdateAsyncMethodSign);
@@ -483,6 +504,11 @@ Java_com_winfusion_core_wayland_Weston_initialize(JNIEnv *env, jobject thiz, jlo
     winfusion_text_backend_set_host(weston_handle->text_backend,
                                     &weston_handle->text_input_host);
 
+    weston_handle->clipboard_host.data = weston_handle;
+    weston_handle->clipboard_host.text_copied = clipboard_text_copied;
+    winfusion_clipboard_backend_set_host(weston_handle->clipboard_backend,
+                                         &weston_handle->clipboard_host);
+
     weston_handle->compositor = compositor;
     weston_handle->output = output;
     weston_handle->log_context = log_context;
@@ -532,6 +558,10 @@ error_free:
     if (weston_handle->text_backend) {
         winfusion_text_backend_destroy(weston_handle->text_backend);
         weston_handle->text_backend = NULL;
+    }
+    if (weston_handle->clipboard_backend) {
+        winfusion_clipboard_backend_destroy(weston_handle->clipboard_backend);
+        weston_handle->clipboard_backend = NULL;
     }
     if (compositor) {
         compositor->shutting_down = true;
@@ -601,6 +631,10 @@ Java_com_winfusion_core_wayland_Weston_destroy(JNIEnv *env, jobject thiz, jlong 
     if (weston_handle->text_backend) {
         winfusion_text_backend_destroy(weston_handle->text_backend);
         weston_handle->text_backend = NULL;
+    }
+    if (weston_handle->clipboard_backend) {
+        winfusion_clipboard_backend_destroy(weston_handle->clipboard_backend);
+        weston_handle->clipboard_backend = NULL;
     }
 
     if (compositor) {
@@ -738,6 +772,36 @@ static void text_input_state_changed(void *data, bool focused, int32_t x, int32_
                            weston_handle->text_input_state_method_id,
                            focused ? JNI_TRUE : JNI_FALSE,
                            (jint) x, (jint) y, (jint) width, (jint) height);
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+    }
+}
+
+/* 容器里复制了文本，转给 Java 写进系统剪贴板。
+ * 传字节而不是 String：wine 那边进出都是不带 NUL 的 UTF-8，中间不再转一次编码。
+ * 回调在合成器线程上，Java 侧只做转发，主线程自己切。 */
+static void clipboard_text_copied(void *data, const char *text, size_t length) {
+    weston_handle_t *weston_handle = (weston_handle_t *) data;
+    JNIEnv *env;
+    jbyteArray array;
+
+    if (!weston_handle || !weston_handle->weston_thread ||
+        !weston_handle->weston_object || !weston_handle->clipboard_text_method_id)
+        return;
+    if (!text || length == 0 || length > (size_t) INT32_MAX)
+        return;
+
+    env = weston_handle->weston_thread;
+    array = (*env)->NewByteArray(env, (jsize) length);
+    if (!array) {
+        (*env)->ExceptionClear(env);
+        return;
+    }
+    (*env)->SetByteArrayRegion(env, array, 0, (jsize) length, (const jbyte *) text);
+    (*env)->CallVoidMethod(env, weston_handle->weston_object,
+                           weston_handle->clipboard_text_method_id, array);
+    (*env)->DeleteLocalRef(env, array);
     if ((*env)->ExceptionCheck(env)) {
         (*env)->ExceptionDescribe(env);
         (*env)->ExceptionClear(env);

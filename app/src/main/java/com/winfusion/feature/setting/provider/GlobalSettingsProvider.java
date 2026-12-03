@@ -100,7 +100,8 @@ public class GlobalSettingsProvider implements SettingsProvider {
                         SettingKeys.GlobalPointerSpeed.key(),
                         // 会动文件系统的导入放这一组最下面，防误触（AGENTS §7.3）
                         SettingKeys.ActionImportCursorTheme.key(),
-                        SettingKeys.GlobalAutoIme.key()
+                        SettingKeys.GlobalAutoIme.key(),
+                        SettingKeys.GlobalClipboardShare.key()
                 )
                 .create();
         add(root);
@@ -224,6 +225,22 @@ public class GlobalSettingsProvider implements SettingsProvider {
                 com.google.android.material.R.attr.colorOnSurfaceVariant);
         autoImeModel.setDetailId(R.string.global_auto_ime_detail);
         add(autoImeModel);
+
+        // global -> 杂项 -> 共享剪贴板
+        // 决定合成器发不发布 zwlr_data_control_manager_v1，只能在启动前改（下次进容器生效）。
+        // 只搬文本：容器里复制什么都往安卓剪贴板塞太吵，图片与富文本没做。
+        SwitchModel clipboardModel =
+                new SwitchModel.Builder(SettingKeys.GlobalClipboardShare.key(),
+                        GlobalSettingsConfig.getInstance().getConfig())
+                        .setIcon(R.drawable.ic_content_copy)
+                        .setTitle(R.string.global_clipboard_share)
+                        .setDescription(R.string.global_clipboard_share_description)
+                        .setFlags(FLAG_NORMAL)
+                        .create();
+        clipboardModel.setIconTintAttr(
+                com.google.android.material.R.attr.colorOnSurfaceVariant);
+        clipboardModel.setDetailId(R.string.global_clipboard_share_detail);
+        add(clipboardModel);
     }
 
     private void add(@NonNull BaseModel model) {

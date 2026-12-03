@@ -1515,6 +1515,17 @@ public class Launcher {
         }
     }
 
+    /**
+     * 把系统剪贴板的文本送进容器，容器里的程序就能粘。
+     *
+     * @param text 文本，null 或空串表示清空
+     */
+    public void pushClipboardText(@Nullable String text) {
+        Weston w = weston;
+        if (w != null)
+            w.setTextClipboard(text);
+    }
+
     public void updateText(@Nullable byte[] preedit, int cursorBegin, int cursorEnd,
                            @Nullable byte[] commit) {
         if (westonInput != null)
@@ -1809,6 +1820,9 @@ public class Launcher {
         /* 容器里的文本输入状态（有没有窗口在收字 + 光标矩形）由合成器报上来，页面据此决定
          * 要不要自动弹输入法。回调在合成器线程上，这里只做转发，页面自己切主线程。 */
         weston.setTextInputListener(state -> emit(cb -> cb.onTextInputState(state)));
+        /* 容器里复制的文本转给页面写系统剪贴板。回调在合成器线程上，
+         * 剪贴板 API 要在主线程用，所以页面自己切。 */
+        weston.setClipboardListener(text -> emit(cb -> cb.onClipboardText(text)));
 
         SettingWrapper wrapper = profile.getSettingWrapper();
         WestonConfig westonConfig = weston.getConfig();
@@ -1845,6 +1859,10 @@ public class Launcher {
          * 意思就是日志要不要落盘，只关掉 wine 那一半、weston_logs.txt 照旧生成的话，
          * 用户关掉了还是会在 Download 里看到它。isWriteLogToFile() 本身已经含了总开关。 */
         westonConfig.setLogFileEnabled(DebugSettingsConfig.getInstance().isWriteLogToFile());
+        /* 剪贴板共享必须在 start() 之前定好：发布哪些 wayland 全局接口是建合成器那一刻
+         * 决定的，之后改就晚了（wine 早把自己该走哪条剪贴板路选好了）。 */
+        westonConfig.setClipboardShareEnabled(
+                GlobalSettingsConfig.getInstance().isClipboardShareEnabled());
 
         /* 灵敏度按位移放大，基准是"上一次送出去的位置"。容器重开时上一个容器的位置
          * 已经没有意义，清掉让第一条位移只记录、不放大。 */
@@ -2388,6 +2406,16 @@ public class Launcher {
          * <p>默认空实现：不关心的地方可以不管。</p>
          */
         default void onTextInputState(@NonNull Weston.TextInputState state) {
+        }
+
+        /**
+         * 容器里复制了一段文本，要写进系统剪贴板。
+         *
+         * <p>由合成器线程回调，页面自己切主线程。</p>
+         *
+         * <p>默认空实现：不关心的地方可以不管。</p>
+         */
+        default void onClipboardText(@Nullable String text) {
         }
     }
 }

@@ -266,6 +266,17 @@ public class GlobalSettingsConfig {
     }
 
     /**
+     * 是否与安卓共享容器里的文本剪贴板。
+     *
+     * <p>决定合成器要不要发布 zwlr_data_control_manager_v1，必须在建合成器之前定好。</p>
+     *
+     * @return true 表示共享；读不到时按「开」处理（这是新功能的默认期望）
+     */
+    public boolean isClipboardShareEnabled() {
+        return getBool(SettingKeys.GlobalClipboardShare, true);
+    }
+
+    /**
      * 读一个布尔设置项：先查配置文件，再查默认值，类型不对就当没配过走兜底。
      *
      * <p>与 {@link #getInt} 同一个理由——这些值在启动流程里被读，抛出去就是容器进不去。</p>

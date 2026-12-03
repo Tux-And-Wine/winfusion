@@ -145,6 +145,18 @@ Java_com_winfusion_core_wayland_WestonConfig_nativeSetCursorSize(JNIEnv *env, jo
 }
 
 JNIEXPORT void JNICALL
+Java_com_winfusion_core_wayland_WestonConfig_nativeSetClipboardShareEnabled(
+        JNIEnv *env, jobject thiz, jlong handle, jboolean enabled) {
+
+    get_config(
+            /* 同样存否定语义：0 就是开着，只有明确关掉才是 1。
+             * 关掉时合成器压根不发布 zwlr_data_control_manager_v1，
+             * wine 就继续走 wl_data_device 那条老路。 */
+            config->clipboard_share_disabled = enabled ? 0 : 1;
+    );
+}
+
+JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_WestonConfig_nativeSetLogFileEnabled(JNIEnv *env, jobject thiz,
                                                                     jlong handle,
                                                                     jboolean enabled) {

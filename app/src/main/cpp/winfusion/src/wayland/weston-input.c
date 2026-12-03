@@ -5,6 +5,7 @@
 #include <wayland/weston-text-input.h>
 #include <sys/eventfd.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 #include <common/log.h>
@@ -20,6 +21,43 @@ static unsigned int dropped_input_events;
 static inline weston_handle_t *get_weston_handle(jlong);
 static inline void push_input_event(weston_handle_t *handle, input_event_t *event);
 static char *copy_utf8(JNIEnv *env, jbyteArray bytes);
+
+/* 安卓侧把剪贴板文本推进容器。
+ *
+ * 这里**不能**直接调 winfusion_clipboard_set_text：JNI 跑在主线程，而合成器的事件循环
+ * 在它自己那条线程上，libwayland 不是线程安全的。走 input ring buffer 让合成循环自己
+ * 执行，与按键、指针、文本输入同一条规矩。 */
+JNIEXPORT void JNICALL
+Java_com_winfusion_core_wayland_Weston_nativeSetClipboardText(JNIEnv *env, jobject thiz,
+                                                              jlong handle,
+                                                              jbyteArray bytes) {
+    weston_handle_t *weston_handle = get_weston_handle(handle);
+    input_event_t event = {
+        .type = WINFUSION_EVENT_CLIPBOARD,
+        .data.clipboard = { .text = NULL, .length = 0 }
+    };
+    jsize length;
+    const jbyte *data;
+
+    (void) thiz;
+    assert(weston_handle);
+    if (bytes) {
+        length = (*env)->GetArrayLength(env, bytes);
+        if (length > 0) {
+            data = (*env)->GetByteArrayElements(env, bytes, NULL);
+            if (!data)
+                return;
+            if (!(event.data.clipboard.text = malloc((size_t) length))) {
+                (*env)->ReleaseByteArrayElements(env, bytes, (jbyte *) data, JNI_ABORT);
+                return;
+            }
+            memcpy(event.data.clipboard.text, data, (size_t) length);
+            event.data.clipboard.length = length;
+            (*env)->ReleaseByteArrayElements(env, bytes, (jbyte *) data, JNI_ABORT);
+        }
+    }
+    push_input_event(weston_handle, &event);
+}
 
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_WestonInput_performTouch(JNIEnv *env, jobject thiz, jlong handle,
@@ -204,6 +242,12 @@ int input_event_handler(int fd, uint32_t mask, void *data) {
                 free(event.data.text.preedit);
                 free(event.data.text.commit);
                 break;
+            case WINFUSION_EVENT_CLIPBOARD:
+                winfusion_clipboard_set_text(weston_handle->clipboard_backend,
+                        event.data.clipboard.text,
+                        (size_t) event.data.clipboard.length);
+                free(event.data.clipboard.text);
+                break;
             default:
                 assert(0 && "Got an unsupported input event type.");
         }
@@ -223,6 +267,8 @@ static inline void push_input_event(weston_handle_t *handle, input_event_t *even
             free(event->data.text.preedit);
             free(event->data.text.commit);
         }
+        if (event->type == WINFUSION_EVENT_CLIPBOARD)
+            free(event->data.clipboard.text);
         /* A dropped event leaves no trace, and it is the difference between
          * "the app never sent it" and "the compositor never took it": a main
          * loop that has stopped draining the queue takes the input away with
@@ -254,6 +300,8 @@ void discard_pending_input_events(weston_handle_t *handle) {
             free(event.data.text.preedit);
             free(event.data.text.commit);
         }
+        if (event.type == WINFUSION_EVENT_CLIPBOARD)
+            free(event.data.clipboard.text);
     }
     pthread_mutex_unlock(&handle->input_event_mutex);
 }

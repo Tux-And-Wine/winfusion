@@ -117,6 +117,19 @@ public class WestonConfig {
         return logFileEnabled;
     }
 
+    /**
+     * 是否让容器与安卓共享文本剪贴板。
+     *
+     * <p>开着时合成器发布 zwlr_data_control_manager_v1，wine 会整体改走这条协议；
+     * 关掉就不发布，wine 回到 wl_data_device，与没有这个功能时完全一致。
+     * 必须在 {@code Weston.start()} 之前设好——发布哪些全局接口是建合成器时定的。</p>
+     *
+     * @param clipboardShareEnabled 是否共享
+     */
+    public void setClipboardShareEnabled(boolean clipboardShareEnabled) {
+        nativeSetClipboardShareEnabled(jniHandle, clipboardShareEnabled);
+    }
+
     public void setScreenHeight(int height) {
         screenHeight = height;
         nativeSetScreenHeight(jniHandle, height);
@@ -195,4 +208,6 @@ public class WestonConfig {
     private native void nativeSetCursorSize(long handle, String size);
 
     private native void nativeSetLogFileEnabled(long handle, boolean enabled);
+
+    private native void nativeSetClipboardShareEnabled(long handle, boolean enabled);
 }

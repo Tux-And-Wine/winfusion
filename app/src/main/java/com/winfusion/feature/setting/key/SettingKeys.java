@@ -473,6 +473,15 @@ public enum SettingKeys implements Key {
      */
     GlobalAutoIme(Global, "AutoIme", v(false)),
     /**
+     * 容器与安卓之间共享纯文本剪贴板。
+     *
+     * <p>开着时合成器发布 zwlr_data_control_manager_v1，wine 会整体改走这条协议：
+     * 容器里 Ctrl+C 之后文本进系统剪贴板，安卓侧复制的东西在容器里 Ctrl+V 也能粘出来。
+     * 关掉就不发布那个全局接口，wine 回到自己的 wl_data_device 老路，行为与没有这个
+     * 功能时完全一致。只搬文本，图片与富文本没做。</p>
+     */
+    GlobalClipboardShare(Global, "ClipboardShare", v(true)),
+    /**
      * 上一次启动过的容器 UUID（空串 = 还没启动过任何容器）。
      * <p>
      * 容器页据此给那一张卡片打「上次使用」标记：页面上十来个容器长得一模一样，光靠名字与
