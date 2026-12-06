@@ -270,10 +270,13 @@ public class GlobalSettingsConfig {
      *
      * <p>决定合成器要不要发布 zwlr_data_control_manager_v1，必须在建合成器之前定好。</p>
      *
-     * @return true 表示共享；读不到时按「开」处理（这是新功能的默认期望）
+     * <p>这里的兜底值要与 {@link SettingKeys#GlobalClipboardShare} 的默认值一致（都是关），
+     * 否则「没配过」与「配成关」会走出两种结果。</p>
+     *
+     * @return true 表示共享；读不到时按「关」处理
      */
     public boolean isClipboardShareEnabled() {
-        return getBool(SettingKeys.GlobalClipboardShare, true);
+        return getBool(SettingKeys.GlobalClipboardShare, false);
     }
 
     /**

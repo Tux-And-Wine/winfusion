@@ -486,8 +486,11 @@ public enum SettingKeys implements Key {
      * 容器里 Ctrl+C 之后文本进系统剪贴板，安卓侧复制的东西在容器里 Ctrl+V 也能粘出来。
      * 关掉就不发布那个全局接口，wine 回到自己的 wl_data_device 老路，行为与没有这个
      * 功能时完全一致。只搬文本，图片与富文本没做。</p>
+     *
+     * <p>默认关闭：它会换掉容器与安卓之间整条剪贴板通道，属于改变环境的行为，
+     * 按 AGENTS.md §7.3 的规矩由用户显式打开。</p>
      */
-    GlobalClipboardShare(Global, "ClipboardShare", v(true)),
+    GlobalClipboardShare(Global, "ClipboardShare", v(false)),
     /**
      * 上一次启动过的容器 UUID（空串 = 还没启动过任何容器）。
      * <p>
