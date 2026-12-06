@@ -751,9 +751,12 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="wineboot_log_description">Write wine prefix configuration (wineboot) output to /sdcard/Download/WinFusion/wineboot_log.txt.</string>
     <string name="log_enabled">Enable logging</string>
     <string name="log_enabled_description">Master switch for this group. When off, the items below are greyed out and no log variables are injected.</string>
-    <string name="log_enabled_detail">When off, the container is launched with WINEDEBUG=-all, BOX64_LOG=0 and DXVK_LOG_LEVEL=none, and no log file is written (including the wine prefix log).\n\nThe values already chosen in this group are kept; they are simply not applied at launch. Turn the switch back on to restore them.</string>
+    <string name="log_enabled_detail">When off, the container is launched with WINEDEBUG=-all, BOX64_LOG=0, DXVK_LOG_LEVEL=none and WF_WSI_LOG_LEVEL=none, and no log file is written (including the wine prefix log).\n\nThe values already chosen in this group are kept; they are simply not applied at launch. Turn the switch back on to restore them.</string>
     <string name="dxvk_log">DXVK log level</string>
     <string name="dxvk_log_description">DXVK_LOG_LEVEL injected at container launch. DXVK writes dxvk.log next to the game at info and above.</string>
+    <string name="wsi_log">Vulkan WSI log level</string>
+    <string name="wsi_log_description">WF_WSI_LOG_LEVEL for the Vulkan Wrapper driver. Default none: nothing is written. Injected only when that driver is selected.</string>
+    <string name="wsi_log_detail">error keeps failures only: buffer import and swapchain creation. info adds the one-off events: WSI init, surface and swapchain create/destroy summaries. trace adds one line per acquire and present, which writes through /sdcard for every frame, so use it only when chasing frame rate. This variable is wrapper-specific: a Mesa driver package does not read it, so nothing is injected in that case.</string>
     <string name="remove_selected_item">Remove</string>
     <string name="reinstall_rootfs">Reinstall rootfs</string>
     <string name="reinstall_rootfs_description">Re-extract the built-in rootfs. Containers and Wine prefixes are kept, but the built-in Wine is extracted again.</string>

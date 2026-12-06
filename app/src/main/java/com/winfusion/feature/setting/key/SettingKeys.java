@@ -572,6 +572,17 @@ public enum SettingKeys implements Key {
      * </p>
      */
     DebugDxvkLog(Debug, "DxvkLog", v(SettingOptions.DxvkLogLevel.None.option())),
+    /**
+     * winfusion WSI 的日志等级，见 {@link SettingOptions.WsiLogLevel}。
+     * <p>
+     * 默认 none：这是 Vulkan Wrapper 专属的变量（rootfs 的 libvulkan_wrapper.so 里那个
+     * winfusion wayland 后端），诊断行走 wine 的 stderr，落到 /sdcard 上的日志文件——
+     * sdcard 是 FUSE，每行都要跨进程写盘。它的一次性事件里每张 image 一行导入、销毁时
+     * 每张三行，拖窗口反复重建 swapchain 能刷到每秒几十行，既压帧率又盖住真正的瓶颈。
+     * 要查 wsi 抬到 info，追帧率才用 trace。非 Wrapper 驱动不注入这一项。
+     * </p>
+     */
+    DebugWsiLog(Debug, "WsiLog", v(SettingOptions.WsiLogLevel.None.option())),
     // 默认开启：容器日志写文件本来就是重构前的行为，改成默认关会让"日志里什么都没有"
     // 与"没写文件"两件事叠在一起，用户无从判断。不想要的人在调试设置里关掉即可。
     DebugWriteLogFile(Debug, "WriteLogFile", v(true)),

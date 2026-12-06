@@ -555,6 +555,50 @@ public final class SettingOptions {
     }
 
     /**
+     * winfusion WSI 的日志等级，直接对应 {@code WF_WSI_LOG_LEVEL} 的取值。
+     * <p>
+     * 读它的是 rootfs 里 {@code libvulkan_wrapper.so} 的 winfusion wayland 后端
+     * （bionic-rootfs 的 projects/bionic-vulkan-wrapper，补丁 0018）。这一项是
+     * Vulkan Wrapper 专属：选了 mesa 驱动包，启动时干脆不注入这个变量（见 LaunchPlan
+     * 第 7 节）。取值原样显示，同 DXVK 那一项的理由：这一项的意义是"注进去的那个字符串"。
+     * </p>
+     */
+    public enum WsiLogLevel implements Option<String> {
+        /** 不输出。默认。 */
+        None("none"),
+        /** 只有失败路径：缓冲导入失败、swapchain 建不出来、格式不支持。 */
+        Error("error"),
+        /** 再加一次性事件：wsi 初始化、surface 与 swapchain 的建立和销毁汇总。 */
+        Info("info"),
+        /** 再加逐帧轨迹：acquire / present 每帧一行，只在现场追帧率时用。 */
+        Trace("trace");
+
+        private final String v;
+
+        WsiLogLevel(@NonNull String v) {
+            this.v = v;
+        }
+
+        @NonNull
+        @Override
+        public String option() {
+            return v;
+        }
+
+        /**
+         * 解析取值。认不出来的按 {@link #None} 处理，与 DXVK 那一项同理：这些行走的是
+         * wine 的 stderr，落到 /sdcard 上的 FUSE 文件，宁可少写也不要按最啰嗦的档刷盘。
+         */
+        @NonNull
+        public static WsiLogLevel from(@NonNull String v) {
+            for (WsiLogLevel o : WsiLogLevel.values())
+                if (Objects.equals(o.v, v.trim()))
+                    return o;
+            return None;
+        }
+    }
+
+    /**
      * 容器列表的展示方式。
      * <p>
      * 两种都留着：图标视图一屏放得多，列表视图每行能多带一行详情（Wine 版本、创建时间），

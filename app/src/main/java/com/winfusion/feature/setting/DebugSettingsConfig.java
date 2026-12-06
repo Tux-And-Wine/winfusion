@@ -200,6 +200,27 @@ public class DebugSettingsConfig {
     }
 
     /**
+     * 获取用于启动注入的 {@code WF_WSI_LOG_LEVEL} 值。
+     * <p>
+     * 只有 Vulkan Wrapper 那条路读它（rootfs 的 libvulkan_wrapper.so 里的 winfusion
+     * wayland 后端），所以 LaunchPlan 里只在选了 Wrapper 时才注入。认不出来的值按
+     * none 处理，见 {@link SettingOptions.WsiLogLevel#from(String)}。
+     * </p>
+     *
+     * @return WSI 日志等级，必定是 none / error / info / trace 之一
+     */
+    @NonNull
+    public String getWsiLogLevel() {
+        if (!isLogEnabled())
+            return SettingOptions.WsiLogLevel.None.option();
+        ConfigElement element = config.getGlobal().get(SettingKeys.DebugWsiLog.key());
+        if (element == null)
+            element = config.getDefault().get(SettingKeys.DebugWsiLog.key());
+        String value = element == null ? "" : element.getAsString();
+        return SettingOptions.WsiLogLevel.from(value).option();
+    }
+
+    /**
      * 是否将容器日志写入文件。
      *
      * @return 写入返回 true

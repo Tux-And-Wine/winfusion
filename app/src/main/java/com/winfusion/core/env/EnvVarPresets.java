@@ -154,6 +154,13 @@ public final class EnvVarPresets {
             // 有预设值、但不随新建容器加入默认环境变量的变量
             new Preset("DXVK_LOG_LEVEL", "",
                     Arrays.asList("none", "error", "warn", "info", "debug"), false, "", false),
+            // winfusion WSI（libvulkan_wrapper 的 wayland 后端）的日志等级，Wrapper 驱动
+            // 专属。常态由「调试设置 → WSI 日志等级」在启动时注入，默认 none（见
+            // SettingKeys.DebugWsiLog），这里只登记候选值：想在单个容器上长期固定一档，
+            // 或临时开逐帧轨迹又不想动全局设置时，从这里加一行——用户环境变量最后合并，
+            // 盖得住 app 的注入，而且它不看驱动选型，选驱动包时也会带上（只是没人读）。
+            new Preset("WF_WSI_LOG_LEVEL", "",
+                    Arrays.asList("none", "error", "info", "trace"), false, "", false),
             new Preset("MESA_VK_WSI_DEBUG", "",
                     Arrays.asList("-sw", "sw"), false, "", false),
             new Preset("ZINK_CONTEXT_THREADED", "",

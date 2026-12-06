@@ -510,6 +510,16 @@ public final class LaunchPlan {
         // DXVK 的日志等级。DXVK 认 none/error/warn/info/debug，没设时它自己按 info
         // 往游戏目录写 dxvk.log；这里始终明确给出一个值，默认 none。
         env.put("DXVK_LOG_LEVEL", debugConfig.getDxvkLogLevel());
+        // winfusion WSI 的日志等级。读它的是 rootfs 里 libvulkan_wrapper.so 的那个
+        // winfusion wayland 后端（bionic-rootfs 的 projects/bionic-vulkan-wrapper，补丁
+        // 0018），诊断行走 wine 的 stderr，最后落进 wine_logs.txt。
+        //
+        // 只有 Wrapper 驱动这条路上有人读，所以只在 vulkanWrapper 时注入：选了 mesa
+        // 驱动包就干脆没这一项，日志里也不会冒出一个没人读的变量。默认 none（见
+        // SettingKeys.DebugWsiLog），逐帧与逐张的行要显式抬到 info / trace 才有。
+        // 用户在容器环境变量里写了同名项会盖住这里（见下面第 8 节）。
+        if (vulkanWrapper)
+            env.put("WF_WSI_LOG_LEVEL", debugConfig.getWsiLogLevel());
 
         // ---- 8. 用户自己加的环境变量 ----
         // 放在最后：容器设置里的同名项覆盖上面 app 下发的所有值（包括 WINEDEBUG、

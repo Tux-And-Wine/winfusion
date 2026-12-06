@@ -37,7 +37,8 @@ import java.util.function.Consumer;
  * 页面按 MD3 的分组列表写法切成三块，每块前面一行分组标题，块内每行一张卡片：
  * </p>
  * <ul>
- *   <li>日志：总开关、Wine 调试频道、Box64 日志级别、DXVK 日志等级、写日志文件、wineboot 日志；</li>
+ *   <li>日志：总开关、Wine 调试频道、Box64 日志级别、DXVK 日志等级、WSI 日志等级、
+ *   写日志文件、wineboot 日志；</li>
  *   <li>工具：GStreamer 工具、MIDI 测试（跳转页面）；</li>
  *   <li>维护：重装 Rootfs、导入 tar 包、重装 wine、重新解包 Box64、重新解包 Mesa 驱动、
  *   重新解包容器组件（都是就地执行）。</li>
@@ -60,6 +61,7 @@ public class DebugSettingsProvider implements SettingsProvider {
             SettingKeys.DebugWineChannels.key(),
             SettingKeys.DebugBox64Log.key(),
             SettingKeys.DebugDxvkLog.key(),
+            SettingKeys.DebugWsiLog.key(),
             SettingKeys.DebugWriteLogFile.key(),
             SettingKeys.DebugWinebootLog.key()
     };
@@ -125,6 +127,7 @@ public class DebugSettingsProvider implements SettingsProvider {
                         SettingKeys.DebugWineChannels.key(),
                         SettingKeys.DebugBox64Log.key(),
                         SettingKeys.DebugDxvkLog.key(),
+                        SettingKeys.DebugWsiLog.key(),
                         SettingKeys.DebugWriteLogFile.key(),
                         SettingKeys.DebugWinebootLog.key(),
                         SettingKeys.LabelDebugTools.key(),
@@ -198,6 +201,18 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .setChoiceValuesId(R.array.dxvkLogLevelValues)
                         .create()
         );
+
+        // debug -> winfusion wsi log level
+        SingleChoiceModel wsiLog = new SingleChoiceModel.Builder(SettingKeys.DebugWsiLog.key(), config)
+                .setTitle(R.string.wsi_log)
+                .setDescription(R.string.wsi_log_description)
+                .setFlags(FLAG_DETAIL)
+                .setChoiceNamesId(R.array.wsiLogLevelNames)
+                .setChoiceValuesId(R.array.wsiLogLevelValues)
+                .create();
+        // 四档各含什么、trace 的代价，收进详情：列表上只留「谁读这个变量」。
+        wsiLog.setDetailId(R.string.wsi_log_detail);
+        add(wsiLog);
 
         // debug -> write log to file
         add(

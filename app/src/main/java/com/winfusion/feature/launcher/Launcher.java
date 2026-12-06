@@ -1920,7 +1920,8 @@ public class Launcher {
             Log.e(TAG, "Failed to enable log file writing, continue without it.", e);
         }
 
-        writeLogBanner(command, logEnabled, writeLogToFile, env.get("WINEDEBUG"));
+        writeLogBanner(command, logEnabled, writeLogToFile, env.get("WINEDEBUG"),
+                env.get("WF_WSI_LOG_LEVEL"));
 
         shellExecutor = new ShellExecutor()
                 .setCommand(command)
@@ -1962,9 +1963,12 @@ public class Launcher {
      * @param logEnabled     日志总开关；关掉时容器输出已丢弃到 /dev/null
      * @param writeLogToFile 是否开启了日志文件写入
      * @param wineDebug      注入的 {@code WINEDEBUG} 值；未注入时为 null
+     * @param wsiLogLevel    注入的 {@code WF_WSI_LOG_LEVEL} 值；没走 Vulkan Wrapper
+     *                       驱动时为 null（这个变量只有那个后端读）
      */
     private void writeLogBanner(@NonNull String[] command, boolean logEnabled,
-                                boolean writeLogToFile, @Nullable String wineDebug) {
+                                boolean writeLogToFile, @Nullable String wineDebug,
+                                @Nullable String wsiLogLevel) {
         if (wineLog == null)
             return;
         wineLog.write("[winfusion] launch: " + String.join(" ", command));
@@ -1981,6 +1985,11 @@ public class Launcher {
                         : "WINEDEBUG=" + wineDebug)
                 + " BOX64_LOG=" + DebugSettingsConfig.getInstance().getBox64LogLevel()
                 + " DXVK_LOG_LEVEL=" + DebugSettingsConfig.getInstance().getDxvkLogLevel()
+                // 只有走 Vulkan Wrapper 驱动才注入这个变量（见 LaunchPlan 第 7 节）。
+                // 没注入也要写清楚，否则用户只会以为是自己档位设错了。
+                + (wsiLogLevel == null
+                        ? " WF_WSI_LOG_LEVEL=<not injected: not the Vulkan wrapper driver>"
+                        : " WF_WSI_LOG_LEVEL=" + wsiLogLevel)
                 + " logfile=" + (writeLogToFile
                         ? "/sdcard/Download/" + WineLogFile.DIRECTORY_NAME + "/"
                         + WineLogFile.LOG_FILE_NAME

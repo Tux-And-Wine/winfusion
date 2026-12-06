@@ -230,6 +230,21 @@
         <item>debug</item>
     </string-array>
 
+    <!-- winfusion WSI 日志等级（选项值与 SettingOptions.WsiLogLevel 逐条对应） -->
+    <string-array name="wsiLogLevelNames">
+        <item>none</item>
+        <item>error</item>
+        <item>info</item>
+        <item>trace</item>
+    </string-array>
+
+    <string-array name="wsiLogLevelValues">
+        <item>none</item>
+        <item>error</item>
+        <item>info</item>
+        <item>trace</item>
+    </string-array>
+
     <!-- 应用深浅色模式（选项值与 SettingOptions.DarkMode 逐条对应） -->
 
     <string-array name="darkModeNames">

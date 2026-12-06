@@ -742,9 +742,12 @@
     <string name="wineboot_log_description">将 wine 前缀配置阶段（wineboot）的输出写入 /sdcard/Download/WinFusion/wineboot_log.txt。</string>
     <string name="log_enabled">启用日志</string>
     <string name="log_enabled_description">这一组日志的总开关。关闭后同组各项置灰，启动时不注入任何日志变量。</string>
-    <string name="log_enabled_detail">关闭后，容器启动时注入 WINEDEBUG=-all、BOX64_LOG=0、DXVK_LOG_LEVEL=none，并且不再写日志文件（含 wine 前缀日志）。\n\n同组各项已经选好的值会保留，只是启动时不生效，重新打开总开关就恢复原来的设置。</string>
+    <string name="log_enabled_detail">关闭后，容器启动时注入 WINEDEBUG=-all、BOX64_LOG=0、DXVK_LOG_LEVEL=none、WF_WSI_LOG_LEVEL=none，并且不再写日志文件（含 wine 前缀日志）。\n\n同组各项已经选好的值会保留，只是启动时不生效，重新打开总开关就恢复原来的设置。</string>
     <string name="dxvk_log">DXVK 日志等级</string>
     <string name="dxvk_log_description">容器启动时注入的 DXVK_LOG_LEVEL。等级在 info 及以上时，DXVK 会在游戏目录旁写一份 dxvk.log。</string>
+    <string name="wsi_log">WSI 日志等级</string>
+    <string name="wsi_log_description">容器启动时注入的 WF_WSI_LOG_LEVEL，默认 none（什么都不写）。只在选了 Vulkan Wrapper 驱动时注入。</string>
+    <string name="wsi_log_detail">error 只留失败路径：缓冲导入、swapchain 建立。info 加一次性事件：wsi 初始化、surface 与 swapchain 的建立和销毁汇总。trace 再加每帧一条 acquire / present，每帧都要往 /sdcard 上的日志文件写一行，只在追帧率时用。这个变量是 Wrapper 驱动专属，选 mesa 驱动包时没东西读它，那种情况不注入。</string>
     <string name="remove_selected_item">移除</string>
     <string name="reinstall_rootfs">重装 Rootfs</string>
     <string name="reinstall_rootfs_description">重新解压内置 rootfs。容器与 Wine 前缀会保留，内置 wine 需重新解压。</string>
