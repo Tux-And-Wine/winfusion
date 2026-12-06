@@ -608,8 +608,9 @@ public class ContainerPropertiesFragment extends Fragment {
 
     private void setupModelList() {
         sourceList = new ArrayList<>();
+        // 这一页只列根级的组与动作，音色库与虚拟时间都在各自的组页里改，这里给空实现
         var settingProvider = new ContainerSettingsProvider(
-                requireContext(), container.getConfig(), LaunchMode.Container, () -> {}
+                requireContext(), container.getConfig(), LaunchMode.Container, () -> {}, () -> {}
         );
         Map<String, BaseModel> modelMap = settingProvider.models();
         GroupModel root = settingProvider.root();

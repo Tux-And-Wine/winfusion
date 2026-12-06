@@ -244,13 +244,18 @@ public class ThumbStickWidget extends BaseDirWidget<ThumbStickWidget.Config> {
     }
 
     private void performBindingByStateChange(byte state, boolean last, boolean current) {
-        Binding binding = config.bindings[getBindingIndex(state)];
-        if (binding == null)
+        if (last && !current) {
+            // 与 DPadWidget 同理：释放必须无条件执行，绑定被清空不能挡住 stop。
+            BindingHandler handler = bindingHandler[getBindingIndex(state)];
+            if (handler != null)
+                handler.stop();
             return;
-        if (last && !current)
-            getBindingHandlerByState(state).stop();
-        else if (!last && current)
-            getBindingHandlerByState(state).start(binding);
+        }
+        if (!last && current) {
+            Binding binding = config.bindings[getBindingIndex(state)];
+            if (binding != null)
+                getBindingHandlerByState(state).start(binding);
+        }
     }
 
     @NonNull

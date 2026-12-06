@@ -659,8 +659,8 @@ public class AndroidGameControllerRouter implements InputManager.InputDeviceList
 
         /* 缺失的那一轴沿用上一帧的原始值：拿处理后的值兜底会被死区二次压缩，
          * 摇杆会随着事件流一路偏向中心。 */
-        if (selectedX >= 0) raw[0] = clamp(event.getAxisValue(selectedX), -1, 1);
-        if (selectedY >= 0) raw[1] = clamp(event.getAxisValue(selectedY), -1, 1);
+        if (selectedX >= 0) raw[0] = readNormalizedAxis(event, selectedX);
+        if (selectedY >= 0) raw[1] = readNormalizedAxis(event, selectedY);
 
         float x = raw[0];
         float y = raw[1];
@@ -777,7 +777,31 @@ public class AndroidGameControllerRouter implements InputManager.InputDeviceList
     }
 
     private float readHatAxis(MotionEvent event, int axis, float previous) {
-        return hasAxis(event.getDevice(), axis) ? event.getAxisValue(axis) : previous;
+        return hasAxis(event.getDevice(), axis) ? readNormalizedAxis(event, axis) : previous;
+    }
+
+    /**
+     * 按设备的 MotionRange 把一个轴读成 [-1,1] 的归一化值。
+     *
+     * <p>不能直接拿 {@code getAxisValue} 当归一化值用：标准手柄 HAL 确实把摇杆报成
+     * -1..1，但不少蓝牙手柄和手机自带的手柄映射直接透传 HID 原始量程——双极性是
+     * -32768..32767，单极性（常见于走 DInput 报文的老映射）是 0..65535、静止在 32768。
+     * 后者照字面 clamp 之后静止就是满舵（X 满右、Y 满下），表现出来是"没碰按键
+     * 方向却被按死"。这里与 {@link #readTriggerAxis} 同一个口径：先按 range 把值
+     * 映射回 [-1,1]，range 本身就是 [-1,1] 时公式退化为原样透传。
+     */
+    private static float readNormalizedAxis(MotionEvent event, int axis) {
+        InputDevice.MotionRange range = getRange(event.getDevice(), axis, event.getSource());
+        float value = event.getAxisValue(axis);
+        if (range == null)
+            return clamp(value, -1, 1);
+        float min = range.getMin();
+        float max = range.getMax();
+        if (min >= -1f && max <= 1f)
+            return clamp(value, -1, 1);
+        float center = (min + max) / 2f;
+        float half = (max - min) / 2f;
+        return half <= 0f ? 0f : clamp((value - center) / half, -1, 1);
     }
 
     private static boolean hasTriggerAxis(InputDevice device, int preferred, int fallback) {

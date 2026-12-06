@@ -189,6 +189,8 @@ public class OverlayController implements WidgetProvider {
      * @param status 状态
      */
     public void updateStatus(@NonNull Status status) {
+        if (this.status != status)
+            resetInputState();
         this.status = status;
         if (status == Status.Edit)
             toolbar.showAtLastLocation(overlayView, 0, 0);
@@ -207,6 +209,10 @@ public class OverlayController implements WidgetProvider {
      * @param profile 配置文件对象
      */
     public void setProfile(@NonNull OverlayProfile profile) {
+        // 先松开旧控件按住的键再换列表：widgets 一换，旧实例上还在运行的
+        // BindingHandler 就没人持有引用了，它按下的键永远等不到那次 stop，
+        // 手柄状态会一直停在最后一次按下的样子（摇杆同理）。
+        resetInputState();
         this.profile = profile;
         toolbar.setProfileName(profile.getName());
         widgets = OverlayBuilder.buildWidgets(profile, this);

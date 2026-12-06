@@ -7,6 +7,7 @@ import com.winfusion.core.registry.data.BaseHexData;
 import com.winfusion.core.registry.data.BinaryData;
 import com.winfusion.core.registry.data.DataType;
 import com.winfusion.core.registry.data.DoubleWordData;
+import com.winfusion.core.registry.data.QuadWordData;
 import com.winfusion.core.registry.data.RegistryData;
 import com.winfusion.core.registry.data.StringData;
 import com.winfusion.core.registry.exception.RegistryException;
@@ -63,6 +64,11 @@ public final class WineRegistryConfigurator {
     private static final String WINE_KEY = "Software\\Wine";
     /** Windows 版本名（REG_SZ），取值见 wine 的 {@code ntdll/version.c}。 */
     private static final String WINDOWS_VERSION = "Version";
+
+    /** 假墙钟的配置键，ntdll 与 wineserver 都读它（{@code patches/time}）。 */
+    private static final String CLOCK_KEY = "Software\\Wine\\Clock";
+    /** 墙钟偏移（REG_QWORD，单位秒，可为负），缺失即不伪造。 */
+    private static final String REALTIME_OFFSET = "RealtimeOffset";
 
     /** DirectInput 的配置键。 */
     private static final String DIRECTINPUT_KEY = "Software\\Wine\\DirectInput";
@@ -649,6 +655,49 @@ public final class WineRegistryConfigurator {
     }
 
     /**
+     * 按容器的「虚拟时间」改写前缀 {@code system.reg} 里的墙钟偏移。
+     * <p>
+     * wine 侧只在启动时读一次 {@code HKLM\Software\Wine\Clock} 的
+     * {@code RealtimeOffset}（REG_QWORD，单位秒，可为负）：ntdll 在
+     * {@code dlls/ntdll/unix/env.c} 读它并偏移 {@code NtQuerySystemTime}，
+     * wineserver 在 {@code server/registry.c} 读同一个值偏移它自己的钟。
+     * 两边读同一个键，所以这里只管写一处。键值不存在就是不伪造，wine 用真实时间。
+     * </p>
+     * <p>
+     * 偏移是「启动那一刻算出来的常数」，进程内不再变 —— 恒定偏移才安全，
+     * 见 {@code patches/time/patch.sh}。因此每次启动都要重算重写，与
+     * {@link #applyServiceStartTypes} 同样必须排在 {@code WineServerUtils.stop()} 之后。
+     * </p>
+     *
+     * @param systemRegPath system.reg 文件路径
+     * @param offsetSeconds 墙钟偏移秒数；null 表示不伪造，删掉那个键值
+     * @return 是否修改了注册表
+     * @throws IOException       如果读写注册表文件失败
+     * @throws RegistryException 如果解析或导出注册表失败
+     */
+    public static boolean applyClockOffset(@NonNull Path systemRegPath,
+                                           @Nullable Long offsetSeconds)
+            throws IOException, RegistryException {
+        if (!Files.isRegularFile(systemRegPath))
+            return false;
+
+        Registry registry = new WineRegParser().parse(systemRegPath, StandardCharsets.UTF_8);
+        RegistryKey key = RegistryKeys.getHkeyLocalMachine().resolve(CLOCK_KEY);
+        RegistryItemContext context = registry.getItemContext(key);
+        if (context == null) {
+            // 不伪造而键本来就没有：这是最常见的状态，别为它建键写盘
+            if (offsetSeconds == null)
+                return false;
+            context = registry.createItem(key);
+        }
+
+        boolean changed = putQwordOrDelete(context, REALTIME_OFFSET, offsetSeconds);
+        if (changed)
+            new WineRegExporter(registry).export(systemRegPath, WineRegExporter.RegType.System);
+        return changed;
+    }
+
+    /**
      * 写入或删除命名字符串值。
      *
      * @param value 为 null 时删除该值；本来就不存在则不动
@@ -682,6 +731,24 @@ public final class WineRegistryConfigurator {
             return true;
         }
         return putDwordIfChanged(context, name, value);
+    }
+
+    /**
+     * 写入或删除命名 QWORD 值。
+     *
+     * @param value 为 null 时删除该值；本来就不存在则不动
+     * @return 是否修改了注册表
+     */
+    private static boolean putQwordOrDelete(@NonNull RegistryItemContext context,
+                                            @NonNull String name,
+                                            @Nullable Long value) {
+        if (value == null) {
+            if (!context.hasValue(name))
+                return false;
+            context.deleteValue(name);
+            return true;
+        }
+        return putQwordIfChanged(context, name, value);
     }
 
     /**
@@ -814,6 +881,22 @@ public final class WineRegistryConfigurator {
                 && value == ((DoubleWordData) data).toSignedInt())
             return false;
         context.putValue(name, new DoubleWordData(value));
+        return true;
+    }
+
+    /**
+     * 只在值真的变了时写入命名 QWORD 值。
+     *
+     * @return 是否修改了注册表
+     */
+    private static boolean putQwordIfChanged(@NonNull RegistryItemContext context,
+                                             @NonNull String name,
+                                             long value) {
+        RegistryData data = context.getValue(name);
+        if (data != null && data.isData(DataType.REG_QWORD)
+                && value == ((QuadWordData) data).toSignedLong())
+            return false;
+        context.putValue(name, new QuadWordData(value));
         return true;
     }
 

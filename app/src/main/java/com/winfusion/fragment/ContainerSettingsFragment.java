@@ -5,6 +5,12 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.google.android.material.datepicker.MaterialDatePicker;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.timepicker.MaterialTimePicker;
+import com.google.android.material.timepicker.TimeFormat;
+import com.winfusion.R;
+import com.winfusion.core.time.VirtualClock;
 import com.winfusion.feature.launcher.WineBinaryUtils;
 import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.setting.SettingsFragment;
@@ -14,6 +20,11 @@ import com.winfusion.feature.setting.provider.ContainerSettingsProvider;
 import com.winfusion.feature.setting.provider.SettingsProvider;
 import com.winfusion.utils.LaunchMode;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 public class ContainerSettingsFragment extends SettingsFragment {
@@ -76,7 +87,7 @@ public class ContainerSettingsFragment extends SettingsFragment {
     protected SettingsProvider getProvider() {
         if (provider == null) {
             provider = new ContainerSettingsProvider(requireContext(), getConfig(), mode,
-                    this::showSoundfontSelectDialog);
+                    this::showSoundfontSelectDialog, this::showVirtualTimeDialog);
             builtArm64EC = WineBinaryUtils.isArm64ECVersion(
                     new SettingWrapper(getConfig()).getContainerWineVersion());
             builtDriverType = currentDriverType();
@@ -104,6 +115,91 @@ public class ContainerSettingsFragment extends SettingsFragment {
                         getAdapter().notifyAllItemsChanged();
                 })
                 .show(getParentFragmentManager(), null);
+    }
+
+    /**
+     * 打开「虚拟时间」的设置。
+     * <p>
+     * 两个动作二选一：挑一个目标时刻，或者取消伪造回到真实时间。用 {@code setItems}
+     * 而不是二级菜单 —— 对话框窗口里子菜单会被对话框自己压住（AGENTS.md §7）。
+     * </p>
+     */
+    private void showVirtualTimeDialog() {
+        SettingWrapper settingWrapper = new SettingWrapper(getConfig());
+        LocalDateTime current = VirtualClock.parse(settingWrapper.getContainerTimeOffset());
+
+        CharSequence[] items = {
+                getString(R.string.virtual_time_pick),
+                getString(R.string.virtual_time_reset)};
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.virtual_time)
+                .setItems(items, (dialog, which) -> {
+                    if (which == 1) {
+                        settingWrapper.setContainerTimeOffset("");
+                        refreshSettingRows();
+                        return;
+                    }
+                    showTimePickFlow(settingWrapper, current);
+                })
+                .show();
+    }
+
+    /**
+     * 目标时刻的选择流程：先日期后时间。
+     * <p>
+     * {@code MaterialDatePicker} 的入参与回值都是「那天的 UTC 零点」，所以进去之前要把
+     * 本地日历日编码成 UTC 时间戳（否则在 UTC- 时区会差一天显示），出来后再按 UTC 取回
+     * 日历日，时分照常按设备时区拼上去 —— 存的就是用户在本地时区看到的那个时刻。
+     * </p>
+     * <p>
+     * 两个选择器都是 Material 自带的对话框，串起来比自己拼一个混合面板省事，也就不用去
+     * 套自定义对话框的尺寸规则。
+     * </p>
+     *
+     * @param settingWrapper 当前配置的设置包装
+     * @param current        已经设过的目标时刻，用于预选；没设过传 null
+     */
+    private void showTimePickFlow(@NonNull SettingWrapper settingWrapper,
+                                  @Nullable LocalDateTime current) {
+        LocalDate today = current != null ? current.toLocalDate() : LocalDate.now();
+        MaterialDatePicker<Long> datePicker = MaterialDatePicker.Builder.datePicker()
+                .setTitleText(R.string.virtual_time_pick_date)
+                .setSelection(today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+                .build();
+        datePicker.addOnPositiveButtonClickListener(selection -> {
+            // 前一个对话框的回调可能落在页面销毁之后，此时拿不到 FragmentManager
+            if (!isAdded())
+                return;
+            LocalDate day = Instant.ofEpochMilli(selection).atZone(ZoneOffset.UTC).toLocalDate();
+            LocalTime time = current != null ? current.toLocalTime() : LocalTime.MIDNIGHT;
+
+            MaterialTimePicker timePicker = new MaterialTimePicker.Builder()
+                    .setTimeFormat(TimeFormat.CLOCK_24H)
+                    .setHour(time.getHour())
+                    .setMinute(time.getMinute())
+                    .setTitleText(R.string.virtual_time_pick_time)
+                    .build();
+            // 这个监听器是 View.OnClickListener（带一个 View 参数），不是无参回调
+            timePicker.addOnPositiveButtonClickListener(view -> {
+                LocalDateTime target = day.atTime(timePicker.getHour(), timePicker.getMinute());
+                settingWrapper.setContainerTimeOffset(VirtualClock.store(target));
+                refreshSettingRows();
+            });
+            timePicker.show(getParentFragmentManager(), "virtualTime");
+        });
+        datePicker.show(getParentFragmentManager(), "virtualDate");
+    }
+
+    /**
+     * 值改完重绘设置列表。
+     * <p>
+     * 「虚拟时间」那一行的当前值挂在它的 subModel 上，重绑就会跟着新值走。
+     * 页面已经不在了（旋转的空档、对话框回调迟到）就什么都不做。
+     * </p>
+     */
+    private void refreshSettingRows() {
+        if (getView() != null)
+            getAdapter().notifyAllItemsChanged();
     }
 
     /**

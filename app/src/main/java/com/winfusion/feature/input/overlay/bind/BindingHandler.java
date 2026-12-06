@@ -37,8 +37,11 @@ public class BindingHandler {
     }
 
     public void start(@NonNull Binding binding) {
+        // 重复 start 先补一次 stop，不再抛异常：这个调用在 dispatchTouchEvent
+        // 的循环里，异常逃出去会把同一次事件里其它手指的处理全部带走，漏掉的
+        // 抬起反而制造卡键——比它想防的问题更严重。
         if (isRunning())
-            throw new IllegalStateException("Binding handler is running already.");
+            stop();
 
         this.binding = binding;
         handleBinding(true);

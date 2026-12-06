@@ -8,6 +8,7 @@ import com.winfusion.core.env.EnvVars;
 import com.winfusion.core.env.WinComponentsSelection;
 import com.winfusion.core.net.WfNicIdentity;
 import com.winfusion.core.net.WfNicPreset;
+import com.winfusion.core.time.VirtualClock;
 // 驱动类型推导要用到 wrapper / adrenotools 的标记常量
 import com.winfusion.feature.launcher.Constants;
 import com.winfusion.feature.setting.Config;
@@ -15,6 +16,7 @@ import com.winfusion.feature.setting.Key;
 import com.winfusion.feature.setting.value.ConfigElement;
 import com.winfusion.feature.setting.value.ConfigPrimitive;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -1323,6 +1325,44 @@ public class SettingWrapper {
      */
     public void setContainerWineVersion(@NonNull String version) {
         setForGlobalCertain(SettingKeys.ContainerWineVersion, new ConfigPrimitive(version));
+    }
+
+    /**
+     * 获取容器伪造的墙钟目标时刻。
+     * 关联 {@link SettingKeys#ContainerTimeOffset}
+     *
+     * @return 设备时区的 ISO 本地日期时间；空串表示不伪造
+     */
+    @NonNull
+    public String getContainerTimeOffset() {
+        return getFromLocalPriority(SettingKeys.ContainerTimeOffset).getAsString();
+    }
+
+    /**
+     * 设定容器伪造的墙钟目标时刻。
+     * 关联 {@link SettingKeys#ContainerTimeOffset}
+     *
+     * @param when 设备时区的 ISO 本地日期时间；空串表示不伪造，wine 用真实时间
+     */
+    public void setContainerTimeOffset(@NonNull String when) {
+        setForLocalPriority(SettingKeys.ContainerTimeOffset, new ConfigPrimitive(when));
+    }
+
+    /**
+     * 这次启动该写给 wine 的墙钟偏移秒数。
+     * 关联 {@link SettingKeys#ContainerTimeOffset}
+     * <p>
+     * 按「目标时刻 - 现在」现算，所以偏移在进程内是常数 —— 只有恒定偏移才安全，
+     * 理由见 {@link VirtualClock#offsetSeconds}。没设过、或存着认不出来的值时返回
+     * {@code null}，那是让启动流程把注册表里那个键值删掉，wine 回到真实时间。
+     * </p>
+     *
+     * @return 偏移秒数（可为负）；不伪造时为 null
+     */
+    @Nullable
+    public Long getContainerClockOffsetSeconds() {
+        LocalDateTime target = VirtualClock.parse(getContainerTimeOffset());
+        return target == null ? null : VirtualClock.offsetSeconds(target, System.currentTimeMillis());
     }
 
     /**

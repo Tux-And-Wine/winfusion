@@ -123,6 +123,23 @@ public final class WfControllerShm implements AutoCloseable {
         map = channel.map(FileChannel.MapMode.READ_WRITE, 0, SIZE);
         map.order(ByteOrder.LITTLE_ENDIAN);
 
+        // 先清状态再亮标志：文件是从上一轮沿用下来的（大小没变就不会重建），
+        // 残留的 connected / hat / 轴会让新会话凭空出现一只"按着键的手柄"——
+        // 上一轮如果是被系统杀掉或崩溃收尾的，没人来得及发布断开与归中。
+        // 清理期间把 host_seq 置奇（写入中），PE 侧的 seqlock 读到奇数会退回
+        // 上一帧、不会把半清状态当成一次稳定快照；清完置 0（偶数＝稳定，全 0＝
+        // 无手柄）。FLAG_READY 在下面的头块里最后写，就绪之前 PE 一律当映射不可用。
+        map.putInt(OFF_HOST_SEQ, 1);
+        for (int i = 0; i < MAX_CONTROLLERS; i++) {
+            int stateBase = OFF_STATES + i * STATE_STRIDE;
+            for (int o = 0; o < STATE_STRIDE; o += 4)
+                map.putInt(stateBase + o, 0);
+            int rumbleBase = OFF_RUMBLES + i * RUMBLE_STRIDE;
+            for (int o = 0; o < RUMBLE_STRIDE; o += 4)
+                map.putInt(rumbleBase + o, 0);
+        }
+        map.putInt(OFF_HOST_SEQ, 0);
+
         map.putInt(OFF_MAGIC, MAGIC);
         map.putInt(OFF_VERSION, VERSION);
         map.putInt(OFF_SIZE, SIZE);

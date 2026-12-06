@@ -725,6 +725,8 @@
     <string name="wine_debug_description">容器启动时注入的 WINEDEBUG 频道。未选择任何频道时不注入。</string>
     <string name="wine_debug_detail">未选择频道时 Wine 保持自带的 err/warn/fixme 输出；要彻底静音，在容器环境变量里设 WINEDEBUG=-all。\n\n选 +all 会打开全部频道，日志量足以拖慢启动、把界面卡住，只在追某个具体问题时开。</string>
     <string name="wine_debug_search_hint">搜索频道…</string>
+    <string name="wine_debug_custom_hint">自定义频道或过滤条件</string>
+    <string name="wine_debug_custom_add">添加</string>
     <string name="wine_debug_all_warning_title">启用 +all</string>
     <string name="wine_debug_all_warning_message">启用 +all 将开启 Wine 的全部调试频道，日志量会急剧增加，可能导致性能严重下降、界面卡死甚至闪退。确定要启用吗？</string>
     <string name="wine_debug_all_warning_confirm">确定启用</string>
@@ -1034,6 +1036,23 @@
     <string name="services_level_normal">正常</string>
     <string name="services_level_essential">基本</string>
     <string name="services_level_aggressive">激进</string>
+
+    <!-- 容器 -> wine 组的卡片描述：点进来之前就得看得出里面有哪些项，
+         否则「虚拟时间」这类不常用的设置等于藏起来了 -->
+    <string name="container_wine_description">Wine 版本、服务档位、虚拟时间</string>
+
+    <!-- 容器 -> wine -> 虚拟时间 -->
+    <string name="virtual_time">虚拟时间</string>
+    <string name="virtual_time_description">让容器里的程序看到一个假的当前日期时间。默认关闭，用设备的真实时间。</string>
+    <string name="virtual_time_detail">目标时刻按容器保存。每次启动把「目标时刻 - 当时的真实时刻」写进前缀 system.reg 的 HKLM\\Software\\Wine\\Clock\\RealtimeOffset（REG_QWORD，单位秒，可为负）。wine 的 ntdll 与 wineserver 两侧都只把它加在墙钟上，所以日期变了、流逝的时间没变：TickCount、QueryPerformanceCounter、定时器、输入与音频时戳都还是真实节奏。清掉这一项就删掉那个键值，wine 回到真实时间。\n\n需要带时间补丁的 wine（wine-gura 的 patches/time，实测 wine 9.0 ~ 11.11）。没打补丁时没人读这个值，这一项不生效。\n\n这个值每次启动只读一次，容器正在跑的时候改它，下一轮启动才生效。文件时间不伪造 —— 仍来自真实文件系统，所以刚写出来的文件日期会差同样的量。licence 与证书有效期会跟着假日期走，日期落在证书有效期之外时 TLS 校验会失败。</string>
+    <string name="virtual_time_real">真实时间</string>
+    <string name="virtual_time_pick">选择目标日期和时间</string>
+    <string name="virtual_time_reset">取消伪造（用真实时间）</string>
+    <string name="virtual_time_pick_date">目标日期</string>
+    <string name="virtual_time_pick_time">目标时间</string>
+    <string name="virtual_time_shift_days">%1$+.1f 天</string>
+    <string name="virtual_time_shift_hours">%1$+.1f 小时</string>
+    <string name="virtual_time_launch_notice">虚拟时间已生效：容器里的日期时间是 %1$s（在容器设置的 Wine 组里可关）</string>
 
     <!-- 容器 -> 图形 -> 显卡伪装 -->
     <string name="gpu_spoof">伪装显卡</string>

@@ -14,6 +14,7 @@ import com.winfusion.core.registry.WineRegistryConfigurator;
 import com.winfusion.core.registry.exception.RegistryException;
 import com.winfusion.core.registry.exporter.WineRegExporter;
 import com.winfusion.core.shell.ShellExecutor;
+import com.winfusion.core.time.VirtualClock;
 import com.winfusion.core.wallpaper.WineThemeManager;
 import com.winfusion.core.wfp.Wfp;
 import com.winfusion.core.wfp.WfpParser;
@@ -41,6 +42,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -115,6 +117,7 @@ public class WineConfigure extends Configure {
         applyGpuSpoof(profile, context);
         applyRuntimeSettings(profile);
         applyServicesLevel(profile);
+        applyClockOffset(profile, context);
         /* 开始菜单每次启动对齐一遍：十几次文件操作，换掉「改描述还得动版本号」那套。
          * 与注册表无关，所以放在 wineserver 已停之后没有额外约束。失败只影响菜单
          * 外观，容器照常启动。 */
@@ -351,6 +354,44 @@ public class WineConfigure extends Configure {
                 Log.i(TAG, "Applied service level: " + level);
         } catch (IOException | RegistryException e) {
             Log.w(TAG, "Failed to apply the service level.", e);
+        }
+    }
+
+    /**
+     * 把容器的「虚拟时间」落成前缀 {@code system.reg} 里
+     * {@code HKLM\Software\Wine\Clock} 的 {@code RealtimeOffset}（REG_QWORD，秒）。
+     * <p>
+     * 偏移按目标时刻与当下现算；没设虚拟时间就删掉那个键值，wine 回到真实时间。
+     * 读它的是 wine 侧的 {@code patches/time}（ntdll 与 wineserver 各一处），
+     * 补丁没打上时这个键没有读者。
+     * </p>
+     * <p>
+     * 与 {@link #applyServicesLevel} 一样必须排在 {@link WineServerUtils#stop} 之后。
+     * wine 两侧都只在启动时读一次这个值，所以容器跑着的时候改设置不影响这一轮。
+     * </p>
+     *
+     * @param profile 启动配置
+     * @param context 上下文，取提示文案用
+     */
+    private void applyClockOffset(@NonNull Profile profile, @NonNull Context context) {
+        Path systemRegistry = profile.getContainer().getRegistryPath(WineRegExporter.RegType.System);
+        SettingWrapper wrapper = profile.getSettingWrapper();
+        Long offset = wrapper.getContainerClockOffsetSeconds();
+        try {
+            if (WineRegistryConfigurator.applyClockOffset(systemRegistry, offset))
+                Log.i(TAG, offset == null ? "Cleared the fake clock offset."
+                        : "Applied fake clock offset: " + offset + " seconds");
+        } catch (IOException | RegistryException e) {
+            Log.w(TAG, "Failed to apply the fake clock offset.", e);
+            return;
+        }
+
+        // 写没写成都要提示一句：上一轮写进去的偏移这轮不会再改注册表，而容器会一直活在
+        // 假的日期里。忘了关是最难查的一种现象，所以在启动时就把它摆到用户眼前。
+        if (offset != null) {
+            LocalDateTime target = VirtualClock.parse(wrapper.getContainerTimeOffset());
+            if (target != null)
+                warn(context.getString(R.string.virtual_time_launch_notice, VirtualClock.format(target)));
         }
     }
 

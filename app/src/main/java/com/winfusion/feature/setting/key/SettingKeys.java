@@ -373,6 +373,13 @@ public enum SettingKeys implements Key {
     // wine
     ContainerWine(Container, "Wine"), // group
     ContainerWineVersion(ContainerWine, "Version", v(Constants.BUILTIN_WINE_VERSION)),
+    /**
+     * 伪造容器看到的墙钟：存用户选定的**目标时刻**（设备时区的 ISO 本地日期时间），
+     * 空串表示不伪造。偏移不存死值，每次启动现算（见
+     * {@link com.winfusion.core.time.VirtualClock#offsetSeconds}），所以容器每次起来
+     * 都是从那一天开始走。落盘到前缀的 {@code HKLM\Software\Wine\Clock}。
+     */
+    ContainerTimeOffset(ContainerWine, "TimeOffset", v("")),
 
     // box64
     ContainerBox64(Container, "Box64"), // group
@@ -638,6 +645,8 @@ public enum SettingKeys implements Key {
     LabelDirectXWrapper12Choose(LabelDirectXWrapper12, "Choose"),
     LabelWine(Label, "Wine"),
     LabelWineChoose(LabelWine, "Choose"),
+    /** 「虚拟时间」那一行的行键（值在 {@link #ContainerTimeOffset}）。 */
+    LabelWineTimeChoose(LabelWine, "TimeChoose"),
     LabelBox64(Label, "Box64"),
     LabelBox64Choose(LabelBox64, "Choose"),
     LabelBox64ManagePresets(LabelBox64, "ManagePresets"),

@@ -167,13 +167,19 @@ public class DPadWidget extends BaseDirWidget<DPadWidget.Config> {
     }
 
     private void performBindingByStateChange(byte dpadState, boolean last, boolean current) {
-        Binding binding = config.bindings[getBindingIndex(dpadState)];
-        if (binding == null)
+        if (last && !current) {
+            // stop 不能被"绑定已经不在了"拦住：按下期间把绑定删掉，这次就是
+            // 松开这个键的最后机会，错过之后手柄状态会一直停在按下的方向。
+            BindingHandler handler = bindingHandlers[getBindingIndex(dpadState)];
+            if (handler != null)
+                handler.stop();
             return;
-        if (last && !current)
-            getBindingHandlerByState(dpadState).stop();
-        else if (!last && current)
-            getBindingHandlerByState(dpadState).start(binding);
+        }
+        if (!last && current) {
+            Binding binding = config.bindings[getBindingIndex(dpadState)];
+            if (binding != null)
+                getBindingHandlerByState(dpadState).start(binding);
+        }
     }
 
     private Dir getDir(@NonNull Finger finger) {

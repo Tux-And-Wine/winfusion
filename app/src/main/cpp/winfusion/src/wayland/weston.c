@@ -1817,6 +1817,39 @@ Java_com_winfusion_core_wayland_PixmanBufferRenderer_nativeCreateReleaseFence(
     return create_consumer_release_fence();
 }
 
+/* winfusion: 向 SurfaceFlinger 声明这路输出的帧率需求。
+ *
+ * 不声明的话，SF 把这个 layer 当「按需合成」：应用一安静就不再为它排
+ * vsync，挂着的 ASurfaceTransaction onComplete 回调要等到下一次任意的
+ * 屏幕提交才投递。而 onComplete 是 AHB 槽位释放的唯一来源——回调一悬，
+ * backend 的槽全卡在 CONSUMER_BUSY，合成一轮轮往后推，客户端的 present
+ * 反馈拖到几百 ms 到秒级，画面看着就慢半拍（加槽无效：缺的不是容量，
+ * 是回调本身不来）。声明需求后 SF 按显示节拍持续合成，释放按帧回流。
+ *
+ * ANativeWindow_setFrameRate 是 API 30 起的符号，这里 dlsym 取用，
+ * 老设备静默跳过。60Hz 是下限够用的保守值：它只决定 SF 的排程节拍，
+ * weston 自己的合成仍按 backend refresh 配置走。 */
+static void hint_output_frame_rate(ANativeWindow *window)
+{
+    static bool resolved;
+    static int (*set_frame_rate)(ANativeWindow *, float, uint8_t);
+    int ret;
+
+    if (!resolved) {
+        resolved = true;
+        set_frame_rate = (int (*)(ANativeWindow *, float, uint8_t))
+                dlsym(RTLD_DEFAULT, "ANativeWindow_setFrameRate");
+        if (!set_frame_rate)
+            LOGD(TAG, "ANativeWindow_setFrameRate unavailable (pre-API 30), "
+                      "no frame rate hint will be stated");
+    }
+    if (!set_frame_rate)
+        return;
+
+    ret = set_frame_rate(window, 60.0f, 0);
+    LOGD(TAG, "frame rate hint on output window: ret=%d", ret);
+}
+
 JNIEXPORT void JNICALL
 Java_com_winfusion_core_wayland_Weston_enableOutput(JNIEnv *env, jobject thiz, jlong handle,
                                                     jobject surface, jlong generation) {
@@ -1836,6 +1869,7 @@ Java_com_winfusion_core_wayland_Weston_enableOutput(JNIEnv *env, jobject thiz, j
         ThrowWaylandRuntimeException("Failed to get native window from surface.");
         return;
     }
+    hint_output_frame_rate(window);
 
     if (!queue_output_request(weston_handle, OUTPUT_REQUEST_ENABLE, window,
                               (uint64_t) generation))

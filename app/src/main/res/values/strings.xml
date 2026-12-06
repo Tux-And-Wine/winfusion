@@ -734,6 +734,8 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="wine_debug_description">WINEDEBUG channels injected at container launch. Nothing is injected when no channel is selected.</string>
     <string name="wine_debug_detail">With no channel selected, Wine keeps its built-in err/warn/fixme output. To silence everything, set WINEDEBUG=-all in the container environment variables.\n\n+all turns on every channel; the log volume is enough to slow down startup and stall the UI, so only use it to chase one specific problem.</string>
     <string name="wine_debug_search_hint">Search channels…</string>
+    <string name="wine_debug_custom_hint">Custom channel or filter</string>
+    <string name="wine_debug_custom_add">Add</string>
     <string name="wine_debug_all_warning_title">Enable +all</string>
     <string name="wine_debug_all_warning_message">Enabling +all turns on every Wine debug channel. Log volume will explode and this can cause severe slowdowns, freezes or crashes. Are you sure you want to enable it?</string>
     <string name="wine_debug_all_warning_confirm">Enable</string>
@@ -1043,6 +1045,23 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="services_level_normal">Normal</string>
     <string name="services_level_essential">Essential</string>
     <string name="services_level_aggressive">Aggressive</string>
+
+    <!-- container -> wine group card description: name what is inside, so a setting
+         that is rarely used (virtual time) is not hidden behind an opaque card -->
+    <string name="container_wine_description">Wine version, service level, virtual time</string>
+
+    <!-- container -> wine -> virtual time -->
+    <string name="virtual_time">Virtual time</string>
+    <string name="virtual_time_description">Make programs in the container see a different current date and time. Off by default; the device clock is used.</string>
+    <string name="virtual_time_detail">The target date and time are stored per container. Every start writes the difference between the target and the actual time into system.reg as HKLM\\Software\\Wine\\Clock\\RealtimeOffset (REG_QWORD, seconds, may be negative). Both halves of wine - ntdll and wineserver - add it to the wall clock only, so the date moves while elapsed time does not: the tick count, QueryPerformanceCounter, timers and the input and audio timestamps all stay on the real monotonic clock. Clearing this row deletes the registry value and wine reports the real time again.\n\nNeeds a wine build with the time patch applied (wine-gura patches/time, verified on wine 9.0 - 11.11). Without that patch nothing reads the value and this setting does nothing.\n\nThe value is read once per start, so changing it while the container runs takes effect on the next start. File dates are not faked - they still come from the real file system, so a file written now looks off by the same amount. Licence and certificate validity follow the fake date, which can also make TLS checks fail.</string>
+    <string name="virtual_time_real">Real time</string>
+    <string name="virtual_time_pick">Pick a target date and time</string>
+    <string name="virtual_time_reset">Stop faking (use real time)</string>
+    <string name="virtual_time_pick_date">Target date</string>
+    <string name="virtual_time_pick_time">Target time</string>
+    <string name="virtual_time_shift_days">%1$+.1f days</string>
+    <string name="virtual_time_shift_hours">%1$+.1f hours</string>
+    <string name="virtual_time_launch_notice">Virtual time is on: the container sees %1$s (turn it off under Wine in the container settings)</string>
 
     <!-- 容器 -> 图形 -> 显卡伪装 -->
     <string name="gpu_spoof">Spoof graphics card</string>

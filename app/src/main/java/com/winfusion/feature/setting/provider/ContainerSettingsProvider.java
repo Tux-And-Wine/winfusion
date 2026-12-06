@@ -28,6 +28,7 @@ import com.winfusion.core.fex.FEXPreset;
 import com.winfusion.core.fex.FEXPresetManager;
 import com.winfusion.core.fex.exception.FEXProfileBadFormatException;
 import com.winfusion.core.gpu.WfGpuPreset;
+import com.winfusion.core.time.VirtualClock;
 import com.winfusion.dialog.Box64PresetEditDialogFragment;
 import com.winfusion.dialog.Box64PresetNameDialog;
 import com.winfusion.dialog.FEXPresetEditDialogFragment;
@@ -76,6 +77,7 @@ import com.winfusion.utils.UiUtils;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -118,7 +120,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
     private final DetailsFormatter adrenoToolsFormatter;
     private final DetailsFormatter openglDriverFormatter;
     private final DetailsFormatter soundfontListFormatter;
+    private final DetailsFormatter virtualTimeFormatter;
     private final Runnable soundfontSelectRequest;
+    private final Runnable timePickRequest;
     private Container container;
     private Runnable modelRefreshListener;
     private final List<SingleChoiceModel> dynamicModels = new ArrayList<>();
@@ -131,15 +135,18 @@ public class ContainerSettingsProvider implements SettingsProvider {
      * @param buildType              构造目标
      * @param soundfontSelectRequest 点击「要加载的音色库」时打开多选对话框的逻辑，
      *                               由界面层提供（对话框要用 FragmentManager，提供器拿不到）
+     * @param timePickRequest        点击「虚拟时间」时打开日期时间选择的逻辑，同上
      * @throws IllegalArgumentException 如果 buildType 是 {@link LaunchMode#Standalone}
      */
     public ContainerSettingsProvider(@NonNull Context context, @NonNull Config config,
                                      @NonNull LaunchMode buildType,
-                                     @NonNull Runnable soundfontSelectRequest) {
+                                     @NonNull Runnable soundfontSelectRequest,
+                                     @NonNull Runnable timePickRequest) {
         this.context = context;
         this.config = config;
         this.buildType = buildType;
         this.soundfontSelectRequest = soundfontSelectRequest;
+        this.timePickRequest = timePickRequest;
         // DirectX 包装器值的显示格式化：{@code builtin} 显示为「Wine 自带实现」，
         // 其它值（dxvk / vkd3d 版本）原样显示。
         this.dxWrapperFormatter = element -> {
@@ -179,6 +186,19 @@ public class ContainerSettingsProvider implements SettingsProvider {
                     names.add(name);
             }
             return names.isEmpty() ? BuiltinSoundfont : String.join(", ", names);
+        };
+        // 「虚拟时间」那一行：显示选定的目标时刻，后面跟上它离现在多远（正数=往前拨，
+        // 负数=回到过去）。没设就显示「真实时间」，让人一眼看出这一项是关着的。
+        // 差值按当下算，仅供显示；真正写给 wine 的偏移在启动时另算一次。
+        this.virtualTimeFormatter = element -> {
+            LocalDateTime target = VirtualClock.parse(element.getAsString());
+            if (target == null)
+                return context.getString(R.string.virtual_time_real);
+            long seconds = VirtualClock.offsetSeconds(target, System.currentTimeMillis());
+            String shift = Math.abs(seconds) >= 86400
+                    ? context.getString(R.string.virtual_time_shift_days, seconds / 86400.0)
+                    : context.getString(R.string.virtual_time_shift_hours, seconds / 3600.0);
+            return VirtualClock.format(target) + " · " + shift;
         };
         SettingWrapper wrapper = new SettingWrapper(config);
         switch (buildType) {
@@ -1215,14 +1235,18 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 new GroupModel.Builder(SettingKeys.ContainerWine.key())
                         .setIcon(R.drawable.ic_winehq)
                         .setTitle(R.string.wine)
-                        .setDescription(R.string.wine_version_description)
+                        // 组卡片的描述要点名里面有哪些项：以前借的是「选择 Wine 版本」那句，
+                        // 服务档位与虚拟时间从外面完全看不出来，等于藏起来了
+                        .setDescription(R.string.container_wine_description)
                         .setFlags(FLAG_NORMAL)
                         .setChildrenKeys(
                                 SettingKeys.LabelWineChoose.key(),
                                 // 服务档位改的是 system.reg 里整张服务表的 Start 值，属于
                                 // Wine 本体。放在根级时它是一行没有子项的单选，看不出当前
                                 // 选的是哪一档；收进这一组后与 Wine 版本并列，语义也更准确。
-                                SettingKeys.ContainerServicesLevel.key()
+                                SettingKeys.ContainerServicesLevel.key(),
+                                // 虚拟时间同属 Wine 本体对外的时间，与服务档位并列。
+                                SettingKeys.LabelWineTimeChoose.key()
                         )
                         .create()
         );
@@ -1240,6 +1264,28 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 .create();
         wineChooseModel.setOnClickInterceptor(this::onWineChooseClick);
         add(wineChooseModel);
+
+        // container -> wine -> virtual time
+        //
+        // 这里只存用户选的「目标时刻」，真正写 system.reg 在启动流程里
+        // （WineConfigure#applyClockOffset）：注册表必须在 wineserver 停了之后才改，
+        // 否则会被它内存里那份盖回去。行上显示的是目标时刻与它离现在多远。
+        // 默认空串（不伪造）—— 这项改变程序看到的环境，与显卡伪装同规矩，不替用户开。
+        ActionModel virtualTimeModel =
+                new ActionModel.Builder(SettingKeys.LabelWineTimeChoose.key())
+                        .setTitle(R.string.virtual_time)
+                        .setDescription(R.string.virtual_time_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setSubModel(
+                                new SubModel.Builder(SettingKeys.ContainerTimeOffset.key(), config)
+                                        .setDefaultSource(sourceType)
+                                        .create()
+                        )
+                        .setDetailsFormatter(virtualTimeFormatter)
+                        .setActions(new ExecuteAction(timePickRequest))
+                        .create();
+        virtualTimeModel.setDetailId(R.string.virtual_time_detail);
+        add(virtualTimeModel);
 
         // container -> box64（仅 x86_64，ARM64EC 不需要 Box64）
         if (!arm64ec) {

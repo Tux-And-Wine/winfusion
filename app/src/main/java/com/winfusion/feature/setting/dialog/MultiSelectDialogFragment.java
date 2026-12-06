@@ -56,6 +56,13 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
             setupSpecialCheckboxes();
         }
 
+        if (model.isCustomValueAllowed()) {
+            binding.layoutCustom.setVisibility(View.VISIBLE);
+            setupCustomInput();
+        } else {
+            binding.layoutCustom.setVisibility(View.GONE);
+        }
+
         binding.editSearch.addTextChangedListener(new SimpleTextWatcher() {
             @Override
             public void afterTextChanged(@NonNull Editable s) {
@@ -128,6 +135,69 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
 
 
     /**
+     * 自定义输入：把框里的串作为一个普通条目加进列表并选中。
+     * <p>
+     * 允许输入静态频道表里没有的值，因为表不可能穷举 wine 的用法：
+     * 版本之间会增删频道，{@code WINEDEBUG} 也接受限定到某个进程的写法。
+     * 加进来之后它与列表项完全同权，
+     * 参与选择、删除和持久化。
+     * </p>
+     */
+    private void setupCustomInput() {
+        binding.buttonCustomAdd.setOnClickListener(v -> addCustomValue());
+        // 键盘的完成键等同「添加」，省一次点击
+        binding.editCustom.setOnEditorActionListener((v, actionId, event) -> {
+            addCustomValue();
+            return true;
+        });
+    }
+
+    private void addCustomValue() {
+        String raw = binding.editCustom.getText() == null
+                ? "" : binding.editCustom.getText().toString();
+        String value = normalizeCustomValue(raw);
+        if (value.isEmpty())
+            return;
+
+        // 先清搜索词再添加：自定义值多半不在当前搜索结果里，留着旧词会让刚加的那行
+        // 看不见，看着像没加上
+        binding.editSearch.setText("");
+        if (!adapter.containsValue(value)) {
+            adapter.addChoice(new Choice(value, value), "");
+        }
+        adapter.checkValue(value);
+        // 自定义值一旦加进来就不再是「不注入」状态
+        binding.checkboxNone.setChecked(false);
+        binding.checkboxAll.setChecked(false);
+        binding.editCustom.setText("");
+    }
+
+    /**
+     * 规整用户输入：去掉首尾空白，把中文输入法常见的全角冒号、逗号换成半角。
+     * <p>
+     * 开头的 {@code +} 必须<b>保留</b>：{@code WINEDEBUG} 的每一项要靠它标明
+     * 「这是频道名」。{@code +relay} 是开 relay 频道，而 {@code relay} 会被当成
+     * 级别名（见 {@code dlls/ntdll/unix/debug.c} 的 {@code parse_options}），
+     * 两者语义完全不同。拼接处（{@code LaunchPlan}）只用逗号连起来，不补 {@code +}。
+     * </p>
+     * <p>
+     * 同一条解析里，冒号前的部分是<b>进程名</b>而不是频道参数：
+     * {@code notepad:+relay} 只对 notepad 生效。所以这里不能把冒号当成过滤语法处理。
+     * </p>
+     *
+     * @param raw 原始输入
+     * @return 规整后的值，空串表示没有有效内容
+     */
+    @NonNull
+    private String normalizeCustomValue(@Nullable String raw) {
+        if (raw == null)
+            return "";
+        return raw.trim()
+                .replace('：', ':')
+                .replace('，', ',');
+    }
+
+    /**
      * 汇总最终选中值：+all / -all 单独作为唯一值，否则为频道列表。
      */
     @NonNull
@@ -153,6 +223,22 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
             String value = values[i];
             String name = i < names.length ? names[i] : value;
             choices.add(new Choice(name, value));
+        }
+        // 已保存、但静态表里没有的值（自定义输入或旧版本留下的频道）也要出现在列表里，
+        // 否则它们在界面上「消失」了，而值还留在配置里，下一轮照样注入。
+        List<String> saved = model.getSelectedValues();
+        for (String value : saved) {
+            if (VALUE_NONE.equals(value) || VALUE_ALL.equals(value))
+                continue;
+            boolean known = false;
+            for (Choice choice : choices) {
+                if (choice.value.equals(value)) {
+                    known = true;
+                    break;
+                }
+            }
+            if (!known)
+                choices.add(new Choice(value, value));
         }
         return choices;
     }
@@ -198,6 +284,41 @@ public class MultiSelectDialogFragment extends BaseDialogFragment {
             for (Choice item : allItems)
                 item.checked = false;
             notifyDataSetChanged();
+        }
+
+        /** 列表里是否已经有这个值（自定义输入去重用）。 */
+        boolean containsValue(@NonNull String value) {
+            for (Choice item : allItems) {
+                if (item.value.equals(value))
+                    return true;
+            }
+            return false;
+        }
+
+        /**
+         * 追加一个条目（自定义输入用）。
+         * <p>
+         * 只加进 allItems 不够：可见列表 visibleItems 是过滤后的副本，
+         * 不同步重建的话新行不会出现在屏幕上。
+         * </p>
+         */
+        void addChoice(@NonNull Choice choice, @NonNull String query) {
+            allItems.add(choice);
+            applyFilter(query);
+        }
+
+        /** 勾选指定的值，已勾选时什么都不做。 */
+        void checkValue(@NonNull String value) {
+            boolean changed = false;
+            for (Choice item : allItems) {
+                if (item.value.equals(value) && !item.checked) {
+                    item.checked = true;
+                    changed = true;
+                    break;
+                }
+            }
+            if (changed)
+                notifyDataSetChanged();
         }
 
         @NonNull

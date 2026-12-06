@@ -42,6 +42,8 @@ public class MultiSelectModel extends SavableModel {
     private final String[] choiceValues;
     /** true = 纯多选模式：对话框里不显示 +all / -all 特殊项（HUD 显示项这类场景用）。 */
     private final boolean simpleMode;
+    /** true = 允许输入列表里没有的自定义值（Wine 调试频道用）。 */
+    private final boolean customValueAllowed;
     private final DetailsFormatter selfFormatter = element -> getFormattedDetails();
 
     protected MultiSelectModel(@NonNull String labelKey, int iconId, int titleId, int descriptionId,
@@ -50,18 +52,34 @@ public class MultiSelectModel extends SavableModel {
                                @NonNull DetailsFormatter detailsFormatter,
                                @NonNull ElementCreator elementCreator,
                                @NonNull String[] choiceNames, @NonNull String[] choiceValues,
-                               boolean simpleMode) {
+                               boolean simpleMode, boolean customValueAllowed) {
 
         super(labelKey, iconId, titleId, descriptionId, flags, config, dataKey, defaultSourceType,
                 detailsFormatter, elementCreator);
         this.choiceNames = choiceNames;
         this.choiceValues = choiceValues;
         this.simpleMode = simpleMode;
+        this.customValueAllowed = customValueAllowed;
     }
 
     /** 纯多选模式：不显示 +all / -all 特殊项。 */
     public boolean isSimpleMode() {
         return simpleMode;
+    }
+
+    /**
+     * 是否允许输入列表里没有的自定义值。
+     * <p>
+     * 静态频道表不可能穷举 wine 的用法：版本之间会增删频道，而
+     * {@code WINEDEBUG} 还接受 {@code 进程名:+频道} 这种限定到某个程序的写法，
+     * 这些都不是固定表能覆盖的。
+     * 允许自定义后，这些写法照样能选进去。
+     * </p>
+     *
+     * @return 允许返回 true
+     */
+    public boolean isCustomValueAllowed() {
+        return customValueAllowed;
     }
 
     @NonNull
@@ -178,6 +196,7 @@ public class MultiSelectModel extends SavableModel {
         private String[] choiceNames = new String[0];
         private String[] choiceValues = new String[0];
         private boolean simpleMode = false;
+        private boolean customValueAllowed = false;
 
         /**
          * @see SavableModel.Builder#Builder(String, String, Config)
@@ -229,12 +248,24 @@ public class MultiSelectModel extends SavableModel {
             return self();
         }
 
+        /**
+         * 允许输入列表里没有的自定义值。对话框会多出一个输入行，
+         * 输入的串作为一个普通值参与选择与持久化。
+         *
+         * @return 构造器自身
+         */
+        @NonNull
+        public Builder setCustomValueAllowed(boolean customValueAllowed) {
+            this.customValueAllowed = customValueAllowed;
+            return self();
+        }
+
         @NonNull
         @Override
         public MultiSelectModel create() {
             return new MultiSelectModel(labelKey, iconId, titleId, descriptionId, flags, config,
                     dataKey, defaultSourceType, detailsFormatter, elementCreator, choiceNames,
-                    choiceValues, simpleMode);
+                    choiceValues, simpleMode, customValueAllowed);
         }
 
         @NonNull
