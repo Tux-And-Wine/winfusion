@@ -161,6 +161,42 @@ public class EnvironmentInstallViewModel extends ViewModel {
     }
 
     /**
+     * 手动重装内置补充包 rootfs-extra（调试设置页的「重装字体与光标主题」）。
+     * <p>
+     * 只把 {@code builtin/rootfs-extra.tzst} 覆盖解到 {@code <rootfs>/usr}，不碰
+     * rootfs 其它内容、容器与前缀，也不改内置版本标记，所以比 {@link #reinstallRootfs}
+     * 快得多。针对的是「误删了内置字体（{@code usr/share/fonts}）或光标主题
+     * （{@code usr/share/icons}）」；前缀里的 Windows 字体不用管，下次启动容器时
+     * {@code WineConfigure#installFonts} 会按「缺失或大小不符才拷」补回去。
+     * </p>
+     *
+     * @return 本次是否真的启动了重装；上一次重装（含 Rootfs / wine）尚未结束时返回 false
+     */
+    public boolean reinstallRootfsExtra() {
+        if (!reinstalling.compareAndSet(false, true))
+            return false;
+
+        Context app = WinfusionApplication.getInstance();
+        WinfusionApplication.getInstance().getExecutor().execute(() -> {
+            boolean success = false;
+            try {
+                final long totalSize = Math.max(1L, RootfsInstaller.getExtraArchiveSize(app));
+                RootfsInstaller.installExtra(app, (source, dest, size, currentRead) ->
+                        postProgress((int) Math.min(100,
+                                Math.round(currentRead * 100.0 / totalSize))));
+                success = true;
+            } catch (IOException | CompressorException | RuntimeException ignored) {
+            } finally {
+                reinstalling.set(false);
+            }
+            if (!success)
+                errorData.postValue(true);
+            finishedData.postValue(true);
+        });
+        return true;
+    }
+
+    /**
      * 手动重装内置 wine（调试设置页的「重装 wine」）。
      * <p>
      * 与 {@link #reinstallRootfs} 的区别：不碰 rootfs 本体，只删

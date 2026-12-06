@@ -752,6 +752,11 @@
     <string name="reinstall_rootfs">重装 Rootfs</string>
     <string name="reinstall_rootfs_description">重新解压内置 rootfs。容器与 Wine 前缀会保留，内置 wine 需重新解压。</string>
     <string name="reinstall_rootfs_confirm_message">将重新解压内置 rootfs。容器与 Wine 前缀会保留，但内置 wine 需重新解压，耗时较长。是否继续？</string>
+    <string name="reinstall_rootfs_extra">重装字体与光标主题</string>
+    <string name="reinstall_rootfs_extra_description">只重新解压内置的 rootfs-extra 包，找回被删掉的字体与光标主题，不动 rootfs 的其它内容。</string>
+    <string name="reinstall_rootfs_extra_detail">落点是 &lt;rootfs&gt;/usr/share/fonts 与 usr/share/icons，只覆盖包里有的同名文件，你自己导入的光标主题不会被删掉。容器与 Wine 前缀都不动；前缀里的 drive_c/windows/Fonts 在下次启动容器时按这批字体自动补齐。不改内置 rootfs 的版本标记，所以下次启动不会整包重装。字体以外的东西也缺了，请用「重装 Rootfs」。</string>
+    <string name="reinstall_rootfs_extra_confirm_message">将把内置的字体与光标主题重新解压回 rootfs。容器、Wine 前缀与 rootfs 的其它内容都不受影响。是否继续？</string>
+    <string name="reinstall_rootfs_extra_progress">正在重装字体与光标主题…</string>
     <string name="import_archive">导入 tar 包</string>
     <string name="import_archive_description">把构建系统产出的 tar（pkgs/&lt;包名&gt;-&lt;版本&gt;-&lt;架构&gt;.tar）直接解到 rootfs 上。不用重打 rootfs.tzst，包内同名文件被替换，其余原样保留。</string>
     <string name="import_archive_confirm_message">将用 %1$s 覆盖 rootfs 里的同名文件。容器与 Wine 前缀会保留，导入前请先退出正在运行的容器。是否继续？</string>

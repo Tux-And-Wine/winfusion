@@ -104,18 +104,56 @@ public final class RootfsInstaller {
                     rootfsSize, offsetProgress(callback, archiveSize, 0));
         }
 
-        /* rootfs-extra 是同一份内置环境的补充包（字体、光标主题），条目比 rootfs
-         * 多套了一层 rootfs/：剥掉它、解到 <rootfs>/usr，内容就落在
-         * usr/share/fonts 与 usr/share/icons —— 与 fonts.conf、XCURSOR_PATH 的
-         * 约定一致。进度接在 rootfs 后面报，调用方按 getArchiveSize 算总量。 */
-        try (InputStream inStream = context.getAssets().open(Constants.ROOTFS_EXTRA_PACKAGE_NAME)) {
-            TarCompressor.extract(ArchiveType.TAR_ZST, inStream, rootfsDir.resolve("usr"),
-                    extraSize, 1, offsetProgress(callback, archiveSize, rootfsSize));
-        }
+        // 补充包（字体、光标主题）走同一个入口，落点与剥层规则只有一处定义
+        installExtra(context, offsetProgress(callback, archiveSize, rootfsSize));
 
         SharedPreferences.Editor editor = sp.edit();
         editor.putString(Constants.KEY_BUILTIN_ROOTFS_VERSION, Constants.BUILTIN_ROOTFS_VERSION);
         editor.apply();
+    }
+
+    /**
+     * 只重装内置补充包 rootfs-extra（字体与光标主题）。
+     * <p>
+     * rootfs-extra 的条目比 rootfs 多套了一层 {@code rootfs/}：剥掉它、解到
+     * {@code <rootfs>/usr}，内容就落在 {@code usr/share/fonts} 与
+     * {@code usr/share/icons} —— 与 fonts.conf、XCURSOR_PATH 的约定一致。
+     * </p>
+     * <p>
+     * 与 {@link #install} 的区别：不动 rootfs 本体、不清任何目录、也不碰
+     * {@link Constants#KEY_BUILTIN_ROOTFS_VERSION}。用于「误删了内置字体或光标主题」
+     * 这类情况——整包重装会连 {@code rootfs/opt/wine} 一起重解，代价差几十倍。不写版本
+     * 标记的理由与 {@link #installFromArchive} 一样：标记留着，下次启动才不会因为版本
+     * 不符把整个 rootfs 重装掉。
+     * </p>
+     * <p>
+     * 覆盖式解压，不做删除：用户自己导进来的光标主题、丢进 fonts 目录的字体都留着，
+     * 只有与内置包同名的文件会被换回内置那份。前缀里的 {@code drive_c/windows/Fonts}
+     * 不在本包范围内，由 {@code WineConfigure#installFonts} 在下次启动容器时按
+     * 「缺失或大小不符才拷」补回去，这里不碰正在跑的前缀。
+     * </p>
+     *
+     * @throws IOException rootfs 本体还没装（那时应该走 {@link #install}），或包读取失败
+     */
+    public static void installExtra(@NonNull Context context,
+                                    @Nullable CompressCallback callback)
+            throws IOException, CompressorException {
+        Path rootfsDir = Rootfs.INSTANCE.getRootfsDir();
+        if (!Files.isDirectory(rootfsDir))
+            throw new IOException("rootfs is not installed yet: " + rootfsDir);
+
+        long extraSize = FileUtils.getAssetFileSize(context, Constants.ROOTFS_EXTRA_PACKAGE_NAME);
+        try (InputStream inStream = context.getAssets().open(Constants.ROOTFS_EXTRA_PACKAGE_NAME)) {
+            TarCompressor.extract(ArchiveType.TAR_ZST, inStream, rootfsDir.resolve("usr"),
+                    extraSize, 1, callback);
+        }
+    }
+
+    /**
+     * rootfs-extra 单包的体积，供「只重装补充包」算进度总量。
+     */
+    public static long getExtraArchiveSize(@NonNull Context context) throws IOException {
+        return FileUtils.getAssetFileSize(context, Constants.ROOTFS_EXTRA_PACKAGE_NAME);
     }
 
     /**

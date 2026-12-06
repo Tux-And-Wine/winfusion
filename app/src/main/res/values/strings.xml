@@ -761,6 +761,11 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="reinstall_rootfs">Reinstall rootfs</string>
     <string name="reinstall_rootfs_description">Re-extract the built-in rootfs. Containers and Wine prefixes are kept, but the built-in Wine is extracted again.</string>
     <string name="reinstall_rootfs_confirm_message">The built-in rootfs will be re-extracted. Containers and Wine prefixes are preserved, but the built-in Wine must be extracted again, which takes a while. Continue?</string>
+    <string name="reinstall_rootfs_extra">Reinstall fonts and cursor themes</string>
+    <string name="reinstall_rootfs_extra_description">Re-extract only the built-in rootfs-extra package. Brings back deleted fonts and cursor themes without touching the rest of the rootfs.</string>
+    <string name="reinstall_rootfs_extra_detail">Files land in &lt;rootfs&gt;/usr/share/fonts and usr/share/icons, and only entries present in the package are overwritten — cursor themes you imported yourself stay. Containers and Wine prefixes are untouched; a prefix\'s drive_c/windows/Fonts is refilled from these fonts the next time the container starts. The built-in rootfs version marker is not changed, so the next launch will not re-extract the whole rootfs. If something beyond fonts and icons is missing, use \"Reinstall rootfs\".</string>
+    <string name="reinstall_rootfs_extra_confirm_message">The built-in fonts and cursor themes will be extracted back into the rootfs. Containers, Wine prefixes and the rest of the rootfs are left as they are. Continue?</string>
+    <string name="reinstall_rootfs_extra_progress">Reinstalling fonts and cursor themes…</string>
     <string name="import_archive">Import tar package</string>
     <string name="import_archive_description">Extract a tar produced by the build system (pkgs/&lt;name&gt;-&lt;version&gt;-&lt;arch&gt;.tar) over the rootfs. No need to repack rootfs.tzst; files in the archive are replaced, everything else is kept.</string>
     <string name="import_archive_confirm_message">Rootfs files will be overwritten by %1$s. Containers and Wine prefixes are kept. Close any running container first. Continue?</string>

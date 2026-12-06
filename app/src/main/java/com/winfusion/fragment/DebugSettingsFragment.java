@@ -64,7 +64,8 @@ import java.util.concurrent.Executors;
 /**
  * 全局调试设置页。
  * 提供 Wine 调试、Box64 日志、日志文件写入等全局调试设置，
- * 以及六个就地执行的动作入口：不必改版本号即可换 rootfs 的「重装 Rootfs」、
+ * 以及七个就地执行的动作入口：不必改版本号即可换 rootfs 的「重装 Rootfs」、
+ * 只补内置字体与光标主题的「重装字体与光标主题」、
  * 把构建系统产出的 tar 直接解到 rootfs 上的「导入 tar 包」、只换内置 wine 的
  * 「重装 wine」、只换内置 Box64 / Mesa 驱动的「重新解包 Box64 / Mesa 驱动」，
  * 与按容器强制解包原生组件的「重新解包容器组件」。
@@ -137,7 +138,8 @@ public class DebugSettingsFragment extends Fragment {
         layoutManager.setOrientation(LinearLayoutManager.VERTICAL);
         binding.listSettings.setLayoutManager(layoutManager);
         SettingsProvider provider = new DebugSettingsProvider(requireContext(),
-                this::confirmRootfsReinstall, this::pickArchive, this::confirmWineReinstall,
+                this::confirmRootfsReinstall, this::confirmRootfsExtraReinstall,
+                this::pickArchive, this::confirmWineReinstall,
                 this::confirmBuiltinReinstall, this::chooseContainerForReextract);
         adapter = new SettingAdapter(provider.models(), provider.root().getLabelKey(),
                 createAgent());
@@ -180,6 +182,43 @@ public class DebugSettingsFragment extends Fragment {
             return;
 
         showInstallProgressDialog(getString(R.string.environment_configuring));
+    }
+
+    /**
+     * 确认重装内置字体与光标主题（只重解 rootfs-extra）。
+     * <p>
+     * 不动 rootfs 本体、不清任何目录，只把内置补充包覆盖解回 {@code <rootfs>/usr}，
+     * 所以比「重装 Rootfs」快得多，也不影响容器与 Wine prefix。仍然先确认：与内置包
+     * 同名的字体会被换回内置那份，正在跑的容器里合成器还正读着 {@code usr/share/icons}。
+     * </p>
+     */
+    private void confirmRootfsExtraReinstall() {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.reinstall_rootfs_extra)
+                .setMessage(R.string.reinstall_rootfs_extra_confirm_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok,
+                        (dialog, which) -> startRootfsExtraReinstall())
+                .show();
+    }
+
+    /**
+     * 发起重装并弹出进度对话框。
+     * <p>
+     * 与其它几个重装动作共用同一个 {@link EnvironmentInstallViewModel} 和同一把闸门，
+     * 已经有重装在跑（含首次启动的自动安装）时这里直接返回，不会并行解包。
+     * </p>
+     */
+    private void startRootfsExtraReinstall() {
+        if (isInstallDialogShowing())
+            return;
+
+        EnvironmentInstallViewModel viewModel = new ViewModelProvider(requireActivity())
+                .get(EnvironmentInstallViewModel.class);
+        if (!viewModel.reinstallRootfsExtra())
+            return;
+
+        showInstallProgressDialog(getString(R.string.reinstall_rootfs_extra_progress));
     }
 
     /**

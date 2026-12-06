@@ -589,6 +589,8 @@ public enum SettingKeys implements Key {
     DebugWinebootLog(Debug, "WinebootLog", v(false)),
     // 纯动作项，没有值，仅用于标识“重装 Rootfs”这一条设置
     DebugReinstallRootfs(Debug, "ReinstallRootfs"),
+    // 纯动作项，没有值，仅用于标识“重装字体与光标主题”这一条设置（只解 rootfs-extra）
+    DebugReinstallRootfsExtra(Debug, "ReinstallRootfsExtra"),
     // 纯动作项，没有值，仅用于标识“导入 tar 包”这一条设置
     DebugImportArchive(Debug, "ImportArchive"),
     // 纯动作项，没有值，仅用于标识“重装 wine”这一条设置

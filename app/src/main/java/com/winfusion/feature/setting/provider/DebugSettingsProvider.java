@@ -40,8 +40,8 @@ import java.util.function.Consumer;
  *   <li>日志：总开关、Wine 调试频道、Box64 日志级别、DXVK 日志等级、WSI 日志等级、
  *   写日志文件、wineboot 日志；</li>
  *   <li>工具：GStreamer 工具、MIDI 测试（跳转页面）；</li>
- *   <li>维护：重装 Rootfs、导入 tar 包、重装 wine、重新解包 Box64、重新解包 Mesa 驱动、
- *   重新解包容器组件（都是就地执行）。</li>
+ *   <li>维护：重装 Rootfs、重装字体与光标主题、导入 tar 包、重装 wine、重新解包 Box64、
+ *   重新解包 Mesa 驱动、重新解包容器组件（都是就地执行）。</li>
  * </ul>
  * <p>
  * 日志那一组由总开关统管：总开关关掉时，组内各项置灰不可改（{@code BaseModel#setDisabled}）。
@@ -70,6 +70,7 @@ public class DebugSettingsProvider implements SettingsProvider {
     private final Context context;
     private final Config config;
     private final Runnable rootfsReinstallRequest;
+    private final Runnable rootfsExtraReinstallRequest;
     private final Runnable archiveImportRequest;
     private final Runnable wineReinstallRequest;
     private final Consumer<String> builtinReinstallRequest;
@@ -82,6 +83,8 @@ public class DebugSettingsProvider implements SettingsProvider {
      * @param context                     上下文对象
      * @param rootfsReinstallRequest      点击“重装 Rootfs”时要执行的逻辑，
      *                                    由界面层负责确认与进度展示
+     * @param rootfsExtraReinstallRequest 点击“重装字体与光标主题”时要执行的逻辑，
+     *                                    只重解内置补充包，同样由界面层确认与展示进度
      * @param archiveImportRequest        点击“导入 tar 包”时要执行的逻辑，
      *                                    由界面层先让用户选文件、确认后再解压
      * @param wineReinstallRequest        点击“重装 wine”时要执行的逻辑，同样由界面层负责确认与进度展示
@@ -92,6 +95,7 @@ public class DebugSettingsProvider implements SettingsProvider {
      */
     public DebugSettingsProvider(@NonNull Context context,
                                  @NonNull Runnable rootfsReinstallRequest,
+                                 @NonNull Runnable rootfsExtraReinstallRequest,
                                  @NonNull Runnable archiveImportRequest,
                                  @NonNull Runnable wineReinstallRequest,
                                  @NonNull Consumer<String> builtinReinstallRequest,
@@ -99,6 +103,7 @@ public class DebugSettingsProvider implements SettingsProvider {
         this.context = context;
         this.config = DebugSettingsConfig.getInstance().getConfig();
         this.rootfsReinstallRequest = rootfsReinstallRequest;
+        this.rootfsExtraReinstallRequest = rootfsExtraReinstallRequest;
         this.archiveImportRequest = archiveImportRequest;
         this.wineReinstallRequest = wineReinstallRequest;
         this.builtinReinstallRequest = builtinReinstallRequest;
@@ -135,6 +140,7 @@ public class DebugSettingsProvider implements SettingsProvider {
                         SettingKeys.DebugMidiTest.key(),
                         SettingKeys.LabelDebugMaintenance.key(),
                         SettingKeys.DebugReinstallRootfs.key(),
+                        SettingKeys.DebugReinstallRootfsExtra.key(),
                         SettingKeys.DebugImportArchive.key(),
                         SettingKeys.DebugReinstallWine.key(),
                         SettingKeys.DebugReinstallBox64.key(),
@@ -242,6 +248,20 @@ public class DebugSettingsProvider implements SettingsProvider {
                         .setActions(new ExecuteAction(rootfsReinstallRequest))
                         .create()
         );
+
+        // debug -> reinstall rootfs-extra（字体与光标主题）
+        // 同为纯动作项，但只重解内置补充包：整包重装会连 rootfs/opt/wine 一起重解，
+        // 而"字体和光标主题被删了"不需要付那个代价。
+        ActionModel rootfsExtraReinstall = new ActionModel.Builder(
+                SettingKeys.DebugReinstallRootfsExtra.key())
+                .setTitle(R.string.reinstall_rootfs_extra)
+                .setDescription(R.string.reinstall_rootfs_extra_description)
+                .setFlags(FLAG_DETAIL)
+                .setActions(new ExecuteAction(rootfsExtraReinstallRequest))
+                .create();
+        // 落点、会不会动到用户自己导的主题、前缀字体何时补回来，收进详情。
+        rootfsExtraReinstall.setDetailId(R.string.reinstall_rootfs_extra_detail);
+        add(rootfsExtraReinstall);
 
         // debug -> import a tar produced by the build system
         // 与“重装 Rootfs”同类的纯动作项，只是包来自用户选择的文件：把构建系统
