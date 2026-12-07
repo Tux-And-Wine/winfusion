@@ -1,40 +1,27 @@
 // 内置组件包体的同步任务。
 //
-// 清单只有一份：gradle/bundles.json。包体不进主仓库，本任务按清单建目录、下载、校验 sha256。
-//
-//     ./gradlew syncPackages          （Windows: gradlew.bat syncPackages）
-//
-// 这是**手动任务**：构建（assembleDebug 等）不会自动跑它，也不会改动任何包体——
-// 本地自己编译出来的包可以放心放进目录里做测试。
-//
-// 清单按发布页的结构组织：release 是发布页地址的公共前缀，releases 的键就是发布页的 tag，
-// 每个 tag 声明落到哪个目录（dir，相对 app/src/main/assets/builtin，省略表示根目录）
-// 以及「文件名: sha256」：
+// 包体托管在 wfp 仓库（Tux-And-Wine/wfp-winfusion）的 builtin/ 下，以提交为单位固定。
+// 清单只有一份：gradle/bundles.json，里面只有两样东西——
 //
 //   {
-//     "release": "https://github.com/<owner>/<repo>/releases/download",
-//     "releases": {
-//       "wine": { "dir": "wine", "files": { "wine-10.10_x86_64.tzst": "<sha256>" } }
-//     }
+//     "source": "https://raw.githubusercontent.com/<owner>/<repo>/<提交>/builtin",
+//     "files": { "wine/wine-10.10_x86_64.tzst": "<sha256>" }
 //   }
 //
-// 实际地址 = release + "/" + tag + "/" + 文件名，就是发布页上那条明文地址，
-// 只是不再在每条里重复一遍前缀。同一个目录可以出现在多个 tag 下（如 graphic 下的
-// dxvk 与 vkd3d）。
+// source 是 wfp 某个提交的 raw 目录（提交号写死在地址里，清单本身就锁住了历史）；
+// files 是相对 builtin/ 的路径及其 sha256，实际地址 = source + "/" + 路径。
 //
-// 拉取方式：默认匿名 GET 清单里的明文地址（publicDownload）——这就是仓库公开后的常态。
-// 需要令牌的私有路径是一段可整段删除的覆盖实现，说明与清理方法都写在那一段里。
+//     ./gradlew syncPackages
+//
+// 这是**手动任务**：构建（assembleDebug 等）不会自动跑它。执行时按清单逐条比对本地
+// sha256，只下载缺失或变了的文件；wfp 是私有仓库，raw 请求需要令牌，从环境变量
+// GITHUB_TOKEN 或 GH_TOKEN 取。
 //
 // **隔离方式**：本文件只在显式请求 syncPackages 时才被 app/build.gradle 应用，
-// 平时构建（assembleDebug / IDE 同步 / ./gradlew 不带任务）完全不会加载它——
-// 这里再怎么坏，也碰不到正常构建。
+// 平时构建完全不会加载它。
 //
-// **结构约束（在被应用时仍然成立）**：一旦被应用，Gradle 会在配置阶段求值整个脚本，
-// 顶层任何语句抛异常都会让这次构建失败（哪怕只是想 dry-run）。所以顶层只允许
-// import、def 定义和 tasks.register；读文件、读环境变量、发请求一律写在 doLast 里。
-//
-// Windows / Linux 共用同一份实现：只用 JVM 自带能力（HttpClient、MessageDigest、
-// JsonSlurper），不调用 curl / wget，避免两套代码各自漂移。
+// **结构约束（在被应用时仍然成立）**：顶层只放 import、def 定义和 tasks.register；
+// 读文件、读环境变量、发请求一律写在 doLast 里。
 
 import groovy.json.JsonSlurper
 import java.net.URI
@@ -47,8 +34,7 @@ import java.time.Duration
 def assetsDir = file('src/main/assets/builtin')
 def manifestFile = rootProject.file('gradle/bundles.json')
 
-// ═════════════════════════ 公共部分：请求与落盘 ═════════════════════════
-// 这一段不关心令牌，也不关心地址从哪来：给一个地址和一组请求头就能下载。
+// ═════════════════════════ 请求与落盘 ═════════════════════════
 
 def sha256Of = { File f ->
     def md = MessageDigest.getInstance('SHA-256')
@@ -77,7 +63,7 @@ def humanBytes = { long n ->
 
 def describeStatus = { int status ->
     if (status == 404) {
-        return '资源不存在或被隐藏'
+        return '资源不存在'
     }
     if (status == 401 || status == 403) {
         return '认证失败'
@@ -97,8 +83,7 @@ def httpClient = HttpClient.newBuilder()
         .build()
 
 // 发一次请求，重定向手动跟随（最多 5 跳）。
-// 请求头只在首跳主机上发送：GitHub 会 302 到 release-assets.githubusercontent.com
-// 的签名地址，签名参数本身就是授权，跨主机之后既不需要、也不应该再带凭据。
+// 请求头只在首跳主机上发送：跨主机之后既不需要、也不应该再带凭据。
 def requestOnce = { String url, Map headers, long offset ->
     URI origin = URI.create(url)
     URI uri = origin
@@ -117,7 +102,6 @@ def requestOnce = { String url, Map headers, long offset ->
             resp = httpClient.send(builder.GET().build(),
                     HttpResponse.BodyHandlers.ofInputStream())
         } catch (Exception e) {
-            // 连不上、被重置、超时：交给调用方报成"网络异常"，不要甩原始堆栈
             return [status: -2, stream: null, length: -1L, error: e.toString()]
         }
         int code = resp.statusCode()
@@ -202,7 +186,7 @@ def downloadTo = { Map item, String whereUrl, Map headers, File target ->
         def lines = ['包体校验失败: ' + item.path,
                      '  期望 ' + item.sha256,
                      '  实际 ' + actual,
-                     '  已删除临时文件；若清单换过版本，确认 url 与 sha256 是同一份']
+                     '  已删除临时文件；确认清单与 wfp 那个提交里的文件是同一份']
         throw new GradleException(lines.join('\n'))
     }
 
@@ -216,37 +200,27 @@ def downloadTo = { Map item, String whereUrl, Map headers, File target ->
     return [ok: true]
 }
 
-// 组装下载失败的异常。extra 由各拉取方式补充自己的上下文，公开路径传 null。
+// 组装下载失败的异常。extra 由调用方补充上下文，没有就传 null。
 def failHttp = { Map item, Map r, String extra ->
     int status = (r.status == null) ? 0 : (r.status as int)
     boolean network = (r.error != null)
     String what = network ? '网络异常: ' + r.error : describeStatus(status)
     def lines = ['下载失败: ' + item.path + '（' + what + '）', '  地址 ' + item.url]
     if (network) {
-        // 连不上时令牌/tag 都不是原因，别给出误导性的提示
         lines << '  连接 GitHub 时出错：检查网络或代理后重试'
+    } else if (status == 404) {
+        lines << '  提交号或路径对不上；wfp 是私有仓库时还需要 GITHUB_TOKEN 或 GH_TOKEN'
+    } else if (status == 401 || status == 403) {
+        lines << '  令牌无效或没有权限：检查 GITHUB_TOKEN / GH_TOKEN'
     } else if (extra != null) {
         lines << '  ' + extra
     }
     return new GradleException(lines.join('\n'))
 }
 
-// ═════════════════════════ 公开拉取（保留）═════════════════════════
-// 匿名 GET 清单里的明文地址。仓库公开后走的就是这一条，不需要任何凭据。
-
-def publicDownload = { Map item, File target ->
-    Map r = downloadTo(item, item.url, [:], target)
-    if (!r.ok) {
-        throw failHttp(item, r,
-                '匿名下载失败：仓库若仍是私有的，需要以 GITHUB_TOKEN 环境变量提供令牌；'
-                        + '否则检查地址里的 tag 与文件名是否正确')
-    }
-    return false
-}
-
 tasks.register('syncPackages') {
     group = 'build'
-    description = '按 gradle/bundles.json 下载缺失或过期的内置组件包体，并校验 sha256'
+    description = '按 gradle/bundles.json 从 wfp 仓库的指定提交下载内置包体，并校验 sha256'
 
     inputs.file(manifestFile)
 
@@ -256,177 +230,52 @@ tasks.register('syncPackages') {
         }
 
         def doc = new JsonSlurper().parse(manifestFile)
-        String releaseBase = (doc.release ?: '').toString().trim()
-        if (!releaseBase) {
-            throw new GradleException('清单缺少 release 前缀: ' + manifestFile)
+        String source = (doc.source ?: '').toString().trim()
+        if (!source) {
+            throw new GradleException('清单缺少 source: ' + manifestFile)
+        }
+        if (!source.startsWith('https://')) {
+            throw new GradleException('source 必须是 https 地址: ' + source)
+        }
+        source = source.replaceAll('/+$', '')
+
+        def fileMap = (doc.files ?: [:])
+        if (fileMap.isEmpty()) {
+            throw new GradleException('清单里没有任何文件: ' + manifestFile)
         }
 
-        // 展开成 [{path, tag, name, url, sha256}]，后面的下载逻辑只认这几个字段
-        def raw = []
-        (doc.releases ?: [:]).each { tag, group ->
-            String tagName = tag.toString()
-            String dir = (group?.dir ?: '').toString().trim()
-            (group?.files ?: [:]).each { name, sha ->
-                String fileName = name.toString()
-                raw << [
-                        path  : dir ? dir + '/' + fileName : fileName,
-                        tag   : tagName,
-                        name  : fileName,
-                        url   : releaseBase + '/' + tagName + '/' + fileName,
-                        sha256: (sha ?: '').toString().trim().toLowerCase()
-                ]
+        // 展开成 [{path, url, sha256}]，后面的下载逻辑只认这三个字段
+        def entries = []
+        fileMap.each { pathKey, shaValue ->
+            String path = pathKey.toString()
+            String sha = (shaValue ?: '').toString().trim().toLowerCase()
+            def segments = (path.split('/') as List)
+            if (path.isEmpty() || path.startsWith('/') || path.contains('\\') || path.contains(':')
+                    || segments.any { it == '' || it == '.' || it == '..' }) {
+                throw new GradleException('清单里有非法路径: ' + path)
             }
+            if (!(sha ==~ /[0-9a-f]{64}/)) {
+                throw new GradleException('清单条目的 sha256 不是 64 位十六进制: ' + path)
+            }
+            entries << [path: path, url: source + '/' + path, sha256: sha]
         }
-        if (raw.isEmpty()) {
-            throw new GradleException('清单里没有任何条目: ' + manifestFile)
-        }
-
-        def invalid = raw.findAll { !it.path || !(it.sha256 ==~ /[0-9a-f]{64}/) }
-        if (invalid) {
-            throw new GradleException('清单条目缺少 path 或 sha256 不是 64 位十六进制: '
-                    + invalid.collect { it.path ?: '(无 path)' })
-        }
-        def duplicated = raw.groupBy { it.path }.findAll { it.value.size() > 1 }.keySet()
-        if (duplicated) {
-            throw new GradleException('清单里有重复的 path: ' + duplicated)
-        }
-
-        // 任务主体调用的唯一入口：默认匿名下载
-        def fetchItem = publicDownload
-
-        // ═════════════════════ 私密拉取（需要令牌，公开后整段删除）═════════════════════
-        //
-        // 私有仓库下 https://github.com/<owner>/<repo>/releases/download/<tag>/<file> 对任何
-        // 形式的 Authorization 都返回 404（Bearer / token / basic / access_token 均实测如此），
-        // 只有 api.github.com 的资产端点认令牌。所以这里要先用明文地址查出对应资产的 API 地址，
-        // 带令牌从那里下载。
-        //
-        // 令牌由外部显式给出（GITHUB_TOKEN 或 GH_TOKEN 环境变量），任务不去任何地方猜测
-        // 或探测凭据；没给就是没有，此时走匿名下载，失败即失败。
-        //
-        // **仓库公开后的清理**：删掉从本行上方 ═ 到这里「私密拉取结束」之间的整段
-        // （含正文里的令牌读取）。上面那句 def fetchItem = publicDownload 是默认实现，
-        // 本段只是把它覆盖成「有令牌先走私密」；删完整段，调用点自动回到匿名下载，
-        // 任务主体和公共部分一行都不用改。
 
         String providedToken = System.getenv('GITHUB_TOKEN') ?: System.getenv('GH_TOKEN')
         String token = (providedToken != null && providedToken.trim().length() > 0)
                 ? providedToken.trim() : null
+        Map headers = (token != null) ? [Authorization: 'Bearer ' + token] : [:]
+        logger.lifecycle('内置包体: ' + (token != null ? '带令牌同步' : '匿名同步') + '  ' + source)
 
-        // 'owner/repo/tag' -> [资产名: API 资产地址]，同一 tag 只查一次 API
-        def releaseCache = [:]
-
-        // 从条目地址里取 owner/repo（地址 = release 前缀 + "/" + tag + "/" + 文件名）。
-        // 只能在运行期按条目现算：清单是任务执行时才读进内存的，配置阶段拿不到那个前缀。
-        def repoOf = { String url ->
-            String prefix = 'https://github.com/'
-            if (!url.startsWith(prefix)) {
-                return null
-            }
-            String rest = url.substring(prefix.length())
-            int cut = rest.indexOf('/releases/')
-            if (cut <= 0) {
-                return null
-            }
-            def parts = rest.substring(0, cut).split('/')
-            if (parts.length != 2) {
-                return null
-            }
-            return [owner: parts[0], repo: parts[1]]
-        }
-
-        // 查 API 把明文地址换成资产地址。查不到（令牌无效、网络异常、tag 写错）返回 null，
-        // 调用方随即退回公开拉取，让真正的失败原因在那边暴露出来。
-        def resolveApiAsset = { Map repo, String tag, String name ->
-            Map assets = releaseCache[tag]
-            if (assets == null) {
-                assets = [:]
-                try {
-                    HttpRequest req = HttpRequest.newBuilder(URI.create('https://api.github.com/repos/'
-                            + repo.owner + '/' + repo.repo + '/releases/tags/' + tag))
-                            .timeout(Duration.ofMinutes(2))
-                            .header('User-Agent', 'winfusion-build')
-                            .header('Accept', 'application/vnd.github+json')
-                            .header('Authorization', 'Bearer ' + token)
-                            .GET()
-                            .build()
-                    HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString())
-                    if (resp.statusCode() == 200) {
-                        def releaseDoc = new JsonSlurper().parseText(resp.body())
-                        (releaseDoc.assets ?: []).each { a ->
-                            if (a?.name && a?.url) {
-                                assets[a.name.toString()] = a.url.toString()
-                            }
-                        }
-                    }
-                } catch (Exception ignored) {
-                    // 解析不到就退回公开拉取
-                }
-                releaseCache[tag] = assets
-            }
-            return assets[name]
-        }
-
-        // @return true 表示本次退回了匿名拉取
-        def privateDownload = { Map item, File target ->
-            Map repo = repoOf(item.url)
-            if (repo != null) {
-                String apiAsset = resolveApiAsset(repo, item.tag, item.name)
-                if (apiAsset != null) {
-                    Map r = downloadTo(item, apiAsset,
-                            [Authorization: 'Bearer ' + token, Accept: 'application/octet-stream'], target)
-                    if (r.ok) {
-                        return false
-                    }
-                    // 401/403/404 视为令牌无效或仓库已公开，换匿名再试一次；
-                    // 其余（5xx、超时）不降级，直接失败。
-                    if (!(r.status in [401, 403, 404])) {
-                        throw failHttp(item, r, null)
-                    }
-                }
-            }
-            Map r = downloadTo(item, item.url, [:], target)
-            if (!r.ok) {
-                throw failHttp(item, r,
-                        '已用令牌尝试，也试过匿名：令牌可能无效或过期，或者地址里的 tag 与文件名不对')
-            }
-            logger.lifecycle('    令牌被拒或无法解析，已改为匿名拉取（本次运行内不再使用令牌）')
-            return true
-        }
-
-        // 覆盖公开段的 fetchItem：有令牌一律先走私密，被拒一次后整个运行改为匿名。
-        boolean modeAnnounced = false
-        fetchItem = { Map item, File target ->
-            if (!modeAnnounced) {
-                modeAnnounced = true
-                logger.lifecycle('内置组件包体: ' + (token != null ? '使用外部提供的令牌同步' : '匿名同步'))
-            }
-            if (token == null) {
-                return publicDownload(item, target)
-            }
-            boolean fellBack = privateDownload(item, target)
-            if (fellBack) {
-                token = null
-            }
-            return fellBack
-        }
-
-        // ═════════════════════════ 私密拉取结束 ═════════════════════════
         int ready = 0
         int added = 0
         int updated = 0
 
-        raw.each { item ->
+        entries.each { item ->
             File target = new File(assetsDir, item.path)
 
             if (target.isFile() && sha256Of(target) == item.sha256) {
                 ready++
                 return
-            }
-
-            if (!item.url) {
-                throw new GradleException('缺少包体，且清单里没有下载地址: ' + item.path
-                        + '\n  该包需要本地产出后放到: ' + target)
             }
 
             boolean existed = target.isFile()
@@ -436,7 +285,10 @@ tasks.register('syncPackages') {
                 throw new GradleException('无法创建目录: ' + parent)
             }
 
-            fetchItem(item, target)
+            Map r = downloadTo(item, item.url, headers, target)
+            if (!r.ok) {
+                throw failHttp(item, r, null)
+            }
 
             if (existed) {
                 updated++
@@ -445,6 +297,6 @@ tasks.register('syncPackages') {
             }
         }
 
-        logger.lifecycle('内置组件包体: 就绪 ' + ready + ' 个，更新 ' + updated + ' 个，新增 ' + added + ' 个')
+        logger.lifecycle('内置包体: 就绪 ' + ready + ' 个，更新 ' + updated + ' 个，新增 ' + added + ' 个')
     }
 }

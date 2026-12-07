@@ -3,8 +3,9 @@ plugins {
     id 'androidx.navigation.safeargs'
 }
 
-// 内置组件包体（rootfs / wine / dxvk 等 .tzst）不进主仓库，统一清单在 gradle/bundles.json。
-// 同步包体用 ./gradlew syncPackages（按清单建目录、下载、校验 sha256）。
+// 内置组件包体（rootfs / wine / dxvk 等 .tzst）不进主仓库：包体托管在 wfp 仓库的
+// builtin/ 下，gradle/bundles.json 只记 source（某个提交的 raw 目录）和每个文件的 sha256。
+// 同步包体用 ./gradlew syncPackages（逐条比对，只下载缺失或变了的文件）。
 //
 // 只在显式请求 syncPackages 时才把这个脚本纳入构建：它是个纯增量能力，不参与编译，
 // 也没有任何理由在 assembleDebug / IDE 同步时被加载。写成无条件的 apply from: 会让它
