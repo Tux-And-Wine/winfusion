@@ -171,6 +171,7 @@ public class Weston {
             westonSurfaceView.getHolder().addCallback(surfaceHolderCallback);
         }
         westonSurfaceView.configureForRenderer(westonConfig.getRendererType(),
+                westonConfig.getScalingMode(),
                 westonConfig.getScreenWidth(), westonConfig.getScreenHeight(),
                 westonConfig.getRenderRefreshRate(), () -> {
                     synchronized (lifecycleLock) {

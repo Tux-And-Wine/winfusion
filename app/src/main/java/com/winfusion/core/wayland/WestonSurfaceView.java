@@ -104,22 +104,38 @@ public class WestonSurfaceView extends GLSurfaceView {
         return completion;
     }
 
-    public void configureForRenderer(int rendererType, int width, int height, int refreshRate,
+    public void configureForRenderer(int rendererType, int scalingMode,
+                                     int width, int height, int refreshRate,
                                      @NonNull Runnable configured) {
         post(() -> {
             requestRefreshRate(refreshRate);
 
             ConstraintLayout.LayoutParams params =
                     (ConstraintLayout.LayoutParams) getLayoutParams();
-            params.width = 0;
-            params.height = 0;
             params.startToStart = ConstraintSet.PARENT_ID;
             params.endToEnd = ConstraintSet.PARENT_ID;
             params.topToTop = ConstraintSet.PARENT_ID;
             params.bottomToBottom = ConstraintSet.PARENT_ID;
             params.horizontalBias = 0.5f;
             params.verticalBias = 0.5f;
-            params.dimensionRatio = width + ":" + height;
+
+            if (scalingMode == WestonConfig.SCALING_STRETCH) {
+                /* 拉伸：四边贴住窗口、去掉宽高比约束。容器比例和屏幕不一致时画面会变形，
+                 * 这是这一档的定义，不是错误。 */
+                params.width = 0;
+                params.height = 0;
+                params.dimensionRatio = null;
+            } else if (scalingMode == WestonConfig.SCALING_ORIGINAL) {
+                /* 原始：按容器分辨率的物理像素 1:1 摆，不缩放；比屏幕大的部分被裁掉。 */
+                params.width = width;
+                params.height = height;
+                params.dimensionRatio = null;
+            } else {
+                /* 适应（默认）：等比缩放到窗口内并居中，多出来的方向留黑边。 */
+                params.width = 0;
+                params.height = 0;
+                params.dimensionRatio = width + ":" + height;
+            }
             setLayoutParams(params);
             getHolder().setFixedSize(width, height);
 

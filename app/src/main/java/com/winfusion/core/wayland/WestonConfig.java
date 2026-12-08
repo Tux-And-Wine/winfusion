@@ -14,8 +14,16 @@ public class WestonConfig {
     public static final String DefaultXkbModel = "pc105";
     public static final String DefaultXkbLayout = "us";
 
+    /** 画面缩放：等比缩放进窗口，多余的方向留黑边。 */
+    public static final int SCALING_FIT = 0;
+    /** 画面缩放：拉伸铺满窗口，容器比例与屏幕不一致时会变形。 */
+    public static final int SCALING_STRETCH = 1;
+    /** 画面缩放：按容器分辨率的物理像素 1:1 摆放，不缩放，超出屏幕的部分被裁掉。 */
+    public static final int SCALING_ORIGINAL = 2;
+
     protected int rendererType;
     protected int renderRefreshRate;
+    protected int scalingMode = SCALING_FIT;
     protected String socketPath;
     protected String xkbConfigRootPath;
     protected String xdgRuntimePath;
@@ -133,6 +141,22 @@ public class WestonConfig {
     public void setScreenHeight(int height) {
         screenHeight = height;
         nativeSetScreenHeight(jniHandle, height);
+    }
+
+    /**
+     * 设定画面缩放方式。
+     *
+     * <p>只决定宿主侧画面 View 怎么摆（见 {@link WestonSurfaceView#configureForRenderer}），
+     * 合成器本身始终按输出分辨率渲染，所以不需要同步到 native。</p>
+     *
+     * @param scalingMode {@link #SCALING_FIT} / {@link #SCALING_STRETCH} / {@link #SCALING_ORIGINAL}
+     */
+    public void setScalingMode(int scalingMode) {
+        this.scalingMode = scalingMode;
+    }
+
+    public int getScalingMode() {
+        return scalingMode;
     }
 
     public int getRendererType() {

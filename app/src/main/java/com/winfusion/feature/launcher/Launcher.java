@@ -1875,6 +1875,9 @@ public class Launcher {
         westonConfig.setRenderRefreshRate(
                 UiUtils.resolveRefreshRate(context, wrapper.getContainerDisplayRefreshRate()));
         westonConfig.setRendererType(mapDisplayRenderer(wrapper.getContainerDisplayRendererBackend()));
+        /* 缩放方式只影响画面 View 怎么摆（等比 / 拉伸 / 原始像素），合成器始终按输出
+         * 分辨率渲染；坐标换算全部按 View 尺寸与输出尺寸的比例走，三种都适配。 */
+        westonConfig.setScalingMode(mapDisplayScalingMode(wrapper.getContainerDisplayScalingMode()));
         /* 竖屏容器的输出是横屏分辨率转 90 度，见 SettingWrapper#getContainerOutputResolution。 */
         String[] resolution = wrapper.getContainerOutputResolution().toLowerCase().split("x");
         westonConfig.setScreenWidth(Integer.parseInt(resolution[0]));
@@ -1882,6 +1885,15 @@ public class Launcher {
 
         weston.start(executor);
         weston.setWestonGLSurfaceView(westonSurfaceView);
+    }
+
+    private static int mapDisplayScalingMode(
+            @NonNull SettingOptions.DisplayScalingMode mode) {
+        return switch (mode) {
+            case Fit -> WestonConfig.SCALING_FIT;
+            case Stretch -> WestonConfig.SCALING_STRETCH;
+            case Original -> WestonConfig.SCALING_ORIGINAL;
+        };
     }
 
     private static int mapDisplayRenderer(
