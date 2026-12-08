@@ -583,8 +583,9 @@ public final class LaunchPlan {
         command.add(profile.getWineBinaryPath().toString());
         prependMangohudWrapper(command, profile);
         command.add("explorer.exe");
+        /* 必须和合成器输出同尺寸（含方向换算），否则 Windows 桌面比画面窄/高，四周露黑边。 */
         command.add("/desktop=shell,"
-                + profile.getSettingWrapper().getContainerDisplayResolution().toLowerCase());
+                + profile.getSettingWrapper().getContainerOutputResolution().toLowerCase());
 
         if (profile.getMode() == LaunchMode.Shortcut) {
             String target = profile.getSettingWrapper().getShortcutInfoTarget();

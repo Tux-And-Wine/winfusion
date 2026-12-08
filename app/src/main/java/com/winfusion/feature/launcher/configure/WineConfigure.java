@@ -221,7 +221,7 @@ public class WineConfigure extends Configure {
         String value = profile.getSettingWrapper().getContainerWallpaper();
         // 壁纸按桌面分辨率出图：Wine 是直接铺满的，给低分辨率的图就等于让它在高分辨率下
         // 硬拉伸（4:3 桌面上还会整体变形）。分辨率改过之后下次启动会重新生成。
-        String resolution = profile.getSettingWrapper().getContainerDisplayResolution();
+        String resolution = profile.getSettingWrapper().getContainerOutputResolution();
         try {
             WineThemeManager.apply(context, profile.getContainer(), value, resolution);
         } catch (IOException | RuntimeException e) {

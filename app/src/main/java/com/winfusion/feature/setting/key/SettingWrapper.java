@@ -19,6 +19,7 @@ import com.winfusion.feature.setting.value.ConfigPrimitive;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 // 内置音色库名在 manager 的 Constants 里；本文件不涉及另一个同名的 Constants，
 // 但保持与 SettingKeys 一致的静态导入写法，避免以后加 import 时踩到同名类。
@@ -197,6 +198,33 @@ public class SettingWrapper {
     public SettingOptions.DisplayOrientation getContainerDisplayOrientation() {
         return SettingOptions.DisplayOrientation.from(
                 getFromLocalPriority(SettingKeys.ContainerDisplayOrientation).getAsString());
+    }
+
+    /**
+     * 虚拟显示器实际输出的分辨率（已按屏幕方向交换宽高）。
+     *
+     * <p>设置里的分辨率是「横屏下的宽高」，竖屏容器要把它转 90 度：输出宽用设置里的高、
+     * 输出高用设置里的宽。合成器输出、Wine 的虚拟桌面、壁纸出图三处必须用同一个值，
+     * 否则画面比例和 Windows 桌面尺寸对不上。</p>
+     *
+     * @return 形如 {@code 1280x720} 的分辨率字符串
+     */
+    @NonNull
+    public String getContainerOutputResolution() {
+        String configured = getContainerDisplayResolution();
+        String[] parts = configured.trim().toLowerCase(Locale.ENGLISH).split("x");
+        int width;
+        int height;
+        try {
+            width = Integer.parseInt(parts[0].trim());
+            height = Integer.parseInt(parts[1].trim());
+        } catch (RuntimeException e) {
+            /* 配置写坏时不要把异常抛到启动链上：原样返回，交给调用方按自己的方式兜底。 */
+            return configured;
+        }
+        if (getContainerDisplayOrientation() == SettingOptions.DisplayOrientation.Portrait)
+            return height + "x" + width;
+        return width + "x" + height;
     }
 
     /**

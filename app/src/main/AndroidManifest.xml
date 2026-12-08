@@ -33,11 +33,12 @@
             </intent-filter>
         </activity>
 
+        <!-- 方向不在这里写死：容器怎么摆由容器设置里的「屏幕方向」决定，
+             见 WineActivity#applyDisplayOrientation()。写死 landscape 会让那个设置永远无效。 -->
         <activity
             android:name=".activity.WineActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:exported="true"
-            android:screenOrientation="landscape"
             android:windowSoftInputMode="adjustNothing" />
 
         <activity

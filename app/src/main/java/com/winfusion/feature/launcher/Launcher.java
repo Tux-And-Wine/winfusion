@@ -1875,7 +1875,8 @@ public class Launcher {
         westonConfig.setRenderRefreshRate(
                 UiUtils.resolveRefreshRate(context, wrapper.getContainerDisplayRefreshRate()));
         westonConfig.setRendererType(mapDisplayRenderer(wrapper.getContainerDisplayRendererBackend()));
-        String[] resolution = wrapper.getContainerDisplayResolution().toLowerCase().split("x");
+        /* 竖屏容器的输出是横屏分辨率转 90 度，见 SettingWrapper#getContainerOutputResolution。 */
+        String[] resolution = wrapper.getContainerOutputResolution().toLowerCase().split("x");
         westonConfig.setScreenWidth(Integer.parseInt(resolution[0]));
         westonConfig.setScreenHeight(Integer.parseInt(resolution[1]));
 

@@ -9,6 +9,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
@@ -63,6 +64,7 @@ import com.winfusion.feature.input.overlay.OverlayController;
 import com.winfusion.feature.input.overlay.widget.WidgetProvider;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.GlobalSettingsConfig;
+import com.winfusion.feature.setting.key.SettingOptions;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.feature.taskmanager.shm.WfHelperDriver;
@@ -237,6 +239,11 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         uuid = args.getUuid();
         execPath = args.getExecPath();
 
+        /* 容器/快捷方式要在装配视图之前解析出来：宿主方向由容器设置决定，而方向必须在
+         * 第一帧之前就定好，否则会先按系统当前方向画一帧再转过去。 */
+        resolveContainer(args);
+        applyDisplayOrientation();
+
         /* 先于 setContentView：挖孔模式与 decorFits 是窗口属性，装配视图之前设好，
          * 第一帧就是整块屏幕，不会先画一帧带黑边的再跳。容器画面要的是"整块屏幕都
          * 归它画"，包括挖孔那一条。 */
@@ -245,18 +252,6 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         UiUtils.setActivityFullscreen(this);
         showLaunchProgressDialog();
 
-        switch (mode) {
-            case Container -> container = ContainerManager.getInstance().getContainerByUUID(args.getUuid());
-            case Shortcut -> {
-                shortcut = ShortcutManager.getInstance().getShortcutByUUID(args.getUuid());
-                // 从桌面图标直接进来时进程是全新的，快捷方式缓存还是空的；
-                // 不补这一次刷新，getShortcutByUUID 必然返回 null，桌面图标就点了没反应。
-                if (shortcut == null) {
-                    ShortcutManager.getInstance().refreshShortcuts();
-                    shortcut = ShortcutManager.getInstance().getShortcutByUUID(args.getUuid());
-                }
-            }
-        }
         if (container == null && shortcut == null) {
             showErrorDialog(getString(R.string.invalid_container_or_shortcut));
             return;
@@ -271,6 +266,49 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         updateSystemPointer(true);
         // 把上下边缘从系统手势手里要回来，否则鼠标一到屏幕边缘就被 SystemUI 截走。
         applySystemGestureExclusion();
+    }
+
+    /** 按启动模式解析出容器或快捷方式；两者都不存在时由调用方报错。 */
+    private void resolveContainer(@NonNull WineActivityArgs args) {
+        switch (mode) {
+            case Container -> container =
+                    ContainerManager.getInstance().getContainerByUUID(args.getUuid());
+            case Shortcut -> {
+                shortcut = ShortcutManager.getInstance().getShortcutByUUID(args.getUuid());
+                // 从桌面图标直接进来时进程是全新的，快捷方式缓存还是空的；
+                // 不补这一次刷新，getShortcutByUUID 必然返回 null，桌面图标就点了没反应。
+                if (shortcut == null) {
+                    ShortcutManager.getInstance().refreshShortcuts();
+                    shortcut = ShortcutManager.getInstance().getShortcutByUUID(args.getUuid());
+                }
+            }
+        }
+    }
+
+    /**
+     * 按容器设置决定宿主方向。
+     *
+     * <p>容器是一块自己的虚拟显示器：横向还是纵向由设置里的「屏幕方向」决定，不能像
+     * 以前那样在 manifest 里写死 {@code landscape}——那样设置项永远是摆设。</p>
+     *
+     * <p>方向要自己锁定（{@code SCREEN_ORIENTATION_LANDSCAPE / PORTRAIT}）而不是跟随传感器：
+     * 容器的输出分辨率是启动时按这个方向算的，中途跟着物理旋转转过去，画面比例就和
+     * 合成器输出对不上了。</p>
+     */
+    private void applyDisplayOrientation() {
+        SettingWrapper wrapper;
+        if (container != null)
+            wrapper = new SettingWrapper(container.getConfig());
+        else if (shortcut != null)
+            wrapper = new SettingWrapper(shortcut.getConfig());
+        else
+            return;
+
+        boolean portrait = wrapper.getContainerDisplayOrientation()
+                == SettingOptions.DisplayOrientation.Portrait;
+        setRequestedOrientation(portrait
+                ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
     }
 
     /**
@@ -732,7 +770,10 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         for (androidx.fragment.app.Fragment fragment : getSupportFragmentManager().getFragments()) {
-            if (fragment instanceof DialogFragment dialogFragment)
+            /* 启动进度框不能跟着关：按容器设置锁方向时，如果当前物理方向与容器方向不同，
+             * 这一下配置变更就发生在 onCreate 之后、容器还没起来的时刻。 */
+            if (fragment instanceof DialogFragment dialogFragment
+                    && !(fragment instanceof LaunchProgressDialogFragment))
                 dialogFragment.dismissAllowingStateLoss();
         }
         // 屏幕尺寸变了，原来那只球可能被挤到画面外：按当前边界重新夹一次。
@@ -743,6 +784,9 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                 moveBallTo(binding.layoutBall.getTranslationX(),
                         binding.layoutBall.getTranslationY());
             });
+        /* 手势排除矩形是按画面 View 的宽高算的，横竖对调之后要按新尺寸重报一遍，
+         * 否则竖屏下上下两条带还是按横屏算的宽度。 */
+        applySystemGestureExclusion();
     }
 
     private void setupTitle() {
