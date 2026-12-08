@@ -207,6 +207,9 @@
     <string name="drive_path_resolve_failed">Failed to resolve the selected path. Please enter it manually.</string>
     <string name="file_picker_unavailable">System file picker is not available.</string>
     <string name="drive_letter_invalid">This drive letter is not allowed.</string>
+    <string name="drive_letter_required">Select a drive letter.</string>
+    <string name="drive_path_required">A mount path is required.</string>
+    <string name="drive_path_not_absolute">The mount path must be absolute and start with /.</string>
     <string name="drive_letter_duplicate">This drive letter is already in use.</string>
     <string name="drives_need_save_description">Drives have been modified. Save changes?</string>
     <string name="env_vars_need_save_description">Environment variables have been modified. Save changes?</string>

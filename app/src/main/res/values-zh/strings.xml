@@ -208,6 +208,9 @@
     <string name="drive_path_resolve_failed">无法解析所选路径，请手动输入。</string>
     <string name="file_picker_unavailable">系统文件选择器不可用。</string>
     <string name="drive_letter_invalid">不允许使用该盘符。</string>
+    <string name="drive_letter_required">请选择盘符。</string>
+    <string name="drive_path_required">请填写挂载路径。</string>
+    <string name="drive_path_not_absolute">挂载路径必须是绝对路径，以 / 开头。</string>
     <string name="drive_letter_duplicate">该盘符已被占用。</string>
     <string name="drives_need_save_description">挂载盘已修改，是否保存更改？</string>
     <string name="env_vars_need_save_description">环境变量已修改，是否保存更改？</string>

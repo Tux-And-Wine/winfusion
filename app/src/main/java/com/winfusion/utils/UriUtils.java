@@ -106,6 +106,19 @@ public final class UriUtils {
     @SuppressWarnings("deprecation")
     @Nullable
     public static String getRealPathFromUri(@NonNull Context context, @NonNull Uri uri) {
+        try {
+            return resolveRealPath(context, uri);
+        } catch (RuntimeException e) {
+            /* Uri 的形态由系统文档提供方决定，穷举不了；而这条路跑在
+             * ActivityResult 回调里，异常抛出去就是整页闪退。
+             * 解不出来就按「无法解析」处理，让用户手动输入。 */
+            return null;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Nullable
+    private static String resolveRealPath(@NonNull Context context, @NonNull Uri uri) {
         String scheme = uri.getScheme();
         if (ContentResolver.SCHEME_FILE.equals(scheme))
             return uri.getPath();
@@ -113,10 +126,10 @@ public final class UriUtils {
             return null;
 
         if (isExternalStorageDocument(uri)) {
-            String docId = DocumentsContract.getDocumentId(uri);
+            String docId = getDocumentId(uri);
             if (docId == null)
                 return null;
-            String[] split = docId.split(":");
+            String[] split = docId.split(":", 2);
             String type = split.length > 0 ? split[0] : "";
             if ("primary".equalsIgnoreCase(type)) {
                 String path = Environment.getExternalStorageDirectory().getAbsolutePath();
@@ -131,7 +144,7 @@ public final class UriUtils {
         }
 
         if (isDownloadsDocument(uri)) {
-            String id = DocumentsContract.getDocumentId(uri);
+            String id = getDocumentId(uri);
             if (id != null) {
                 try {
                     Uri contentUri = ContentUris.withAppendedId(
@@ -146,10 +159,10 @@ public final class UriUtils {
         }
 
         if (isMediaDocument(uri)) {
-            String docId = DocumentsContract.getDocumentId(uri);
+            String docId = getDocumentId(uri);
             if (docId == null)
                 return null;
-            String[] split = docId.split(":");
+            String[] split = docId.split(":", 2);
             String type = split.length > 0 ? split[0] : "";
             Uri contentUri = null;
             if ("image".equals(type))
@@ -195,6 +208,31 @@ public final class UriUtils {
                 cursor.close();
         }
         return null;
+    }
+
+    /**
+     * 取文档 Uri 的文档 ID（形如 {@code primary:Download/1}）。
+     * <p>
+     * {@code ACTION_OPEN_DOCUMENT_TREE} 选目录返回的是「目录树」Uri
+     * （形如 {@code content://com.android.externalstorage.documents/tree/primary%3ADownload}），
+     * 它的文档 ID 只能用 {@link DocumentsContract#getTreeDocumentId(Uri)} 取；
+     * 对这类 Uri 调 {@link DocumentsContract#getDocumentId(Uri)} 会直接抛
+     * {@code IllegalArgumentException}（"Invalid URI: ..."）。
+     * 两种形态都要认，取不到就返回 null，由调用方走「手动输入」。
+     * </p>
+     *
+     * @param uri 文档 Uri 或目录树 Uri
+     * @return 文档 ID；不是文档类 Uri 时返回 null
+     */
+    @Nullable
+    private static String getDocumentId(@NonNull Uri uri) {
+        try {
+            if (DocumentsContract.isTreeUri(uri))
+                return DocumentsContract.getTreeDocumentId(uri);
+            return DocumentsContract.getDocumentId(uri);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static boolean isExternalStorageDocument(@NonNull Uri uri) {
