@@ -136,15 +136,14 @@ public final class EnvVarPresets {
             // 注意 Wine 侧只判断「变量存在且非空」，所以填 0 并不等于关闭，要关掉得删掉这一行。
             new Preset("WINE_DO_NOT_CREATE_DXGI_DEVICE_MANAGER", "1",
                     Arrays.asList("1", "0"), false, "", true),
-            new Preset("MANGOHUD", "1",
-                    Arrays.asList("1", "0"), false, "", false),
+            // MANGOHUD 与 MANGOHUD_CONFIG 不再作为容器环境变量预设：开关与配置串已经
+            // 迁到「显示 → 性能监控」页（ContainerDisplayMangohudHud / MangohudConfig），
+            // 由 LaunchPlan 统一下发，这里再留一份等于同一件事有两个入口，
+            // 改了一边另一边看不出来。
             new Preset("DXVK_ASYNC", "1",
                     Arrays.asList("1", "0"), false, "", true),
             new Preset("GST_DEBUG", "0",
                     Arrays.asList("0", "1", "2", "3", "4", "5"), false, "", true),
-            new Preset("MANGOHUD_CONFIG", DEFAULT_MANGOHUD_CONFIG,
-                    Collections.<String>emptyList(), false, "", false),
-
             new Preset("DXVK_HUD", "devinfo,fps,gpuload,version,api",
                     Arrays.asList("devinfo", "fps", "frametimes", "submissions", "drawcalls",
                             "pipelines", "descriptors", "memory", "gpuload", "version", "api",

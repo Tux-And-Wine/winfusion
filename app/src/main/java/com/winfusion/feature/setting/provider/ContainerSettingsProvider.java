@@ -378,44 +378,45 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setDescription(R.string.android_hud_description)
                         .setFlags(FLAG_DETAIL)
                         .setChildrenKeys(
+                                // 两套叠加层分开放：上面是宿主画在容器画面上的，
+                                // 下面是 MangoHud 画在游戏窗口里的。混在一串里时
+                                // 三行 MangoHud 卡在总开关与显示项之间，读起来像同一组。
+                                SettingKeys.LabelHostHud.key(),
                                 SettingKeys.ContainerDisplayAndroidHud.key(),
-                                SettingKeys.ContainerDisplayMangohudWrapper.key(),
-                                SettingKeys.ContainerDisplayMangohudHud.key(),
-                                SettingKeys.ContainerDisplayMangohudConfig.key(),
                                 SettingKeys.ContainerDisplayAndroidHudItems.key(),
                                 SettingKeys.ContainerDisplayAndroidHudStyle.key(),
                                 SettingKeys.ContainerDisplayAndroidHudBgAlpha.key(),
                                 SettingKeys.ContainerDisplayAndroidHudLabelColors.key(),
                                 SettingKeys.ContainerDisplayAndroidHudValueColors.key(),
-                                SettingKeys.ContainerDisplayAndroidHudPreview.key()
+                                SettingKeys.ContainerDisplayAndroidHudPreview.key(),
+                                SettingKeys.LabelMangohudHud.key(),
+                                SettingKeys.ContainerDisplayMangohudHud.key(),
+                                SettingKeys.ContainerDisplayMangohudWrapper.key(),
+                                SettingKeys.ContainerDisplayMangohudConfig.key()
                         )
                         .create()
         );
+
+        // container -> display -> android hud -> 分节标题（宿主画的那一层）
+        add(new LabelModel.Builder(SettingKeys.LabelHostHud.key(),
+                R.string.section_host_hud).create());
 
         // container -> display -> android hud -> 总开关
         // 与「屏幕常亮」同理：这是这个容器运行时怎么显示，与虚拟显示器参数无关。打开后
         // LaunchPlan 会给容器下发 WINFUSION_HUD / WINFUSION_HUD_SHM，容器里的
         // MangoHud 节点据此把帧率与图形 API 写进共享映射，宿主这边负责画。
-        add(
+        SwitchModel androidHudModel =
                 new SwitchModel.Builder(SettingKeys.ContainerDisplayAndroidHud.key(), config)
                         .setTitle(R.string.android_hud_enable)
                         .setDescription(R.string.android_hud_enable_description)
                         .setFlags(FLAG_NORMAL)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        add(androidHudModel);
 
-        // container -> display -> android hud -> mangohud 包装器
-        // 只有走包装器才会预加载 EGL/OpenGL 注入；纯 OpenGL 驱动靠它把帧交给
-        // WINFUSION_HUD 节点。画不画 MangoHud 自己的 HUD 由下面两个开关决定。
-        add(
-                new SwitchModel.Builder(SettingKeys.ContainerDisplayMangohudWrapper.key(), config)
-                        .setTitle(R.string.mangohud_wrapper)
-                        .setDescription(R.string.mangohud_wrapper_description)
-                        .setFlags(FLAG_NORMAL)
-                        .setDefaultSource(sourceType)
-                        .create()
-        );
+        // container -> display -> android hud -> 分节标题（MangoHud 画的那一层）
+        add(new LabelModel.Builder(SettingKeys.LabelMangohudHud.key(),
+                R.string.section_mangohud_hud).create());
 
         // container -> display -> android hud -> mangohud 自己的 HUD
         // 与安卓侧 HUD 是两套叠加层，可以同时开。配置串那条只在它打开时可编辑；
@@ -427,10 +428,27 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setFlags(FLAG_NORMAL)
                         .setDefaultSource(sourceType)
                         .create();
+        mangohudHudModel.setDetailId(R.string.mangohud_hud_detail);
+
+        // container -> display -> android hud -> mangohud 包装器
+        // 只有走包装器才会预加载 EGL/OpenGL 注入；纯 OpenGL 驱动靠它把帧交给
+        // WINFUSION_HUD 节点。画不画 MangoHud 自己的 HUD 由上面那个开关决定。
+        SwitchModel mangohudWrapperModel =
+                new SwitchModel.Builder(SettingKeys.ContainerDisplayMangohudWrapper.key(), config)
+                        .setTitle(R.string.mangohud_wrapper)
+                        .setDescription(R.string.mangohud_wrapper_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setDefaultSource(sourceType)
+                        .create();
+        // 启动方式与 EGL 注入这套机制不适合铺在列表上，收进详情。
+        mangohudWrapperModel.setDetailId(R.string.mangohud_wrapper_detail);
+        add(mangohudWrapperModel);
+
+        // 只有标题：这一行就是个配置串输入框，当前值本身就显示在详情位上，
+        // 再挂一段说明纯属占用行高。
         TextModel mangohudConfigModel =
                 new TextModel.Builder(SettingKeys.ContainerDisplayMangohudConfig.key(), config)
                         .setTitle(R.string.mangohud_config)
-                        .setDescription(R.string.mangohud_config_description)
                         .setFlags(FLAG_DETAIL)
                         .setEditable(true)
                         .setDefaultSource(sourceType)
@@ -443,7 +461,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
         add(mangohudConfigModel);
 
         // container -> display -> android hud -> 显示哪些项
-        add(
+        MultiSelectModel hudItemsModel =
                 new MultiSelectModel.Builder(SettingKeys.ContainerDisplayAndroidHudItems.key(), config)
                         .setTitle(R.string.android_hud_items)
                         .setDescription(R.string.android_hud_items_description)
@@ -452,11 +470,11 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setChoiceValues(ANDROID_HUD_ITEM_VALUES)
                         .setSimpleMode(true)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        add(hudItemsModel);
 
         // container -> display -> android hud -> 布局样式
-        add(
+        SingleChoiceModel hudStyleModel =
                 new SingleChoiceModel.Builder(SettingKeys.ContainerDisplayAndroidHudStyle.key(), config)
                         .setTitle(R.string.android_hud_style)
                         .setDescription(R.string.android_hud_style_description)
@@ -464,11 +482,11 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setChoiceNamesId(R.array.androidHudStyleNames)
                         .setChoiceValuesId(R.array.androidHudStyleValues)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        add(hudStyleModel);
 
         // container -> display -> android hud -> 背景不透明度
-        add(
+        SliderModel hudBgAlphaModel =
                 new SliderModel.Builder(SettingKeys.ContainerDisplayAndroidHudBgAlpha.key(), config)
                         .setTitle(R.string.android_hud_bg_alpha)
                         .setDescription(R.string.android_hud_bg_alpha_description)
@@ -478,11 +496,11 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setValueStep(1)
                         .setDetailsFormatter(percentageFormatter)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        add(hudBgAlphaModel);
 
         // container -> display -> android hud -> 标签颜色（三级页入口）
-        add(
+        GroupModel hudLabelColorsModel =
                 new GroupModel.Builder(SettingKeys.ContainerDisplayAndroidHudLabelColors.key())
                         .setTitle(R.string.android_hud_label_colors)
                         .setDescription(R.string.android_hud_label_colors)
@@ -497,11 +515,11 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                 SettingKeys.ContainerDisplayAndroidHudLabelTempColor.key(),
                                 SettingKeys.ContainerDisplayAndroidHudLabelTimeColor.key()
                         )
-                        .create()
-        );
+                        .create();
+        add(hudLabelColorsModel);
 
         // container -> display -> android hud -> 内容颜色（三级页入口）
-        add(
+        GroupModel hudValueColorsModel =
                 new GroupModel.Builder(SettingKeys.ContainerDisplayAndroidHudValueColors.key())
                         .setTitle(R.string.android_hud_value_colors)
                         .setDescription(R.string.android_hud_value_colors)
@@ -516,8 +534,21 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                 SettingKeys.ContainerDisplayAndroidHudValueTempColor.key(),
                                 SettingKeys.ContainerDisplayAndroidHudValueTimeColor.key()
                         )
-                        .create()
-        );
+                        .create();
+        add(hudValueColorsModel);
+
+        // 总开关统管这一组：关掉时把显示项 / 样式 / 背景 / 两组颜色入口全部置灰。
+        // 用置灰而不是隐藏 —— 隐藏会让人以为设置被清掉了（AGENTS §7.2）。
+        // 预览不参与：它本身就是调参数时对着看的，关掉总开关看不出配色也没意义。
+        BaseModel[] hostHudDetails = {hudItemsModel, hudStyleModel, hudBgAlphaModel,
+                hudLabelColorsModel, hudValueColorsModel};
+        Runnable refreshHostHudEnabled = () -> {
+            boolean enabled = androidHudModel.getValue().getAsBool();
+            for (BaseModel detail : hostHudDetails)
+                detail.setDisabled(!enabled);
+        };
+        androidHudModel.setAfterValueChange(refreshHostHudEnabled);
+        refreshHostHudEnabled.run();
 
         // 两个三级页里的具体颜色项（放在这里，不进二级页的 children）
         addColorItem(SettingKeys.ContainerDisplayAndroidHudLabelCpuColor, R.string.android_hud_color_cpu_label);

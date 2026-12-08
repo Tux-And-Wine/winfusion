@@ -637,6 +637,17 @@ public enum SettingKeys implements Key {
     // label
     Label("Label"),
 
+    /**
+     * 性能监控页的分节标题：宿主自己画的那一层。
+     * <p>
+     * 页面里装的是两套互不相干的叠加层 —— 宿主叠在容器画面上的，和 MangoHud 画在
+     * 游戏窗口里的。不分节时三行 MangoHud 卡在「总开关」与「显示项」中间，
+     * 读起来像是同一组设置。
+     * </p>
+     */
+    LabelHostHud(Label, "HostHud"),
+    /** 性能监控页的分节标题：MangoHud 自己画的那一层（含启动用的包装器）。 */
+    LabelMangohudHud(Label, "MangohudHud"),
     /** 总设置「杂项」分组的标题（光标主题 / 光标大小 / 鼠标灵敏度）。 */
     LabelGeneralMisc(Label, "GeneralMisc"),
     LabelGeneralInput(Label, "GeneralInput"),

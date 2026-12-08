@@ -815,13 +815,20 @@
     <string name="container_wallpaper_description">桌面壁纸与配色主题。</string>
     <!-- 安卓侧 HUD（与 MangoHud 自己的 HUD 无关） -->
     <string name="android_hud">性能监控(HUD)</string>
+    <string name="section_host_hud">宿主 HUD</string>
+    <string name="section_mangohud_hud">MangoHud</string>
     <string name="android_hud_description">在容器画面上叠加性能信息，并控制 MangoHud 自己的游戏内 HUD。</string>
     <string name="mangohud_wrapper">MangoHud 包装器</string>
-    <string name="mangohud_wrapper_description">通过 mangohud 包装器启动 Wine。它会设置 MANGOHUD=1 并预加载 EGL/OpenGL 注入；纯 OpenGL 驱动下性能监控要靠它才能拿到帧数据。</string>
+    <string name="mangohud_wrapper_description">纯 OpenGL 驱动下，性能监控要靠它才取得到帧。</string>
+    <string name="mangohud_wrapper_detail">通过 mangohud 包装器启动，命令行变成 mangohud [box64] wine …。包装器会设置 MANGOHUD=1 并预加载 libMangoHud_shim.so，由 shim 接管 EGL 的 swap。纯 OpenGL 驱动（不经 zink 转译 Vulkan）只有走这条路径才拿得到帧；只靠 Vulkan 层时生效的永远是 zink 生成的那个 Vulkan 实例。
+
+它只负责启动方式与 EGL 注入，画不画 MangoHud 自己的 HUD 由下面两项决定。</string>
     <string name="mangohud_hud">MangoHud HUD</string>
-    <string name="mangohud_hud_description">在游戏窗口里显示 MangoHud 自己的叠加层。可以与性能监控同时开启；纯 OpenGL 驱动还需要打开 MangoHud 包装器。</string>
+    <string name="mangohud_hud_description">在游戏窗口内显示 MangoHud 自己的叠加层。</string>
+    <string name="mangohud_hud_detail">与宿主 HUD 互不冲突，可以同时开。Vulkan / zink 驱动只要有 MANGOHUD=1 就能加载层；纯 OpenGL 驱动还需要同时打开「MangoHud 包装器」，否则 shim 不会预加载，GL 的 swap 没人接管。
+
+关掉时下发 no_display=1，包装器只采集不绘制。</string>
     <string name="mangohud_config">MangoHud 参数</string>
-    <string name="mangohud_config_description">逗号分隔的 MangoHud 配置项，例如 fps,gpu_stats,cpu_stats,position=top-left。仅在显示 MangoHud HUD 时使用。</string>
     <string name="android_hud_enable">启用性能监控</string>
     <string name="android_hud_enable_description">开启后，容器运行时将在画面上方叠加显示所选的监控信息。</string>
     <string name="android_hud_items">显示项目</string>

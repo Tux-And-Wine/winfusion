@@ -824,13 +824,16 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="container_wallpaper_description">Desktop wallpaper and color theme.</string>
     <!-- Android-side HUD (independent of the MangoHud overlay itself) -->
     <string name="android_hud">Performance Monitor (HUD)</string>
+    <string name="section_host_hud">Host HUD</string>
+    <string name="section_mangohud_hud">MangoHud</string>
     <string name="android_hud_description">Overlays performance data on the container screen, and controls MangoHud\'s own in-game HUD.</string>
     <string name="mangohud_wrapper">MangoHud wrapper</string>
-    <string name="mangohud_wrapper_description">Launch Wine through the mangohud wrapper. It sets MANGOHUD=1 and preloads the EGL/OpenGL hook, which real OpenGL drivers need for the performance monitor to receive frame data.</string>
+    <string name="mangohud_wrapper_description">Real OpenGL drivers need it for the performance monitor to receive frames.</string>
+    <string name="mangohud_wrapper_detail">The command line becomes mangohud [box64] wine …. The wrapper sets MANGOHUD=1 and preloads libMangoHud_shim.so, which takes over the EGL swap. Real OpenGL drivers (no zink translation to Vulkan) only get real frames through this path; relying on the Vulkan layer alone always reports the Vulkan instance zink created.\n\nIt only controls the launch method and the EGL hook; whether MangoHud draws its own HUD is decided by the two items below.</string>
     <string name="mangohud_hud">MangoHud HUD</string>
-    <string name="mangohud_hud_description">Show MangoHud\'s own overlay inside the game window. It can be combined with the performance monitor; real OpenGL drivers also need the MangoHud wrapper.</string>
+    <string name="mangohud_hud_description">Shows MangoHud\'s own overlay inside the game window.</string>
+    <string name="mangohud_hud_detail">Independent of the host HUD, both can be enabled at once. Vulkan / zink drivers only need MANGOHUD=1 to load the layer; OpenGL drivers additionally need the MangoHud wrapper, otherwise the shim is not preloaded and nothing takes over the GL swap.\n\nWhen disabled, no_display=1 is passed so the wrapper only collects data.</string>
     <string name="mangohud_config">MangoHud options</string>
-    <string name="mangohud_config_description">Comma-separated MangoHud options, e.g. fps,gpu_stats,cpu_stats,position=top-left. Used only when the MangoHud HUD is shown.</string>
     <string name="android_hud_enable">Enable performance monitor</string>
     <string name="android_hud_enable_description">When enabled, the selected monitor information is overlaid on the container screen at runtime.</string>
     <string name="android_hud_items">Displayed items</string>
