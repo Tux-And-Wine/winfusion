@@ -47,7 +47,9 @@ jobs:
             "ndk;29.0.14206865"
 
       - name: Build debug APK
-        run: ./gradlew --no-daemon assembleDebug
+        run: |
+          ./gradlew syncPackages
+          ./gradlew --no-daemon assembleDebug
 
       - name: Upload APK to Release
         # PR 只编译、不发布：来自 fork 的 PR 拿不到写权限，这一步必然失败，
