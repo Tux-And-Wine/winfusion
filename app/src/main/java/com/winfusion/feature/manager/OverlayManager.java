@@ -215,6 +215,12 @@ public final class OverlayManager {
         } catch (IOException | OverlayParser.BadOverlayProfileFormatException e) {
             Log.e(TAG, "Failed to import overlay.", e);
             return null;
+        } catch (RuntimeException e) {
+            /* 选错文件是常态（文件管理器里随手点一个 .json 很常见）：内容能当 JSON 读、
+             * 但缺字段的那些会在解析深处抛 NPE / IllegalStateException。这条路跑在
+             * 容器页里，抛出去就是整个游戏跟着崩，所以统一按"导入失败"处理。 */
+            Log.e(TAG, "Failed to import overlay: malformed profile.", e);
+            return null;
         }
     }
 

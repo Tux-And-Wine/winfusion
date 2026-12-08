@@ -4,11 +4,15 @@ import static android.content.Context.MODE_PRIVATE;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -24,6 +28,8 @@ import android.view.ViewConfiguration;
 import android.view.WindowManager;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -34,6 +40,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.ActivityWineBinding;
+import com.winfusion.dialog.ControlOverlayDialogFragment;
 import com.winfusion.dialog.EditTextDialogFragment;
 import com.winfusion.dialog.EditTextDialogFragmentArgs;
 import com.winfusion.dialog.LaunchProgressDialogFragment;
@@ -122,6 +129,26 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     private Shortcut shortcut;
     private int launchProgress = -1;
     private Overlay editingOverlay;
+    /**
+     * 容器内导入控件文件。
+     *
+     * <p>玩游戏时临时想起某个方案没导进来，直接在抽屉里选文件导，不必退出容器。
+     * 导入走的是同一套 {@link OverlayManager#importOverlay(Uri)}，落盘位置与全局设置页
+     * 完全一致，退出容器后在全局列表里也能看到。</p>
+     */
+    /** 虚拟按键方案对话框的 tag，用它在导入完成后找到并刷新/关闭那个对话框。 */
+    private static final String CONTROL_OVERLAY_DIALOG_TAG = "control_overlay_dialog";
+
+    private final ActivityResultLauncher<Intent> overlayImportLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+                        if (result.getResultCode() != Activity.RESULT_OK
+                                || result.getData() == null)
+                            return;
+                        Uri uri = result.getData().getData();
+                        if (uri != null)
+                            importOverlay(uri);
+                    });
     /**
      * 侧栏里的暂停 / 恢复项。
      *
@@ -1183,34 +1210,70 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     }
 
     private void showControlOverlayDialog() {
-        ArrayList<String> items = new ArrayList<>();
-        items.add(getString(R.string.create_overlay));
-        items.add(getString(R.string.control_overlay_off));
+        if (getSupportFragmentManager().findFragmentByTag(CONTROL_OVERLAY_DIALOG_TAG) != null)
+            return;
 
-        ArrayList<Overlay> overlays = new ArrayList<>(OverlayManager.getInstance().getOverlays());
-        for (Overlay overlay : overlays)
-            items.add(overlay.getProfile().getName());
+        ControlOverlayDialogFragment dialog = new ControlOverlayDialogFragment();
+        dialog.setCallback(new ControlOverlayDialogFragment.Callback() {
+            @Override
+            public void onCreateOverlay() {
+                dismissControlOverlayDialog();
+                showCreateOverlayDialog();
+            }
 
-        String[] itemArray = items.toArray(new String[0]);
-        new WrappedDialogFragment(
-                new MaterialAlertDialogBuilder(this)
-                        .setTitle(R.string.control_overlay)
-                        .setItems(itemArray, (dialog, which) -> {
-                            if (which == 0) {
-                                showCreateOverlayDialog();
-                                return;
-                            }
-                            if (which == 1) {
-                                // 只停掉虚拟按键，不把覆盖层一起藏掉：触摸板就挂在覆盖层上，
-                                // 视图 GONE 之后屏幕上就再没有能移动指针的入口了。
-                                binding.overlay.getController().clearProfile();
-                                binding.overlay.setVisibility(VISIBLE);
-                                return;
-                            }
-                            showOverlayActionDialog(overlays.get(which - 2));
-                        })
-                        .create()
-        ).show(getSupportFragmentManager(), null);
+            @Override
+            public void onImportOverlay() {
+                /* 不关这个对话框：选文件要离开一会儿，回来还得落在同一个列表上
+                 * （列表在 onResume 里刷新）。 */
+                chooseOverlayToImport();
+            }
+
+            @Override
+            public void onDisableOverlay() {
+                dismissControlOverlayDialog();
+                // 只停掉虚拟按键，不把覆盖层一起藏掉：触摸板就挂在覆盖层上，
+                // 视图 GONE 之后屏幕上就再没有能移动指针的入口了。
+                binding.overlay.getController().clearProfile();
+                binding.overlay.setVisibility(VISIBLE);
+            }
+
+            @Override
+            public void onSelectOverlay(@NonNull Overlay overlay) {
+                dismissControlOverlayDialog();
+                showOverlayActionDialog(overlay);
+            }
+        });
+        dialog.show(getSupportFragmentManager(), CONTROL_OVERLAY_DIALOG_TAG);
+    }
+
+    private void dismissControlOverlayDialog() {
+        androidx.fragment.app.Fragment fragment =
+                getSupportFragmentManager().findFragmentByTag(CONTROL_OVERLAY_DIALOG_TAG);
+        if (fragment instanceof DialogFragment dialogFragment)
+            dialogFragment.dismissAllowingStateLoss();
+    }
+
+    /** 选一个 .iec 文件导进来；导入后直接进「加载 / 编辑」那一步，省一次点击。 */
+    private void chooseOverlayToImport() {
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        /* 方案文件是自定义后缀 .iec，系统没有为它注册 MIME，只能整体放开再靠解析兜底。 */
+        intent.setType("*/*");
+        try {
+            overlayImportLauncher.launch(intent);
+        } catch (ActivityNotFoundException e) {
+            UiUtils.showShortToast(this, R.string.file_picker_unavailable);
+        }
+    }
+
+    private void importOverlay(@NonNull Uri uri) {
+        Overlay overlay = OverlayManager.getInstance().importOverlay(uri);
+        if (overlay == null) {
+            UiUtils.showShortToast(this, R.string.import_failed);
+            return;
+        }
+        UiUtils.showShortToast(this, R.string.import_success);
+        dismissControlOverlayDialog();
+        showOverlayActionDialog(overlay);
     }
 
     private void showCreateOverlayDialog() {

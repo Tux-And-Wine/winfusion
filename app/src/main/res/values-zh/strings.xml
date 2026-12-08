@@ -623,6 +623,10 @@
 
     <string name="saved_to">已保存到：</string>
     <string name="import_success">导入成功。</string>
+    <string name="import_failed">导入失败：文件读不到，或者不是有效的控件方案。</string>
+    <string name="overlay_count">%1$d 个方案</string>
+    <string name="overlay_widget_count">%1$d 个控件</string>
+    <string name="overlays_empty">还没有方案。用右下角的「新建方案」建一个，或者「导入」现成的控件文件。</string>
     <string name="invalid_container">容器无效。</string>
     <string name="invalid_parameter">参数无效。</string>
     <string name="unsupported_value">不支持的值。</string>
@@ -649,7 +653,7 @@
     <string name="task_manager">任务管理器</string>
     <string name="mobile_keyboard">手机键盘</string>
     <string name="control_overlay">虚拟按键</string>
-    <string name="control_overlay_off">关闭</string>
+    <string name="control_overlay_off">关闭按键</string>
     <string name="task_manager_empty">暂无进程信息。</string>
     <string name="task_manager_unavailable">任务管理器未连接。</string>
     <string name="processes">进程</string>

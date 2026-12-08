@@ -631,6 +631,10 @@ Changing this takes effect on the next container start: sharing depends on a Way
 
     <string name="saved_to">Saved to: </string>
     <string name="import_success">Import successfully.</string>
+    <string name="import_failed">Import failed: the file is unreadable or not a valid overlay profile.</string>
+    <string name="overlay_count">%1$d overlays</string>
+    <string name="overlay_widget_count">%1$d widgets</string>
+    <string name="overlays_empty">No overlays yet. Create one with New overlay at the bottom right, or import an existing profile file.</string>
     <string name="invalid_container">Invalid container.</string>
     <string name="invalid_parameter">Invalid parameter.</string>
     <string name="unsupported_value">Unsupported value.</string>
@@ -657,7 +661,7 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="task_manager">Task manager</string>
     <string name="mobile_keyboard">Mobile keyboard</string>
     <string name="control_overlay">Control overlay</string>
-    <string name="control_overlay_off">Off</string>
+    <string name="control_overlay_off">Turn off</string>
     <string name="task_manager_empty">No processes reported yet.</string>
     <string name="task_manager_unavailable">Task manager is not connected.</string>
     <string name="processes">Processes</string>
