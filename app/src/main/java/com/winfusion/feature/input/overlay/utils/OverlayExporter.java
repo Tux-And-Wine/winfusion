@@ -14,6 +14,7 @@ import com.winfusion.feature.input.overlay.OverlayProfile;
 import com.winfusion.feature.input.overlay.bind.Binding;
 import com.winfusion.feature.input.overlay.widget.BaseWidget;
 import com.winfusion.feature.input.overlay.widget.ButtonWidget;
+import com.winfusion.feature.input.overlay.widget.ComboWidget;
 import com.winfusion.feature.input.overlay.widget.DPadWidget;
 import com.winfusion.feature.input.overlay.widget.ThumbStickWidget;
 import com.winfusion.feature.input.overlay.widget.WidgetType;
@@ -63,8 +64,11 @@ public final class OverlayExporter {
 
     @NonNull
     private static JsonObject configToJson(@NonNull BaseWidget.Config config) {
-        if (config instanceof ButtonWidget.Config buttonConfig)
-            return buttonToJson(buttonConfig);
+        /* ComboWidget.Config 是 ButtonWidget.Config 的子类，必须先判。 */
+        if (config instanceof ComboWidget.Config comboConfig)
+            return buttonToJson(comboConfig, WidgetType.Combo);
+        else if (config instanceof ButtonWidget.Config buttonConfig)
+            return buttonToJson(buttonConfig, WidgetType.Button);
         else if (config instanceof DPadWidget.Config dpadConfig)
             return dpadToJson(dpadConfig);
         else if (config instanceof ThumbStickWidget.Config thumbStickConfig)
@@ -74,9 +78,10 @@ public final class OverlayExporter {
     }
 
     @NonNull
-    private static JsonObject buttonToJson(@NonNull ButtonWidget.Config config) {
+    private static JsonObject buttonToJson(@NonNull ButtonWidget.Config config,
+                                          @NonNull WidgetType type) {
         JsonObject json = new JsonObject();
-        json.add(Type, new JsonPrimitive(WidgetType.Button.name()));
+        json.add(Type, new JsonPrimitive(type.name()));
         baseToJson(config, json);
         json.add(Shape, new JsonPrimitive(config.shape.toString()));
         json.add(Text, new JsonPrimitive(config.text));

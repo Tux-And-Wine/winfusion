@@ -22,6 +22,7 @@ import com.winfusion.feature.input.overlay.popupwindow.WidgetEditorPopupWindow;
 import com.winfusion.feature.input.overlay.utils.OverlayBuilder;
 import com.winfusion.feature.input.overlay.widget.BaseWidget;
 import com.winfusion.feature.input.overlay.widget.ButtonWidget;
+import com.winfusion.feature.input.overlay.widget.ComboWidget;
 import com.winfusion.feature.input.overlay.widget.DPadWidget;
 import com.winfusion.feature.input.overlay.widget.ThumbStickWidget;
 import com.winfusion.feature.input.overlay.widget.TouchpadWidget;
@@ -30,6 +31,7 @@ import com.winfusion.feature.input.overlay.widget.WidgetType;
 import com.winfusion.utils.UiUtils;
 
 import java.lang.ref.WeakReference;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.function.Consumer;
@@ -305,9 +307,20 @@ public class OverlayController implements WidgetProvider {
             sink.accept(message);
     }
 
+    /** 强制松开所有按住的输出（手势取消、切换状态、换方案）。 */
     public void resetInputState() {
+        resetInputState(true);
+    }
+
+    /**
+     * 复位输入状态。
+     *
+     * @param force {@code true}：无条件松开；{@code false}：新手势开始，只清手势跟踪，
+     *              开关式按钮跨手势保持的按下状态不要动
+     */
+    public void resetInputState(boolean force) {
         for (BaseWidget<?> widget : widgets)
-            widget.resetInputState();
+            widget.resetInputState(force);
         touchpadWidget.resetInputState();
         overlayView.invalidate();
     }
@@ -426,10 +439,22 @@ public class OverlayController implements WidgetProvider {
                     throw new IllegalStateException("Selected widget must not be null");
 
                 BaseWidget<?> newWidget;
-                if (type == WidgetType.Button) {
-                    ButtonWidget.Config config = new ButtonWidget.Config();
+                if (type == WidgetType.Button || type == WidgetType.Combo) {
+                    ButtonWidget.Config config = type == WidgetType.Combo
+                            ? new ComboWidget.Config() : new ButtonWidget.Config();
                     config.set(selectedWidget.getConfig());
-                    newWidget = new ButtonWidget(OverlayController.this, config);
+                    /* 按钮与组合键互换时外观、文字、开关式与已配的绑定都该留下：
+                     * BaseWidget.Config#set 只管位置/大小/透明度，它不认识按钮特有的字段。 */
+                    if (selectedWidget instanceof ButtonWidget button)
+                        copyButtonConfig(button.getConfig(), config);
+                    /* 切回普通按钮就把多出来的绑定清掉：按钮只有一个绑定，留着的话
+                     * 导出后重新加载时「有多个绑定」会被判成组合键，类型自己变回去。 */
+                    if (type == WidgetType.Button) {
+                        Arrays.fill(config.bindings, 1, ButtonWidget.MaxBindingCount, null);
+                    }
+                    newWidget = type == WidgetType.Combo
+                            ? new ComboWidget(OverlayController.this, config)
+                            : new ButtonWidget(OverlayController.this, config);
                 } else if (type == WidgetType.DPad) {
                     DPadWidget.Config config = new DPadWidget.Config();
                     config.set(selectedWidget.getConfig());
@@ -448,6 +473,15 @@ public class OverlayController implements WidgetProvider {
                 overlayView.invalidate();
             }
         });
+    }
+
+    /** 把按钮类控件的外观与绑定整体搬到新配置上（按钮 ↔ 组合键切换时用）。 */
+    private static void copyButtonConfig(@NonNull ButtonWidget.Config from,
+                                         @NonNull ButtonWidget.Config to) {
+        to.shape = from.shape;
+        to.text = from.text;
+        to.toggleSwitch = from.toggleSwitch;
+        System.arraycopy(from.bindings, 0, to.bindings, 0, ButtonWidget.MaxBindingCount);
     }
 
     private void updateEditor(@Nullable BaseWidget<?> widget) {

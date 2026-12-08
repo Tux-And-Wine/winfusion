@@ -16,6 +16,7 @@ import com.winfusion.feature.input.overlay.popupwindow.ui.ThumbStickWidgetUiHand
 import com.winfusion.feature.input.overlay.popupwindow.ui.UiHandler;
 import com.winfusion.feature.input.overlay.widget.BaseWidget;
 import com.winfusion.feature.input.overlay.widget.ButtonWidget;
+import com.winfusion.feature.input.overlay.widget.ComboWidget;
 import com.winfusion.feature.input.overlay.widget.DPadWidget;
 import com.winfusion.feature.input.overlay.widget.ThumbStickWidget;
 import com.winfusion.feature.input.overlay.widget.WidgetType;
@@ -151,7 +152,10 @@ public class WidgetEditorPopupWindow extends FloatHeaderPopupWindow {
 
     @NonNull
     private WidgetType getWidgetType() {
-        if (widget instanceof ButtonWidget)
+        /* ComboWidget 是 ButtonWidget 的子类，必须先判，否则组合键会被认成按钮。 */
+        if (widget instanceof ComboWidget)
+            return WidgetType.Combo;
+        else if (widget instanceof ButtonWidget)
             return WidgetType.Button;
         else if (widget instanceof DPadWidget)
             return WidgetType.DPad;
@@ -165,7 +169,9 @@ public class WidgetEditorPopupWindow extends FloatHeaderPopupWindow {
         binding.container.removeAllViews();
         UiHandler<?> handler;
 
-        if (type == WidgetType.Button)
+        /* 组合键的外观与绑定编辑和按钮完全一样，只是槽位数量不同（由控件自己的
+         * getBindingCount() 决定），复用同一个处理器。 */
+        if (type == WidgetType.Button || type == WidgetType.Combo)
             handler = buttonUiHandler;
         else if (type == WidgetType.DPad)
             handler = dpadUiHandler;

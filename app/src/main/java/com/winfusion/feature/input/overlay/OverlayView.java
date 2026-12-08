@@ -84,7 +84,7 @@ public class OverlayView extends View {
             return true;
         }
         if (action == MotionEvent.ACTION_DOWN)
-            resetInputState();
+            resetInputStateForNewGesture();
         List<Finger> fingers = generateFingersFromEvent(event);
         Collection<BaseWidget<?>> widgets = controller.getWidgets();
 
@@ -133,9 +133,21 @@ public class OverlayView extends View {
         return controller;
     }
 
+    /** 强制松开所有按住的输出（手势取消、开抽屉、切状态）。 */
     public void resetInputState() {
         fingerHandleMap.clear();
         controller.resetInputState();
+    }
+
+    /**
+     * 新手势开始。
+     *
+     * <p>与 {@link #resetInputState()} 的区别：只清手指跟踪，不强制松开已经按住的输出。
+     * 开关式按钮的按下是跨手势保持的，这里要是一并复位，第二下点按就永远切不回"松开"。</p>
+     */
+    private void resetInputStateForNewGesture() {
+        fingerHandleMap.clear();
+        controller.resetInputState(false);
     }
 
     @NonNull

@@ -510,12 +510,13 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="widget_editor">Widget editor</string>
 
     <string name="button">Button</string>
+    <string name="combo">Combo key</string>
     <string name="dpad">DPad</string>
     <string name="thumb_stick">Thumb stick</string>
 
     <string name="shape">Shape</string>
     <string name="binding">Binding</string>
-    <string name="toggle_switch">Toggle switch</string>
+    <string name="toggle_switch">Toggle mode</string>
     <string name="text">Text</string>
 
     <string name="circle">Circle</string>

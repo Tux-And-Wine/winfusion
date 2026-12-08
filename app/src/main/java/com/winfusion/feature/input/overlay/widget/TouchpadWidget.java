@@ -86,8 +86,8 @@ public class TouchpadWidget extends BaseWidget<TouchpadWidget.TouchpadConfig> {
     }
 
     @Override
-    public void resetInputState() {
-        super.resetInputState();
+    public void resetInputState(boolean force) {
+        super.resetInputState(force);
         // 先让状态机收尾（长按还在进行时它会补一个 FINISH，把左键松开），再兜一道：
         // 手势被打断而没收到 FINISH 的话，左键会一直按在容器里。
         fingerHandler.reset();

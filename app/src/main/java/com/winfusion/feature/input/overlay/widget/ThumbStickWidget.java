@@ -86,8 +86,8 @@ public class ThumbStickWidget extends BaseDirWidget<ThumbStickWidget.Config> {
     }
 
     @Override
-    public void resetInputState() {
-        super.resetInputState();
+    public void resetInputState(boolean force) {
+        super.resetInputState(force);
         boolean wasActive = handledFingerId != -1;
         handledFingerId = -1;
         stickCenter.set(center);

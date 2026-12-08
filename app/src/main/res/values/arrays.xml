@@ -27,12 +27,14 @@
 
     <string-array name="overlay_widget_type_entries">
         <item>@string/button</item>
+        <item>@string/combo</item>
         <item>@string/dpad</item>
         <item>@string/thumb_stick</item>
     </string-array>
 
     <string-array name="overlay_widget_type_values">
         <item>Button</item>
+        <item>Combo</item>
         <item>DPad</item>
         <item>ThumbStick</item>
     </string-array>

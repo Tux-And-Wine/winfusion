@@ -20,6 +20,7 @@ import com.winfusion.feature.input.overlay.OverlayProfile;
 import com.winfusion.feature.input.overlay.bind.Binding;
 import com.winfusion.feature.input.overlay.widget.BaseWidget;
 import com.winfusion.feature.input.overlay.widget.ButtonWidget;
+import com.winfusion.feature.input.overlay.widget.ComboWidget;
 import com.winfusion.feature.input.overlay.widget.DPadWidget;
 import com.winfusion.feature.input.overlay.widget.ThumbStickWidget;
 import com.winfusion.feature.input.overlay.widget.WidgetType;
@@ -138,7 +139,8 @@ public final class OverlayParser {
     private static BaseWidget.Config parseConfig(@NonNull JsonObject configJson) {
         WidgetType type = WidgetType.valueOf(configJson.get(Type).getAsString());
         return switch (type) {
-            case Button -> parseButtonConfig(configJson);
+            case Button -> parseButtonConfig(configJson, false);
+            case Combo -> parseButtonConfig(configJson, true);
             case DPad -> parseDPadConfig(configJson);
             case ThumbStick -> parseThumbStickConfig(configJson);
             default -> throw new IllegalArgumentException("Unsupported widget: " + type.name());
@@ -171,9 +173,18 @@ public final class OverlayParser {
         };
     }
 
+    /**
+     * 解析按钮类控件（按钮与组合键的字段完全一样，只有绑定量不同）。
+     *
+     * @param configJson 配置 JSON
+     * @param asCombo    是否按组合键解析
+     * @return 按钮或组合键的配置
+     */
     @NonNull
-    private static ButtonWidget.Config parseButtonConfig(@NonNull JsonObject configJson) {
-        ButtonWidget.Config config = new ButtonWidget.Config();
+    private static BaseWidget.Config parseButtonConfig(@NonNull JsonObject configJson,
+                                                       boolean asCombo) {
+        ButtonWidget.Config config = asCombo
+                ? new ComboWidget.Config() : new ButtonWidget.Config();
         config.shape = ButtonWidget.Shape.valueOf(configJson.get(Shape).getAsString());
         config.text = configJson.get(Text).getAsString();
         config.toggleSwitch = configJson.get(ToggleSwitch).getAsBoolean();
@@ -181,7 +192,32 @@ public final class OverlayParser {
         for (int i = 0; i < bindingArray.size(); i++)
             config.bindings[i] = parseBindings(bindingArray.get(i).getAsJsonObject());
         parseBaseConfig(configJson, config);
+
+        /* 组合键这个类型是后加的：以前按钮本身就能配多个绑定，直接按按钮读会把第 2~4 个
+         * 绑定静默丢掉。读到多于一个就按组合键还原。 */
+        if (!asCombo && bindingCount(config.bindings) > 1)
+            return upgradeToCombo(config);
         return config;
+    }
+
+    @NonNull
+    private static ComboWidget.Config upgradeToCombo(@NonNull ButtonWidget.Config from) {
+        ComboWidget.Config combo = new ComboWidget.Config();
+        combo.set(from);
+        combo.shape = from.shape;
+        combo.text = from.text;
+        combo.toggleSwitch = from.toggleSwitch;
+        System.arraycopy(from.bindings, 0, combo.bindings, 0, ButtonWidget.MaxBindingCount);
+        return combo;
+    }
+
+    private static int bindingCount(@NonNull Binding[] bindings) {
+        int used = 0;
+        for (Binding binding : bindings) {
+            if (binding != null)
+                used++;
+        }
+        return used;
     }
 
     @NonNull

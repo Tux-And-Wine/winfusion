@@ -13,6 +13,7 @@ import com.winfusion.feature.input.overlay.gesture.Finger;
 
 public class ButtonWidget extends BaseWidget<ButtonWidget.Config> {
 
+    /** 绑定数组的长度上限（组合键用满这个数；普通按钮只用第 0 个）。 */
     public static final int MaxBindingCount = 4;
     private static final int BorderWidth = 5; // px
     private static final int ReleasedBorderColor = Color.rgb(255, 255, 255);
@@ -58,40 +59,77 @@ public class ButtonWidget extends BaseWidget<ButtonWidget.Config> {
 
     @Override
     protected void onFinger(@NonNull Finger finger) {
+        if (config.toggleSwitch) {
+            onSwitchFinger(finger);
+            return;
+        }
         if (finger.getAction() == Finger.Action.Down) {
             if (handledFingerId != -1)
                 return;
             handledFingerId = finger.getId();
-
-            if (state != State.Pressed) {
-                state = State.Pressed;
-                updateBorderPaint();
-                updateTextPaint();
-            }
-
-            performBindings(true);
+            press();
         } else if (finger.getAction() == Finger.Action.Up) {
             if (finger.getId() != handledFingerId)
                 return;
             handledFingerId = -1;
+            release();
+        }
+    }
 
-            if (state != State.Released) {
-                state = State.Released;
-                updateBorderPaint();
-                updateTextPaint();
-            }
-
-            performBindings(false);
+    /**
+     * 开关式按钮的手指处理：点一下按住，再点一下松开。
+     *
+     * <p>抬起只清手指跟踪、不释放输出——释放由下一次点按切换。这样按住状态能跨手势
+     * 保持，适合「连发 / 一直压着」这类按键。</p>
+     */
+    private void onSwitchFinger(@NonNull Finger finger) {
+        if (finger.getAction() == Finger.Action.Down) {
+            if (handledFingerId != -1)
+                return;
+            handledFingerId = finger.getId();
+            if (state == State.Pressed)
+                release();
+            else
+                press();
+        } else if (finger.getAction() == Finger.Action.Up) {
+            if (finger.getId() != handledFingerId)
+                return;
+            handledFingerId = -1;
         }
     }
 
     @Override
-    public void resetInputState() {
-        super.resetInputState();
+    public void resetInputState(boolean force) {
+        super.resetInputState(force);
         handledFingerId = -1;
+        /* 开关式的按下状态是跨手势保持的：新手势开始若也复位，第二下点按会先被
+         * 复位成 Released，永远切不到"松开"那一档。真要松开的路径传 force=true
+         * （手势取消、切状态、开关抽屉）。 */
+        if (!force && config.toggleSwitch)
+            return;
         state = State.Released;
         updateBorderPaint();
         updateTextPaint();
+        performBindings(false);
+    }
+
+    /** 按下：切到 Pressed 并开始全部绑定。 */
+    private void press() {
+        if (state != State.Pressed) {
+            state = State.Pressed;
+            updateBorderPaint();
+            updateTextPaint();
+        }
+        performBindings(true);
+    }
+
+    /** 松开：切回 Released 并停止全部绑定。 */
+    private void release() {
+        if (state != State.Released) {
+            state = State.Released;
+            updateBorderPaint();
+            updateTextPaint();
+        }
         performBindings(false);
     }
 
@@ -186,18 +224,33 @@ public class ButtonWidget extends BaseWidget<ButtonWidget.Config> {
                 bounding.bottom - margin);
     }
 
+    /**
+     * 这个控件实际能用的绑定数量。
+     *
+     * <p>普通按钮只有一个绑定；{@link ComboWidget} 覆写成 {@link #MaxBindingCount}。
+     * 数组本身固定按上限分配，存档格式因此不用随类型变。</p>
+     *
+     * @return 可用绑定数量
+     */
+    public int getBindingCount() {
+        return 1;
+    }
+
     private void performBindings(boolean start) {
         if (start) {
-            for (int i = 0; i < MaxBindingCount; i++) {
+            int count = getBindingCount();
+            for (int i = 0; i < count; i++) {
                 Binding binding = config.bindings[i];
                 if (binding != null)
-                    getBindingHandler(i).start(config.bindings[i]);
+                    getBindingHandler(i).start(binding);
             }
         } else {
+            /* 停止要扫满整个数组，不能按当前数量来：按下期间把类型从组合键改成按钮、
+             * 或者绑定被删掉时，多出来的那几个 handler 就等不到 stop 了。 */
             for (int i = 0; i < MaxBindingCount; i++) {
                 BindingHandler handler = bindingHandlers[i];
                 if (handler != null)
-                    bindingHandlers[i].stop();
+                    handler.stop();
             }
         }
     }

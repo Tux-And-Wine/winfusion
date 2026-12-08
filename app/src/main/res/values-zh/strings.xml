@@ -501,12 +501,13 @@
     <string name="widget_editor">控件编辑器</string>
 
     <string name="button">按钮</string>
+    <string name="combo">组合键</string>
     <string name="dpad">方向键</string>
     <string name="thumb_stick">摇杆</string>
 
     <string name="shape">形状</string>
     <string name="binding">绑定</string>
-    <string name="toggle_switch">切换开关</string>
+    <string name="toggle_switch">切换模式</string>
     <string name="text">文本</string>
 
     <string name="circle">圆形</string>

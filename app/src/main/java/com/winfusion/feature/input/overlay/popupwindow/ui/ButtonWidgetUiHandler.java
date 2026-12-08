@@ -1,6 +1,7 @@
 package com.winfusion.feature.input.overlay.popupwindow.ui;
 
 import static android.view.View.GONE;
+import static android.view.View.VISIBLE;
 
 import android.content.Context;
 import android.view.LayoutInflater;
@@ -12,6 +13,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.DialogEditTextBinding;
 import com.winfusion.databinding.LayoutButtonWidgetEditorBinding;
+import com.winfusion.databinding.ListItemBindingBinding;
 import com.winfusion.feature.input.overlay.bind.Binding;
 import com.winfusion.feature.input.overlay.widget.ButtonWidget;
 import com.winfusion.utils.NoFilterArrayAdapter;
@@ -97,11 +99,39 @@ public class ButtonWidgetUiHandler extends UiHandler<LayoutButtonWidgetEditorBin
         );
         binding.switchToggle.setChecked(config.toggleSwitch);
         binding.editText.setText(config.text);
-        bindingUiHandler.update(binding.bind1, buildBindingProvider(0));
-        bindingUiHandler.update(binding.bind2, buildBindingProvider(1));
-        bindingUiHandler.update(binding.bind3, buildBindingProvider(2));
-        bindingUiHandler.update(binding.bind4, buildBindingProvider(3));
+
+        /* 绑定槽位按需露出：新建的按钮只显示 1 个，填满一个才出现下一个。
+         * 一个独立按钮最多 4 个绑定（同一按钮同时触发多个输入，即组合键），
+         * 一次摆满 4 个空行会让人以为必须填 4 个。 */
+        int slotCount = visibleBindingSlotCount(getWidget());
+        updateBindingSlot(binding.bind1, 0, slotCount);
+        updateBindingSlot(binding.bind2, 1, slotCount);
+        updateBindingSlot(binding.bind3, 2, slotCount);
+        updateBindingSlot(binding.bind4, 3, slotCount);
         fromUser = true;
+    }
+
+    private void updateBindingSlot(@NonNull ListItemBindingBinding slot, int index, int slotCount) {
+        boolean visible = index < slotCount;
+        slot.getRoot().setVisibility(visible ? VISIBLE : GONE);
+        if (visible)
+            bindingUiHandler.update(slot, buildBindingProvider(index));
+    }
+
+    /**
+     * 该露出几个绑定槽位：已填的槽位再往后留一个空的，上限由控件自身决定
+     * （按钮 1 个，组合键 {@link ButtonWidget#MaxBindingCount} 个）。
+     *
+     * @param widget 当前编辑的按钮类控件
+     * @return 可见槽位数，至少 1
+     */
+    private static int visibleBindingSlotCount(@NonNull ButtonWidget widget) {
+        int used = 0;
+        for (Binding binding : widget.getConfig().bindings) {
+            if (binding != null)
+                used++;
+        }
+        return Math.min(widget.getBindingCount(), Math.max(1, used + 1));
     }
 
     private BindingUiHandler.BindingProvider buildBindingProvider(int index) {

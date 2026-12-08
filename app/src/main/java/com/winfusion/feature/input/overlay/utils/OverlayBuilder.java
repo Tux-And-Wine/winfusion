@@ -5,6 +5,7 @@ import androidx.annotation.NonNull;
 import com.winfusion.feature.input.overlay.OverlayProfile;
 import com.winfusion.feature.input.overlay.widget.BaseWidget;
 import com.winfusion.feature.input.overlay.widget.ButtonWidget;
+import com.winfusion.feature.input.overlay.widget.ComboWidget;
 import com.winfusion.feature.input.overlay.widget.DPadWidget;
 import com.winfusion.feature.input.overlay.widget.ThumbStickWidget;
 import com.winfusion.feature.input.overlay.widget.WidgetProvider;
@@ -59,7 +60,10 @@ public final class OverlayBuilder {
     private static BaseWidget<?> buildWidget(@NonNull BaseWidget.Config config,
                                              @NonNull WidgetProvider provider) {
 
-        if (config instanceof ButtonWidget.Config buttonConfig)
+        /* ComboWidget.Config 是 ButtonWidget.Config 的子类，必须先判。 */
+        if (config instanceof ComboWidget.Config comboConfig)
+            return new ComboWidget(provider, comboConfig);
+        else if (config instanceof ButtonWidget.Config buttonConfig)
             return new ButtonWidget(provider, buttonConfig);
         else if (config instanceof DPadWidget.Config dpadConfig)
             return new DPadWidget(provider, dpadConfig);

@@ -99,7 +99,24 @@ public abstract class BaseWidget<T extends BaseWidget.Config> {
         inputInterface = widgetProvider.getInputInterface();
     }
 
+    /**
+     * 复位输入状态（强制档）。
+     *
+     * <p>手势取消、切换状态、换方案这些路径都要求把按住的输出全部松开，
+     * 否则手柄状态会停在最后一次按下的样子。</p>
+     */
     public void resetInputState() {
+        resetInputState(true);
+    }
+
+    /**
+     * 复位输入状态。
+     *
+     * @param force {@code true}：无条件松开已经按住的输出；
+     *              {@code false}：这只是新手势开始，只清手势跟踪，跨手势保持的
+     *              按下状态（{@code ButtonWidget} 的开关式）不要动
+     */
+    public void resetInputState(boolean force) {
         lastDragPoint = null;
         snapped = false;
     }
