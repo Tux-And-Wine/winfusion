@@ -210,6 +210,10 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         uuid = args.getUuid();
         execPath = args.getExecPath();
 
+        /* 先于 setContentView：挖孔模式与 decorFits 是窗口属性，装配视图之前设好，
+         * 第一帧就是整块屏幕，不会先画一帧带黑边的再跳。容器画面要的是"整块屏幕都
+         * 归它画"，包括挖孔那一条。 */
+        UiUtils.setActivityEdgeToEdge(this);
         setContentView(binding.getRoot());
         UiUtils.setActivityFullscreen(this);
         showLaunchProgressDialog();

@@ -238,6 +238,39 @@ public final class UiUtils {
     }
 
     /**
+     * 允许窗口内容画到整块屏幕，包括挖孔（刘海）所在的那一条。
+     *
+     * <p>只隐藏系统栏不够：默认 {@code decorFitsSystemWindows} 会让内容避开状态栏、
+     * 导航栏以及 {@code DisplayCutout}。挖孔屏上被避开的那一条（本机横屏时是屏幕一侧
+     * 138px 宽）就成了窗口旁边一块永远画不到的固定黑边——</p>
+     *
+     * <ul>
+     *   <li>{@code setDecorFitsSystemWindows(false)}：内容不再被系统栏 / 挖孔 inset 内缩；</li>
+     *   <li>显示挖孔模式 {@code ALWAYS}（API 30+）：任何方向都允许画进挖孔区。
+     *       API 28/29 没有 ALWAYS，退到 {@code SHORT_EDGES}（横屏时挖孔落在短边上，够用）。</li>
+     * </ul>
+     *
+     * <p>这一步只改"窗口能画到哪"，与容器输出分辨率无关：输出多大、画面怎么摆仍由
+     * 分辨率设置与 {@code WestonSurfaceView} 的等比布局决定。调用之后页面不能再依赖
+     * 默认的内缩，需要避开系统栏的地方自己读 {@link WindowInsetsCompat}。</p>
+     *
+     * @param activity 活动对象
+     */
+    public static void setActivityEdgeToEdge(@NonNull Activity activity) {
+        Window window = activity.getWindow();
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+
+        /* 走 LayoutParams 字段而不是 Window#setLayoutInDisplayCutoutMode：后者在
+         * API 36/37 的 SDK 里已经删掉了（本项目 compileSdk 37，直接调编译不过），
+         * 字段从 API 28 起一直在，两套 SDK 都能编。 */
+        WindowManager.LayoutParams attributes = window.getAttributes();
+        attributes.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        window.setAttributes(attributes);
+    }
+
+    /**
      * 设置 Activity 不全屏，即显示状态栏和导航栏。
      *
      * @param activity 活动对象
