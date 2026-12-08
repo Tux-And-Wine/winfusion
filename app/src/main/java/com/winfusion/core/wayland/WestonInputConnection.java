@@ -272,6 +272,62 @@ public final class WestonInputConnection extends View {
     }
 
     /**
+     * 提交串里这个字符用 US 布局的哪个键打出来。
+     *
+     * <p>容器合成器的键盘布局默认就是 {@code us}（见 WestonConfig.DefaultXkbLayout），
+     * 所以这里按美式布局建表。返回 0 表示按不出来（中文、全角符号等），调用方走文本通道。</p>
+     */
+    private static int asciiKeyCode(char c) {
+        if (c >= 'a' && c <= 'z')
+            return KeyEvent.KEYCODE_A + (c - 'a');
+        if (c >= 'A' && c <= 'Z')
+            return KeyEvent.KEYCODE_A + (c - 'A');
+        if (c >= '0' && c <= '9')
+            return KeyEvent.KEYCODE_0 + (c - '0');
+        switch (c) {
+            case ' ': return KeyEvent.KEYCODE_SPACE;
+            case '\n': return KeyEvent.KEYCODE_ENTER;
+            case '-': case '_': return KeyEvent.KEYCODE_MINUS;
+            case '=': case '+': return KeyEvent.KEYCODE_EQUALS;
+            case '[': case '{': return KeyEvent.KEYCODE_LEFT_BRACKET;
+            case ']': case '}': return KeyEvent.KEYCODE_RIGHT_BRACKET;
+            case '\\': case '|': return KeyEvent.KEYCODE_BACKSLASH;
+            case ';': case ':': return KeyEvent.KEYCODE_SEMICOLON;
+            case '\'': case '"': return KeyEvent.KEYCODE_APOSTROPHE;
+            case ',': case '<': return KeyEvent.KEYCODE_COMMA;
+            case '.': case '>': return KeyEvent.KEYCODE_PERIOD;
+            case '/': case '?': return KeyEvent.KEYCODE_SLASH;
+            case '`': case '~': return KeyEvent.KEYCODE_GRAVE;
+            case '!': return KeyEvent.KEYCODE_1;
+            case '@': return KeyEvent.KEYCODE_2;
+            case '#': return KeyEvent.KEYCODE_3;
+            case '$': return KeyEvent.KEYCODE_4;
+            case '%': return KeyEvent.KEYCODE_5;
+            case '^': return KeyEvent.KEYCODE_6;
+            case '&': return KeyEvent.KEYCODE_7;
+            case '*': return KeyEvent.KEYCODE_8;
+            case '(': return KeyEvent.KEYCODE_9;
+            case ')': return KeyEvent.KEYCODE_0;
+            default: return 0;
+        }
+    }
+
+    /** 这个字符在 US 布局上要不要按住 Shift。 */
+    private static boolean asciiNeedsShift(char c) {
+        if (c >= 'A' && c <= 'Z')
+            return true;
+        switch (c) {
+            case '_': case '+': case '{': case '}': case '|': case ':': case '"':
+            case '<': case '>': case '?': case '~':
+            case '!': case '@': case '#': case '$': case '%': case '^': case '&':
+            case '*': case '(': case ')':
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /**
      * newCursorPosition 的语义是「相对合成区起点的偏移」，按 Android 的定义换算：
      * 0 表示停在原处，1 表示插到刚提交的文本末尾，大于 1 表示再往后数几个字符。
      */
@@ -339,12 +395,23 @@ public final class WestonInputConnection extends View {
             mirrorCursor = Math.min(applyNewCursorPosition(base, text.length(), newCursorPosition),
                     mirror.length());
             trimMirror();
-            /* 一次发两件事：清空 preedit（容器要撤掉候选串）与提交定稿文本。
-             * 空提交就只清 preedit。 */
-            if (text.length() == 0)
+            /* 空提交只清 preedit。 */
+            if (text.length() == 0) {
                 sendPreedit();
-            else
-                sendCommit(text);
+                return true;
+            }
+            /* 纯 ASCII 走按键。
+             *
+             * 输入法提交的文本在容器里会变成 IME 合成消息（WM_IME_COMPOSITION），只有调
+             * ImmGetCompositionString 的程序读得到；只认 WM_CHAR 的程序（不少游戏的自绘
+             * 输入框）一个字符都收不到。按键是两条路都能到的通道，所以 ASCII 一律按键盘打。
+             *
+             * 两条通道只能选一条：这里已经按按键发完就不能再走 sendCommit，否则能处理
+             * IME 的程序会把同一段文本插两遍。映射不了（中文、全角符号）才回落文本通道。 */
+            Callback current = callback;
+            if (current != null && typeAscii(current, text))
+                return true;
+            sendCommit(text);
             return true;
         }
 
@@ -582,6 +649,41 @@ public final class WestonInputConnection extends View {
         private boolean sendKey(@NonNull Callback current, int keyCode) {
             return current.onKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, keyCode)) &&
                     current.onKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, keyCode));
+        }
+
+        /**
+         * 把一段纯 ASCII 按物理键盘的按键发出去。
+         *
+         * <p>只认 {@code WM_CHAR} 的程序收不到 IME 文本（见 commitText 里的注释），按键
+         * 是它们唯一能到的通道。Shift 在这里自己按下/松开：按键通道不维护字符，只有键码。</p>
+         *
+         * @return true 表示这段文本已经按按键处理完（个别事件没送达也算处理完，不能再补发
+         *         文本，否则会插两遍）；false 表示有字符按不出来，调用方走文本通道
+         */
+        private boolean typeAscii(@NonNull Callback current, @NonNull CharSequence text) {
+            for (int i = 0; i < text.length(); i++) {
+                if (asciiKeyCode(text.charAt(i)) == 0)
+                    return false;
+            }
+            /* 走按键就没有 commit_string 替容器收尾了，先把可能还挂着的合成串清掉。 */
+            sendPreedit();
+            for (int i = 0; i < text.length(); i++) {
+                char c = text.charAt(i);
+                boolean shift = asciiNeedsShift(c);
+                if (shift && !current.onKeyEvent(
+                        new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT)))
+                    return true;
+                boolean sent =
+                        current.onKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, asciiKeyCode(c))) &&
+                        current.onKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, asciiKeyCode(c)));
+                /* Shift 不论按键成没成都要松开，留着不放会把容器的组合键状态带歪。 */
+                if (shift)
+                    current.onKeyEvent(
+                            new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT));
+                if (!sent)
+                    return true;
+            }
+            return true;
         }
     }
 }
