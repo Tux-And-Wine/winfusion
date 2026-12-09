@@ -582,7 +582,6 @@
     <string name="controls_overlay">编辑虚拟控件</string>
     <string name="cusom_overlay_description">创建、编辑和管理虚拟控件</string>
 
-    <string name="restore_to_default">恢复默认</string>
 
     <string name="untitled_container">未命名容器</string>
     <string name="container_default_name">容器%1$d</string>

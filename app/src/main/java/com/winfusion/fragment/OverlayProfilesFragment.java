@@ -162,15 +162,10 @@ public class OverlayProfilesFragment extends Fragment {
         models.add(new MenuModel(R.drawable.ic_content_copy, R.string.duplicate, true,
                 () -> duplicateProfile(model)));
 
-        if (model.getOverlay().isBuiltin()) {
-            models.add(new MenuModel(R.drawable.ic_restore, R.string.restore_to_default, true,
-                    () -> OverlayManager.getInstance().resetBuiltinOverlay(model.getOverlay().getFileName())));
-        } else {
-            models.add(new MenuModel(R.drawable.ic_edit, R.string.rename, true,
-                    () -> showRenameProfileDialog(model)));
-            models.add(new MenuModel(R.drawable.ic_delete, R.string.delete, true,
-                    () -> showDeleteProfileDialog(model)));
-        }
+        models.add(new MenuModel(R.drawable.ic_edit, R.string.rename, true,
+                () -> showRenameProfileDialog(model)));
+        models.add(new MenuModel(R.drawable.ic_delete, R.string.delete, true,
+                () -> showDeleteProfileDialog(model)));
 
         showMenuDialog(R.string.edit, models);
     }

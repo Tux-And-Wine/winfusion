@@ -72,22 +72,6 @@ public final class OverlayManager {
     }
 
     /**
-     * 恢复覆盖层配置文件为内置。
-     *
-     * @param fileName 文件名称
-     */
-    public void resetBuiltinOverlay(@NonNull String fileName) {
-        try {
-            Path target = overlayDir.resolve(fileName);
-            String assetsPath = ASSETS_OVERLAY_DIR + "/" + fileName;
-            FileUtils.deleteFileIfExist(target);
-            FileUtils.copyFileFromAssets(WinfusionApplication.getInstance(), assetsPath, target);
-        } catch (IOException e) {
-            Log.e(TAG, "Failed to reset overlay.", e);
-        }
-    }
-
-    /**
      * 创建一个覆盖层。
      *
      * @param name 覆盖层名称
@@ -103,7 +87,7 @@ public final class OverlayManager {
         } catch (IOException e) {
             Log.e(TAG, "Failed to create new overlay file.", e);
         }
-        return new Overlay(profile, fileName + ".iec", false);
+        return new Overlay(profile, fileName + ".iec");
     }
 
     /**
@@ -194,7 +178,7 @@ public final class OverlayManager {
         } catch (IOException e) {
             Log.e(TAG, "Failed to duplicate overlay.", e);
         }
-        return new Overlay(profile, fileName + ".iec", false);
+        return new Overlay(profile, fileName + ".iec");
     }
 
     /**
@@ -211,7 +195,7 @@ public final class OverlayManager {
             String fileName = getAvailableImportName(baseName);
             profile.setName(fileName);
             OverlayExporter.save(profile, overlayDir.resolve(fileName + ".iec"));
-            return new Overlay(profile, fileName + ".iec", false);
+            return new Overlay(profile, fileName + ".iec");
         } catch (IOException | OverlayParser.BadOverlayProfileFormatException e) {
             Log.e(TAG, "Failed to import overlay.", e);
             return null;
@@ -296,7 +280,7 @@ public final class OverlayManager {
         try {
             Path path = overlayDir.resolve(fileName);
             OverlayProfile profile = OverlayParser.parse(path);
-            return new Overlay(profile, fileName, false);
+            return new Overlay(profile, fileName);
         } catch (IOException | OverlayParser.BadOverlayProfileFormatException e) {
             return null;
         }
@@ -321,7 +305,7 @@ public final class OverlayManager {
                     return;
                 }
                 String fileName = path.getFileName().toString();
-                list.add(new Overlay(profile, fileName, fileName.startsWith("default")));
+                list.add(new Overlay(profile, fileName));
             });
             list.sort(Comparator.comparing(Overlay::getFileName));
         } catch (IOException e) {

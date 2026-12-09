@@ -591,7 +591,6 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="controls_overlay">Controls overlay</string>
     <string name="cusom_overlay_description">Choose the custom controls overlay.</string>
 
-    <string name="restore_to_default">Restore to default</string>
 
     <string name="untitled_container">Untitled container</string>
     <string name="container_default_name">Container %1$d</string>

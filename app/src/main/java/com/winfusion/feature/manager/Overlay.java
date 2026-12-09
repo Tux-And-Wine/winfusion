@@ -17,20 +17,16 @@ public final class Overlay {
 
     private final OverlayProfile profile;
     private final String fileName;
-    private final boolean builtin;
 
     /**
      * 构造函数。
-     * 如果 builtin 为 false，则 fileName 应该是 overlay-x.iec，否则应该是 default-x.iec。
      *
      * @param profile  配置文件
      * @param fileName 文件名称
-     * @param builtin  是否是内置的
      */
-    Overlay(@NonNull OverlayProfile profile, @NonNull String fileName, boolean builtin) {
+    Overlay(@NonNull OverlayProfile profile, @NonNull String fileName) {
         this.profile = profile;
         this.fileName = fileName;
-        this.builtin = builtin;
     }
 
     /**
@@ -51,15 +47,6 @@ public final class Overlay {
     @NonNull
     public String getFileName() {
         return fileName;
-    }
-
-    /**
-     * 判断覆盖层是否是内置的，
-     *
-     * @return 如果是内置的则返回 true，否则返回 false
-     */
-    public boolean isBuiltin() {
-        return builtin;
     }
 
     /**
