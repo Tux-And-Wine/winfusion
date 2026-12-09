@@ -262,5 +262,14 @@ public class TouchpadWidget extends BaseWidget<TouchpadWidget.TouchpadConfig> {
         public TouchpadConfig() {
             super(0);
         }
+
+        @NonNull
+        @Override
+        public TouchpadConfig copy() {
+            TouchpadConfig copy = new TouchpadConfig();
+            copyCommonTo(copy);
+            copy.sensitivity = sensitivity;
+            return copy;
+        }
     }
 }

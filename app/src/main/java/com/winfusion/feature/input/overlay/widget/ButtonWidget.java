@@ -316,5 +316,23 @@ public class ButtonWidget extends BaseWidget<ButtonWidget.Config> {
         protected float getNormalizedSize() {
             return DefaultSize * scale;
         }
+
+        @NonNull
+        @Override
+        public Config copy() {
+            Config copy = createConfig();
+            copyCommonTo(copy);
+            copy.shape = shape;
+            copy.text = text;
+            copy.toggleSwitch = toggleSwitch;
+            System.arraycopy(bindings, 0, copy.bindings, 0, bindings.length);
+            return copy;
+        }
+
+        /** 组合键覆写成自己的配置类型，复制逻辑直接继承。 */
+        @NonNull
+        protected Config createConfig() {
+            return new Config();
+        }
     }
 }

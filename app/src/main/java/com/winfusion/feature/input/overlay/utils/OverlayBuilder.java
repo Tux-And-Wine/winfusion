@@ -57,7 +57,13 @@ public final class OverlayBuilder {
         return configs;
     }
 
-    private static BaseWidget<?> buildWidget(@NonNull BaseWidget.Config config,
+    /**
+     * 按配置构建控件实例。
+     *
+     * <p>公开出来是为了让「复制」复用同一套类型分发，不要在别处再写一份 if-else。</p>
+     */
+    @NonNull
+    public static BaseWidget<?> buildWidget(@NonNull BaseWidget.Config config,
                                              @NonNull WidgetProvider provider) {
 
         /* ComboWidget.Config 是 ButtonWidget.Config 的子类，必须先判。 */

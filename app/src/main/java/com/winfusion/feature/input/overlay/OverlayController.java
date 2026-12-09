@@ -371,6 +371,11 @@ public class OverlayController implements WidgetProvider {
             }
 
             @Override
+            public void onCopyingSelectedWidget() {
+                copySelectedWidget();
+            }
+
+            @Override
             public void onDeletingSelectedWidget() {
                 BaseWidget<?> widget = selectedWidgetReference.get();
                 if (widget == null)
@@ -422,6 +427,27 @@ public class OverlayController implements WidgetProvider {
                 setEditMaskAlpha(alpha);
             }
         });
+    }
+
+    /**
+     * 把当前选中的控件复制一份并选中它。
+     *
+     * <p>落点与新建控件一致（画面正中）：复制完一眼就能看到那个东西，不用满屏去找；
+     * 位置随后自己拖。</p>
+     */
+    private void copySelectedWidget() {
+        BaseWidget<?> source = selectedWidgetReference.get();
+        if (source == null)
+            return;
+
+        BaseWidget.Config config = source.getConfig().copy();
+        config.normalizedX = 0.5f;
+        config.normalizedY = 0.5f;
+
+        BaseWidget<?> copy = OverlayBuilder.buildWidget(config, this);
+        widgets.add(copy);
+        setSelectedWidget(copy);
+        overlayView.invalidate();
     }
 
     private void setupEditor() {

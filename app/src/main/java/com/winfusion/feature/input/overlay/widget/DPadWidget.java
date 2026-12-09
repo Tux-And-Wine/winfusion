@@ -216,5 +216,15 @@ public class DPadWidget extends BaseDirWidget<DPadWidget.Config> {
         public Config() {
             super(DefaultSize);
         }
+
+        @NonNull
+        @Override
+        public Config copy() {
+            Config copy = new Config();
+            copyCommonTo(copy);
+            copy.enable8Way = enable8Way;
+            System.arraycopy(bindings, 0, copy.bindings, 0, bindings.length);
+            return copy;
+        }
     }
 }

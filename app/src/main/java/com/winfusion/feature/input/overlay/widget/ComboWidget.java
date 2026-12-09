@@ -31,5 +31,10 @@ public class ComboWidget extends ButtonWidget {
 
     public static class Config extends ButtonWidget.Config {
 
+        @NonNull
+        @Override
+        protected ButtonWidget.Config createConfig() {
+            return new Config();
+        }
     }
 }

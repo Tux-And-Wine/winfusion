@@ -59,7 +59,23 @@
             android:text="@string/add"
             android:textColor="?attr/colorOverlayEditorOnSecondary"
             app:cornerRadius="4dp"
+            app:iconGravity="top"
+            app:iconPadding="2dp"
             app:icon="@drawable/ic_add"
+            app:iconTint="?attr/colorOverlayEditorOnSecondary" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/button_copy"
+            style="@style/WinfusionTheme.OverlayEditor.Button.IconButton.Outlined"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/duplicate"
+            android:textColor="?attr/colorOverlayEditorOnSecondary"
+            app:cornerRadius="4dp"
+            app:iconGravity="top"
+            app:iconPadding="2dp"
+            app:icon="@drawable/ic_content_copy"
             app:iconTint="?attr/colorOverlayEditorOnSecondary" />
 
         <com.google.android.material.button.MaterialButton
@@ -71,6 +87,8 @@
             android:text="@string/delete"
             android:textColor="?attr/colorOverlayEditorOnSecondary"
             app:cornerRadius="4dp"
+            app:iconGravity="top"
+            app:iconPadding="2dp"
             app:icon="@drawable/ic_delete"
             app:iconTint="?attr/colorOverlayEditorOnSecondary" />
 

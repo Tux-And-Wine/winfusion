@@ -57,6 +57,10 @@ public class OverlayToolbarPopupWindow extends FloatHeaderPopupWindow {
             if (callback != null)
                 callback.onCreatingWidget();
         });
+        binding.buttonCopy.setOnClickListener(v -> {
+            if (callback != null)
+                callback.onCopyingSelectedWidget();
+        });
         binding.buttonDelete.setOnClickListener(v -> {
             if (callback != null)
                 callback.onDeletingSelectedWidget();
@@ -148,6 +152,9 @@ public class OverlayToolbarPopupWindow extends FloatHeaderPopupWindow {
     public interface Callback {
 
         void onCreatingWidget();
+
+        /** 复制当前选中的控件。 */
+        void onCopyingSelectedWidget();
 
         void onDeletingSelectedWidget();
 

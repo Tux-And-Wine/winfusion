@@ -311,6 +311,22 @@ public abstract class BaseWidget<T extends BaseWidget.Config> {
             opacity = config.opacity;
         }
 
+        /**
+         * 复制一份同类型的配置（工具栏「复制」用）。
+         *
+         * <p>必须返回新实例并连同类型特有的字段一起复制：绑定数组、形状、模式这些
+         * 都不在 {@link #set(Config)} 的范围内，漏一个复制品就变成空控件。</p>
+         *
+         * @return 与被复制对象互不影响的新配置
+         */
+        @NonNull
+        public abstract Config copy();
+
+        /** 复制位置、尺寸、透明度与隐藏标记这些每个控件都有的字段。 */
+        protected final void copyCommonTo(@NonNull Config target) {
+            target.set(this);
+            target.hide = hide;
+        }
 
         protected float getNormalizedSize() {
             return defaultSize * scale;
