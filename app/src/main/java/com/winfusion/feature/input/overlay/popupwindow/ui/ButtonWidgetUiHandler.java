@@ -44,10 +44,12 @@ public class ButtonWidgetUiHandler extends UiHandler<LayoutButtonWidgetEditorBin
     private void setupUi(@NonNull LayoutButtonWidgetEditorBinding binding) {
         Context context = binding.getRoot().getContext();
 
+        /* 展开列表要给 entries（已翻译的文案），values 是写进配置的枚举名；喂 values 的话
+         * 下拉里会露出 Circle / Square / Rect 这些英文名。 */
         binding.autoTextShape.setAdapter(new NoFilterArrayAdapter<>(
                 context,
                 android.R.layout.simple_dropdown_item_1line,
-                context.getResources().getStringArray(R.array.button_widget_shape_values)
+                context.getResources().getStringArray(R.array.button_widget_shape_entries)
         ));
 
         binding.autoTextShape.setOnItemClickListener((parent, view, position, id) -> {

@@ -1,7 +1,6 @@
 package com.winfusion.feature.input.overlay.widget;
 
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 
@@ -16,10 +15,6 @@ public class ButtonWidget extends BaseWidget<ButtonWidget.Config> {
     /** 绑定数组的长度上限（组合键用满这个数；普通按钮只用第 0 个）。 */
     public static final int MaxBindingCount = 4;
     private static final int BorderWidth = 5; // px
-    private static final int ReleasedBorderColor = Color.rgb(255, 255, 255);
-    private static final int ReleasedTextColor = Color.rgb(255, 255, 255);
-    private static final int PressedBorderColor = ReleasedBorderColor;
-    private static final int PressedTextColor = Color.rgb(0, 0, 0);
     private static final int MaxTextLength = 8;
     private static final float NormalizedSquareRadiusSize = 0.2f; // radius = radiusSize * width
     private static final int MinTextSize = 10;
@@ -163,13 +158,20 @@ public class ButtonWidget extends BaseWidget<ButtonWidget.Config> {
     }
 
     private void drawBorder(@NonNull Canvas canvas) {
+        /* 面色负责浅色背景上的分离，边界高光负责深色背景上的分离，两者配合才在任何
+         * 画面下都看得见完整的一块按键。 */
+        Paint outline = getSurfaceOutlinePaint(state == State.Pressed);
         if (config.shape == Shape.Circle) {
-            canvas.drawCircle(paintCache.circleCenterX, paintCache.circleCenterY, paintCache.circleRadius,
-                    borderPaint);
+            canvas.drawCircle(paintCache.circleCenterX, paintCache.circleCenterY,
+                    paintCache.circleRadius, borderPaint);
+            canvas.drawCircle(paintCache.circleCenterX, paintCache.circleCenterY,
+                    paintCache.circleRadius, outline);
         } else if (config.shape == Shape.Square || config.shape == Shape.Rect ||
                 config.shape == Shape.RoundRect) {
-            canvas.drawRoundRect(paintCache.borderRect, paintCache.radiusSize, paintCache.radiusSize,
-                    borderPaint);
+            canvas.drawRoundRect(paintCache.borderRect, paintCache.radiusSize,
+                    paintCache.radiusSize, borderPaint);
+            canvas.drawRoundRect(paintCache.borderRect, paintCache.radiusSize,
+                    paintCache.radiusSize, outline);
         }
     }
 
@@ -262,24 +264,22 @@ public class ButtonWidget extends BaseWidget<ButtonWidget.Config> {
         return bindingHandlers[index];
     }
 
+    /**
+     * 底色：始终是一整块面。常驻态最实，按下时变浅、退一档，形成"按进去"的反馈。
+     *
+     * <p>以前松开态只画一圈白线（STROKE），白色画面上直接消失；现在松开与按下都是实心面色，
+     * 靠"面"而不是"线"与背景分开，这也是 MD3 按钮的表达方式。</p>
+     */
     private void updateBorderPaint() {
-        if (state == State.Pressed) {
-            borderPaint.setColor(PressedBorderColor);
-            borderPaint.setStyle(Paint.Style.FILL);
-        } else if (state == State.Released) {
-            borderPaint.setColor(ReleasedBorderColor);
-            borderPaint.setStyle(Paint.Style.STROKE);
-        }
-        borderPaint.setStrokeWidth(BorderWidth);
+        borderPaint.setStyle(Paint.Style.FILL);
+        borderPaint.setColor(state == State.Pressed ? SurfacePressedColor : SurfaceColor);
         borderPaint.setAntiAlias(true);
-        borderPaint.setAlpha(getOpacity());
+        borderPaint.setAlpha(getSurfaceAlpha(state == State.Pressed));
     }
 
+    /** 前景：深色面上永远用浅色字，不受按下状态影响。 */
     private void updateTextPaint() {
-        if (state == State.Pressed)
-            textPaint.setColor(PressedTextColor);
-        else if (state == State.Released)
-            textPaint.setColor(ReleasedTextColor);
+        textPaint.setColor(OnSurfaceColor);
         textPaint.setAntiAlias(true);
         textPaint.setAlpha(getOpacity());
     }

@@ -1,6 +1,7 @@
 package com.winfusion.feature.input.overlay.widget;
 
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PointF;
 import android.graphics.Rect;
@@ -18,7 +19,32 @@ public abstract class BaseWidget<T extends BaseWidget.Config> {
 
     protected final WidgetProvider widgetProvider;
     protected final T config;
+    /**
+     * 常驻态的控件底色（MD3 的 surface 容器）。
+     *
+     * <p>控件以前是白色线框，遇到白色画面就整块消失。改成"面色块"之后，控件靠
+     * 一层实心的深色面把自身从背景里立起来：浅色背景上是清晰的深色块，深色背景上
+     * 由那圈高光描边勾出形状。</p>
+     */
+    protected static final int SurfaceColor = Color.BLACK;
+    /**
+     * 按下态的底色：比常驻浅一档、透明度也退一档，视觉上像按进去之后退后了一层。
+     *
+     * <p>两态的差别刻意做成"常驻更实、按下更淡"：常驻态是玩家一直看着的东西，
+     * 应该立得住；按下是瞬时的，退一档反而更有"被按进去"的手感。</p>
+     */
+    protected static final int SurfacePressedColor = Color.rgb(0x3A, 0x38, 0x40);
+    /** 前景色：文字与摇杆头等"内容"。 */
+    protected static final int OnSurfaceColor = Color.rgb(0xFF, 0xFF, 0xFF);
+    /** 面色边界的高光描边色。 */
+    private static final int SurfaceOutlineColor = Color.rgb(0xFF, 0xFF, 0xFF);
+    /** 高光描边的透明度占前景透明度的百分比。 */
+    private static final int SurfaceOutlineAlphaPercent = 45;
+    /** 高光描边的线宽（像素）。 */
+    private static final float SurfaceOutlineWidthPx = 7f;
+
     protected final Rect bounding;
+    private final Paint outlinePaint = new Paint();
     protected InputInterface inputInterface;
     private boolean configUpdated;
     private boolean selected = false;
@@ -160,6 +186,55 @@ public abstract class BaseWidget<T extends BaseWidget.Config> {
         return (int) (0.1f * 255 + config.opacity * 0.9f * 255);
     }
 
+    /**
+     * 底色的透明度。
+     *
+     * <p>常驻取满档（整体透明度仍由设置里那个滑条控制），按下时退到四分之三：
+     * 这样按下去是"变淡"，与常驻的"实"形成对比。</p>
+     *
+     * @param pressed 是否处于按下态
+     * @return 底色 alpha
+     */
+    protected int getSurfaceAlpha(boolean pressed) {
+        return pressed ? getOpacity() * 3 / 4 : getOpacity();
+    }
+
+    /**
+     * 面色边界的高光描边。
+     *
+     * <p>面色只解决浅色背景：压暗之后与背景有明暗差。到了接近纯黑的画面上，深色面
+     * 几乎融进背景，只剩前景能看见，控件就"没有边界"了。补一条低透明度的浅色细线
+     * 当边界（MD3 里 surface 容器本就有 outline）：深色背景上勾出形状，浅色背景上
+     * 几乎不可见，不会像黑描边那样显脏。</p>
+     *
+     * @return 可直接用于 {@code draw*} 的画笔（每次调用重置，不可长期持有）
+     */
+    @NonNull
+    protected Paint getSurfaceOutlinePaint() {
+        return getSurfaceOutlinePaint(false);
+    }
+
+    /**
+     * 面色边界的高光描边。
+     *
+     * <p>深浅两种背景各由一层负责：浅色背景看面色，深色背景看这圈高光。常驻态给满档，
+     * 按下时退到 {@link #SurfaceOutlineAlphaPercent}，与面色一起变淡。</p>
+     *
+     * @param pressed 是否处于按下态
+     * @return 可直接用于 {@code draw*} 的画笔（每次调用重置，不可长期持有）
+     */
+    @NonNull
+    protected Paint getSurfaceOutlinePaint(boolean pressed) {
+        outlinePaint.setAntiAlias(true);
+        outlinePaint.setStyle(Paint.Style.STROKE);
+        outlinePaint.setStrokeWidth(SurfaceOutlineWidthPx);
+        outlinePaint.setColor(SurfaceOutlineColor);
+        outlinePaint.setAlpha(pressed
+                ? getOpacity() * SurfaceOutlineAlphaPercent / 100
+                : getOpacity());
+        return outlinePaint;
+    }
+
     private void dragByFinger(@NonNull Finger finger) {
         if (finger.getAction() == Finger.Action.Down) {
             lastDragPoint = finger.getPoint();
@@ -235,6 +310,7 @@ public abstract class BaseWidget<T extends BaseWidget.Config> {
             scale = config.scale;
             opacity = config.opacity;
         }
+
 
         protected float getNormalizedSize() {
             return defaultSize * scale;

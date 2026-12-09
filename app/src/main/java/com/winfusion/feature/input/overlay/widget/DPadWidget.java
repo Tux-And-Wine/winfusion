@@ -1,7 +1,6 @@
 package com.winfusion.feature.input.overlay.widget;
 
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PointF;
@@ -16,7 +15,7 @@ public class DPadWidget extends BaseDirWidget<DPadWidget.Config> {
 
     public static final int BindingCount = 4;
     private static final int BorderWidth = 5; // px
-    private final static int DefaultColor = Color.rgb(255, 255, 255);
+
     private final static float NormalizedMarginSize = 0.05f; // margin = marginSize * width
     private final static float NormalizedDeadZoneSize = 0.2f; // deadZone = deadZoneSize * width
     private final static float NormalizedOffset = 0.135f;
@@ -51,6 +50,7 @@ public class DPadWidget extends BaseDirWidget<DPadWidget.Config> {
         path.close();
         updatePaintStyle(DirState.Up);
         canvas.drawPath(path, paint);
+        canvas.drawPath(path, getSurfaceOutlinePaint(isDirPressed(DirState.Up)));
 
         // down
         cx = center.x;
@@ -64,6 +64,7 @@ public class DPadWidget extends BaseDirWidget<DPadWidget.Config> {
         path.close();
         updatePaintStyle(DirState.Down);
         canvas.drawPath(path, paint);
+        canvas.drawPath(path, getSurfaceOutlinePaint(isDirPressed(DirState.Down)));
 
         // left
         cx = center.x - margin;
@@ -77,6 +78,7 @@ public class DPadWidget extends BaseDirWidget<DPadWidget.Config> {
         path.close();
         updatePaintStyle(DirState.Left);
         canvas.drawPath(path, paint);
+        canvas.drawPath(path, getSurfaceOutlinePaint(isDirPressed(DirState.Left)));
 
         // right
         cx = center.x + margin;
@@ -90,6 +92,7 @@ public class DPadWidget extends BaseDirWidget<DPadWidget.Config> {
         path.close();
         updatePaintStyle(DirState.Right);
         canvas.drawPath(path, paint);
+        canvas.drawPath(path, getSurfaceOutlinePaint(isDirPressed(DirState.Right)));
     }
 
     @Override
@@ -146,15 +149,27 @@ public class DPadWidget extends BaseDirWidget<DPadWidget.Config> {
     }
 
     private void updatePaint() {
-        paint.setStrokeWidth(BorderWidth);
         paint.setAntiAlias(true);
-        paint.setColor(DefaultColor);
-        paint.setAlpha(getOpacity());
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(SurfaceColor);
+        paint.setAlpha(getSurfaceAlpha(false));
     }
 
+    /**
+     * 每个方向都是实心面色，按下的方向提亮一档（state layer）。
+     *
+     * <p>以前是白色线框，遇到白色画面整块消失；改成面色之后靠"面"与背景分开，
+     * 也才能像一组按键那样被看出来。</p>
+     */
     private void updatePaintStyle(byte dpadState) {
-        paint.setStyle((lastState & dpadState) == dpadState ? Paint.Style.FILL_AND_STROKE :
-                Paint.Style.STROKE);
+        boolean pressed = isDirPressed(dpadState);
+        paint.setColor(pressed ? SurfacePressedColor : SurfaceColor);
+        paint.setAlpha(getSurfaceAlpha(pressed));
+    }
+
+    /** 某个方向当前是否处于按下状态。 */
+    private boolean isDirPressed(byte dpadState) {
+        return (lastState & dpadState) == dpadState;
     }
 
     private void updateState(@NonNull Dir dir) {

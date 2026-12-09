@@ -1,7 +1,6 @@
 package com.winfusion.feature.input.overlay.widget;
 
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PointF;
 import android.os.Handler;
@@ -23,7 +22,6 @@ public class ThumbStickWidget extends BaseDirWidget<ThumbStickWidget.Config> {
     private static final int MaxMouseMoverInterval = 60; // ms
     private static final int MouseMoveStep = 1; // px
     private static final int BorderWidth = 5; // px
-    private final static int DefaultColor = Color.rgb(255, 255, 255);
     private final static float NormalizedDeadZoneSize = 0.05f; // deadZone = deadZoneSize * width
     private final static float NormalizedStickRadiusSize = 0.25f; // stickRadius = stickRadiusSize * width;
 
@@ -57,9 +55,16 @@ public class ThumbStickWidget extends BaseDirWidget<ThumbStickWidget.Config> {
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
-        paint.setStyle(Paint.Style.STROKE);
-        canvas.drawCircle(center.x, center.y, mainRadius, paint);
+        /* 底盘是一整块面色，摇杆头是落在它上面的浅色实心圆：白底上看得见底盘，
+         * 黑底上看得见摇杆头，不再依赖白色描边。 */
         paint.setStyle(Paint.Style.FILL);
+        paint.setColor(SurfaceColor);
+        paint.setAlpha(getSurfaceAlpha(false));
+        canvas.drawCircle(center.x, center.y, mainRadius, paint);
+        canvas.drawCircle(center.x, center.y, mainRadius, getSurfaceOutlinePaint());
+
+        paint.setColor(OnSurfaceColor);
+        paint.setAlpha(getOpacity());
         canvas.drawCircle(stickCenter.x, stickCenter.y, stickRadius, paint);
     }
 
@@ -237,8 +242,7 @@ public class ThumbStickWidget extends BaseDirWidget<ThumbStickWidget.Config> {
     }
 
     private void updatePaint() {
-        paint.setStrokeWidth(BorderWidth);
-        paint.setColor(DefaultColor);
+        paint.setAntiAlias(true);
         paint.setAntiAlias(true);
         paint.setAlpha(getOpacity());
     }
