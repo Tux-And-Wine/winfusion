@@ -1,0 +1,406 @@
+{
+  "schemaVersion": 1,
+  "name": "Racing",
+  "widgets": [
+    {
+      "type": "Button",
+      "x": 0.8181818,
+      "y": 0.60967743,
+      "scale": 1.35,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Circle",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "W"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.8181818,
+      "y": 0.8467742,
+      "scale": 1.35,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Circle",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "S"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.21212122,
+      "y": 0.8467742,
+      "scale": 1.35,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Circle",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "D"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.09090909,
+      "y": 0.8467742,
+      "scale": 1.35,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Circle",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "A"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.030303031,
+      "y": 0.06774194,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "Esc"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.030303031,
+      "y": 0.2032258,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "Tab"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.030303031,
+      "y": 0.33870968,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "CapsLock"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.09090909,
+      "y": 0.06774194,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "LShift"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.09090909,
+      "y": 0.2032258,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "LAlt"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.09090909,
+      "y": 0.33870968,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "LCtrl"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.93939394,
+      "y": 0.06774194,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "E"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.93939394,
+      "y": 0.2032258,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "Right"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.8787879,
+      "y": 0.06774194,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "Up"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.8787879,
+      "y": 0.2032258,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "Down"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.8181818,
+      "y": 0.2032258,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "Left"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.8181818,
+      "y": 0.06774194,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "Q"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.75757575,
+      "y": 0.2032258,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "F"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.75757575,
+      "y": 0.06774194,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "R"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.75757575,
+      "y": 0.33870968,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "Space"
+        },
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "type": "Button",
+      "x": 0.15151516,
+      "y": 0.06774194,
+      "scale": 1.1,
+      "opacity": 0.6,
+      "hide": false,
+      "shape": "Square",
+      "text": "",
+      "toggleSwitch": false,
+      "bindings": [
+        {
+          "type": "Keyboard",
+          "item": "M"
+        },
+        {},
+        {},
+        {}
+      ]
+    }
+  ]
+}
