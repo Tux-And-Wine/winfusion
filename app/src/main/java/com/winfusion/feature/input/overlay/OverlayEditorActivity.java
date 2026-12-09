@@ -26,6 +26,9 @@ public class OverlayEditorActivity extends AppCompatActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         args = OverlayEditorActivityArgs.fromBundle(getIntent().getExtras());
+        /* 与容器页（WineActivity）同一套窗口设置：隐藏系统栏之外，还要允许画到挖孔那一侧。
+         * 只做前者的话编辑界面比实际使用少一条，控件摆出来的位置就和实机上不一样。 */
+        UiUtils.setActivityEdgeToEdge(this);
         binding = ActivityControlsOverlayEditorBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
         UiUtils.setActivityFullscreen(this);
