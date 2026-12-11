@@ -39,6 +39,100 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
+        <!-- 键盘总面板：顶部一行切换输入方式，内容区放自绘的电脑键盘。
+             手机输入法是系统窗口，会盖在画面最上层；面板内容区留出和系统键盘一样的高度，
+             键盘正好坐在那一块上，于是看起来是托在面板里。 -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/keyboard_panel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_virtual_keyboard"
+            android:clickable="true"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent">
+
+            <LinearLayout
+                android:id="@+id/keyboard_toolbar"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="8dp"
+                android:paddingEnd="4dp"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent">
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/keyboard_mode_group"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_mode_ime"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/input_method"
+                        android:textColor="@color/keyboard_mode_text"
+                        app:backgroundTint="@color/keyboard_mode_background"
+                        app:strokeColor="#33FFFFFF" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_mode_keyboard"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/computer_keyboard"
+                        android:textColor="@color/keyboard_mode_text"
+                        app:backgroundTint="@color/keyboard_mode_background"
+                        app:strokeColor="#33FFFFFF" />
+
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_hide_keyboard"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:contentDescription="@string/hide_virtual_keyboard"
+                    app:icon="@drawable/keyboard_hide"
+                    app:iconTint="#FFFFFF" />
+
+            </LinearLayout>
+
+            <!--
+              内容区在任何一档下都占「系统键盘那么高」：输入法档时这块正好被系统键盘盖住，
+              电脑键盘档时放自绘键盘。两档的面板高度因此完全相同，切换时面板不动，不会闪。
+              高度由 WineActivity 按实测的 IME inset 设置。
+            -->
+            <FrameLayout
+                android:id="@+id/keyboard_content"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/keyboard_toolbar">
+
+                <com.winfusion.feature.input.overlay.KeyboardOverlayView
+                    android:id="@+id/virtual_keyboard"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:visibility="gone" />
+
+            </FrameLayout>
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
         <com.winfusion.core.wayland.WestonInputConnection
             android:id="@+id/text_input"
             android:layout_width="1dp"

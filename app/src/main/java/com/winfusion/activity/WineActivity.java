@@ -2,6 +2,7 @@ package com.winfusion.activity;
 
 import static android.content.Context.MODE_PRIVATE;
 import static android.view.View.GONE;
+import static android.view.View.INVISIBLE;
 import static android.view.View.VISIBLE;
 
 import android.app.Activity;
@@ -21,10 +22,13 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.view.LayoutInflater;
+import android.widget.LinearLayout;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.PointerIcon;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
 
@@ -36,10 +40,13 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.DialogFragment;
 import androidx.core.view.GravityCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
+import com.winfusion.databinding.ItemKeyboardShortcutBinding;
 import com.winfusion.databinding.ActivityWineBinding;
 import com.winfusion.dialog.ControlOverlayDialogFragment;
 import com.winfusion.dialog.EditTextDialogFragment;
@@ -60,11 +67,16 @@ import com.winfusion.feature.manager.Overlay;
 import com.winfusion.feature.manager.OverlayManager;
 import com.winfusion.feature.manager.Shortcut;
 import com.winfusion.feature.manager.ShortcutManager;
+import com.winfusion.feature.input.event.KeyState;
+import com.winfusion.feature.input.event.KeyboardEvent;
+import com.winfusion.feature.input.interfaces.InputInterface;
+import com.winfusion.feature.input.key.StandardKey;
 import com.winfusion.feature.input.overlay.OverlayController;
 import com.winfusion.feature.input.overlay.widget.WidgetProvider;
 import com.winfusion.feature.setting.Config;
 import com.winfusion.feature.setting.GlobalSettingsConfig;
 import com.winfusion.feature.setting.key.SettingOptions;
+import com.winfusion.feature.input.overlay.KeyboardRenderer;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
 import com.winfusion.feature.taskmanager.shm.WfHelperDriver;
@@ -177,7 +189,20 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     private boolean ballPositionRestored;
     /** 判定「拖动」还是「点击」的位移阈值。 */
     private int touchSlop;
-    /**
+    /** 最近一次实测到的系统键盘高度（px），内容区按它定高，三档共用。 */
+    private int lastImeHeight;
+
+    /** 面板当前停在哪一档，与 {@link #applyKeyboardMode(int)} 的入参一致。 */
+    private int keyboardMode = KEYBOARD_MODE_IME;
+
+    /** 系统键盘此刻是否可见：用来区分"用户自己收起键盘"和"我们切档时主动收掉"。 */
+    private boolean imeVisible;
+
+    /** 面板内容区当前显示哪一档。 */
+    private static final int KEYBOARD_MODE_IME = 0;
+    private static final int KEYBOARD_MODE_COMPUTER = 1;
+
+   /**
      * 宿主键的那次按下是不是已经被本 Activity 吃掉了。用来把配对的抬起一并吃掉，
      * 否则抬起会漏进容器（见 {@link #handleHostKey}）。
      *
@@ -249,6 +274,27 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
          * 归它画"，包括挖孔那一条。 */
         UiUtils.setActivityEdgeToEdge(this);
         setContentView(binding.getRoot());
+
+        /* adjustNothing 下窗口不变形，系统键盘盖在画面最上层。面板内容区留出和它一样的高度，
+         * 于是系统键盘正好坐在那块区域上，面板在两档之间也不会改高度。 */
+        ViewCompat.setOnApplyWindowInsetsListener(binding.keyboardPanel, (v, insets) -> {
+            int imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+            if (imeBottom > 0) {
+                imeVisible = true;
+                /* 只在键盘真的弹着时记录：收起那一刻 inset 归零，记下 0 就把上次量到的高度丢了。 */
+                if (imeBottom != lastImeHeight) {
+                    lastImeHeight = imeBottom;
+                    applyKeyboardContentHeight();
+                }
+            } else if (imeVisible) {
+                /* 系统键盘从可见变成不可见。输入法档下这是用户按了系统键盘自己的收起（或返回键），
+                 * 面板跟着收掉；切档时是我们主动收键盘，那时档位已经不是输入法，不能连面板一起收。 */
+                imeVisible = false;
+                if (keyboardMode == KEYBOARD_MODE_IME)
+                    hideKeyboardPanel();
+            }
+            return insets;
+        });
         UiUtils.setActivityFullscreen(this);
         showLaunchProgressDialog();
 
@@ -828,7 +874,14 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
 
         binding.ballKeyboard.setOnClickListener(v -> {
             collapseBall();
-            binding.textInput.showKeyboard();
+            toggleKeyboardPanel();
+        });
+        binding.buttonHideKeyboard.setOnClickListener(v -> hideKeyboardPanel());
+        binding.keyboardModeGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (!isChecked)
+                return;
+            applyKeyboardMode(checkedId == R.id.button_mode_ime
+                    ? KEYBOARD_MODE_IME : KEYBOARD_MODE_COMPUTER);
         });
         binding.ballSuspend.setOnClickListener(v -> {
             collapseBall();
@@ -865,6 +918,96 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
      * <p>启动阶段即使开关是开的也不显示——那时容器还在配置前缀，露出暂停入口只会让用户
      * 把 wineboot 停住，前缀再也配不完。</p>
      */
+    /** 呼出 / 收起键盘总面板。 */
+    private void toggleKeyboardPanel() {
+        if (binding == null)
+            return;
+
+        if (binding.keyboardPanel.getVisibility() == VISIBLE)
+            hideKeyboardPanel();
+        else
+            showKeyboardPanel();
+    }
+
+    private void showKeyboardPanel() {
+        if (binding == null)
+            return;
+        /* 容器没起来就别露出来：输入法桥接和发键通道都还没有，弹出来按什么都没反应。 */
+        if (launcher == null)
+            return;
+
+        applyKeyboardContentHeight();
+        binding.keyboardPanel.setVisibility(VISIBLE);
+        ViewCompat.requestApplyInsets(binding.keyboardPanel);
+        // 入口默认就是输入法，每次呼出都回到这一档。
+        applyKeyboardMode(KEYBOARD_MODE_IME);
+    }
+
+    private void hideKeyboardPanel() {
+        if (binding == null)
+            return;
+        // 收起前先松开：留着按住的键，容器里会一直压着它。
+        binding.virtualKeyboard.releaseAll();
+        binding.keyboardPanel.setVisibility(GONE);
+        binding.textInput.hideKeyboard();
+    }
+
+    /**
+     * 把内容区高度设成实测的系统键盘高度。
+     *
+     * <p>两档共用这一个高度：输入法档时这块区域正好被系统键盘盖住，电脑键盘档时放自绘键盘，
+     * 面板总高度因此在两档之间不变，切换时不会先缩回底部再被顶上去。</p>
+     *
+     * <p>还没量到过（这次会话里系统键盘没弹起来过）就按自绘键盘自身的比例走。</p>
+     */
+    private void applyKeyboardContentHeight() {
+        if (binding == null)
+            return;
+        ViewGroup.LayoutParams params = binding.keyboardContent.getLayoutParams();
+        int target = lastImeHeight > 0
+                ? lastImeHeight
+                : Math.round(binding.virtualKeyboard.getWidth()
+                        / KeyboardRenderer.ASPECT_RATIO);
+        if (target <= 0 || params.height == target)
+            return;
+        params.height = target;
+        binding.keyboardContent.setLayoutParams(params);
+    }
+
+    /**
+     * 切换面板内容区显示哪一档。
+     *
+     * @param mode {@link #KEYBOARD_MODE_IME} 手机输入法、
+     *             {@link #KEYBOARD_MODE_COMPUTER} 电脑键盘
+     */
+    private void applyKeyboardMode(int mode) {
+        if (binding == null)
+            return;
+
+        int checkedId = switch (mode) {
+            case KEYBOARD_MODE_COMPUTER -> R.id.button_mode_keyboard;
+            default -> R.id.button_mode_ime;
+        };
+        keyboardMode = mode;
+        binding.keyboardModeGroup.check(checkedId);
+
+        applyKeyboardContentHeight();
+        // 自绘键盘只在电脑键盘那一档出现；另外两档都要把它收掉并松开按着的键。
+        if (mode == KEYBOARD_MODE_COMPUTER) {
+            binding.virtualKeyboard.setInputInterface(launcher.getInputInterface());
+            binding.virtualKeyboard.setVisibility(VISIBLE);
+        } else {
+            binding.virtualKeyboard.releaseAll();
+            binding.virtualKeyboard.setVisibility(GONE);
+        }
+
+        // 系统键盘只在输入法那一档拉起，另两档（含快捷键）都不该占着屏幕。
+        if (mode == KEYBOARD_MODE_IME)
+            binding.textInput.showKeyboard();
+        else
+            binding.textInput.hideKeyboard();
+    }
+
     private void updateBallVisibility() {
         if (binding == null)
             return;
@@ -1231,7 +1374,7 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             if (itemId == R.id.nav_task_manager) {
                 showTaskManagerDialog();
             } else if (itemId == R.id.nav_keyboard) {
-                binding.textInput.showKeyboard();
+                toggleKeyboardPanel();
             } else if (itemId == R.id.nav_log) {
                 showLogDialog();
             } else if (itemId == R.id.nav_control_overlay) {

@@ -178,6 +178,7 @@ public class WidgetEditorPopupWindow extends FloatHeaderPopupWindow {
         else if (type == WidgetType.ThumbStick)
             handler = thumbStickUiHandler;
         else
+            /* 键盘控件没有可配项：容器留空，由上面的通用部分管大小 / 透明度 / 隐藏。 */
             return;
 
         handler.update(widget);

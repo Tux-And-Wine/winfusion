@@ -651,6 +651,10 @@
 
     <string name="task_manager">任务管理器</string>
     <string name="mobile_keyboard">手机键盘</string>
+    <string name="virtual_keyboard">虚拟键盘</string>
+    <string name="input_method">输入法</string>
+    <string name="computer_keyboard">电脑键盘</string>
+    <string name="hide_virtual_keyboard">收起键盘</string>
     <string name="control_overlay">虚拟按键</string>
     <string name="control_overlay_off">关闭按键</string>
     <string name="task_manager_empty">暂无进程信息。</string>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 键盘面板顶部切换项的背景：选中时提亮一档，未选中透明。 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="#33FFFFFF" android:state_checked="true" />
+    <item android:color="#00FFFFFF" />
+</selector>

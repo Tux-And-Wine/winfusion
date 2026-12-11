@@ -659,6 +659,10 @@ Changing this takes effect on the next container start: sharing depends on a Way
 
     <string name="task_manager">Task manager</string>
     <string name="mobile_keyboard">Mobile keyboard</string>
+    <string name="virtual_keyboard">On-screen keyboard</string>
+    <string name="input_method">Input method</string>
+    <string name="computer_keyboard">Computer keyboard</string>
+    <string name="hide_virtual_keyboard">Hide keyboard</string>
     <string name="control_overlay">Control overlay</string>
     <string name="control_overlay_off">Turn off</string>
     <string name="task_manager_empty">No processes reported yet.</string>
