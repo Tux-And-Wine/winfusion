@@ -83,6 +83,16 @@
                         app:strokeColor="#33FFFFFF" />
 
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_mode_shortcuts"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/shortcut_keys"
+                        android:textColor="@color/keyboard_mode_text"
+                        app:backgroundTint="@color/keyboard_mode_background"
+                        app:strokeColor="#33FFFFFF" />
+
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/button_mode_keyboard"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="wrap_content"
@@ -128,6 +138,22 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:visibility="gone" />
+
+                <ScrollView
+                    android:id="@+id/keyboard_shortcuts"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fillViewport="true"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:id="@+id/shortcuts_grid"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="6dp" />
+
+                </ScrollView>
 
             </FrameLayout>
 

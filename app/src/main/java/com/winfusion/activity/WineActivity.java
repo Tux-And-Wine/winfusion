@@ -200,9 +200,48 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
 
     /** 面板内容区当前显示哪一档。 */
     private static final int KEYBOARD_MODE_IME = 0;
-    private static final int KEYBOARD_MODE_COMPUTER = 1;
+    private static final int KEYBOARD_MODE_SHORTCUTS = 1;
+    private static final int KEYBOARD_MODE_COMPUTER = 2;
 
-   /**
+    /**
+     * 常用快捷键：面板上显示的按键名、说明文案、按顺序按下的物理键。
+     *
+     * <p>点一下就是"依次按下、再逆序抬起"，与虚拟控件发键走同一条通道。</p>
+     */
+    private record KeyShortcut(String text, int labelRes, StandardKey[] keys) {
+    }
+
+    private static final KeyShortcut[] KeyShortcuts = {
+            new KeyShortcut("Ctrl+C", R.string.shortcut_copy,
+                    new StandardKey[]{StandardKey.LCtrl, StandardKey.C}),
+            new KeyShortcut("Ctrl+V", R.string.shortcut_paste,
+                    new StandardKey[]{StandardKey.LCtrl, StandardKey.V}),
+            new KeyShortcut("Alt+Tab", R.string.shortcut_switch_app,
+                    new StandardKey[]{StandardKey.LAlt, StandardKey.Tab}),
+            new KeyShortcut("Ctrl+A", R.string.shortcut_select_all,
+                    new StandardKey[]{StandardKey.LCtrl, StandardKey.A}),
+            new KeyShortcut("Ctrl+Z", R.string.shortcut_undo,
+                    new StandardKey[]{StandardKey.LCtrl, StandardKey.Z}),
+            new KeyShortcut("Ctrl+X", R.string.shortcut_cut,
+                    new StandardKey[]{StandardKey.LCtrl, StandardKey.X}),
+            new KeyShortcut("Ctrl+S", R.string.shortcut_save,
+                    new StandardKey[]{StandardKey.LCtrl, StandardKey.S}),
+            new KeyShortcut("Win+D", R.string.shortcut_desktop,
+                    new StandardKey[]{StandardKey.LWin, StandardKey.D}),
+            new KeyShortcut("Win+Tab", R.string.shortcut_all_windows,
+                    new StandardKey[]{StandardKey.LWin, StandardKey.Tab}),
+            new KeyShortcut("Alt+F4", R.string.shortcut_close_window,
+                    new StandardKey[]{StandardKey.LAlt, StandardKey.F4}),
+            new KeyShortcut("Win+L", R.string.shortcut_lock,
+                    new StandardKey[]{StandardKey.LWin, StandardKey.L}),
+            new KeyShortcut("Alt+A", R.string.shortcut_screenshot,
+                    new StandardKey[]{StandardKey.LAlt, StandardKey.A}),
+            new KeyShortcut("Win", R.string.shortcut_start_menu,
+                    new StandardKey[]{StandardKey.LWin}),
+            new KeyShortcut("Tab", 0,
+                    new StandardKey[]{StandardKey.Tab}),
+    };
+    /**
      * 宿主键的那次按下是不是已经被本 Activity 吃掉了。用来把配对的抬起一并吃掉，
      * 否则抬起会漏进容器（见 {@link #handleHostKey}）。
      *
@@ -880,9 +919,14 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         binding.keyboardModeGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (!isChecked)
                 return;
-            applyKeyboardMode(checkedId == R.id.button_mode_ime
-                    ? KEYBOARD_MODE_IME : KEYBOARD_MODE_COMPUTER);
+            if (checkedId == R.id.button_mode_ime)
+                applyKeyboardMode(KEYBOARD_MODE_IME);
+            else if (checkedId == R.id.button_mode_shortcuts)
+                applyKeyboardMode(KEYBOARD_MODE_SHORTCUTS);
+            else
+                applyKeyboardMode(KEYBOARD_MODE_COMPUTER);
         });
+        setupShortcutGrid();
         binding.ballSuspend.setOnClickListener(v -> {
             collapseBall();
             toggleSuspend();
@@ -974,10 +1018,73 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         binding.keyboardContent.setLayoutParams(params);
     }
 
+    /** 快捷键网格的列数。 */
+    private static final int ShortcutColumns = 6;
+
+    /**
+     * 往内容区里填常用快捷键卡片。只在第一次时构建。
+     *
+     * <p>按固定列数分行、每张卡 {@code layout_weight=1}：这样每张卡宽度严格相等。
+     * 用 GridLayout 的 columnWeight 不行——它先按内容量自然宽度再分剩余空间，
+     * 内容短的那张（Tab）就会明显更窄。</p>
+     */
+    private void setupShortcutGrid() {
+        if (binding == null || binding.shortcutsGrid.getChildCount() > 0)
+            return;
+
+        LayoutInflater inflater = LayoutInflater.from(this);
+        LinearLayout row = null;
+        for (int i = 0; i < KeyShortcuts.length; i++) {
+            if (i % ShortcutColumns == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                binding.shortcutsGrid.addView(row, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT));
+            }
+
+            KeyShortcut shortcut = KeyShortcuts[i];
+            ItemKeyboardShortcutBinding item = ItemKeyboardShortcutBinding.inflate(inflater, row, false);
+            item.textKeys.setText(shortcut.text());
+            /* 没有说明的卡片把说明行整个去掉：卡片高度是 match_parent、由同行最高的那张决定，
+             * 剩下的按键名就落在卡片正中。 */
+            if (shortcut.labelRes() == 0) {
+                item.textLabel.setVisibility(GONE);
+            } else {
+                item.textLabel.setText(shortcut.labelRes());
+            }
+            item.getRoot().setOnClickListener(v -> sendShortcut(shortcut));
+            row.addView(item.getRoot());
+        }
+
+        // 最后一行不满，补等宽空位，避免剩下的卡片被拉宽。
+        int remainder = KeyShortcuts.length % ShortcutColumns;
+        if (row != null && remainder != 0) {
+            for (int i = remainder; i < ShortcutColumns; i++) {
+                View spacer = new View(this);
+                row.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+            }
+        }
+    }
+
+    /** 依次按下、再逆序抬起，一次组合键就发完了。 */
+    private void sendShortcut(@NonNull KeyShortcut shortcut) {
+        if (launcher == null)
+            return;
+
+        InputInterface input = launcher.getInputInterface();
+        StandardKey[] keys = shortcut.keys();
+        for (StandardKey key : keys)
+            input.onKeyboardEvent(new KeyboardEvent(KeyState.Pressed, key));
+        for (int i = keys.length - 1; i >= 0; i--)
+            input.onKeyboardEvent(new KeyboardEvent(KeyState.Released, keys[i]));
+    }
+
     /**
      * 切换面板内容区显示哪一档。
      *
      * @param mode {@link #KEYBOARD_MODE_IME} 手机输入法、
+     *             {@link #KEYBOARD_MODE_SHORTCUTS} 快捷键、
      *             {@link #KEYBOARD_MODE_COMPUTER} 电脑键盘
      */
     private void applyKeyboardMode(int mode) {
@@ -985,6 +1092,7 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             return;
 
         int checkedId = switch (mode) {
+            case KEYBOARD_MODE_SHORTCUTS -> R.id.button_mode_shortcuts;
             case KEYBOARD_MODE_COMPUTER -> R.id.button_mode_keyboard;
             default -> R.id.button_mode_ime;
         };
@@ -1000,6 +1108,7 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             binding.virtualKeyboard.releaseAll();
             binding.virtualKeyboard.setVisibility(GONE);
         }
+        binding.keyboardShortcuts.setVisibility(mode == KEYBOARD_MODE_SHORTCUTS ? VISIBLE : GONE);
 
         // 系统键盘只在输入法那一档拉起，另两档（含快捷键）都不该占着屏幕。
         if (mode == KEYBOARD_MODE_IME)
