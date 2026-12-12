@@ -53,6 +53,9 @@ public class ControlOverlayDialogFragment extends DialogFragment {
         /** 关闭虚拟按键（保留覆盖层本身，触摸板还挂在上面）。 */
         void onDisableOverlay();
 
+        /** 调整当前方案的总透明度。 */
+        void onAdjustOpacity();
+
         /** 选中某个方案。 */
         void onSelectOverlay(@NonNull Overlay overlay);
     }
@@ -91,10 +94,16 @@ public class ControlOverlayDialogFragment extends DialogFragment {
             if (callback != null)
                 callback.onImportOverlay();
         });
+        binding.textOpacity.setOnClickListener(v -> {
+            if (callback != null)
+                callback.onAdjustOpacity();
+        });
         binding.textClose.setOnClickListener(v -> {
             if (callback != null)
                 callback.onDisableOverlay();
         });
+        // 「取消」只关掉这个面板，不碰虚拟按键本身。
+        binding.textCancel.setOnClickListener(v -> dismiss());
 
         refresh();
         return new MaterialAlertDialogBuilder(requireContext())

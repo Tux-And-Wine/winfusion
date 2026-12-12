@@ -124,6 +124,21 @@
         app:layout_constraintTop_toBottomOf="@+id/button_toggle_status" />
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_opacity"
+        style="@style/WinfusionTheme.OverlayEditor.Button.IconButton.Outlined"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/overlay_opacity"
+        android:textColor="?attr/colorOverlayEditorOnSecondary"
+        app:cornerRadius="4dp"
+        app:icon="@drawable/ic_contrast"
+        app:iconTint="?attr/colorOverlayEditorOnSecondary"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/button_grid_settings" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/button_finish"
         style="@style/WinfusionTheme.OverlayEditor.Button.IconButton.Outlined"
         android:layout_width="0dp"
@@ -136,6 +151,6 @@
         app:iconTint="?attr/colorOverlayEditorOnSecondary"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/button_grid_settings" />
+        app:layout_constraintTop_toBottomOf="@+id/button_opacity" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

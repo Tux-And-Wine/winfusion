@@ -43,6 +43,13 @@ public interface WidgetProvider extends WidgetStateProvider {
     int getBaseSize();
 
     /**
+     * 整套方案的总透明度，控件的实际透明度 = 自己的透明度 × 它。
+     *
+     * @return 0~1
+     */
+    float getGlobalOpacity();
+
+    /**
      * 获取编辑网格的像素间距。
      *
      * @return 网格间距（像素）

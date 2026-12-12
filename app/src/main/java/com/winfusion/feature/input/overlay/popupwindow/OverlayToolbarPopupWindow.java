@@ -80,6 +80,10 @@ public class OverlayToolbarPopupWindow extends FloatHeaderPopupWindow {
             if (callback != null)
                 callback.onStatusUpdate(status);
         });
+        binding.buttonOpacity.setOnClickListener(v -> {
+            if (callback != null)
+                callback.onAdjustingOpacity();
+        });
         binding.buttonGridSettings.setOnClickListener(v -> showGridSettingsDialog());
         binding.buttonFinish.setOnClickListener(v -> {
             if (callback != null)
@@ -155,6 +159,9 @@ public class OverlayToolbarPopupWindow extends FloatHeaderPopupWindow {
 
         /** 复制当前选中的控件。 */
         void onCopyingSelectedWidget();
+
+        /** 调整整套方案的总透明度。 */
+        void onAdjustingOpacity();
 
         void onDeletingSelectedWidget();
 

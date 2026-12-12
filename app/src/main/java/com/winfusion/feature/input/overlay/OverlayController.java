@@ -3,6 +3,7 @@ package com.winfusion.feature.input.overlay;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.util.Log;
+import android.view.LayoutInflater;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -10,6 +11,8 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
+import com.winfusion.databinding.DialogOverlayOpacityBinding;
+import com.winfusion.feature.setting.GlobalSettingsConfig;
 import com.winfusion.feature.input.event.ControllerAxisEvent;
 import com.winfusion.feature.input.event.ControllerButtonEvent;
 import com.winfusion.feature.input.event.KeyboardEvent;
@@ -55,6 +58,9 @@ public class OverlayController implements WidgetProvider {
     private int baseSize = 0;
     private Status status = Status.Control;
     private OverlayProfile profile = new OverlayProfile();
+    /** 总透明度，控件自己的透明度是相对它的倍率。全局一份，所有方案共用。 */
+    private float globalOpacity =
+            GlobalSettingsConfig.getInstance().getOverlayOpacity() / 100f;
     private Collection<BaseWidget<?>> widgets = Collections.emptyList();
     private final TouchpadWidget touchpadWidget;
     private WeakReference<BaseWidget<?>> selectedWidgetReference = new WeakReference<>(null);
@@ -248,6 +254,58 @@ public class OverlayController implements WidgetProvider {
         return p;
     }
 
+    @Override
+    public float getGlobalOpacity() {
+        return globalOpacity;
+    }
+
+    /**
+     * 设定整套方案的总透明度。
+     *
+     * @param opacity 0~1
+     */
+    public void setGlobalOpacity(float opacity) {
+        float clamped = Math.clamp(opacity, 0f, 1f);
+        if (clamped == globalOpacity)
+            return;
+        this.globalOpacity = clamped;
+        /* 全局一份：写进全局设置并落盘，切方案、重启应用都还在。不标方案改动——
+         * 它不是某个方案的一部分，编辑器退出时不该因为它弹保存。 */
+        GlobalSettingsConfig.getInstance().setOverlayOpacity(Math.round(clamped * 100));
+        overlayView.invalidate();
+    }
+
+    /**
+     * 弹总透明度对话框，拖动即时生效。
+     *
+     * <p>各控件自己的透明度是相对值，这里改的是它们共同的倍率，所以调完各自深浅关系
+     * 保持不变。</p>
+     *
+     * @param onCommitted 点「确定」时的回调，用来把值写回方案文件；不需要落盘时传 null
+     */
+    public void showOverlayOpacityDialog(@Nullable Runnable onCommitted) {
+        DialogOverlayOpacityBinding dialogBinding = DialogOverlayOpacityBinding.inflate(
+                LayoutInflater.from(overlayView.getContext()));
+        dialogBinding.sliderOpacity.setValue(Math.round(globalOpacity * 100));
+        dialogBinding.textOpacityValue.setText(overlayView.getContext().getString(
+                R.string.opacity_percent, Math.round(globalOpacity * 100)));
+
+        dialogBinding.sliderOpacity.addOnChangeListener((slider, value, fromUser) -> {
+            dialogBinding.textOpacityValue.setText(
+                    slider.getContext().getString(R.string.opacity_percent, Math.round(value)));
+            setGlobalOpacity(value / 100f);
+        });
+
+        new MaterialAlertDialogBuilder(overlayView.getContext())
+                .setTitle(R.string.overlay_opacity)
+                .setView(dialogBinding.getRoot())
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    if (onCommitted != null)
+                        onCommitted.run();
+                })
+                .show();
+    }
+
     /**
      * 通知全部控件配置发生更新。
      */
@@ -373,6 +431,12 @@ public class OverlayController implements WidgetProvider {
             @Override
             public void onCopyingSelectedWidget() {
                 copySelectedWidget();
+            }
+
+            @Override
+            public void onAdjustingOpacity() {
+                // 编辑器里靠退出时的 toProfile() 落盘，这里不需要额外回调。
+                showOverlayOpacityDialog(null);
             }
 
             @Override

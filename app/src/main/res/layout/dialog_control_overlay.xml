@@ -102,11 +102,16 @@
 
     </FrameLayout>
 
+    <!--
+      左边这一组是「对方案的操作」：新建、导入、总透明度、关闭按键。
+      右边单独留一个「取消」，只负责关掉这个面板——否则用户误入这个界面想退出时，
+      会顺手点最右边那个「关闭按键」，把整块虚拟按键功能关掉。
+    -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:gravity="end"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingBottom="4dp">
 
@@ -137,6 +142,19 @@
             android:textSize="15sp" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/text_opacity"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="52dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="@string/overlay_opacity"
+            android:textSize="15sp" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/text_close"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
@@ -147,6 +165,24 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:text="@string/control_overlay_off"
+            android:textSize="15sp" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/text_cancel"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="52dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="@android:string/cancel"
             android:textSize="15sp" />
 
     </LinearLayout>

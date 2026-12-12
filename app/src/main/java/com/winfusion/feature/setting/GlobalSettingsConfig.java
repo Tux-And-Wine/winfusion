@@ -43,6 +43,10 @@ public class GlobalSettingsConfig {
     /** 鼠标灵敏度默认值（百分比）。等于它就是"用户没动过"。 */
     public static final int DEFAULT_POINTER_SPEED = 100;
 
+    /** 虚拟按键总透明度的默认值（百分比）。 */
+    public static final int DEFAULT_OVERLAY_OPACITY = 50;
+
+
     private static volatile GlobalSettingsConfig instance;
 
     private final Config config;
@@ -255,6 +259,34 @@ public class GlobalSettingsConfig {
     public int getPointerSpeed() {
         return getInt(SettingKeys.GlobalPointerSpeed, DEFAULT_POINTER_SPEED);
     }
+
+    /**
+     * 虚拟按键的总透明度（百分比），0~100。
+     *
+     * <p>全局一份，所有方案共用；各控件自己的透明度是相对它的倍率。</p>
+     *
+     * @return 百分比；配置里是坏值时按 {@link #DEFAULT_OVERLAY_OPACITY} 处理
+     */
+    public int getOverlayOpacity() {
+        return getInt(SettingKeys.GlobalOverlayOpacity, DEFAULT_OVERLAY_OPACITY);
+    }
+
+    /**
+     * 设定总透明度并落盘。
+     *
+     * @param opacity 百分比，会被夹到 0~100
+     */
+    public void setOverlayOpacity(int opacity) {
+        int clamped = Math.clamp(opacity, 0, 100);
+        config.getGlobal().set(SettingKeys.GlobalOverlayOpacity.key(),
+                new ConfigPrimitive(clamped));
+        try {
+            config.getGlobal().save(path);
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to save overlay opacity.", e);
+        }
+    }
+
 
     /**
      * 是否自动弹出输入法（容器里的光标落进输入框时）。

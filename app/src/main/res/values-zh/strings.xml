@@ -50,6 +50,9 @@
     <string name="key">键</string>
     <string name="scale">缩放</string>
     <string name="opacity">不透明度</string>
+    <string name="overlay_opacity">按键透明度</string>
+    <string name="overlay_opacity_description">全局统一缩放所有按键，所有方案共用这一个值；100% 时各按键保持各自的透明度。</string>
+    <string name="opacity_percent">%1$d%%</string>
 
     <string name="landscape">横屏</string>
     <string name="portrait">竖屏</string>

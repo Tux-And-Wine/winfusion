@@ -49,6 +49,9 @@
     <string name="key">Key</string>
     <string name="scale">Scale</string>
     <string name="opacity">Opacity</string>
+    <string name="overlay_opacity">Key opacity</string>
+    <string name="overlay_opacity_description">Scales all on-screen keys at once across every profile. 100% keeps each key at its own opacity.</string>
+    <string name="opacity_percent">%1$d%%</string>
 
     <string name="landscape">Landscape</string>
     <string name="portrait">Portrait</string>

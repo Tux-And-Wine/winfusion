@@ -13,7 +13,11 @@ import com.winfusion.feature.input.overlay.gesture.Finger;
 
 public abstract class BaseWidget<T extends BaseWidget.Config> {
 
+    /** 控件透明度的默认值：总透明度为 100% 时就是最终观感。 */
     public static final float DefaultOpacity = 0.6f;
+
+    /** 编辑模式下单个控件的透明度下限：调到几乎透明之后还得看得见、点得中。 */
+    private static final float EditModeMinOpacity = 0.15f;
     private static final float SNAP_THRESHOLD_RATIO = 0.2f;
     private static final float BREAK_THRESHOLD_RATIO = 0.4f;
 
@@ -182,8 +186,19 @@ public abstract class BaseWidget<T extends BaseWidget.Config> {
         bounding.bottom = bounding.top + sizePx;
     }
 
+    /**
+     * 控件实际的透明度。
+     *
+     * <p>控件自己的透明度是相对值，再乘上整套方案的总透明度：调总透明度时所有控件一起
+     * 淡出，各自的相对深浅保持不变。两者的起点分别由 {@link #DefaultOpacity} 与方案里的
+     * 总透明度默认值决定。</p>
+     */
     protected int getOpacity() {
-        return (int) (0.1f * 255 + config.opacity * 0.9f * 255);
+        float opacity = config.opacity;
+        if (widgetProvider.getStatus() == WidgetProvider.Status.Edit)
+            opacity = Math.max(EditModeMinOpacity, opacity);
+        return (int) (0.1f * 255
+                + opacity * widgetProvider.getGlobalOpacity() * 0.9f * 255);
     }
 
     /**

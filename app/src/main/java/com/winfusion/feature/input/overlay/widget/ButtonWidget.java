@@ -160,6 +160,9 @@ public class ButtonWidget extends BaseWidget<ButtonWidget.Config> {
     private void drawBorder(@NonNull Canvas canvas) {
         /* 面色负责浅色背景上的分离，边界高光负责深色背景上的分离，两者配合才在任何
          * 画面下都看得见完整的一块按键。 */
+        /* 透明度每次绘制现算：总透明度由宿主随时调整，缓存在画笔里就不会跟着变，
+         * 表现是面色和文字不动、只有每帧重算的描边在变。 */
+        borderPaint.setAlpha(getSurfaceAlpha(state == State.Pressed));
         Paint outline = getSurfaceOutlinePaint(state == State.Pressed);
         if (config.shape == Shape.Circle) {
             canvas.drawCircle(paintCache.circleCenterX, paintCache.circleCenterY,
@@ -176,6 +179,7 @@ public class ButtonWidget extends BaseWidget<ButtonWidget.Config> {
     }
 
     private void drawText(@NonNull Canvas canvas) {
+        textPaint.setAlpha(getOpacity());
         canvas.drawText(paintCache.text, paintCache.textStartX, paintCache.textCenterY, textPaint);
     }
 
@@ -274,14 +278,12 @@ public class ButtonWidget extends BaseWidget<ButtonWidget.Config> {
         borderPaint.setStyle(Paint.Style.FILL);
         borderPaint.setColor(state == State.Pressed ? SurfacePressedColor : SurfaceColor);
         borderPaint.setAntiAlias(true);
-        borderPaint.setAlpha(getSurfaceAlpha(state == State.Pressed));
     }
 
     /** 前景：深色面上永远用浅色字，不受按下状态影响。 */
     private void updateTextPaint() {
         textPaint.setColor(OnSurfaceColor);
         textPaint.setAntiAlias(true);
-        textPaint.setAlpha(getOpacity());
     }
 
     private static class PaintCache {

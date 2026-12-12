@@ -1525,6 +1525,13 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             }
 
             @Override
+            public void onAdjustOpacity() {
+                dismissControlOverlayDialog();
+                // 全局一份，滑条自己落盘，不需要在这里额外保存。
+                binding.overlay.getController().showOverlayOpacityDialog(null);
+            }
+
+            @Override
             public void onDisableOverlay() {
                 dismissControlOverlayDialog();
                 // 只停掉虚拟按键，不把覆盖层一起藏掉：触摸板就挂在覆盖层上，

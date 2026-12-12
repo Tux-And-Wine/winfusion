@@ -211,6 +211,25 @@ public class GlobalSettingsProvider implements SettingsProvider {
                 com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(pointerSpeedModel);
 
+        // global -> 杂项 -> 按键透明度
+        // 全局一份，所有按键方案共用；各按键自己的透明度是相对它的倍率。
+        SliderModel overlayOpacityModel =
+                new SliderModel.Builder(SettingKeys.GlobalOverlayOpacity.key(),
+                        GlobalSettingsConfig.getInstance().getConfig())
+                        .setIcon(R.drawable.ic_contrast)
+                        .setTitle(R.string.overlay_opacity)
+                        .setDescription(R.string.overlay_opacity_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setValueFrom(0)
+                        .setValueTo(100)
+                        .setValueStep(1)
+                        .setDetailsFormatter(percentageFormatter)
+                        .create();
+        overlayOpacityModel.setIconTintAttr(
+                com.google.android.material.R.attr.colorOnSurfaceVariant);
+        add(overlayOpacityModel);
+
+
         // global -> 输入与剪贴板（分组标题）
         // 这两条都是"容器运行期跟宿主之间的事"，跟光标外观没关系，单开一组。
         add(new LabelModel.Builder(SettingKeys.LabelGeneralInput.key(),

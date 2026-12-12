@@ -531,6 +531,13 @@ public enum SettingKeys implements Key {
      */
     GlobalPointerSpeed(Global, "PointerSpeed", v(GlobalSettingsConfig.DEFAULT_POINTER_SPEED)),
     /**
+     * 虚拟按键的总透明度（百分比）。全局一份，所有方案共用。
+     * <p>
+     * 各控件自己的透明度是相对值，最终 alpha = 控件透明度 × 这一项，
+     * 见 {@code BaseWidget#getOpacity()}。100% 就是控件自己的原观感。</p>
+     */
+    GlobalOverlayOpacity(Global, "OverlayOpacity", v(GlobalSettingsConfig.DEFAULT_OVERLAY_OPACITY)),
+    /**
      * 应用界面的深浅色模式，见 {@link SettingOptions.DarkMode}。
      * <p>
      * 与容器里那个 Windows 桌面主题（{@link #ContainerWallpaper}）无关：那一项管的是
