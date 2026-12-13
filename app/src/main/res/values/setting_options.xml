@@ -198,6 +198,20 @@
         <item>1</item>
     </string-array>
 
+    <!-- FEX HODLL64（64 位后端） -->
+
+    <!-- 顺序即列表顺序：box64ec 在前，它也是默认值（ContainerFEXHodll64 默认 "1"）。
+         取值语义不变：0 = libarm64ecfex.dll，1 = box64ec.dll。 -->
+    <string-array name="fexHodll64Names">
+        <item>@string/fex_hodll64_box64ec</item>
+        <item>@string/fex_hodll64_fex</item>
+    </string-array>
+
+    <string-array name="fexHodll64Values">
+        <item>1</item>
+        <item>0</item>
+    </string-array>
+
     <!-- Box64 Log Level -->
     <string-array name="box64LogLevelNames">
         <item>@string/box64_log_disabled</item>

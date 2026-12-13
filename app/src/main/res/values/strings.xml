@@ -145,24 +145,29 @@
     <string name="box64_version_description">Box64 package used to translate x86_64 binaries.</string>
 
     <string name="fex">FEX</string>
-    <string name="simulation_settings">Simulation</string>
-
     <string name="fex_description">Emulation settings for ARM64EC Wine.</string>
+    <string name="simulation_settings">Simulation</string>
     <string name="fex_version_description">FEX package used to translate x86_64 binaries under ARM64EC.</string>
     <string name="fex_preset">FEX Preset</string>
     <string name="fex_preset_description">FEX-Emu preset injected into the launched process.</string>
+    <string name="section_emulator_64">64-bit (x86-64)</string>
+    <string name="section_emulator_32">32-bit (x86)</string>
+    <string name="section_emulator_presets">Presets</string>
+    <string name="fex_hodll64">HODLL64 (64-bit emulator)</string>
+    <string name="fex_hodll64_description">Emulator used to run 64-bit (x86-64) modules under ARM64EC.</string>
     <string name="fex_hodll">HODLL (32-bit emulator)</string>
     <string name="fex_hodll_description">Emulator used to run 32-bit (wow64) modules under ARM64EC.</string>
+    <string name="fex_hodll64_fex">libarm64ecfex.dll</string>
+    <string name="fex_hodll64_box64ec">box64ec.dll</string>
     <string name="fex_hodll_libwow64fex">libwow64fex.dll</string>
     <string name="fex_hodll_wowbox64">wowbox64.dll</string>
+    <string name="box64ec">Box64EC</string>
+    <string name="box64ec_version_description">Box64EC package used to translate x86-64 binaries under ARM64EC.</string>
     <string name="manage_fex_presets">Manage Presets</string>
     <string name="manage_fex_presets_description">Create, edit, import or export FEX presets.</string>
 
     <string name="wowbox64">wowbox64</string>
-    <string name="wowbox64_description">Box64-based 32-bit (wow64) backend for ARM64EC Wine.</string>
     <string name="wowbox64_version_description">wowbox64 package providing wowbox64.dll. Only used when the 32-bit emulator is wowbox64.</string>
-    <string name="wowbox64_preset">wowbox64 Preset</string>
-    <string name="manage_wowbox64_presets">Manage Presets</string>
 
     <string name="switch_wine_prefix_title">Switch Wine version</string>
     <string name="switch_wine_prefix_description">The Wine prefix of this container has already been initialized. Switching the Wine version will delete the current Wine prefix and recreate it on the next launch.</string>

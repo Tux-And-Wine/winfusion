@@ -146,24 +146,30 @@
     <string name="box64_version_description">用于翻译 x86_64 程序的 Box64 包。</string>
 
     <string name="fex">FEX</string>
-    <string name="simulation_settings">模拟设置</string>
-
     <string name="fex_description">ARM64EC Wine 的模拟设置。</string>
+    <string name="simulation_settings">模拟设置</string>
     <string name="fex_version_description">ARM64EC 下用于翻译 x86_64 程序的 FEX 包。</string>
     <string name="fex_preset">FEX 预设</string>
     <string name="fex_preset_description">注入到启动进程的 FEX-Emu 预设。</string>
+    <string name="section_emulator_64">64 位（x86-64）</string>
+    <string name="section_emulator_32">32 位（x86）</string>
+    <string name="section_emulator_presets">预设</string>
+    <string name="fex_hodll64">HODLL64（64 位模拟器）</string>
+    <string name="fex_hodll64_description">ARM64EC 下运行 64 位（x86-64）模块所使用的模拟器。</string>
     <string name="fex_hodll">HODLL（32 位模拟器）</string>
     <string name="fex_hodll_description">ARM64EC 下运行 32 位（wow64）模块所使用的模拟器。</string>
+    <string name="fex_hodll64_fex">libarm64ecfex.dll</string>
+    <string name="fex_hodll64_box64ec">box64ec.dll</string>
     <string name="fex_hodll_libwow64fex">libwow64fex.dll</string>
     <string name="fex_hodll_wowbox64">wowbox64.dll</string>
     <string name="manage_fex_presets">管理预设</string>
     <string name="manage_fex_presets_description">创建、编辑、导入或导出 FEX 预设。</string>
 
     <string name="wowbox64">wowbox64</string>
-    <string name="wowbox64_description">基于 Box64 的 32 位（wow64）后端，用于 ARM64EC Wine。</string>
     <string name="wowbox64_version_description">提供 wowbox64.dll 的 wowbox64 包。仅在 32 位模拟器选为 wowbox64 时使用。</string>
-    <string name="wowbox64_preset">wowbox64 预设</string>
-    <string name="manage_wowbox64_presets">管理预设</string>
+
+    <string name="box64ec">Box64EC</string>
+    <string name="box64ec_version_description">ARM64EC 下用于翻译 x86-64 程序的 Box64EC 包。</string>
 
     <string name="switch_wine_prefix_title">切换 Wine 版本</string>
     <string name="switch_wine_prefix_description">此容器的 Wine 前缀已初始化。切换 Wine 版本将删除当前的 Wine 前缀，并在下次启动时重新配置。</string>

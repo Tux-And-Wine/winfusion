@@ -16,6 +16,7 @@ import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavDirections;
 import androidx.navigation.fragment.NavHostFragment;
+import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.winfusion.R;
@@ -245,6 +246,14 @@ public abstract class SettingsFragment extends Fragment {
         adapter = new SettingAdapter(getProvider().models(), getProvider().root().getLabelKey(),
                 agent, getInitialPageKey());
         binding.listSettings.setAdapter(adapter);
+
+        // 插入/删除照旧播动画，只把「位移」的时长压到 0。
+        // 动态页（图形、模拟设置）切换一项就会重排整套行：同一个键的行可能从上一段挪到
+        // 下一段，默认的位移动画会把它从旧位置一路滑过去，看起来像卡片穿过别的分组。
+        // 位移本身没有信息量，落地即可；新增与删除的淡入淡出是有的。
+        DefaultItemAnimator itemAnimator = new DefaultItemAnimator();
+        itemAnimator.setMoveDuration(0);
+        binding.listSettings.setItemAnimator(itemAnimator);
 
         // 每行都是卡片，分组首/中/末的圆角由装饰器按「相邻行是不是分组标题」自动设置。
         // 分组标题本身不是卡片，夹在两组之间，天然把上面的卡片块和下面的分开。

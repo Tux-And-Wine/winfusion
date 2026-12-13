@@ -1379,19 +1379,28 @@ public class ContainerSettingsProvider implements SettingsProvider {
 
         // container -> 模拟设置（仅 ARM64EC）
         //
-        // 这一组是「两大类」：FEX 是 ARM64EC 的必需项（64 位转译器 libarm64ecfex.dll
-        // 只能由 FEX 提供），HODLL 再决定 32 位（wow64）那一层用谁的后端。
-        // 选 FEX 时下面就只有 FEX 的版本与预设；选 wowbox64 时向下展开它自己的
-        // 版本、预设（复用 box64 那一套）与管理入口 —— 与图形页按驱动类型展开同一思路。
+        // 一张卡、一页：两个后端开关（64 位、32 位）各自后面跟它选中那一方的行。
+        // FEX 一个包同时供两层，所以它的版本/预设行整页只出现一次 —— 跟着用到它的那层走；
+        // box64ec 与 wowbox64 共用同一套 Box64 预设，管理入口也只留一个，放在页尾。
         if (arm64ec) {
-            GroupModel fexGroup = new GroupModel.Builder(SettingKeys.ContainerFEX.key())
+            GroupModel emulatorGroup = new GroupModel.Builder(SettingKeys.ContainerFEX.key())
                     .setIcon(R.drawable.ic_add_to_drive)
                     .setTitle(R.string.simulation_settings)
                     .setDescription(R.string.fex_description)
                     .setFlags(FLAG_NORMAL)
                     .create();
-            fexGroup.setChildrenKeysProvider(() -> buildFexChildren(config));
-            add(fexGroup);
+            emulatorGroup.setChildrenKeysProvider(() -> buildEmulatorChildren(config));
+            add(emulatorGroup);
+
+            // container -> emulator -> 分节标题
+            //
+            // 与图形页同一套：标题不是卡片，夹在两段之间，卡片靠圆角收口自然分段。
+            add(new LabelModel.Builder(SettingKeys.LabelEmulator64.key(),
+                    R.string.section_emulator_64).create());
+            add(new LabelModel.Builder(SettingKeys.LabelEmulator32.key(),
+                    R.string.section_emulator_32).create());
+            add(new LabelModel.Builder(SettingKeys.LabelEmulatorPresets.key(),
+                    R.string.section_emulator_presets).create());
 
             // container -> fex -> manage presets
             add(
@@ -1436,6 +1445,67 @@ public class ContainerSettingsProvider implements SettingsProvider {
                             .create();
             add(fexChooseModel);
 
+            // container -> fex -> hodll64（64 位后端二选一）
+            SingleChoiceModel hodll64Model =
+                    new SingleChoiceModel.Builder(SettingKeys.ContainerFEXHodll64.key(), config)
+                            .setTitle(R.string.fex_hodll64)
+                            .setDescription(R.string.fex_hodll64_description)
+                            .setFlags(FLAG_DETAIL)
+                            .setChoiceNamesId(R.array.fexHodll64Names)
+                            .setChoiceValuesId(R.array.fexHodll64Values)
+                            .setDefaultSource(sourceType)
+                            // 换 64 位后端就是换下面这一整块行：选 box64ec 才展开它自己的版本与预设
+                            .setRebuildPageOnChange(true)
+                            .create();
+            add(hodll64Model);
+
+            // ---- box64ec：64 位后端选它时才出现的增量项 ----
+            // 与 wowbox64 同构：模型无条件注册，是否出现在行列表由 buildEmulatorChildren 决定。
+
+            // 管理 Box64 预设：box64ec 与 wowbox64 读的是同一套 BOX64_* 变量、同一个预设文件，
+            // 所以整页只留这一个入口（x86_64 那边用的是同一个键，两种架构不会同时出现）
+            add(
+                    new ActionModel.Builder(SettingKeys.LabelBox64ManagePresets.key())
+                            .setTitle(R.string.manage_box64_presets)
+                            .setDescription(R.string.manage_box64_presets_description)
+                            .setFlags(FLAG_DETAIL)
+                            .setActions(
+                                    new ActivityAction(
+                                            new Bundle(),
+                                            Box64PresetEditorActivity.class
+                                    )
+                            )
+                            .create()
+            );
+
+            // 选择 box64ec 版本
+            add(
+                    new ActionModel.Builder(SettingKeys.LabelBox64EcChoose.key())
+                            .setTitle(R.string.box64ec)
+                            .setDescription(R.string.box64ec_version_description)
+                            .setFlags(FLAG_DETAIL)
+                            .setSubModel(
+                                    new SubModel.Builder(SettingKeys.ContainerBox64EcVersion.key(), config)
+                                            .setDefaultSource(sourceType)
+                                            .create()
+                            )
+                            .setActions(
+                                    new ActivityAction(
+                                            new ContentManagerActivityArgs.Builder(
+                                                    getContentMode().name(),
+                                                    uuid,
+                                                    ContentManagerViewModel.Filter.Box64EC.name()
+                                            ).build().toBundle(),
+                                            ContentManagerActivity.class
+                                    )
+                            )
+                            .create()
+            );
+
+            // Box64 预设：box64ec 与 wowbox64 在同一个进程环境里跑，读的是同一批 BOX64_*
+            // 变量 —— 注入只能有一份，所以这里也只给一行，复用 x86_64 那套预设与编辑器
+            add(createBox64PresetModel(sourceType));
+
             // container -> fex -> hodll（32 位后端二选一）
             SingleChoiceModel hodllModel =
                     new SingleChoiceModel.Builder(SettingKeys.ContainerFEXHodll.key(), config)
@@ -1452,21 +1522,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
 
             // ---- wowbox64：HODLL 选它时才出现的增量项 ----
             // 无条件注册模型（modelMap 里必须有），是否出现在行列表由
-            // buildFexChildren 决定 —— 与图形页「模型必须无条件 add」同一条约定。
-
-            // 管理 wowbox64 预设：复用 Box64 预设编辑器（wowbox64 读的就是 BOX64_* 变量）
-            add(
-                    new ActionModel.Builder(SettingKeys.LabelWowBox64ManagePresets.key())
-                            .setTitle(R.string.manage_wowbox64_presets)
-                            .setFlags(FLAG_DETAIL)
-                            .setActions(
-                                    new ActivityAction(
-                                            new Bundle(),
-                                            Box64PresetEditorActivity.class
-                                    )
-                            )
-                            .create()
-            );
+            // buildEmulatorChildren 决定 —— 与图形页「模型必须无条件 add」同一条约定。
 
             // 选择 wowbox64 版本
             add(
@@ -1492,8 +1548,6 @@ public class ContainerSettingsProvider implements SettingsProvider {
                             .create()
             );
 
-            // wowbox64 预设：直接复用 box64 的那套预设列表与编辑器
-            add(createWowBox64PresetModel(sourceType));
         }
 
         // container -> wine libraries
@@ -1686,47 +1740,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
                 refreshBox64PresetChoices(model);
             else if (SettingKeys.ContainerFEXPreset.key().equals(key))
                 refreshFexPresetChoices(model);
-            else if (SettingKeys.ContainerWowBox64Preset.key().equals(key))
-                refreshWowBox64PresetChoices(model);
+
         }
         notifyModelsChanged();
-    }
-
-    // ---- wowbox64 预设 ----
-    //
-    // 直接复用 Box64 的预设体系：wowbox64 内部就是 box64，读的是同一批 BOX64_* 变量，
-    // 所以这里的下拉项、编辑器、导入导出全部走 Box64PresetManager / Box64PresetEditorActivity，
-    // 只把设置键换成 ContainerWowBox64Preset（两处预设互不影响）。
-
-    @NonNull
-    private SingleChoiceModel createWowBox64PresetModel(@NonNull Config.SourceType sourceType) {
-        SingleChoiceModel model =
-                new SingleChoiceModel.Builder(SettingKeys.ContainerWowBox64Preset.key(), config)
-                        .setTitle(R.string.wowbox64_preset)
-                        .setFlags(FLAG_DETAIL)
-                        .setDefaultSource(sourceType)
-                        .create();
-        model.getTrailingButtons().addAll(createPresetTrailingButtons(model));
-        refreshWowBox64PresetChoices(model);
-        dynamicModels.add(model);
-        return model;
-    }
-
-    private void refreshWowBox64PresetChoices(@NonNull SingleChoiceModel model) {
-        try {
-            List<Box64Preset> presets = Box64PresetManager.getAllPresets(context);
-            String[] names = new String[presets.size()];
-            String[] values = new String[presets.size()];
-            for (int i = 0; i < presets.size(); i++) {
-                Box64Preset preset = presets.get(i);
-                values[i] = preset.getName();
-                names[i] = preset.isBuiltin()
-                        ? getLocalizedPresetName(preset.getName()) : preset.getName();
-            }
-            model.setDynamicChoices(names, values);
-        } catch (IOException | Box64ProfileBadFormatException e) {
-            model.setDynamicChoices(new String[0], new String[0]);
-        }
     }
 
     @NonNull
@@ -2122,6 +2138,57 @@ public class ContainerSettingsProvider implements SettingsProvider {
     }
 
     /**
+     * 模拟设置页的行列表。
+     * <p>
+     * 两个后端开关各带自己那一方的版本与预设行；两种管理入口整页各出现一次 ——
+     * box64ec 与 wowbox64 用的是同一套 Box64 预设，重复摆两个入口等于同一件事挂两处。
+     * </p>
+     *
+     * @param config 容器配置
+     * @return 该页当前应显示的行键
+     */
+    @NonNull
+    private static String[] buildEmulatorChildren(@NonNull Config config) {
+        SettingWrapper wrapper = new SettingWrapper(config);
+        boolean box64ec = wrapper.isContainerBox64EcSelected();
+        boolean wowBox64 = wrapper.isContainerWowBox64Selected();
+
+        List<String> keys = new ArrayList<>();
+
+        // ---- 64 位：只有后端开关与它自己的版本 ----
+        keys.add(SettingKeys.LabelEmulator64.key());
+        keys.add(SettingKeys.ContainerFEXHodll64.key());
+        if (box64ec)
+            keys.add(SettingKeys.LabelBox64EcChoose.key());
+        else
+            keys.add(SettingKeys.LabelFEXChoose.key());
+
+        // ---- 32 位：同上。FEX 的版本行整页只出现一次，跟着真正用它的那一层 ----
+        keys.add(SettingKeys.LabelEmulator32.key());
+        keys.add(SettingKeys.ContainerFEXHodll.key());
+        if (wowBox64)
+            keys.add(SettingKeys.LabelWowBox64Choose.key());
+        else if (box64ec)
+            keys.add(SettingKeys.LabelFEXChoose.key());
+
+        // ---- 预设：两种后端各一份，用到哪个显示哪个 ----
+        // FEX 的变量与 Box64 的变量是两个互不相干的命名空间，各注入一份；
+        // 两层都用同一种后端时，另一份预设连同它的管理入口一起收起来。
+        // 管理入口跟预设走，不跟层走：预设是按后端存的，不是按 64/32 存的。
+        keys.add(SettingKeys.LabelEmulatorPresets.key());
+        if (!box64ec || !wowBox64) {
+            keys.add(SettingKeys.ContainerFEXPreset.key());
+            keys.add(SettingKeys.LabelFEXManagePresets.key());
+        }
+        if (box64ec || wowBox64) {
+            keys.add(SettingKeys.ContainerBox64Preset.key());
+            keys.add(SettingKeys.LabelBox64ManagePresets.key());
+        }
+
+        return keys.toArray(new String[0]);
+    }
+
+    /**
      * 按驱动类型组装图形页的驱动段。
      * <p>
      * 两类共用同一个页面键（标题仍是「图形」），但驱动相关的行不同：
@@ -2140,41 +2207,6 @@ public class ContainerSettingsProvider implements SettingsProvider {
      * @param type 当前驱动类型
      * @return 该类型对应的行键
      */
-    /**
-     * 模拟设置组的行列表。
-     * <p>
-     * FEX 是必需项，永远占前三行；32 位后端选了 wowbox64 时才在下面展开它自己的
-     * 版本、预设与管理入口。与图形页按驱动类型展开是同一套做法。
-     * </p>
-     *
-     * @param config 容器配置
-     * @return 该组当前应显示的行键
-     */
-    @NonNull
-    private static String[] buildFexChildren(@NonNull Config config) {
-        boolean wowBox64 = new SettingWrapper(config).isContainerWowBox64Selected();
-
-        String[] fexRows = {
-                SettingKeys.LabelFEXChoose.key(),
-                SettingKeys.ContainerFEXPreset.key(),
-                SettingKeys.LabelFEXManagePresets.key(),
-                SettingKeys.ContainerFEXHodll.key()
-        };
-        if (!wowBox64)
-            return fexRows;
-
-        String[] wowRows = {
-                SettingKeys.LabelWowBox64Choose.key(),
-                SettingKeys.ContainerWowBox64Preset.key(),
-                SettingKeys.LabelWowBox64ManagePresets.key()
-        };
-
-        String[] keys = new String[fexRows.length + wowRows.length];
-        System.arraycopy(fexRows, 0, keys, 0, fexRows.length);
-        System.arraycopy(wowRows, 0, keys, fexRows.length, wowRows.length);
-        return keys;
-    }
-
     @NonNull
     private static String[] buildGraphicsChildren(@NonNull String type,
                                                   @NonNull String directXType) {
