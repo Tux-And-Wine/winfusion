@@ -948,6 +948,25 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
      *
      * @param enabled true 表示显示悬浮球
      */
+    /** 手柄震动开关的当前值，以容器配置为准。 */
+    private boolean isRumbleEnabled() {
+        return container != null
+                && new SettingWrapper(container.getConfig()).getContainerInputRumble();
+    }
+
+    /**
+     * 切换手柄震动。
+     *
+     * <p>{@code SettingWrapper} 只改内存里的配置，写文件要显式 {@code saveConfig()}，
+     * 否则这次会话有效、容器重启就丢。震动派发现在每一次都读配置，所以改完立刻生效。</p>
+     */
+    private void setRumbleEnabled(boolean enabled) {
+        if (container == null)
+            return;
+        new SettingWrapper(container.getConfig()).setContainerInputRumble(enabled);
+        container.saveConfig();
+    }
+
     private void setBallEnabled(boolean enabled) {
         ballEnabled = enabled;
         if (ballMenuItem != null)
@@ -1510,6 +1529,7 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             return;
 
         ControlOverlayDialogFragment dialog = new ControlOverlayDialogFragment();
+        dialog.setRumbleEnabled(isRumbleEnabled());
         dialog.setCallback(new ControlOverlayDialogFragment.Callback() {
             @Override
             public void onCreateOverlay() {
@@ -1522,6 +1542,11 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
                 /* 不关这个对话框：选文件要离开一会儿，回来还得落在同一个列表上
                  * （列表在 onResume 里刷新）。 */
                 chooseOverlayToImport();
+            }
+
+            @Override
+            public void onRumbleChanged(boolean enabled) {
+                setRumbleEnabled(enabled);
             }
 
             @Override

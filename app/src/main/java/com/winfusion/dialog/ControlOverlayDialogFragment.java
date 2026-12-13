@@ -56,11 +56,18 @@ public class ControlOverlayDialogFragment extends DialogFragment {
         /** 调整当前方案的总透明度。 */
         void onAdjustOpacity();
 
+        /** 切换手柄震动。 */
+        void onRumbleChanged(boolean enabled);
+
         /** 选中某个方案。 */
         void onSelectOverlay(@NonNull Overlay overlay);
     }
 
     private DialogControlOverlayBinding binding;
+    /** 手柄震动开关的当前值；{@link #setRumbleEnabled} 预置，绑定后写到开关上。 */
+    private boolean rumbleEnabled = true;
+    /** 程序设置开关状态时不要把回调传出去。 */
+    private boolean fromUser;
     private OverlayAdapter adapter;
 
     @Nullable
@@ -72,6 +79,13 @@ public class ControlOverlayDialogFragment extends DialogFragment {
 
     public void setCallback(@Nullable Callback callback) {
         this.callback = callback;
+    }
+
+    /** 面板打开时的初始开关状态，以容器配置为准。 */
+    public void setRumbleEnabled(boolean enabled) {
+        rumbleEnabled = enabled;
+        if (binding != null)
+            binding.switchRumble.setChecked(enabled);
     }
 
     @NonNull
@@ -104,6 +118,17 @@ public class ControlOverlayDialogFragment extends DialogFragment {
         });
         // 「取消」只关掉这个面板，不碰虚拟按键本身。
         binding.textCancel.setOnClickListener(v -> dismiss());
+
+        fromUser = false;
+        binding.switchRumble.setChecked(rumbleEnabled);
+        fromUser = true;
+        binding.switchRumble.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (!fromUser)
+                return;
+            rumbleEnabled = isChecked;
+            if (callback != null)
+                callback.onRumbleChanged(isChecked);
+        });
 
         refresh();
         return new MaterialAlertDialogBuilder(requireContext())

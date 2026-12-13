@@ -54,6 +54,28 @@
 
     </LinearLayout>
 
+    <!-- 手柄震动开关。读在震动派发那一刻，改完下一次派发就生效，不用重启容器。 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/container_input_rumble"
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_rumble"
+            style="?attr/materialSwitchStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+    </LinearLayout>
+
     <FrameLayout
         android:id="@+id/container_list"
         android:layout_width="match_parent"
