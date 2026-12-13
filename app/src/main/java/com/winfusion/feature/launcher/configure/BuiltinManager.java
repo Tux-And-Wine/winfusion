@@ -477,16 +477,23 @@ public final class BuiltinManager {
     @NonNull
     public static List<String> getCandidateVersions(@NonNull String category) {
         return switch (category) {
-            case "box64" -> List.of("box64-0.4.0", "box64-0.4.2", "box64-0.4.4");
-            case "wine" -> List.of("wine-10.10_x86_64", "wine-10.10_arm64ec");
+            // 一律新版本在前。选择页最终按标题倒序排，同版本号的架构变体（wine 的
+            // arm64ec / x86_64）跟标题字母序走，与这里的书写顺序无关。
+            case "box64" -> List.of("box64-0.4.4", "box64-0.4.2", "box64-0.4.0");
+            case "wine" -> List.of("wine-10.10_arm64ec", "wine-10.10_x86_64");
             case "mesa" -> List.of("mesa-26.2.0");
-            case "dxvk" -> List.of("dxvk-1.10.3", "dxvk-2.3.1", "dxvk-2.4.1");
+            // -interop-r1 是按 interop 链路重打的变体，与同版本号的常规包并存
+            case "dxvk" -> List.of(
+                    "dxvk-2.4.1", "dxvk-2.3.1-interop-r1", "dxvk-2.3.1", "dxvk-1.10.3");
             case "vkd3d" -> List.of(
-                    "vkd3d-2.14.1", "vkd3d-3.0", "vkd3d-3.0.1", "vkd3d-3.1.0");
-            case "fex" -> List.of("FEX-2512", "FEX-2601", "FEX-2603");
+                    "vkd3d-3.1.0-interop-r1", "vkd3d-3.1.0", "vkd3d-3.0.1",
+                    "vkd3d-2.14.1");
+            case "fex" -> List.of("FEX-2612", "FEX-2611", "FEX-2610");
             // 版本号即 wowbox64.dll 内的 "WowBox64 arm64 vX.Y.Z" 串，
-            // 三份内置包正是从 FEX-2512 / 2601 / 2603 里拆出来的 v0.3.9 / v0.4.0 / v0.4.1
-            case "wowbox64" -> List.of("wowbox64-0.3.9", "wowbox64-0.4.0", "wowbox64-0.4.1");
+            // 分别编自 box64 上游 tag v0.4.3-4 / v0.4.4 / v0.4.5-2
+            case "wowbox64" -> List.of("wowbox64-0.4.5", "wowbox64-0.4.4", "wowbox64-0.4.3");
+            // 版本号即 box64ec.dll 里的 "Box64EC arm64 vX.Y.Z" 串
+            case "box64ec" -> List.of(Constants.BUILTIN_BOX64EC_VERSION);
             default -> List.of();
         };
     }

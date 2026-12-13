@@ -19,6 +19,7 @@ WFP 是用户自行导入的组件包，用于替换或补充随 APK 打包的�
 | `wine` | Wine 本体（x86_64 或 ARM64EC） |
 | `box64` | x86_64 Wine 的指令翻译层 |
 | `wowbox64` | ARM64EC 下的 32 位（wow64）后端增量包 |
+| `box64ec` | ARM64EC 下的 64 位（x86-64）后端增量包 |
 | `fex` | ARM64EC 下的 FEX 转译器 |
 | `dxvk` | DirectX 8-11 封装 |
 | `vkd3d` | DirectX 12 封装 |
@@ -118,6 +119,7 @@ WFP 不是一种新的压缩格式：包本身是一个 tar 归档（可再压�
 | `wine` | Wine home 本体 | `rootfs/opt/wine/<name>` |
 | `box64` | `box64` 可执行文件 | `contents/wfp/box64/<name>` |
 | `wowbox64` | `system32/wowbox64.dll` | `contents/wfp/wowbox64/<name>` |
+| `box64ec` | `system32/box64ec.dll` | `contents/wfp/box64ec/<name>` |
 | `fex` | `system32/libarm64ecfex.dll`、`system32/libwow64fex.dll` | `contents/wfp/fex/<name>` |
 | `dxvk` | `system32/*.dll`、`syswow64/*.dll` | `contents/wfp/dxvk/<name>`，之后覆盖前缀 |
 | `vkd3d` | `system32/*.dll`、`syswow64/*.dll` | `contents/wfp/vkd3d/<name>`，之后覆盖前缀 |
@@ -178,7 +180,19 @@ system32/wowbox64.dll
 - Wine 本体：`lib/wine/aarch64-windows/` 与 `lib/wine/i386-windows/`
 - Wine 前缀（已初始化时）：`drive_c/windows/system32/` 与 `syswow64/`
 
-### 4.4 fex
+### 4.4 box64ec
+
+```text
+info.json
+system32/box64ec.dll
+```
+
+只在容器 64 位后端（`HODLL64`）选择 box64ec 时使用。应用把该 DLL 复制到 Wine 本体的
+`lib/wine/aarch64-windows/`，前缀已初始化时同时写入 `drive_c/windows/system32/`
+（box64ec 是 64 位模块，32 位目录不需要）。box64ec 是默认的 64 位后端，FEX 是可选值；
+包缺失时启动直接报错，不会静默回落到 FEX。
+
+### 4.5 fex
 
 ```text
 info.json
@@ -191,7 +205,7 @@ system32/libwow64fex.dll
 - `libarm64ecfex.dll` 是 ARM64EC 的 64 位转译器，恒定需要。
 - `libwow64fex.dll` 用于 32 位程序；当 HODLL 选择 wowbox64 时不会复制它。
 
-### 4.5 dxvk / vkd3d
+### 4.6 dxvk / vkd3d
 
 载荷根目录是 `drive_c/windows` 的内容：
 
@@ -214,7 +228,7 @@ syswow64/dxgi.dll
 
 缺少某个 DLL 不会导致解压失败，但对应用会回落到 Wine 内置实现。
 
-### 4.6 mesa
+### 4.7 mesa
 
 载荷根目录必须包含一个名为 `mesa` 的目录：
 

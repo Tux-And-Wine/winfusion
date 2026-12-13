@@ -624,10 +624,11 @@ public class ContentManagerViewModel extends ViewModel {
             }
         }
 
+        // 按标题倒序：这些页面的标题就是版本号，倒序即新版本在上。
         models.sort((a, b) -> {
             String titleA = a.getTitle() == null ? "" : a.getTitle();
             String titleB = b.getTitle() == null ? "" : b.getTitle();
-            return String.CASE_INSENSITIVE_ORDER.compare(titleA, titleB);
+            return String.CASE_INSENSITIVE_ORDER.compare(titleB, titleA);
         });
 
         // 「不使用」放在排序之后插到最前：它是 Adrenotools 的默认状态，也是选过某个

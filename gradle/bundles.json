@@ -1,25 +1,27 @@
 {
-  "source": "https://raw.githubusercontent.com/Tux-And-Wine/wfp-winfusion/b433c81130ae974f3ebf6f536c1bc5c5824d3e65/builtin",
+  "source": "https://raw.githubusercontent.com/Tux-And-Wine/wfp-winfusion/1dd458740934eb5571bde1b40c1e57a188a7e1cc/builtin",
   "files": {
     "box64/box64-0.4.0.tzst": "d9db37f888c85b44888d090806db069e6bc68db997b4f08abe754935d4a74da6",
     "box64/box64-0.4.2.tzst": "9d37b43dd30912095b453f54dde5f1630ff32fcb1cc85fec7a8084ad794c60af",
     "box64/box64-0.4.4.tzst": "a4e28ba779233cb4ee05f34682fb55c0319ea4ef8d504e5611566aabedc6796c",
+    "box64ec/box64ec-0.4.5.tzst": "b9f72ecf1f738de3438e30ebb81225e211fcced156acccc9a3cc576b4a523c04",
     "drivers/mesa-26.2.0.tzst": "662b9fee2d0aeccbaf54eef246ac578fd8eece5f1ebb0e843d4ec7153f463df2",
-    "fex/FEX-2512.tzst": "0045062f26948b4b059625c891d750fbbb9290ef91949be921fb172d3b0816c3",
-    "fex/FEX-2601.tzst": "e43ff4c45c8ca071947b0eee424ac886c7987fa47af42c1432209f3a69336df1",
-    "fex/FEX-2603.tzst": "d59c2557464a87e239262cd43d3acedb7e75df73723aebd7f9a652702e06b64e",
+    "fex/FEX-2610.tzst": "fc94d5ed5a782219d4df7f7b4e8d3caa2b3f946b1460fce111f9626eeae2dd52",
+    "fex/FEX-2611.tzst": "dab097165aa8590d81e55afed6c259dff036d56e71587ab7ee62ba945b9acaae",
+    "fex/FEX-2612.tzst": "66ec854eb2c1f105b084f599e97f438b0cf5a74d4a2b5bdf7b80679f85d57175",
     "graphic/dxvk-1.10.3.tzst": "70598a5c1aaed7f3813854a65a5144c2ea54602876e6c9468031c7fe6facf555",
+    "graphic/dxvk-2.3.1-interop-r1.tzst": "9f778c2d92d3c1b812c80ced67912e956da6565b1e5d0b8fac9c8214c84fa7ce",
     "graphic/dxvk-2.3.1.tzst": "b64490c49878251c6d21db84b9a22b144f12117e51685757d7aaaad6054bbaf0",
     "graphic/dxvk-2.4.1.tzst": "899a4d5c319d3387fa577ac1378146970ac41ad7f95d3b391baf2cf1fd4c0505",
     "graphic/vkd3d-2.14.1.tzst": "b124577279ee79b7f3cee5c414f34a72fa5ee0c869bc1b26971b31809f8ef560",
     "graphic/vkd3d-3.0.1.tzst": "a2e1e8372c9f98b54b636b30937ab49e0e589cb04ecdfd16e2c2903fa1b82a27",
-    "graphic/vkd3d-3.0.tzst": "35108279ee47f11bfc08de6f21b888d1d64ed42a771dfb7b8a2c0f2aed488cfa",
+    "graphic/vkd3d-3.1.0-interop-r1.tzst": "626742094afb8774979cc5d159f389a70e302fb9e58242174a036ea1ff537cad",
     "graphic/vkd3d-3.1.0.tzst": "f419142687fdc7941ff13eeb03f0a3539c67011b02f6c08bb083dfc30d5f780e",
     "rootfs.tzst": "a898a78287428e1795f26fbf95c48c87c4e9b9e42e97d113f18893995c62fe65",
     "wine/wine-10.10_arm64ec.tzst": "6dbd2629b59d218a47f90a81164044537be06dd6f0d0d31dbae377785af2e48d",
     "wine/wine-10.10_x86_64.tzst": "e081420f551810f2fac83e55814268291cead11a7d993d9fa4c18d03a52a2897",
-    "wowbox64/wowbox64-0.3.9.tzst": "94206c6c3540194d86342d99166b99c5e281811a2cf75bbee126012ff39f46ef",
-    "wowbox64/wowbox64-0.4.0.tzst": "55d2c03cace56bd4a8aa4231aabec0a760ccad6abc8b8131d32037186164bb14",
-    "wowbox64/wowbox64-0.4.1.tzst": "1a271117ed367f25a8087b976c2de495947548d1bfe69c15ec91ffba72de9011"
+    "wowbox64/wowbox64-0.4.3.tzst": "6ea3ac0242e3c551e04ca8db11c7f68982d9b3445b5823c3569ef49ef43d4e18",
+    "wowbox64/wowbox64-0.4.4.tzst": "7d2e6122344860a7ceb8fd714354aba49cf11489e021b1726966fa8bb0214cd7",
+    "wowbox64/wowbox64-0.4.5.tzst": "15bfb78b6531d4d51130222e74aac43d336f68dfa38e97ee4e7c83bff60b15fb"
   }
 }
