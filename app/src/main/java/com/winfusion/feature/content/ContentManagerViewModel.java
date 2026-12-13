@@ -64,6 +64,7 @@ public class ContentManagerViewModel extends ViewModel {
         Box64,              // for config
         Wine,               // for config
         FEX,                // for config
+        Box64EC,            // for config：ARM64EC 下的 64 位（x86-64）后端增量包
         WowBox64,           // for config：ARM64EC 下的 32 位（wow64）后端增量包
         DirectX_Wrapper,
         DirectX_8_to_11,    // for config
@@ -255,6 +256,7 @@ public class ContentManagerViewModel extends ViewModel {
             case Box64 -> settingWrapper.setContainerBox64Version(value);
             case Wine -> settingWrapper.setContainerWineVersion(value);
             case FEX -> settingWrapper.setContainerFexVersion(value);
+            case Box64EC -> settingWrapper.setContainerBox64EcVersion(value);
             case WowBox64 -> settingWrapper.setContainerWowBox64Version(value);
             case DirectX_8_to_11 -> settingWrapper.setContainerGraphicsDirectXWrapper8_11(value);
             case DirectX_12 -> settingWrapper.setContainerGraphicsDirectXWrapper12(value);
@@ -277,6 +279,7 @@ public class ContentManagerViewModel extends ViewModel {
                 case Box64 -> settingWrapper.setContainerBox64Version(value);
                 case Wine -> settingWrapper.setContainerWineVersion(value);
                 case FEX -> settingWrapper.setContainerFexVersion(value);
+                case Box64EC -> settingWrapper.setContainerBox64EcVersion(value);
                 case WowBox64 -> settingWrapper.setContainerWowBox64Version(value);
                 // wined3d 不再是组件类型，它只是 DirectX 8-11 里的一个取值
                 // （BuiltinContentModel，类型记为 DXVK），所以这里只剩 DXVK / VKD3D。
@@ -558,6 +561,7 @@ public class ContentManagerViewModel extends ViewModel {
             case Box64 -> settingWrapper.getContainerBox64Version();
             case Wine -> settingWrapper.getContainerWineVersion();
             case FEX -> settingWrapper.getContainerFexVersion();
+            case Box64EC -> settingWrapper.getContainerBox64EcVersion();
             case WowBox64 -> settingWrapper.getContainerWowBox64Version();
             case DirectX_8_to_11 -> settingWrapper.getContainerGraphicsDirectXWrapper8_11();
             case DirectX_12 -> settingWrapper.getContainerGraphicsDirectXWrapper12();
@@ -650,6 +654,7 @@ public class ContentManagerViewModel extends ViewModel {
             case Box64 -> "box64";
             case Wine -> "wine";
             case FEX -> "fex";
+            case Box64EC -> "box64ec";
             case WowBox64 -> "wowbox64";
             case DirectX_8_to_11 -> "dxvk";
             case DirectX_12 -> "vkd3d";
@@ -663,6 +668,7 @@ public class ContentManagerViewModel extends ViewModel {
             case "box64" -> WfpType.Box64;
             case "wine" -> WfpType.Wine;
             case "fex" -> WfpType.FEX;
+            case "box64ec" -> WfpType.Box64EC;
             case "wowbox64" -> WfpType.WowBox64;
             case "dxvk" -> WfpType.DXVK;
             case "vkd3d" -> WfpType.VKD3D;
@@ -706,6 +712,8 @@ public class ContentManagerViewModel extends ViewModel {
             applyFilterWfp(list, models, Set.of(WfpType.Wine));
         } else if (filter == Filter.FEX) {
             applyFilterWfp(list, models, Set.of(WfpType.FEX));
+        } else if (filter == Filter.Box64EC) {
+            applyFilterWfp(list, models, Set.of(WfpType.Box64EC));
         } else if (filter == Filter.WowBox64) {
             applyFilterWfp(list, models, Set.of(WfpType.WowBox64));
         } else if (filter == Filter.DirectX_Wrapper) {

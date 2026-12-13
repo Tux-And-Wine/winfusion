@@ -356,6 +356,8 @@ public final class ContentManager {
             return true;
         if (wrapper.getContainerFexVersion().equals(wfpIdentifier))
             return true;
+        if (wrapper.getContainerBox64EcVersion().equals(wfpIdentifier))
+            return true;
         if (wrapper.getContainerWowBox64Version().equals(wfpIdentifier))
             return true;
         if (wrapper.getContainerGraphicsDirectXWrapper8_11().equals(wfpIdentifier))

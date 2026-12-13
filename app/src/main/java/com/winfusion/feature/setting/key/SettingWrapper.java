@@ -1498,6 +1498,42 @@ public class SettingWrapper {
         setForLocalPriority(SettingKeys.ContainerFEXPreset, new ConfigPrimitive(preset));
     }
 
+    /** HODLL64 取值：64 位（x86-64）用 FEX 的 {@code libarm64ecfex.dll}。 */
+    public static final int HODLL64_FEX = 0;
+    /** HODLL64 取值：64 位（x86-64）用 box64 的 {@code box64ec.dll}。 */
+    public static final int HODLL64_BOX64EC = 1;
+
+    /**
+     * 获取容器的 64 位后端选择。
+     * 关联 {@link SettingKeys#ContainerFEXHodll64}
+     *
+     * @return 0 = libarm64ecfex.dll，1 = box64ec.dll
+     */
+    public int getContainerFexHodll64() {
+        return Integer.parseInt(getFromLocalPriority(SettingKeys.ContainerFEXHodll64).getAsString());
+    }
+
+    /**
+     * 设定容器的 64 位后端选择。
+     * 关联 {@link SettingKeys#ContainerFEXHodll64}
+     *
+     * @param hodll64 0 = libarm64ecfex.dll，1 = box64ec.dll
+     */
+    public void setContainerFexHodll64(int hodll64) {
+        setForLocalPriority(SettingKeys.ContainerFEXHodll64,
+                new ConfigPrimitive(String.valueOf(hodll64)));
+    }
+
+    /**
+     * 容器的 64 位模拟器是否选了 box64ec。
+     * 关联 {@link SettingKeys#ContainerFEXHodll64}
+     *
+     * @return HODLL64 = box64ec 时返回 true
+     */
+    public boolean isContainerBox64EcSelected() {
+        return getContainerFexHodll64() == HODLL64_BOX64EC;
+    }
+
     /** HODLL 取值：32 位（wow64）用 FEX 自带的 {@code libwow64fex.dll}。 */
     public static final int HODLL_LIBWOW64FEX = 0;
     /** HODLL 取值：32 位（wow64）用 box64 的 {@code wowbox64.dll}。 */
@@ -1555,24 +1591,24 @@ public class SettingWrapper {
     }
 
     /**
-     * 获取容器的 wowbox64 预设。
-     * 关联 {@link SettingKeys#ContainerWowBox64Preset}
+     * 获取容器的 box64ec 版本。
+     * 关联 {@link SettingKeys#ContainerBox64EcVersion}
      *
-     * @return 容器的 wowbox64 预设标识
+     * @return 容器的 box64ec 版本标识
      */
     @NonNull
-    public String getContainerWowBox64Preset() {
-        return getFromLocalPriority(SettingKeys.ContainerWowBox64Preset).getAsString();
+    public String getContainerBox64EcVersion() {
+        return getFromLocalPriority(SettingKeys.ContainerBox64EcVersion).getAsString();
     }
 
     /**
-     * 设定容器的 wowbox64 预设。
-     * 关联 {@link SettingKeys#ContainerWowBox64Preset}
+     * 设定容器的 box64ec 版本。
+     * 关联 {@link SettingKeys#ContainerBox64EcVersion}
      *
-     * @param preset 容器的 wowbox64 预设标识
+     * @param version 容器的 box64ec 版本标识
      */
-    public void setContainerWowBox64Preset(@NonNull String preset) {
-        setForLocalPriority(SettingKeys.ContainerWowBox64Preset, new ConfigPrimitive(preset));
+    public void setContainerBox64EcVersion(@NonNull String version) {
+        setForLocalPriority(SettingKeys.ContainerBox64EcVersion, new ConfigPrimitive(version));
     }
 
     /**

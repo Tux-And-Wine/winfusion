@@ -264,26 +264,35 @@ public final class LaunchPlan {
                 CacheDirectory.dir(cacheRoot, CacheDirectory.BOX64).toString());
 
         if (profile.isArm64EC()) {
-            // ARM64EC 下由 FEX 转译 x86_64 PE。HODLL 决定 32 位（wow64）用哪个模拟器。
+            // ARM64EC 下 64 位与 32 位各有一个后端，互不影响：
+            //   HODLL64：libarm64ecfex.dll（FEX）或 box64ec.dll
+            //   HODLL  ：libwow64fex.dll（FEX）或 wowbox64.dll
+            boolean box64ec = wrapper.isContainerBox64EcSelected();
             boolean wowBox64 = wrapper.isContainerWowBox64Selected();
+            env.put("HODLL64", box64ec ? "box64ec.dll" : "libarm64ecfex.dll");
             env.put("HODLL", wowBox64 ? "wowbox64.dll" : "libwow64fex.dll");
 
-            // 64 位侧恒定注入 FEX 预设
-            EnvVars fexEnv = FEXPresetManager.getEnvVars(context, wrapper.getContainerFexPreset());
-            for (String key : fexEnv)
-                env.put(key, fexEnv.get(key));
+            // FEX 预设只在至少一层用 FEX 时注入：两层都走 box64 时它是无用变量。
+            boolean fexUsed = !box64ec || !wowBox64;
+            if (fexUsed) {
+                EnvVars fexEnv = FEXPresetManager.getEnvVars(context,
+                        wrapper.getContainerFexPreset());
+                for (String key : fexEnv)
+                    env.put(key, fexEnv.get(key));
+            }
 
-            // 32 位侧选了 wowbox64：它内部就是 box64，读的是同一批 BOX64_* 变量，
-            // 所以直接复用 box64 的预设体系，不另造一套。
+            // Box64 预设只注入一份。box64ec（64 位）与 wowbox64（32 位）跑在同一个
+            // 进程环境里、读的是同一批 BOX64_* 变量，分两套只会后写的盖掉先写的 ——
+            // 所以配置里也只有一份（与 x86_64 那边同一个键）。
             //
             // 这里只注入预设，不注入下面 x86_64 分支那两条 BOX64_LD_LIBRARY_PATH /
             // BOX64_PREFER_EMULATED —— 那是给 ELF box64 定位 rootfs 库的路径变量，
-            // wowbox64.dll 跑在 wine 的 wow64 里，用不上。
-            if (wowBox64) {
-                Box64Preset wowPreset = Box64PresetManager.findPreset(
-                        context, wrapper.getContainerWowBox64Preset());
-                if (wowPreset != null) {
-                    for (EnvItem item : wowPreset.getEnvItems())
+            // PE 侧的两个后端都用不上。
+            if (box64ec || wowBox64) {
+                Box64Preset preset = Box64PresetManager.findPreset(
+                        context, wrapper.getContainerBox64Preset());
+                if (preset != null) {
+                    for (EnvItem item : preset.getEnvItems())
                         env.put(item.getKey(), item.getValue());
                 }
             }

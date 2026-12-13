@@ -43,6 +43,7 @@ public final class BuiltinManager {
     private static final String KEY_BUILTIN_MESA = "builtin_mesa_version";
     private static final String KEY_BUILTIN_FEX = "builtin_fex_version";
     private static final String KEY_BUILTIN_WOWBOX64 = "builtin_wowbox64_version";
+    private static final String KEY_BUILTIN_BOX64EC = "builtin_box64ec_version";
 
     private static final String ASSET_PREFIX = "builtin/";
     private static final String DIR_WINE = "wine";
@@ -51,6 +52,7 @@ public final class BuiltinManager {
     private static final String DIR_GRAPHIC = "graphic";
     private static final String DIR_FEX = "fex";
     private static final String DIR_WOWBOX64 = "wowbox64";
+    private static final String DIR_BOX64EC = "box64ec";
 
     private static final String TZST_SUFFIX = ".tzst";
 
@@ -405,6 +407,39 @@ public final class BuiltinManager {
      */
     public static void recordWowBox64Version(@NonNull Context context, @NonNull String version) {
         recordVersion(context, KEY_BUILTIN_WOWBOX64, version);
+    }
+
+    /**
+     * 解压内置 box64ec 到指定目录（临时目录）。
+     * <p>
+     * 包内为 {@code system32/box64ec.dll} 结构。它只在容器的 64 位后端选 box64ec
+     * 时才需要，是独立于 fex 包的增量包；是否解压由调用方判断，此处只执行解压。
+     * </p>
+     */
+    public static void extractBox64EcTo(@NonNull Context context,
+                                        @NonNull String selectedVersion,
+                                        @NonNull Path targetDir)
+            throws IOException, CompressorException {
+        if (selectedVersion.isEmpty())
+            return;
+        extractAsset(context, assetPath(DIR_BOX64EC, selectedVersion), targetDir, null);
+    }
+
+    /**
+     * 读取全局记录中最后解压的 box64ec 版本。
+     *
+     * @return 最后解压的 box64ec 版本，未记录时返回 null
+     */
+    @Nullable
+    public static String getRecordedBox64EcVersion(@NonNull Context context) {
+        return recordedVersion(context, KEY_BUILTIN_BOX64EC);
+    }
+
+    /**
+     * 记录最后解压的 box64ec 版本。
+     */
+    public static void recordBox64EcVersion(@NonNull Context context, @NonNull String version) {
+        recordVersion(context, KEY_BUILTIN_BOX64EC, version);
     }
 
     @NonNull

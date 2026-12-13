@@ -1,5 +1,6 @@
 package com.winfusion.feature.launcher.configure;
 
+import static com.winfusion.feature.launcher.Constants.BUILTIN_BOX64EC_VERSION;
 import static com.winfusion.feature.launcher.Constants.BUILTIN_BOX64_VERSION;
 import static com.winfusion.feature.launcher.Constants.BUILTIN_WOWBOX64_VERSION;
 
@@ -51,10 +52,18 @@ public class Box64Configure extends Configure {
         SettingWrapper wrapper = profile.getSettingWrapper();
 
         if (profile.isArm64EC()) {
-            // 只有 32 位（wow64）那半边选了 wowbox64 才是 box64 的代码在跑
+            // 64 位选 box64ec、32 位选 wowbox64 时才是 box64 的代码在跑。
+            // 两层共用同一个缓存目录，所以指纹要把两层一起算进去 —— 分开调用会
+            // 每轮互相覆盖对方的指纹，等于每次启动都清一次缓存。
+            // 预设只有一份（BOX64_* 只能注入一套），两条分支用到的是同一个值
+            String preset = presetItems(context, wrapper.getContainerBox64Preset());
+            List<String> parts = new ArrayList<>();
+            if (wrapper.isContainerBox64EcSelected())
+                parts.add("box64ec:" + box64EcVersion(profile) + '|' + preset);
             if (wrapper.isContainerWowBox64Selected())
-                syncDynarecCache(profile, "wowbox64:" + wowBox64Version(profile)
-                        + '|' + presetItems(context, wrapper.getContainerWowBox64Preset()));
+                parts.add("wowbox64:" + wowBox64Version(profile) + '|' + preset);
+            if (!parts.isEmpty())
+                syncDynarecCache(profile, String.join(";", parts));
             return;
         }
 
@@ -73,6 +82,12 @@ public class Box64Configure extends Configure {
     private static String resolveBox64Version(@NonNull Profile profile) {
         String version = profile.getSettingWrapper().getContainerBox64Version();
         return version.isEmpty() ? BUILTIN_BOX64_VERSION : version;
+    }
+
+    @NonNull
+    private static String box64EcVersion(@NonNull Profile profile) {
+        String version = profile.getSettingWrapper().getContainerBox64EcVersion();
+        return version.isEmpty() ? BUILTIN_BOX64EC_VERSION : version;
     }
 
     @NonNull

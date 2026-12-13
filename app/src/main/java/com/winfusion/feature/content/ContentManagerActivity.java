@@ -126,6 +126,7 @@ public class ContentManagerActivity extends AppCompatActivity {
                 modeFilter != Filter.Box64 &&
                 modeFilter != Filter.Wine &&
                 modeFilter != Filter.FEX &&
+                modeFilter != Filter.Box64EC &&
                 modeFilter != Filter.WowBox64 &&
                 modeFilter != Filter.DirectX_8_to_11 &&
                 modeFilter != Filter.DirectX_12 &&
@@ -299,7 +300,8 @@ public class ContentManagerActivity extends AppCompatActivity {
         // 内置候选不会走到这里（它不是 WfpModel），所以 wfpHome 必然非空
         // FEX / wowbox64 的产物由启动链写入 wine 本体，选中时只落配置（见 WineConfigure）
         boolean lazyExtract = type == WfpType.DXVK || type == WfpType.VKD3D
-                || type == WfpType.FEX || type == WfpType.WowBox64;
+                || type == WfpType.FEX || type == WfpType.Box64EC
+                || type == WfpType.WowBox64;
         if (lazyExtract) {
             selectContent(model);
             UiUtils.showShortToast(this, R.string.switch_content_success);
@@ -360,6 +362,8 @@ public class ContentManagerActivity extends AppCompatActivity {
                 getString(R.string.wine)));
         items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_fex, R.string.fex, Filter.FEX,
                 getString(R.string.fex)));
+        items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_box64, R.string.box64ec,
+                Filter.Box64EC, getString(R.string.box64ec)));
         items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_box64, R.string.wowbox64,
                 Filter.WowBox64, getString(R.string.wowbox64)));
         items.add(new ContentDropdownArrayAdapter.Item(R.drawable.ic_dx,
@@ -581,6 +585,8 @@ public class ContentManagerActivity extends AppCompatActivity {
             titleId = R.string.choose_box64;
         else if (modeFilter == Filter.FEX)
             titleId = R.string.choose_fex;
+        else if (modeFilter == Filter.Box64EC)
+            titleId = R.string.box64ec;
         else if (modeFilter == Filter.WowBox64)
             titleId = R.string.wowbox64;
         else if (modeFilter == Filter.Soundfont)

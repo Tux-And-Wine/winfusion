@@ -24,6 +24,13 @@ public enum WfpType {
      */
     WowBox64("wowbox64"),
 
+    /**
+     * box64ec：box64 的 64 位 ARM64EC 后端（PE DLL），ARM64EC 下与 {@link #FEX} 的
+     * {@code libarm64ecfex.dll} 二选一。独立版本线（{@code box64ec-0.4.5} 这类），
+     * 与 {@link #WowBox64} 一样是 box64 的产物，但负责的是 64 位那一层。
+     */
+    Box64EC("box64ec"),
+
     // fex (arm64ec)：libarm64ecfex.dll + libwow64fex.dll，同一批发布物
     FEX("fex"),
 

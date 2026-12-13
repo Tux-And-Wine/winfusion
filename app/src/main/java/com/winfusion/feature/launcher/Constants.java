@@ -16,7 +16,7 @@ public final class Constants {
     public static final String BUILTIN_MESA_VERSION = "mesa-26.2.0";
     public static final String BUILTIN_DXVK_VERSION = "dxvk-2.3.1";
     public static final String BUILTIN_VKD3D_VERSION = "vkd3d-3.1.0";
-    public static final String BUILTIN_FEX_VERSION = "FEX-2603";
+    public static final String BUILTIN_FEX_VERSION = "FEX-2612";
 
     /**
      * 内置 wowbox64 的版本标识。
@@ -26,11 +26,21 @@ public final class Constants {
      * wowbox64 时才解压，是 fex 包之外的增量包。
      * </p>
      */
-    public static final String BUILTIN_WOWBOX64_VERSION = "wowbox64-0.4.1";
-    // 内置三份 wowbox64 与内置 FEX 一一对应（都是从同一个 FEX 包里拆出来的）：
-    //   FEX-2512 → wowbox64-0.3.9
-    //   FEX-2601 → wowbox64-0.4.0
-    //   FEX-2603 → wowbox64-0.4.1
+    public static final String BUILTIN_WOWBOX64_VERSION = "wowbox64-0.4.5";
+
+    /**
+     * 内置 / 默认 box64ec 的版本标识。
+     * <p>
+     * box64ec 是 ARM64EC 下可选的 64 位（x86-64）模拟后端，与 FEX 的
+     * {@code libarm64ecfex.dll} 二选一。它是 box64 的 PE 产物，版本线独立于 FEX
+     * （{@code box64ec-0.4.5} 这类）。容器默认使用它，找不到对应包时回落 FEX。
+     * </p>
+     */
+    public static final String BUILTIN_BOX64EC_VERSION = "box64ec-0.4.5";
+    // 内置三份 FEX 与三份 wowbox64 同批更新，各自独立编自上游 tag（都带 WinFusion 加载横幅）：
+    //   FEX-2610（tag FEX-2610）   ↔ wowbox64-0.4.3（tag v0.4.3-4）
+    //   FEX-2611（tag FEX-2611.1） ↔ wowbox64-0.4.4（tag v0.4.4）
+    //   FEX-2612（tag FEX-2612.1） ↔ wowbox64-0.4.5（tag v0.4.5-2）
 
     /**
      * DirectX 包装器选择中代表 Wine 自带实现的标记。

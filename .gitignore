@@ -13,6 +13,7 @@
 # 未纳入清单的包（wineprefix 等）仍然跟踪，不要一并忽略。
 /app/src/main/assets/builtin/rootfs.tzst
 /app/src/main/assets/builtin/box64/*.tzst
+/app/src/main/assets/builtin/box64ec/*.tzst
 /app/src/main/assets/builtin/drivers/*.tzst
 /app/src/main/assets/builtin/fex/*.tzst
 /app/src/main/assets/builtin/graphic/*.tzst

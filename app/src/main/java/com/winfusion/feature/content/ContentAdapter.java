@@ -145,7 +145,7 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
             if (model instanceof BuiltinContentModel builtinContentModel) {
                 iconId = switch (builtinContentModel.getWfpType()) {
                     case Wine -> R.drawable.ic_winehq;
-                    case Box64, WowBox64 -> R.drawable.ic_box64;
+                    case Box64, Box64EC, WowBox64 -> R.drawable.ic_box64;
                     case FEX -> R.drawable.ic_fex;
                     case DXVK, VKD3D -> R.drawable.ic_dx;
                     case Mesa -> R.drawable.ic_mesa;
@@ -154,7 +154,7 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
             } else if (model instanceof WfpModel wfpModel) {
                 iconId = switch (wfpModel.getWfp().getWfpType()) {
                     case Wine -> R.drawable.ic_winehq;
-                    case Box64, WowBox64 -> R.drawable.ic_box64;
+                    case Box64, Box64EC, WowBox64 -> R.drawable.ic_box64;
                     case FEX -> R.drawable.ic_fex;
                     case DXVK, VKD3D -> R.drawable.ic_dx;
                     case Mesa -> R.drawable.ic_mesa;
@@ -163,7 +163,7 @@ public class ContentAdapter extends SelectableListAdapter<BaseContentModel, Cont
             } else if (model instanceof RemoteContentModel remoteContentModel) {
                 iconId = switch (remoteContentModel.getContent().getType()) {
                     case Wine -> R.drawable.ic_winehq;
-                    case Box64, WowBox64 -> R.drawable.ic_box64;
+                    case Box64, Box64EC, WowBox64 -> R.drawable.ic_box64;
                     case FEX -> R.drawable.ic_fex;
                     case DXVK, VKD3D -> R.drawable.ic_dx;
                     case Mesa -> R.drawable.ic_mesa;
