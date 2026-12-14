@@ -14,7 +14,14 @@ public final class Constants {
     public static final String BUILTIN_WINE_VERSION = "wine-10.10_arm64ec";
     public static final String BUILTIN_BOX64_VERSION = "box64-0.4.4";
     public static final String BUILTIN_MESA_VERSION = "mesa-26.2.0";
-    public static final String BUILTIN_DXVK_VERSION = "dxvk-2.3.1";
+    /**
+     * 内置 DXVK 的默认版本。
+     * <p>
+     * 2.4 起才真正随版本发布 D3D8 前端（{@code d3d8.dll}），2.3.1 及更早的包里没有这个
+     * dll，D3D8 游戏只能落到 wined3d。老容器记录着自己已安装的版本，不会被这一项改动带走。
+     * </p>
+     */
+    public static final String BUILTIN_DXVK_VERSION = "dxvk-2.4.1";
     public static final String BUILTIN_VKD3D_VERSION = "vkd3d-3.1.0";
     public static final String BUILTIN_FEX_VERSION = "FEX-2612";
 
@@ -123,6 +130,9 @@ public final class Constants {
      * rootfs 的补充包：字体与光标主题。与 {@link #ROOTFS_PACKAGE_NAME} 一起安装，
      * 条目多一层 {@code rootfs/}，解压时剥掉并落到 {@code <rootfs>/usr}。
      */
+    /** cnc-ddraw 整包（ddraw.dll + ddraw.ini + Shaders），环境配置时解到 rootfs/opt/cnc-ddraw。 */
+    public static final String CNC_DDRAW_PACKAGE_NAME = "builtin/graphic/cnc-ddraw-7.1.0.0.tzst";
+
     public static final String ROOTFS_EXTRA_PACKAGE_NAME = "builtin/rootfs-extra.tzst";
     public static final String WFM_PACKAGE_NAME = "builtin/wineprefix/wfm.exe";
     /**

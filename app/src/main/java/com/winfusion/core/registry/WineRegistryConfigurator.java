@@ -58,6 +58,15 @@ public final class WineRegistryConfigurator {
     private static final String SHADER_BACKEND = "shader_backend";
     /** 显存大小。wined3d 用 {@code atoi} 读它，因此写字符串而不是 DWORD。 */
     private static final String VIDEO_MEMORY_SIZE = "VideoMemorySize";
+
+    /** 着色器模型上限：六个阶段各一个键，wine 分别读。 */
+    private static final String[] MAX_SHADER_MODEL_KEYS = {
+            "MaxShaderModelVS", "MaxShaderModelHS", "MaxShaderModelDS",
+            "MaxShaderModelGS", "MaxShaderModelPS", "MaxShaderModelCS"
+    };
+    private static final String SAMPLE_COUNT = "SampleCount";
+    private static final String MULTISAMPLE_TEXTURES = "MultisampleTextures";
+    private static final String FFP_HLSL = "ffp_hlsl";
     private static final String STRICT_SHADER_MATH = "strict_shader_math";
 
     /** Wine 自己的配置根键，{@code Version} 等值在它下面。 */
@@ -560,18 +569,76 @@ public final class WineRegistryConfigurator {
      * @throws IOException       如果读写注册表文件失败
      * @throws RegistryException 如果解析或导出注册表失败
      */
+    /**
+     * 读 wined3d 三组设置在前缀里的实际值。
+     *
+     * <p>用来判断这些值有没有被设置页之外的东西改过（用户导入游戏的 {@code .reg}、
+     * 手工 regedit 等）。读不到、值类型不对、或前缀里没有对应的键时，对应项按「默认」
+     * 返回，与 wined3d 自己的行为一致。</p>
+     *
+     * @param userRegPath user.reg 文件路径
+     * @return 长度 3 的数组：着色器模型上限、强制采样数、FFP 是否走 HLSL（0/1）
+     * @throws IOException       如果读取注册表文件失败
+     * @throws RegistryException 如果解析注册表失败
+     */
+    @NonNull
+    public static int[] readWined3dSettings(@NonNull Path userRegPath)
+            throws IOException, RegistryException {
+        int[] values = {0, 0, 0};
+        if (!Files.isRegularFile(userRegPath))
+            return values;
+
+        Registry registry = new WineRegParser().parse(userRegPath, StandardCharsets.UTF_8);
+        RegistryItemContext context =
+                registry.getItemContext(RegistryKeys.getHkeyCurrentUser().resolve(DIRECT3D_KEY));
+        if (context == null)
+            return values;
+
+        // 六个 MaxShaderModel* 正常应当一致，取顶点阶段那个作代表；用非 0 的最小值兜底，
+        // 避免只写了其中一个阶段的旧配置被读成「不限制」
+        values[0] = readDwordOrZero(context, MAX_SHADER_MODEL_KEYS[0]);
+        if (values[0] == 0) {
+            for (String shaderModelKey : MAX_SHADER_MODEL_KEYS) {
+                int value = readDwordOrZero(context, shaderModelKey);
+                if (value != 0 && (values[0] == 0 || value < values[0]))
+                    values[0] = value;
+            }
+        }
+
+        values[1] = readDwordOrZero(context, SAMPLE_COUNT);
+        values[2] = readDwordOrZero(context, FFP_HLSL) != 0 ? 1 : 0;
+        return values;
+    }
+
+    /** 读一个 DWORD 值，读不到或类型不符时返回 0。 */
+    private static int readDwordOrZero(@NonNull RegistryItemContext context,
+                                       @NonNull String name) {
+        RegistryData data = context.getValue(name);
+        if (data == null || !data.isData(DataType.REG_DWORD))
+            return 0;
+        return ((DoubleWordData) data).toSignedInt();
+    }
+
     public static void applyDirect3DSettings(@NonNull Path userRegPath,
                                              @Nullable Integer csmt,
                                              @Nullable String renderer,
                                              @Nullable String shaderBackend,
                                              @Nullable Integer videoMemoryMb,
-                                             @Nullable Integer strictShaderMath)
+                                             @Nullable Integer strictShaderMath,
+                                             @Nullable Integer maxShaderModel,
+                                             @Nullable Integer sampleCount,
+                                             @Nullable Integer ffpHlsl)
             throws IOException, RegistryException {
         if (!Files.isRegularFile(userRegPath))
             return;
         // wined3d 会拒绝非正的显存值并打一条 ERR，这种情况按「不写」处理
         if (videoMemoryMb != null && videoMemoryMb <= 0)
             videoMemoryMb = null;
+        // 0 在这三项里都表示「不限制 / 不强制」，按「不写」处理
+        if (maxShaderModel != null && maxShaderModel <= 0)
+            maxShaderModel = null;
+        if (sampleCount != null && sampleCount <= 0)
+            sampleCount = null;
 
         Registry registry = new WineRegParser().parse(userRegPath, StandardCharsets.UTF_8);
         RegistryKey key = RegistryKeys.getHkeyCurrentUser().resolve(DIRECT3D_KEY);
@@ -579,7 +646,8 @@ public final class WineRegistryConfigurator {
         if (context == null) {
             // 全是「不写」就没必要凭空建一个空键
             if (csmt == null && renderer == null && shaderBackend == null
-                    && videoMemoryMb == null && strictShaderMath == null)
+                    && videoMemoryMb == null && strictShaderMath == null
+                    && maxShaderModel == null && sampleCount == null && ffpHlsl == null)
                 return;
             context = registry.createItem(key);
         }
@@ -590,6 +658,13 @@ public final class WineRegistryConfigurator {
         changed |= putStringOrDelete(context, VIDEO_MEMORY_SIZE,
                 videoMemoryMb == null ? null : String.valueOf(videoMemoryMb));
         changed |= putDwordOrDelete(context, STRICT_SHADER_MATH, strictShaderMath);
+        for (String shaderModelKey : MAX_SHADER_MODEL_KEYS)
+            changed |= putDwordOrDelete(context, shaderModelKey, maxShaderModel);
+        changed |= putDwordOrDelete(context, SAMPLE_COUNT, sampleCount);
+        // 强制采样数时一并打开多重采样纹理，否则 SampleCount 只影响交换链，纹理仍不采样
+        changed |= putDwordOrDelete(context, MULTISAMPLE_TEXTURES,
+                sampleCount == null ? null : Integer.valueOf(1));
+        changed |= putDwordOrDelete(context, FFP_HLSL, ffpHlsl);
         if (changed)
             new WineRegExporter(registry).export(userRegPath, WineRegExporter.RegType.User);
     }

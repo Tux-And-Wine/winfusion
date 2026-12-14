@@ -488,6 +488,170 @@
         <item>wined3d</item>
     </string-array>
 
+    <!-- DirectDraw 封装（取值与 SettingKeys.ContainerGraphicsDdrawWrapper 一一对应） -->
+
+    <string-array name="ddrawWrapperNames">
+        <item>@string/wined3d</item>
+        <item>@string/ddraw_wrapper_cnc</item>
+        <item>@string/ddraw_wrapper_d7vk</item>
+    </string-array>
+
+    <string-array name="ddrawWrapperValues">
+        <item>wined3d</item>
+        <item>cnc-ddraw</item>
+        <item>d7vk</item>
+    </string-array>
+
+    <!-- VKD3D 特性等级（写进环境变量 VKD3D_FEATURE_LEVEL，点换成下划线） -->
+
+    <string-array name="vkd3dFeatureLevelNames">
+        <item>11.0</item>
+        <item>11.1</item>
+        <item>12.0</item>
+        <item>12.1</item>
+        <item>12.2</item>
+    </string-array>
+
+    <string-array name="vkd3dFeatureLevelValues">
+        <item>11.0</item>
+        <item>11.1</item>
+        <item>12.0</item>
+        <item>12.1</item>
+        <item>12.2</item>
+    </string-array>
+
+    <!-- VKD3D 帧率上限（写进环境变量 VKD3D_FRAME_RATE，0 表示不限制） -->
+
+    <string-array name="vkd3dFrameRateNames">
+        <item>@string/vkd3d_frame_rate_unlimited</item>
+        <item>30</item>
+        <item>60</item>
+        <item>90</item>
+        <item>120</item>
+        <item>144</item>
+    </string-array>
+
+    <string-array name="vkd3dFrameRateValues">
+        <item>0</item>
+        <item>30</item>
+        <item>60</item>
+        <item>90</item>
+        <item>120</item>
+        <item>144</item>
+    </string-array>
+
+    <!-- wined3d 着色器模型上限（写进注册表 MaxShaderModelVS/HS/DS/GS/PS/CS，0 表示不限制） -->
+
+    <string-array name="wined3dShaderModelNames">
+        <item>@string/unlimited</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+    </string-array>
+
+    <string-array name="wined3dShaderModelValues">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+    </string-array>
+
+    <!-- wined3d 强制采样数（写进注册表 SampleCount，0 表示不强制） -->
+
+    <string-array name="wined3dSampleCountNames">
+        <item>@string/wined3d_sample_count_off</item>
+        <item>2x</item>
+        <item>4x</item>
+        <item>8x</item>
+    </string-array>
+
+    <string-array name="wined3dSampleCountValues">
+        <item>0</item>
+        <item>2</item>
+        <item>4</item>
+        <item>8</item>
+    </string-array>
+
+    <!-- DXVK 显存上限（写进 dxvk.conf 的 dxgi.maxDeviceMemory，单位 MiB，0 表示不限制） -->
+
+    <string-array name="dxvkDeviceMemoryNames">
+        <item>@string/unlimited</item>
+        <item>512</item>
+        <item>1024</item>
+        <item>2048</item>
+        <item>4096</item>
+        <item>6144</item>
+        <item>8192</item>
+    </string-array>
+
+    <string-array name="dxvkDeviceMemoryValues">
+        <item>0</item>
+        <item>512</item>
+        <item>1024</item>
+        <item>2048</item>
+        <item>4096</item>
+        <item>6144</item>
+        <item>8192</item>
+    </string-array>
+
+    <!-- DXVK 最大排队帧数（写进 dxvk.conf 的 dxgi.maxFrameLatency，0 表示不限制） -->
+
+    <string-array name="dxvkFrameLatencyNames">
+        <item>@string/unlimited</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+    </string-array>
+
+    <string-array name="dxvkFrameLatencyValues">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+    </string-array>
+
+    <!-- DXVK 隐藏哪家厂商的 GPU（写进 dxvk.conf 的 dxgi.hide*Gpu） -->
+
+    <string-array name="dxvkHideGpuNames">
+        <item>@string/dxvk_hide_gpu_none</item>
+        <item>NVIDIA</item>
+        <item>AMD</item>
+        <item>Intel</item>
+    </string-array>
+
+    <string-array name="dxvkHideGpuValues">
+        <item>none</item>
+        <item>nvidia</item>
+        <item>amd</item>
+        <item>intel</item>
+    </string-array>
+
+    <!-- VKD3D 交换链呈现模式（写进环境变量 VKD3D_SWAPCHAIN_PRESENT_MODE） -->
+
+    <string-array name="vkd3dPresentModeNames">
+        <item>@string/vkd3d_present_mode_default</item>
+        <item>FIFO</item>
+        <item>MAILBOX</item>
+        <item>IMMEDIATE</item>
+        <item>FIFO_RELAXED</item>
+        <item>FIFO_LATEST_READY</item>
+    </string-array>
+
+    <string-array name="vkd3dPresentModeValues">
+        <item>default</item>
+        <item>FIFO</item>
+        <item>MAILBOX</item>
+        <item>IMMEDIATE</item>
+        <item>FIFO_RELAXED</item>
+        <item>FIFO_LATEST_READY</item>
+    </string-array>
+
     <!-- 服务档位（取值与 SettingOptions.ServicesLevel 一一对应） -->
 
     <string-array name="servicesLevelNames">

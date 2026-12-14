@@ -30,7 +30,10 @@ import com.google.android.material.chip.Chip;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.adapter.CommonPropertyAdapter;
+import com.winfusion.core.registry.exporter.WineRegExporter;
 import com.winfusion.databinding.FragmentContainerPropertiesBinding;
+import com.winfusion.feature.launcher.configure.WineConfigure;
+import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.dialog.EditTextDialogFragment;
 import com.winfusion.dialog.EditTextDialogFragmentArgs;
 import com.winfusion.dialog.EnvironmentProgressDialogFragment;
@@ -606,7 +609,26 @@ public class ContainerPropertiesFragment extends Fragment {
             }
     );
 
+    /**
+     * 打开设置页前对齐一次 wined3d 设置。
+     *
+     * <p>用户可能刚从游戏那边导入过 {@code .reg}，写进来的值不会经过本应用。这里按
+     * 「前缀实际值 vs 上次写入快照」判断，把实际值同步进设置项，界面才不会显示成
+     * 与实际不符的样子。失败只记日志：读不到注册表时保持现有设置即可。</p>
+     */
+    private void syncWined3dSettingsFromPrefix() {
+        try {
+            WineConfigure.syncWined3dSettingsFromPrefix(
+                    container,
+                    new SettingWrapper(container.getConfig()),
+                    container.getRegistryPath(WineRegExporter.RegType.User));
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to sync wined3d settings from prefix.", e);
+        }
+    }
+
     private void setupModelList() {
+        syncWined3dSettingsFromPrefix();
         sourceList = new ArrayList<>();
         // 这一页只列根级的组与动作，音色库与虚拟时间都在各自的组页里改，这里给空实现
         var settingProvider = new ContainerSettingsProvider(

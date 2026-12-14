@@ -24,6 +24,19 @@
     <string name="directx_type">DX 封装类型</string>
     <string name="directx_type_description">DirectX 翻译层设置。</string>
     <string name="directx_type_dxvk">DXVK &amp; VKD3D</string>
+    <string name="ddraw_wrapper">DirectDraw 封装</string>
+    <string name="ddraw_wrapper_detail">DirectDraw 与 Direct3D 7 及更早版本走哪个实现，与上面的 DXVK / VKD3D 相互独立。&#10;&#10;· WineD3D：用 Wine 自带的 ddraw.dll，不用额外安装任何东西。&#10;· CNC DDraw：经典 2D 游戏的兼容层，提供窗口化、整数缩放、插值滤镜，配置在 ProgramData/cnc-ddraw/ddraw.ini。&#10;· D7VK：把 Direct3D 7 / 6 / 5 / 3 翻译成 Vulkan。只替换 32 位的 ddraw.dll，64 位仍用 Wine 自带那份。&#10;&#10;切换后需要重新启动容器才会生效。</string>
+    <string name="vkd3d_feature_level">特性等级</string>
+    <string name="vkd3d_frame_rate">帧率上限</string>
+    <string name="vkd3d_frame_rate_unlimited">不限制</string>
+    <string name="vkd3d_frame_rate_tips">留空或输入 0 表示不限制；其余接受 1–240。</string>
+    <string name="vkd3d_present_mode">交换链呈现模式</string>
+    <string name="vkd3d_present_mode_default">不指定</string>
+    <string name="vkd3d_frame_rate_detail">限制 VKD3D 每秒最多渲染多少帧，写进环境变量 VKD3D_FRAME_RATE。&#10;&#10;0 表示不限制。限制帧率能压低发热和功耗；配合「交换链呈现模式」选 MAILBOX，可以避免高刷屏被垂直同步拖成低刷新率。&#10;&#10;DXVK 那边有同名的 DXVK_FRAME_RATE，两者的作用完全一样。</string>
+    <string name="vkd3d_present_mode_detail">决定渲染完的帧怎么交给屏幕，写进环境变量 VKD3D_SWAPCHAIN_PRESENT_MODE。&#10;&#10;不指定：由 vkd3d-proton 按 D3D12 的 Present 参数自己决定，通常是垂直同步。&#10;FIFO：垂直同步，无撕裂，延迟最高。&#10;MAILBOX：三重缓冲，队列满时丢弃旧帧、不阻塞，无撕裂且延迟低。需要驱动支持。&#10;IMMEDIATE：不等垂直同步，延迟最低，可能出现撕裂。需要驱动支持。&#10;FIFO_RELAXED：能跟上就垂直同步，掉帧时不等。&#10;FIFO_LATEST_READY：取最新画完的那帧显示，介于 FIFO 与 MAILBOX 之间。</string>
+    <string name="vkd3d_feature_level_detail">VKD3D 向程序声明的 Direct3D 特性等级，写进环境变量 VKD3D_FEATURE_LEVEL。&#10;&#10;默认 12.1。12.2 需要驱动提供额外的 Vulkan 特性，部分设备上会失败；老游戏不需要那么高的等级，降到 11.x 反而更稳。</string>
+    <string name="ddraw_wrapper_cnc">CNC DDraw</string>
+    <string name="ddraw_wrapper_d7vk">D7VK</string>
     <string name="win_components">Wine 函数库</string>
     <string name="yes">是</string>
     <string name="no">否</string>
@@ -88,8 +101,28 @@
     <string name="choose_opengl_driver">选择OpenGL驱动</string>
     <string name="config_opengl_driver">配置OpenGL驱动</string>
 
-    <string name="choose_directx_8_11_wrapper">DXVK 版本设置</string>
-    <string name="choose_directx_12_wrapper">VKD3D 版本设置</string>
+    <string name="choose_directx_8_11_wrapper">DXVK 版本</string>
+    <string name="choose_directx_12_wrapper">VKD3D 版本</string>
+    <string name="dxvk_settings">DXVK 设置</string>
+    <string name="dxvk_frame_rate">帧率上限</string>
+    <string name="dxvk_device_memory">显存上限</string>
+    <string name="dxvk_frame_latency">最大排队帧数</string>
+    <string name="dxvk_hide_gpu">隐藏 GPU 厂商</string>
+    <string name="dxvk_hide_gpu_none">不隐藏</string>
+    <string name="dxvk_frame_rate_detail">限制 DXVK 每秒最多渲染多少帧，同时写 dxgi.maxFrameRate 与 d3d9.maxFrameRate 两行（前者管 D3D10/11，后者管 D3D9 及更早）。&#10;&#10;0 表示不限制。限制帧率能压低发热与功耗；配合高刷新率屏幕时可以减少无谓的满帧渲染。</string>
+    <string name="dxvk_device_memory_detail">对程序报告的显存上限，写 dxvk.conf 的 dxgi.maxDeviceMemory（单位 MiB）。&#10;&#10;0 表示不限制。调低它能让程序更保守地分配贴图与缓冲，在显存紧张的设备上反而更稳；调高不会真的增加显存，只会让程序按更大的空间去规划。</string>
+    <string name="dxvk_frame_latency_detail">允许排队的最大帧数，写 dxvk.conf 的 dxgi.maxFrameLatency。&#10;&#10;0 表示不限制。调小能降低输入延迟：1 表示渲染完一帧就交给屏幕、不额外排队；数值越大越平滑但延迟越高。</string>
+    <string name="dxvk_hide_gpu_detail">对程序隐藏指定厂商的 GPU，写 dxvk.conf 的 dxgi.hideNvidiaGpu / hideAmdGpu / hideIntelGpu。&#10;&#10;有些游戏按显卡厂商走不同的渲染路径或画质预设，隐藏掉不想要的那条比伪装成另一块卡更省事。注意它只影响 DXVK，不影响 wined3d。</string>
+    <string name="dxvk_number_tips">留空或输入 0 表示不限制。</string>
+    <string name="vkd3d_settings">VKD3D 设置</string>
+    <string name="wined3d_settings">WineD3D 设置</string>
+    <string name="wined3d_shader_model">着色器模型上限</string>
+    <string name="wined3d_sample_count">强制采样数</string>
+    <string name="wined3d_sample_count_off">不强制</string>
+    <string name="wined3d_ffp_hlsl">固定管线用 HLSL</string>
+    <string name="wined3d_shader_model_detail">限制 wined3d 允许使用的最高着色器模型，写注册表 Software\Wine\Direct3D 下的 MaxShaderModelVS / HS / DS / GS / PS / CS 六个值。&#10;&#10;不限制表示按程序申请的给。老游戏在新版本下出现画面错乱、模型缺失时，压到 2 或 3 常常能恢复。&#10;&#10;只对 wined3d 生效；DXVK 是原生 DLL，不读这些值。</string>
+    <string name="wined3d_sample_count_detail">强制 wined3d 使用指定的多重采样数量，写注册表 SampleCount，同时打开 MultisampleTextures。&#10;&#10;不强制表示由程序自己决定。强制采样数与程序申请的不一致时，部分程序会直接报错或画面异常，只在明确需要时开。</string>
+    <string name="wined3d_ffp_hlsl_detail">让固定管线（FFP）改用 HLSL 实现，写注册表 ffp_hlsl。&#10;&#10;wine 默认用 GLSL 实现固定管线；个别老游戏在 HLSL 路径下表现更好（或反之）。只在遇到固定管线相关的画面问题时切换验证。</string>
     <string name="wined3d">WineD3D</string>
 
     <!-- 容器 -> 图形 -> Vulkan 驱动：rootfs 内置的 wrapper，不是可安装的驱动包 -->
@@ -1106,8 +1139,6 @@
     <!-- 容器 -> 图形 -> 显卡伪装 -->
     <string name="gpu_spoof">伪装显卡</string>
     <string name="gpu_spoof_description">把显卡报告成选中的型号，而不是真实的 GPU。关掉后程序看到的就是本机设备。</string>
-    <string name="gpu_spoof_dxvk">DXVK 伪装</string>
-    <string name="gpu_spoof_dxvk_description">DXVK 不读注册表，只认 dxvk.conf。关掉后 DXVK 报真实设备，注册表那侧照旧；总开关关掉时本项无效。</string>
     <string name="gpu_preset">型号</string>
     <string name="gpu_preset_description">决定 Windows 看到的设备描述、PCI 厂商号/设备号与显存大小。</string>
 
