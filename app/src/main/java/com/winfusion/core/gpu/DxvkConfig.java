@@ -1,12 +1,17 @@
 package com.winfusion.core.gpu;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.winfusion.feature.setting.key.SettingWrapper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * 前缀里的 {@code dxvk.conf}，用来把显卡伪装同时喂给 DXVK。
@@ -76,26 +81,36 @@ public final class DxvkConfig {
      * @param gpu       要伪装成的显卡
      * @return 是否真的写了文件
      */
-    public static boolean write(@NonNull Path prefixDir, @NonNull WfGpuPreset gpu) throws IOException {
-        String vendorId = hexId(gpu.vid());
-        String deviceId = hexId(gpu.did());
-        String description = sanitize(gpu.name(), gpu.code());
-        String content = COMMENT
-                + "\n"
-                + "dxgi.customVendorId = " + vendorId + "\n"
-                + "dxgi.customDeviceId = " + deviceId + "\n"
-                + "dxgi.customDeviceDesc = \"" + description + "\"\n"
-                + "d3d9.customVendorId = " + vendorId + "\n"
-                + "d3d9.customDeviceId = " + deviceId + "\n"
-                + "d3d9.customDeviceDesc = \"" + description + "\"\n";
+    public static boolean write(@NonNull Path prefixDir, @Nullable WfGpuPreset gpu,
+                                @NonNull Map<String, String> options) throws IOException {
+        StringBuilder content = new StringBuilder(COMMENT).append('\n');
 
-        Path file = path(prefixDir);
-        if (Files.isRegularFile(file)) {
-            String current = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
-            if (content.equals(current))
-                return false;
+        // 伪装那几行排在最前：它们是「程序看到什么设备」的底，和后面按需写入的行为项分开。
+        if (gpu != null) {
+            String vendorId = hexId(gpu.vid());
+            String deviceId = hexId(gpu.did());
+            String description = sanitize(gpu.name(), gpu.code());
+            content.append("dxgi.customVendorId = ").append(vendorId).append('\n')
+                    .append("dxgi.customDeviceId = ").append(deviceId).append('\n')
+                    .append("dxgi.customDeviceDesc = \"").append(description).append("\"\n")
+                    .append("d3d9.customVendorId = ").append(vendorId).append('\n')
+                    .append("d3d9.customDeviceId = ").append(deviceId).append('\n')
+                    .append("d3d9.customDeviceDesc = \"").append(description).append("\"\n");
         }
-        Files.write(file, content.getBytes(StandardCharsets.UTF_8));
+
+        // 设置项按 key 排序：同一组设置永远生成同一份文本，内容没变时就不重写文件。
+        if (!options.isEmpty()) {
+            content.append('\n');
+            for (Map.Entry<String, String> entry : new TreeMap<>(options).entrySet())
+                content.append(entry.getKey()).append(" = ").append(entry.getValue()).append('\n');
+        }
+
+        String text = content.toString();
+        Path file = path(prefixDir);
+        if (Files.isRegularFile(file)
+                && text.equals(new String(Files.readAllBytes(file), StandardCharsets.UTF_8)))
+            return false;
+        Files.write(file, text.getBytes(StandardCharsets.UTF_8));
         return true;
     }
 
@@ -137,6 +152,46 @@ public final class DxvkConfig {
      */
     public static boolean delete(@NonNull Path prefixDir) throws IOException {
         return Files.deleteIfExists(path(prefixDir));
+    }
+
+    /**
+     * 把「图形 -> DXVK 设置」里那几项翻成 {@code dxvk.conf} 的键值对。
+     *
+     * <p>值为 0 / {@code none} 的项不写：不写就是「用 DXVK 自己的默认行为」，比写一个
+     * 0 或空串安全——写 0 会被当成「上限是 0 帧」这类有效值。</p>
+     *
+     * @param wrapper 容器设置
+     * @return 键值对；没有任何需要写的项时返回空表
+     */
+    @NonNull
+    public static Map<String, String> fromSettings(@NonNull SettingWrapper wrapper) {
+        Map<String, String> options = new TreeMap<>();
+
+        int frameRate = wrapper.getContainerGraphicsDxvkFrameRate();
+        if (frameRate > 0) {
+            // d3d9 与 dxgi 两处都要写：前者管 D3D9 及更早，后者管 D3D10/11。
+            options.put("dxgi.maxFrameRate", String.valueOf(frameRate));
+            options.put("d3d9.maxFrameRate", String.valueOf(frameRate));
+        }
+
+        int maxDeviceMemory = wrapper.getContainerGraphicsDxvkMaxDeviceMemory();
+        if (maxDeviceMemory > 0)
+            options.put("dxgi.maxDeviceMemory", String.valueOf(maxDeviceMemory));
+
+        int maxFrameLatency = wrapper.getContainerGraphicsDxvkMaxFrameLatency();
+        if (maxFrameLatency > 0)
+            options.put("dxgi.maxFrameLatency", String.valueOf(maxFrameLatency));
+
+        switch (wrapper.getContainerGraphicsDxvkHideGpu()) {
+            case "nvidia" -> options.put("dxgi.hideNvidiaGpu", "True");
+            case "amd" -> options.put("dxgi.hideAmdGpu", "True");
+            case "intel" -> options.put("dxgi.hideIntelGpu", "True");
+            default -> {
+                // none：三家都不隐藏，不写任何一项
+            }
+        }
+
+        return options;
     }
 
     /** 4 位小写十六进制，不带 {@code 0x}（DXVK 的 {@code parsePciId()} 只认这种）。 */

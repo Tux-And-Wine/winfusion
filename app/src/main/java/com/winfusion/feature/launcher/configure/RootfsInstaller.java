@@ -93,7 +93,8 @@ public final class RootfsInstaller {
         Path rootfsDir = Rootfs.INSTANCE.getRootfsDir();
         long rootfsSize = FileUtils.getAssetFileSize(context, Constants.ROOTFS_PACKAGE_NAME);
         long extraSize = FileUtils.getAssetFileSize(context, Constants.ROOTFS_EXTRA_PACKAGE_NAME);
-        long archiveSize = rootfsSize + extraSize;
+        long cncDdrawSize = FileUtils.getAssetFileSize(context, Constants.CNC_DDRAW_PACKAGE_NAME);
+        long archiveSize = rootfsSize + extraSize + cncDdrawSize;
         sp.edit().remove(Constants.KEY_BUILTIN_ROOTFS_VERSION).commit();
         try (InputStream inStream = context.getAssets().open(Constants.ROOTFS_PACKAGE_NAME)) {
             if (Files.isDirectory(rootfsDir)) {
@@ -106,10 +107,31 @@ public final class RootfsInstaller {
 
         // 补充包（字体、光标主题）走同一个入口，落点与剥层规则只有一处定义
         installExtra(context, offsetProgress(callback, archiveSize, rootfsSize));
+        installCncDdraw(context, rootfsDir,
+                offsetProgress(callback, archiveSize, rootfsSize + extraSize));
 
         SharedPreferences.Editor editor = sp.edit();
         editor.putString(Constants.KEY_BUILTIN_ROOTFS_VERSION, Constants.BUILTIN_ROOTFS_VERSION);
         editor.apply();
+    }
+
+    /**
+     * 解压 cnc-ddraw 到 {@code rootfs/opt/cnc-ddraw}。
+     *
+     * <p>它属于内置资源，全局只放一份；容器选了 cnc-ddraw 时从这里把 dll 拷进前缀的
+     * windows、把 ddraw.ini 与着色器拷进 {@code ProgramData/cnc-ddraw}。放进环境配置
+     * 这一步是因为它跟 rootfs 一样是「装一次、所有容器共用」的东西，没必要每个容器
+     * 各解一遍，也不该为它单独加一个进度步骤。</p>
+     */
+    private static void installCncDdraw(@NonNull Context context, @NonNull Path rootfsDir,
+                                        @Nullable CompressCallback callback)
+            throws IOException, CompressorException {
+        Path target = rootfsDir.resolve("opt/cnc-ddraw");
+        long size = FileUtils.getAssetFileSize(context, Constants.CNC_DDRAW_PACKAGE_NAME);
+        FileUtils.deletePath(target);
+        try (InputStream in = context.getAssets().open(Constants.CNC_DDRAW_PACKAGE_NAME)) {
+            TarCompressor.extract(ArchiveType.TAR_ZST, in, target, size, callback);
+        }
     }
 
     /**

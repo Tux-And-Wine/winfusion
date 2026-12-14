@@ -264,6 +264,71 @@ public enum SettingKeys implements Key {
     ContainerGraphicsDirectXWrapper(ContainerGraphics, "DirectXWrapper"),
     ContainerGraphicsDirectXWrapper8_11(ContainerGraphicsDirectXWrapper, "8_11", v(Constants.BUILTIN_DXVK_VERSION)),
     ContainerGraphicsDirectXWrapper12(ContainerGraphicsDirectXWrapper, "12", v(Constants.BUILTIN_VKD3D_VERSION)),
+    /**
+     * DirectDraw 封装。与 {@link #ContainerGraphicsDirectXType} 相互独立：那个决定
+     * D3D8-11 走谁，这一项决定 DirectDraw 与 D3D7 及更早版本走谁。
+     * <p>
+     * 取值 {@code wined3d}（用 Wine 自带的 ddraw）、{@code cnc-ddraw}、{@code d7vk}。
+     * 后两者的 dll 覆盖在 {@code drive_c/windows} 里，实现见 {@code DdrawWrapperInstaller}。
+     * </p>
+     */
+    ContainerGraphicsDdrawWrapper(ContainerGraphics, "DdrawWrapper", v("wined3d")),
+    /**
+     * VKD3D 的特性等级（{@code VKD3D_FEATURE_LEVEL} 环境变量），取值 11.0 / 11.1 / 12.0 /
+     * 12.1 / 12.2。默认 12.1 与 winlator 一致：12.2 在部分驱动上会缺少必要的 Vulkan 特性。
+     */
+    ContainerGraphicsVkd3dFeatureLevel(ContainerGraphics, "Vkd3dFeatureLevel", v("12.1")),
+    /**
+     * VKD3D 的帧率上限（{@code VKD3D_FRAME_RATE}），单位 fps。
+     * <p>
+     * 0 表示不限制、不写这个环境变量。与 DXVK 的 {@code DXVK_FRAME_RATE} 同名同义。
+     * </p>
+     */
+    ContainerGraphicsVkd3dFrameRate(ContainerGraphics, "Vkd3dFrameRate", v(0)),
+    /**
+     * VKD3D 的交换链呈现模式（{@code VKD3D_SWAPCHAIN_PRESENT_MODE}）。
+     * <p>
+     * 取值是 Vulkan 呈现模式的枚举名；{@code default} 表示不指定，由 vkd3d-proton 按
+     * D3D12 的 {@code Present} 参数自己决定，此时不写环境变量。
+     * </p>
+     */
+    ContainerGraphicsVkd3dPresentMode(ContainerGraphics, "Vkd3dPresentMode", v("default")),
+
+    /**
+     * DXVK 的帧率上限（{@code dxgi.maxFrameRate} 与 {@code d3d9.maxFrameRate}），单位 fps。
+     * <p>0 表示不限制。与 VKD3D 的同名项对应，但写入位置不同：DXVK 认 {@code dxvk.conf}。</p>
+     */
+    ContainerGraphicsDxvkFrameRate(ContainerGraphics, "DxvkFrameRate", v(0)),
+    /**
+     * 对程序报告的显存上限（{@code dxgi.maxDeviceMemory}），单位 MiB。
+     * <p>0 表示不限制、不写这一项。显存小的设备上压低它，能让程序更保守地分配贴图。</p>
+     */
+    ContainerGraphicsDxvkMaxDeviceMemory(ContainerGraphics, "DxvkMaxDeviceMemory", v(0)),
+    /**
+     * 允许排队的最大帧数（{@code dxgi.maxFrameLatency}）。
+     * <p>0 表示不限制。调小能降低输入延迟，1 表示不排队。</p>
+     */
+    ContainerGraphicsDxvkMaxFrameLatency(ContainerGraphics, "DxvkMaxFrameLatency", v(0)),
+    /**
+     * 对程序隐藏哪家厂商的 GPU（{@code dxgi.hide*Gpu}）。
+     * <p>取值 {@code none} / {@code nvidia} / {@code amd} / {@code intel}。有些游戏按厂商走
+     * 不同的渲染路径，隐藏掉不想要的那条比伪装型号更省事。</p>
+     */
+    ContainerGraphicsDxvkHideGpu(ContainerGraphics, "DxvkHideGpu", v("none")),
+
+    /**
+     * wined3d 允许的最高着色器模型（{@code MaxShaderModelVS/HS/DS/GS/PS/CS}）。
+     * <p>0 表示不限制。老游戏在高版本着色器模型下画错的常见解法是把它压到 2 或 3。</p>
+     */
+    ContainerGraphicsWined3dMaxShaderModel(ContainerGraphics, "Wined3dMaxShaderModel", v("0")),
+    /**
+     * wined3d 强制使用的多重采样数量（{@code SampleCount}）。
+     * <p>0 表示不写、由程序自己决定；非 0 时同时打开 {@code MultisampleTextures}。
+     * 强制采样数与程序申请的不一致时可能出问题，默认不动。</p>
+     */
+    ContainerGraphicsWined3dSampleCount(ContainerGraphics, "Wined3dSampleCount", v("0")),
+    /** 固定管线着色器改用 HLSL 实现（{@code ffp_hlsl}）。个别老游戏走固定管线时有差异。 */
+    ContainerGraphicsWined3dFfpHlsl(ContainerGraphics, "Wined3dFfpHlsl", v(false)),
 
     /**
      * DirectX 封装类型：决定图形页出现哪些 DirectX 行。
@@ -283,26 +348,17 @@ public enum SettingKeys implements Key {
      * （{@code HKCU\Software\Wine\Direct3D} 的 {@code VideoPciVendorID} / {@code VideoPciDeviceID}）。
      * 选「Wine 自带实现」时 wined3d 拿这对号去自己的显卡表里换掉真实设备。</p>
      *
-     * <p>关掉就是「如实报告真实显卡」：注册表两个值会被清掉，{@code dxvk.conf} 也一律删掉，
-     * 不管 {@link #ContainerGraphicsDxvkGpuSpoof} 是什么。</p>
+     * <p>两处一起写，与当前选的是 DXVK 还是 wined3d 无关：用户选的是「伪装成哪块卡」，
+     * 切 DirectX 实现时不该要求他再动一次开关。DXVK 是原生 DLL，不看 wined3d 的注册表项，
+     * 只认 {@code dxvk.conf} 里的 {@code dxgi.custom*} / {@code d3d9.custom*}，所以必须
+     * 另写一份；多写的那份在没有对应实现时不会被读。</p>
+     *
+     * <p>关掉就是「如实报告真实显卡」：注册表两个值与 {@code dxvk.conf} 一并清掉。</p>
      *
      * <p>默认关闭：伪装本身是一种干预，不该默认替用户改掉程序看到的真实设备。</p>
      */
     ContainerGraphicsGpuSpoof(ContainerGraphics, "GpuSpoof", v(false)),
-    /**
-     * 是否把伪装也给 DXVK。
-     *
-     * <p>需要单独一档是因为 DXVK 走另一条路：它是原生 DLL，不看 wined3d 的注册表项，
-     * 只认 {@code dxvk.conf} 里的 {@code dxgi.custom*} / {@code d3d9.custom*}。
-     * 关掉时只删 {@code dxvk.conf}，注册表那侧的伪装照旧，用来单独对照两条路的效果，
-     * 或者排查「某个游戏里 DXVK 认成桌面卡反而不对」这类问题。</p>
-     *
-     * <p>仅在 {@link #ContainerGraphicsGpuSpoof} 打开时有效：总开关关掉时这一项被忽略，
-     * {@code dxvk.conf} 一律删掉。</p>
-     *
-     * <p>默认关闭，与总开关保持一致。</p>
-     */
-    ContainerGraphicsDxvkGpuSpoof(ContainerGraphics, "DxvkGpuSpoof", v(false)),
+
     /**
      * 伪装成哪块显卡，存的是 {@code WfGpuPreset.code()}，形如 {@code 10de:06c0}。
      * 可选型号见 {@code assets/builtin/gpu_presets.json}，默认 NVIDIA GeForce GTX 480。
@@ -636,6 +692,16 @@ public enum SettingKeys implements Key {
     ContainerInstalledWine(ContainerInstalled, "Wine"),
     ContainerInstalledDirectXWrapper8_11(ContainerInstalled, "DirectXWrapper8_11"),
     ContainerInstalledDirectXWrapper12(ContainerInstalled, "DirectXWrapper12"),
+    /** 容器当前安装的 DirectDraw 封装，取值同 {@link #ContainerGraphicsDdrawWrapper}。 */
+    ContainerInstalledDdrawWrapper(ContainerInstalled, "DdrawWrapper"),
+    /**
+     * 上一次由本应用写进前缀的 wined3d 设置快照，形如 {@code "0|0|0"}。
+     * <p>顺序是着色器模型上限、强制采样数、FFP 是否走 HLSL。启动时拿前缀里的实际值
+     * 和它比：一致说明没被外部改过，按设置页同步；不一致说明用户导入过 {@code .reg}
+     * 或手工改过，反过来把实际值同步进设置页，不覆盖。</p>
+     */
+    ContainerInstalledWined3dSnapshot(ContainerInstalled, "Wined3dSnapshot", v("")),
+
 
     // shortcut
     Shortcut("Shortcut"),
@@ -681,8 +747,14 @@ public enum SettingKeys implements Key {
     LabelDirectXWrapper(Label, "DirectXWrapper"),
     LabelDirectXWrapper8_11(LabelDirectXWrapper, "8_11"),
     LabelDirectXWrapper8_11Choose(LabelDirectXWrapper8_11, "Choose"),
+    /** DXVK 那一层的「设置」入口，点开是特性弹窗（ddraw 封装等）。 */
+    LabelDirectXWrapper8_11Settings(LabelDirectXWrapper8_11, "Settings"),
     LabelDirectXWrapper12(LabelDirectXWrapper, "12"),
     LabelDirectXWrapper12Choose(LabelDirectXWrapper12, "Choose"),
+    /** VKD3D 那一层的「设置」入口。 */
+    LabelDirectXWrapper12Settings(LabelDirectXWrapper12, "Settings"),
+    /** WineD3D 主体下的「设置」入口（wined3d 模式不显示版本行，只有这一个）。 */
+    LabelWined3dSettings(LabelDirectXWrapper, "Wined3dSettings"),
     LabelWine(Label, "Wine"),
     LabelWineChoose(LabelWine, "Choose"),
     /** 「虚拟时间」那一行的行键（值在 {@link #ContainerTimeOffset}）。 */

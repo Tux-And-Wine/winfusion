@@ -4,6 +4,7 @@ import android.content.Context;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.winfusion.R;
 import com.winfusion.core.compression.exception.CompressorException;
@@ -26,6 +27,7 @@ import com.winfusion.feature.launcher.Profile;
 import com.winfusion.feature.launcher.WineBinaryUtils;
 import com.winfusion.feature.launcher.WineServerUtils;
 import com.winfusion.feature.launcher.log.WineLogFile;
+import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContentManager;
 import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.DebugSettingsConfig;
@@ -39,6 +41,7 @@ import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.util.Map;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
@@ -265,17 +268,24 @@ public class WineConfigure extends Configure {
         Path prefixDir = profile.getContainer().getWinePrefixDir();
         try {
             Path userRegistry = profile.getContainer().getRegistryPath(WineRegExporter.RegType.User);
-            if (wrapper.getContainerGraphicsGpuSpoof()) {
-                WfGpuPreset gpu = WfGpuPreset.from(context, wrapper.getContainerGraphicsGpuPreset());
+            WfGpuPreset gpu = wrapper.getContainerGraphicsGpuSpoof()
+                    ? WfGpuPreset.from(context, wrapper.getContainerGraphicsGpuPreset())
+                    : null;
+            // 两处都写，不看当前选的是 DXVK 还是 wined3d：用户选的是「伪装成哪块卡」，
+            // 跟 DirectX 走哪个实现无关，切换实现时不该要求他再动一次开关。
+            // 多写的那份在没有对应实现时不会被读，留着也不碍事。
+            if (gpu != null)
                 WineRegistryConfigurator.applyGpuIdentity(userRegistry, gpu.vid(), gpu.did());
-                if (wrapper.getContainerGraphicsDxvkGpuSpoof())
-                    DxvkConfig.write(prefixDir, gpu);
-                else
-                    DxvkConfig.delete(prefixDir);
-            } else {
+            else
                 WineRegistryConfigurator.clearGpuIdentity(userRegistry);
+
+            // 这一份 dxvk.conf 同时承载伪装与「图形 -> DXVK 设置」，由 DxvkConfig 统一生成：
+            // 分两处写会互相覆盖。没有伪装也没有需要写的设置项时删掉文件，不留空壳。
+            Map<String, String> dxvkOptions = DxvkConfig.fromSettings(wrapper);
+            if (gpu == null && dxvkOptions.isEmpty())
                 DxvkConfig.delete(prefixDir);
-            }
+            else
+                DxvkConfig.write(prefixDir, gpu, dxvkOptions);
         } catch (IOException | RegistryException e) {
             Log.w(TAG, "Failed to apply GPU identity, the container will report the real GPU.", e);
         }
@@ -294,6 +304,54 @@ public class WineConfigure extends Configure {
      * 这几项都是兼容性调优，写不进去顶多是按默认跑，没必要让容器起不来。
      * </p>
      */
+    /**
+     * 对比前缀里 wined3d 设置的实际值与上次写入的快照。
+     *
+     * <p>用途是区分「设置页改的」和「外部导入的 {@code .reg}」：两者都落在同一组注册表
+     * 值上，只看设置页会把用户导入的配置当成过期状态清掉。</p>
+     *
+     * <ul>
+     *     <li>实际值与设置页一致：没被外部改过，返回 false，调用方照常按设置页写入；</li>
+     *     <li>不一致：外部改过，把实际值同步进设置页并返回 true，调用方这次不写这三组，
+     *     以免覆盖导入的配置。</li>
+     * </ul>
+     *
+     * <p>快照为空（从未写过）时按「没改过」处理：新容器第一次启动时前缀里本来就没有
+     * 这几个键，读出来的默认值与设置页默认一致，不需要特判。</p>
+     *
+     * @return 是否检测到外部修改
+     */
+    public static boolean syncWined3dSettingsFromPrefix(@NonNull Container container,
+                                                         @NonNull SettingWrapper wrapper,
+                                                         @NonNull Path userRegistry)
+            throws IOException, RegistryException {
+        String snapshot = wrapper.getContainerInstalledWined3dSnapshot();
+        if (snapshot.isEmpty())
+            return false;
+
+        int[] actual = WineRegistryConfigurator.readWined3dSettings(userRegistry);
+        String expected = wrapper.getContainerGraphicsWined3dMaxShaderModel() + "|"
+                + wrapper.getContainerGraphicsWined3dSampleCount() + "|"
+                + (wrapper.getContainerGraphicsWined3dFfpHlsl() ? 1 : 0);
+        String found = actual[0] + "|" + actual[1] + "|" + actual[2];
+        if (expected.equals(found))
+            return false;
+
+        // 前缀里的值变了：以它为准更新设置项，下次打开设置页就能看到导入后的状态
+        Log.i(TAG, "wined3d settings changed outside: " + snapshot + " -> " + found);
+        wrapper.setContainerGraphicsWined3dMaxShaderModel(String.valueOf(actual[0]));
+        wrapper.setContainerGraphicsWined3dSampleCount(String.valueOf(actual[1]));
+        wrapper.setContainerGraphicsWined3dFfpHlsl(actual[2] != 0);
+        container.saveConfig();
+        return true;
+    }
+
+    /** 正数原样返回，0 或负数按「不写」返回 null。 */
+    @Nullable
+    private static Integer positiveOrNull(int value) {
+        return value > 0 ? Integer.valueOf(value) : null;
+    }
+
     private void applyRuntimeSettings(@NonNull Profile profile) {
         SettingWrapper wrapper = profile.getSettingWrapper();
         try {
@@ -307,6 +365,13 @@ public class WineConfigure extends Configure {
                     SettingOptions.Wined3dStrictShaderMath.from(
                             wrapper.getContainerRegistryStrictShaderMath());
             int videoMemoryMb = wrapper.getContainerRegistryVideoMemory();
+
+            // wined3d 那三组设置可能是用户从游戏那边导入 .reg 写进来的，不一定是设置页写的。
+            // 前缀里的实际值和上次写入的快照一致 → 没人动过，按设置页同步；不一致 → 外部
+            // 改过，反过来把实际值同步进设置页，避免把用户导入的配置清掉。
+            boolean wined3dChangedExternally =
+                    syncWined3dSettingsFromPrefix(profile.getContainer(), wrapper, userRegistry);
+
             WineRegistryConfigurator.applyDirect3DSettings(userRegistry,
                     // csmt 的取值恰好就是注册表里的位标志本身（0 / 1 / 3），直接转数字
                     Integer.valueOf(SettingOptions.Wined3dCsmt
@@ -316,7 +381,20 @@ public class WineConfigure extends Configure {
                             ? null : shaderBackend.option(),
                     videoMemoryMb > 0 ? videoMemoryMb : null,
                     strictShaderMath == SettingOptions.Wined3dStrictShaderMath.Auto
-                            ? null : Integer.valueOf(strictShaderMath.option()));
+                            ? null : Integer.valueOf(strictShaderMath.option()),
+                    wined3dChangedExternally ? null
+                            : positiveOrNull(wrapper.getContainerGraphicsWined3dMaxShaderModel()),
+                    wined3dChangedExternally ? null
+                            : positiveOrNull(wrapper.getContainerGraphicsWined3dSampleCount()),
+                    wined3dChangedExternally ? null
+                            : (wrapper.getContainerGraphicsWined3dFfpHlsl()
+                                    ? Integer.valueOf(1) : null));
+
+            // 记下本次设置页侧的值，作为下次启动的比对基准
+            wrapper.setContainerInstalledWined3dSnapshot(
+                    wrapper.getContainerGraphicsWined3dMaxShaderModel() + "|"
+                            + wrapper.getContainerGraphicsWined3dSampleCount() + "|"
+                            + (wrapper.getContainerGraphicsWined3dFfpHlsl() ? 1 : 0));
 
             SettingOptions.WindowsVersion version = SettingOptions.WindowsVersion.from(
                     wrapper.getContainerRegistryWindowsVersion());

@@ -1141,23 +1141,158 @@ public class SettingWrapper {
     }
 
     /**
-     * 获取「把伪装也给 DXVK」的开关。
-     * 关联 {@link SettingKeys#ContainerGraphicsDxvkGpuSpoof}
+     * 获取 DXVK 的帧率上限。
+     * 关联 {@link SettingKeys#ContainerGraphicsDxvkFrameRate}
      *
-     * @return 是否把伪装写进前缀的 dxvk.conf
+     * @return 每秒帧数；0 表示不限制
      */
-    public boolean getContainerGraphicsDxvkGpuSpoof() {
-        return getFromLocalPriority(SettingKeys.ContainerGraphicsDxvkGpuSpoof).getAsBool();
+    public int getContainerGraphicsDxvkFrameRate() {
+        ConfigElement element = getFromLocalPriority(SettingKeys.ContainerGraphicsDxvkFrameRate);
+        return element == null ? 0 : element.getAsInt();
     }
 
     /**
-     * 设定「把伪装也给 DXVK」的开关。
-     * 关联 {@link SettingKeys#ContainerGraphicsDxvkGpuSpoof}
+     * 获取对程序报告的显存上限。
+     * 关联 {@link SettingKeys#ContainerGraphicsDxvkMaxDeviceMemory}
      *
-     * @param spoof 是否把伪装写进 dxvk.conf
+     * @return MiB；0 表示不限制
      */
-    public void setContainerGraphicsDxvkGpuSpoof(boolean spoof) {
-        setForLocalPriority(SettingKeys.ContainerGraphicsDxvkGpuSpoof, new ConfigPrimitive(spoof));
+    public int getContainerGraphicsDxvkMaxDeviceMemory() {
+        ConfigElement element =
+                getFromLocalPriority(SettingKeys.ContainerGraphicsDxvkMaxDeviceMemory);
+        return element == null ? 0 : element.getAsInt();
+    }
+
+    /**
+     * 获取允许排队的最大帧数。
+     * 关联 {@link SettingKeys#ContainerGraphicsDxvkMaxFrameLatency}
+     *
+     * @return 帧数；0 表示不限制
+     */
+    public int getContainerGraphicsDxvkMaxFrameLatency() {
+        ConfigElement element =
+                getFromLocalPriority(SettingKeys.ContainerGraphicsDxvkMaxFrameLatency);
+        return element == null ? 0 : element.getAsInt();
+    }
+
+    /**
+     * 获取要隐藏的 GPU 厂商。
+     * 关联 {@link SettingKeys#ContainerGraphicsDxvkHideGpu}
+     *
+     * @return {@code none} / {@code nvidia} / {@code amd} / {@code intel}
+     */
+    @NonNull
+    public String getContainerGraphicsDxvkHideGpu() {
+        ConfigElement element = getFromLocalPriority(SettingKeys.ContainerGraphicsDxvkHideGpu);
+        return element == null ? "none" : element.getAsString();
+    }
+
+    /**
+     * 获取上一次写进前缀的 wined3d 设置快照。
+     * 关联 {@link SettingKeys#ContainerInstalledWined3dSnapshot}
+     *
+     * @return 形如 {@code "0|0|0"}；从未写过时为空串
+     */
+    @NonNull
+    public String getContainerInstalledWined3dSnapshot() {
+        ConfigElement element =
+                getFromGlobalCertain(SettingKeys.ContainerInstalledWined3dSnapshot);
+        return element == null ? "" : element.getAsString();
+    }
+
+    /**
+     * 记录本次写进前缀的 wined3d 设置快照。
+     * 关联 {@link SettingKeys#ContainerInstalledWined3dSnapshot}
+     *
+     * @param snapshot 形如 {@code "0|0|0"}
+     */
+    public void setContainerInstalledWined3dSnapshot(@NonNull String snapshot) {
+        setForGlobalCertain(SettingKeys.ContainerInstalledWined3dSnapshot,
+                new ConfigPrimitive(snapshot));
+    }
+
+    /**
+     * 设定 wined3d 允许的最高着色器模型。
+     * 关联 {@link SettingKeys#ContainerGraphicsWined3dMaxShaderModel}
+     *
+     * @param value 0 表示不限制，其余是着色器模型版本号（存字符串）
+     */
+    public void setContainerGraphicsWined3dMaxShaderModel(@NonNull String value) {
+        setForLocalPriority(SettingKeys.ContainerGraphicsWined3dMaxShaderModel,
+                new ConfigPrimitive(value));
+    }
+
+    /**
+     * 设定 wined3d 强制使用的多重采样数量。
+     * 关联 {@link SettingKeys#ContainerGraphicsWined3dSampleCount}
+     *
+     * @param value 0 表示不强制（存字符串）
+     */
+    public void setContainerGraphicsWined3dSampleCount(@NonNull String value) {
+        setForLocalPriority(SettingKeys.ContainerGraphicsWined3dSampleCount,
+                new ConfigPrimitive(value));
+    }
+
+    /**
+     * 设定固定管线是否走 HLSL 实现。
+     * 关联 {@link SettingKeys#ContainerGraphicsWined3dFfpHlsl}
+     *
+     * @param enabled 是否开启
+     */
+    public void setContainerGraphicsWined3dFfpHlsl(boolean enabled) {
+        setForLocalPriority(SettingKeys.ContainerGraphicsWined3dFfpHlsl,
+                new ConfigPrimitive(enabled));
+    }
+
+    /**
+     * 读一个「选项值存字符串、业务上按整数用」的设置项。
+     *
+     * <p>选项型设置（{@code SingleChoiceModel}）的值必须存字符串——列表渲染时按值去
+     * 选项表里查显示名，遇到整数会直接抛 {@code Not a string}。所以这类项存的是
+     * {@code "2"} 这种文本，取用时在这里转回数字。</p>
+     *
+     * @param key 设置键
+     * @return 解析出的整数；读不到或不是数字时返回 0
+     */
+    private int parsePositiveInt(@NonNull SettingKeys key) {
+        ConfigElement element = getFromLocalPriority(key);
+        if (element == null)
+            return 0;
+        try {
+            return Integer.parseInt(element.getAsString());
+        } catch (IllegalStateException | NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /**
+     * 获取 wined3d 允许的最高着色器模型。
+     * 关联 {@link SettingKeys#ContainerGraphicsWined3dMaxShaderModel}
+     *
+     * @return 0 表示不限制，其余是着色器模型版本号
+     */
+    public int getContainerGraphicsWined3dMaxShaderModel() {
+        return parsePositiveInt(SettingKeys.ContainerGraphicsWined3dMaxShaderModel);
+    }
+
+    /**
+     * 获取 wined3d 强制使用的多重采样数量。
+     * 关联 {@link SettingKeys#ContainerGraphicsWined3dSampleCount}
+     *
+     * @return 0 表示不强制
+     */
+    public int getContainerGraphicsWined3dSampleCount() {
+        return parsePositiveInt(SettingKeys.ContainerGraphicsWined3dSampleCount);
+    }
+
+    /**
+     * 是否让固定管线走 HLSL 实现。
+     * 关联 {@link SettingKeys#ContainerGraphicsWined3dFfpHlsl}
+     *
+     * @return 是否开启
+     */
+    public boolean getContainerGraphicsWined3dFfpHlsl() {
+        return getFromLocalPriority(SettingKeys.ContainerGraphicsWined3dFfpHlsl).getAsBool();
     }
 
     /**
@@ -1771,6 +1906,125 @@ public class SettingWrapper {
     public String getContainerInstallDirectXWrapper12() {
         ConfigElement element = getFromGlobalCertain(SettingKeys.ContainerInstalledDirectXWrapper12);
         return element == null ? "" : element.getAsString();
+    }
+
+    /**
+     * 获取容器的 DirectDraw 封装选择。
+     * 关联 {@link SettingKeys#ContainerGraphicsDdrawWrapper}
+     *
+     * @return {@code wined3d} / {@code cnc-ddraw} / {@code d7vk}；配置里是坏值时按 wined3d 处理
+     */
+    @NonNull
+    public String getContainerGraphicsDdrawWrapper() {
+        ConfigElement element = getFromLocalPriority(SettingKeys.ContainerGraphicsDdrawWrapper);
+        return element == null ? "wined3d" : element.getAsString();
+    }
+
+    /**
+     * 获取 VKD3D 的特性等级。
+     * 关联 {@link SettingKeys#ContainerGraphicsVkd3dFeatureLevel}
+     *
+     * @return 形如 {@code 12.1} 的等级串；配置里是坏值时按 12.1 处理
+     */
+    @NonNull
+    public String getContainerGraphicsVkd3dFeatureLevel() {
+        ConfigElement element =
+                getFromLocalPriority(SettingKeys.ContainerGraphicsVkd3dFeatureLevel);
+        return element == null ? "12.1" : element.getAsString();
+    }
+
+    /**
+     * 设定 VKD3D 的特性等级。
+     * 关联 {@link SettingKeys#ContainerGraphicsVkd3dFeatureLevel}
+     *
+     * @param level 形如 {@code 12.1} 的等级串
+     */
+    public void setContainerGraphicsVkd3dFeatureLevel(@NonNull String level) {
+        setForLocalPriority(SettingKeys.ContainerGraphicsVkd3dFeatureLevel,
+                new ConfigPrimitive(level));
+    }
+
+    /**
+     * 获取 VKD3D 的帧率上限。
+     * 关联 {@link SettingKeys#ContainerGraphicsVkd3dFrameRate}
+     *
+     * @return 每秒帧数；0 表示不限制
+     */
+    public int getContainerGraphicsVkd3dFrameRate() {
+        ConfigElement element =
+                getFromLocalPriority(SettingKeys.ContainerGraphicsVkd3dFrameRate);
+        return element == null ? 0 : element.getAsInt();
+    }
+
+    /**
+     * 设定 VKD3D 的帧率上限。
+     * 关联 {@link SettingKeys#ContainerGraphicsVkd3dFrameRate}
+     *
+     * @param frameRate 每秒帧数；0 表示不限制
+     */
+    public void setContainerGraphicsVkd3dFrameRate(int frameRate) {
+        setForLocalPriority(SettingKeys.ContainerGraphicsVkd3dFrameRate,
+                new ConfigPrimitive(Math.max(0, frameRate)));
+    }
+
+    /**
+     * 获取 VKD3D 的交换链呈现模式。
+     * 关联 {@link SettingKeys#ContainerGraphicsVkd3dPresentMode}
+     *
+     * @return Vulkan 呈现模式名，或 {@code default}（不指定）
+     */
+    @NonNull
+    public String getContainerGraphicsVkd3dPresentMode() {
+        ConfigElement element =
+                getFromLocalPriority(SettingKeys.ContainerGraphicsVkd3dPresentMode);
+        return element == null ? "default" : element.getAsString();
+    }
+
+    /**
+     * 设定 VKD3D 的交换链呈现模式。
+     * 关联 {@link SettingKeys#ContainerGraphicsVkd3dPresentMode}
+     *
+     * @param mode Vulkan 呈现模式名，或 {@code default}
+     */
+    public void setContainerGraphicsVkd3dPresentMode(@NonNull String mode) {
+        setForLocalPriority(SettingKeys.ContainerGraphicsVkd3dPresentMode,
+                new ConfigPrimitive(mode));
+    }
+
+    /**
+     * 设定容器的 DirectDraw 封装选择。
+     * 关联 {@link SettingKeys#ContainerGraphicsDdrawWrapper}
+     *
+     * <p>只改内存里的配置，落盘由调用方 {@code Container#saveConfig()} 负责。</p>
+     *
+     * @param wrapper {@code wined3d} / {@code cnc-ddraw} / {@code d7vk}
+     */
+    public void setContainerGraphicsDdrawWrapper(@NonNull String wrapper) {
+        setForLocalPriority(SettingKeys.ContainerGraphicsDdrawWrapper,
+                new ConfigPrimitive(wrapper));
+    }
+
+    /**
+     * 获取容器当前安装的 DirectDraw 封装。
+     * 关联 {@link SettingKeys#ContainerInstalledDdrawWrapper}
+     *
+     * @return 当前安装的封装标识；从未装过时为空串
+     */
+    @NonNull
+    public String getContainerInstalledDdrawWrapper() {
+        ConfigElement element = getFromGlobalCertain(SettingKeys.ContainerInstalledDdrawWrapper);
+        return element == null ? "" : element.getAsString();
+    }
+
+    /**
+     * 设定容器当前安装的 DirectDraw 封装。
+     * 关联 {@link SettingKeys#ContainerInstalledDdrawWrapper}
+     *
+     * @param wrapper 当前安装的封装标识
+     */
+    public void setContainerInstalledDdrawWrapper(@NonNull String wrapper) {
+        setForGlobalCertain(SettingKeys.ContainerInstalledDdrawWrapper,
+                new ConfigPrimitive(wrapper));
     }
 
     /**

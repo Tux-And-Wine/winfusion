@@ -1102,29 +1102,214 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .create()
         );
 
+        // container -> graphics -> 三个「设置」入口（点进去是各自的设置页）
+        // 版本行只负责选包；这里是那一层自己的特性设置。ddraw 与主层相互独立，
+        // 所以 DXVK 与 WineD3D 两个子页都挂了它；VKD3D 那个只挂特性等级。
+        GroupModel dxvkSettingsModel =
+                new GroupModel.Builder(SettingKeys.LabelDirectXWrapper8_11Settings.key())
+                        .setTitle(R.string.dxvk_settings)
+                        .setFlags(FLAG_DETAIL)
+                        .create();
+        dxvkSettingsModel.setChildrenKeysProvider(() -> new String[]{
+                SettingKeys.ContainerGraphicsDdrawWrapper.key(),
+                SettingKeys.ContainerGraphicsDxvkFrameRate.key(),
+                SettingKeys.ContainerGraphicsDxvkMaxDeviceMemory.key(),
+                SettingKeys.ContainerGraphicsDxvkMaxFrameLatency.key(),
+                SettingKeys.ContainerGraphicsDxvkHideGpu.key()
+        });
+        add(dxvkSettingsModel);
+
+        GroupModel vkd3dSettingsModel =
+                new GroupModel.Builder(SettingKeys.LabelDirectXWrapper12Settings.key())
+                        .setTitle(R.string.vkd3d_settings)
+                        .setFlags(FLAG_DETAIL)
+                        .create();
+        vkd3dSettingsModel.setChildrenKeysProvider(() -> new String[]{
+                SettingKeys.ContainerGraphicsVkd3dFeatureLevel.key(),
+                SettingKeys.ContainerGraphicsVkd3dFrameRate.key(),
+                SettingKeys.ContainerGraphicsVkd3dPresentMode.key()
+        });
+        add(vkd3dSettingsModel);
+
+        GroupModel wined3dSettingsModel =
+                new GroupModel.Builder(SettingKeys.LabelWined3dSettings.key())
+                        .setTitle(R.string.wined3d_settings)
+                        .setFlags(FLAG_DETAIL)
+                        .create();
+        wined3dSettingsModel.setChildrenKeysProvider(() -> new String[]{
+                SettingKeys.ContainerGraphicsDdrawWrapper.key(),
+                SettingKeys.ContainerGraphicsWined3dMaxShaderModel.key(),
+                SettingKeys.ContainerGraphicsWined3dSampleCount.key(),
+                SettingKeys.ContainerGraphicsWined3dFfpHlsl.key()
+        });
+        add(wined3dSettingsModel);
+
+        // 三个子页里的实际设置项。无论当前是哪个主体都要在 modelMap 里，
+        // 否则切到另一个主体再进子页会抛 Model not found。
+        SingleChoiceModel ddrawWrapperModel =
+                new SingleChoiceModel.Builder(SettingKeys.ContainerGraphicsDdrawWrapper.key(), config)
+                        .setTitle(R.string.ddraw_wrapper)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.ddrawWrapperNames)
+                        .setChoiceValuesId(R.array.ddrawWrapperValues)
+                        .setDefaultSource(sourceType)
+                        .create();
+        ddrawWrapperModel.setDetailId(R.string.ddraw_wrapper_detail);
+        add(ddrawWrapperModel);
+
+        SingleChoiceModel vkd3dFeatureLevelModel =
+                new SingleChoiceModel.Builder(SettingKeys.ContainerGraphicsVkd3dFeatureLevel.key(), config)
+                        .setTitle(R.string.vkd3d_feature_level)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.vkd3dFeatureLevelNames)
+                        .setChoiceValuesId(R.array.vkd3dFeatureLevelValues)
+                        .setDefaultSource(sourceType)
+                        .create();
+        vkd3dFeatureLevelModel.setDetailId(R.string.vkd3d_feature_level_detail);
+        add(vkd3dFeatureLevelModel);
+
+        // 帧率上限：形态与「显示 -> 刷新率」一致（预设 + 可手输），0 表示不限制。
+        AutoTextModel vkd3dFrameRateModel =
+                new AutoTextModel.Builder(SettingKeys.ContainerGraphicsVkd3dFrameRate.key(), config)
+                        .setTitle(R.string.vkd3d_frame_rate)
+                        .setFlags(FLAG_DETAIL)
+                        .setTextChecker(vkd3dFrameRateTextChecker)
+                        .setAutoNamesId(R.array.vkd3dFrameRateNames)
+                        .setAutoValuesId(R.array.vkd3dFrameRateValues)
+                        .setElementCreator(IntegerElementCreator.INSTANCE)
+                        .setDetailsFormatter(element -> {
+                            ConfigPrimitive primitive = element.getAsConfigPrimitive();
+                            if (!primitive.isInt())
+                                return primitive.toString();
+                            int fps = primitive.getAsInt();
+                            return fps == 0
+                                    ? context.getString(R.string.vkd3d_frame_rate_unlimited)
+                                    : fps + " fps";
+                        })
+                        .setDefaultSource(sourceType)
+                        .create();
+        vkd3dFrameRateModel.setDetailId(R.string.vkd3d_frame_rate_detail);
+        add(vkd3dFrameRateModel);
+
+        // 以下四项写进前缀的 dxvk.conf，由 DxvkConfig 统一生成，与伪装共用同一个文件。
+        AutoTextModel dxvkFrameRateModel =
+                new AutoTextModel.Builder(SettingKeys.ContainerGraphicsDxvkFrameRate.key(), config)
+                        .setTitle(R.string.dxvk_frame_rate)
+                        .setFlags(FLAG_DETAIL)
+                        .setTextChecker(rangeTextChecker(1, 240))
+                        .setAutoNamesId(R.array.vkd3dFrameRateNames)
+                        .setAutoValuesId(R.array.vkd3dFrameRateValues)
+                        .setElementCreator(IntegerElementCreator.INSTANCE)
+                        .setDetailsFormatter(element -> numberDetail(element,
+                                R.string.vkd3d_frame_rate_unlimited, " fps"))
+                        .setDefaultSource(sourceType)
+                        .create();
+        dxvkFrameRateModel.setDetailId(R.string.dxvk_frame_rate_detail);
+        add(dxvkFrameRateModel);
+
+        AutoTextModel dxvkDeviceMemoryModel =
+                new AutoTextModel.Builder(SettingKeys.ContainerGraphicsDxvkMaxDeviceMemory.key(), config)
+                        .setTitle(R.string.dxvk_device_memory)
+                        .setFlags(FLAG_DETAIL)
+                        .setTextChecker(rangeTextChecker(128, 16384))
+                        .setAutoNamesId(R.array.dxvkDeviceMemoryNames)
+                        .setAutoValuesId(R.array.dxvkDeviceMemoryValues)
+                        .setElementCreator(IntegerElementCreator.INSTANCE)
+                        .setDetailsFormatter(element -> numberDetail(element,
+                                R.string.unlimited, " MiB"))
+                        .setDefaultSource(sourceType)
+                        .create();
+        dxvkDeviceMemoryModel.setDetailId(R.string.dxvk_device_memory_detail);
+        add(dxvkDeviceMemoryModel);
+
+        AutoTextModel dxvkFrameLatencyModel =
+                new AutoTextModel.Builder(SettingKeys.ContainerGraphicsDxvkMaxFrameLatency.key(), config)
+                        .setTitle(R.string.dxvk_frame_latency)
+                        .setFlags(FLAG_DETAIL)
+                        .setTextChecker(rangeTextChecker(1, 16))
+                        .setAutoNamesId(R.array.dxvkFrameLatencyNames)
+                        .setAutoValuesId(R.array.dxvkFrameLatencyValues)
+                        .setElementCreator(IntegerElementCreator.INSTANCE)
+                        .setDetailsFormatter(element -> numberDetail(element,
+                                R.string.unlimited, ""))
+                        .setDefaultSource(sourceType)
+                        .create();
+        dxvkFrameLatencyModel.setDetailId(R.string.dxvk_frame_latency_detail);
+        add(dxvkFrameLatencyModel);
+
+        SingleChoiceModel dxvkHideGpuModel =
+                new SingleChoiceModel.Builder(SettingKeys.ContainerGraphicsDxvkHideGpu.key(), config)
+                        .setTitle(R.string.dxvk_hide_gpu)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.dxvkHideGpuNames)
+                        .setChoiceValuesId(R.array.dxvkHideGpuValues)
+                        .setDefaultSource(sourceType)
+                        .create();
+        dxvkHideGpuModel.setDetailId(R.string.dxvk_hide_gpu_detail);
+        add(dxvkHideGpuModel);
+
+        // 以下三项写注册表 SoftwareWineDirect3D，只对 wined3d 生效。
+        SingleChoiceModel wined3dShaderModel =
+                new SingleChoiceModel.Builder(
+                        SettingKeys.ContainerGraphicsWined3dMaxShaderModel.key(), config)
+                        .setTitle(R.string.wined3d_shader_model)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.wined3dShaderModelNames)
+                        .setChoiceValuesId(R.array.wined3dShaderModelValues)
+                        .setDefaultSource(sourceType)
+                        .create();
+        wined3dShaderModel.setDetailId(R.string.wined3d_shader_model_detail);
+        add(wined3dShaderModel);
+
+        SingleChoiceModel wined3dSampleCount =
+                new SingleChoiceModel.Builder(
+                        SettingKeys.ContainerGraphicsWined3dSampleCount.key(), config)
+                        .setTitle(R.string.wined3d_sample_count)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.wined3dSampleCountNames)
+                        .setChoiceValuesId(R.array.wined3dSampleCountValues)
+                        .setDefaultSource(sourceType)
+                        .create();
+        wined3dSampleCount.setDetailId(R.string.wined3d_sample_count_detail);
+        add(wined3dSampleCount);
+
+        SwitchModel wined3dFfpHlsl =
+                new SwitchModel.Builder(SettingKeys.ContainerGraphicsWined3dFfpHlsl.key(), config)
+                        .setTitle(R.string.wined3d_ffp_hlsl)
+                        .setFlags(FLAG_DETAIL)
+                        .setDefaultSource(sourceType)
+                        .create();
+        wined3dFfpHlsl.setDetailId(R.string.wined3d_ffp_hlsl_detail);
+        add(wined3dFfpHlsl);
+
+        SingleChoiceModel vkd3dPresentModeModel =
+                new SingleChoiceModel.Builder(SettingKeys.ContainerGraphicsVkd3dPresentMode.key(), config)
+                        .setTitle(R.string.vkd3d_present_mode)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.vkd3dPresentModeNames)
+                        .setChoiceValuesId(R.array.vkd3dPresentModeValues)
+                        .setDefaultSource(sourceType)
+                        .create();
+        vkd3dPresentModeModel.setDetailId(R.string.vkd3d_present_mode_detail);
+        add(vkd3dPresentModeModel);
+
         // container -> graphics -> gpu spoof
         // 容器里是移动 GPU，不少程序会因此按最低画质或兼容路径走；装成一块桌面卡就是为了让
         // 它们按正常设备对待。关掉这档时如实报真实设备，排查图形问题时需要它。
-        add(
+        SwitchModel gpuSpoofModel =
                 new SwitchModel.Builder(SettingKeys.ContainerGraphicsGpuSpoof.key(), config)
                         .setTitle(R.string.gpu_spoof)
                         .setDescription(R.string.gpu_spoof_description)
                         .setFlags(FLAG_NORMAL)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
-
-        // container -> graphics -> gpu spoof (dxvk)
-        // 独立一档：DXVK 不看注册表，只认 dxvk.conf，所以它在主开关之外还要能单独关。
-        // 关掉时主开关的注册表伪装不动，只不写 dxvk.conf。
-        add(
-                new SwitchModel.Builder(SettingKeys.ContainerGraphicsDxvkGpuSpoof.key(), config)
-                        .setTitle(R.string.gpu_spoof_dxvk)
-                        .setDescription(R.string.gpu_spoof_dxvk_description)
-                        .setFlags(FLAG_NORMAL)
-                        .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        // 型号卡跟着总开关的启用状态走；setValue 与 resetToDefault 都会触发这里。
+        gpuSpoofModel.setAfterValueChange(() -> {
+            BaseModel preset = modelMap.get(SettingKeys.ContainerGraphicsGpuPreset.key());
+            if (preset != null)
+                preset.setDisabled(!gpuSpoofModel.getValue().getAsBool());
+        });
+        add(gpuSpoofModel);
 
         // container -> graphics -> gpu preset
         // 型号表就是 wine 自己的显卡表（assets/builtin/gpu_presets.json），名称是表里的设备
@@ -1136,7 +1321,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
             gpuNames[i] = gpuPresets.get(i).name();
             gpuCodes[i] = gpuPresets.get(i).code();
         }
-        add(
+        SingleChoiceModel gpuPresetModel =
                 new SingleChoiceModel.Builder(SettingKeys.ContainerGraphicsGpuPreset.key(), config)
                         .setTitle(R.string.gpu_preset)
                         .setDescription(R.string.gpu_preset_description)
@@ -1144,8 +1329,10 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setChoiceNames(gpuNames)
                         .setChoiceValues(gpuCodes)
                         .setDefaultSource(sourceType)
-                        .create()
-        );
+                        .create();
+        // 关掉伪装时型号卡置灰但保留：隐藏会让人以为型号被清掉，重开时还得重选。
+        gpuPresetModel.setDisabled(!new SettingWrapper(config).getContainerGraphicsGpuSpoof());
+        add(gpuPresetModel);
 
         // container -> registry
         // 凡是直接写进前缀 user.reg 的开关都收在这一组，启动时由 WineConfigure 统一同步
@@ -2229,15 +2416,18 @@ public class ContainerSettingsProvider implements SettingsProvider {
         //   dxvk    → DX 8-11（DXVK）+ DX 12（VKD3D）两个版本行
         //   wined3d → 不加任何封装行，直接对接后面的伪装开关
         String[] directXRows = SettingWrapper.DIRECTX_TYPE_WINED3D.equals(directXType)
-                ? new String[0]
+                ? new String[]{SettingKeys.LabelWined3dSettings.key()}
                 : new String[]{
                         SettingKeys.LabelDirectXWrapper8_11Choose.key(),
-                        SettingKeys.LabelDirectXWrapper12Choose.key()
+                        SettingKeys.LabelDirectXWrapper8_11Settings.key(),
+                        SettingKeys.LabelDirectXWrapper12Choose.key(),
+                        SettingKeys.LabelDirectXWrapper12Settings.key()
                 };
 
+        // DXVK 伪装不在这里：它是「DXVK 那一侧要不要跟着伪装」，属于 DXVK 自己的设置，
+        // 摆在这一组里会被当成与「伪装显卡」并列的第二件事。
         String[] tail = {
                 SettingKeys.ContainerGraphicsGpuSpoof.key(),
-                SettingKeys.ContainerGraphicsDxvkGpuSpoof.key(),
                 SettingKeys.ContainerGraphicsGpuPreset.key()
         };
 
@@ -2376,6 +2566,70 @@ public class ContainerSettingsProvider implements SettingsProvider {
             return R.string.resolution;
         }
     };
+
+    /**
+     * VKD3D 帧率上限的输入检查：0 是不限制，其余接受 1~240。
+     *
+     * <p>与显示刷新率那个检查器的区别在于上限不同——那个卡的是屏幕能兑现的刷新率，
+     * 这里卡的是翻译层自己的渲染节拍，与屏幕无关。</p>
+     */
+    private final TextChecker vkd3dFrameRateTextChecker = new TextChecker() {
+
+        @Override
+        public boolean check(@NonNull String textStr) {
+            int fps;
+            try {
+                fps = Integer.parseInt(textStr);
+            } catch (NumberFormatException e) {
+                return false;
+            }
+            return fps == 0 || (fps >= 1 && fps <= 240);
+        }
+
+        @Override
+        public int getTipsId() {
+            return R.string.vkd3d_frame_rate_tips;
+        }
+    };
+
+    /**
+     * 生成一个「0 表示不限制、其余必须落在 min~max」的输入检查器。
+     *
+     * @param min 允许的最小值（0 之外）
+     * @param max 允许的最大值
+     */
+    @NonNull
+    private TextChecker rangeTextChecker(int min, int max) {
+        return new TextChecker() {
+
+            @Override
+            public boolean check(@NonNull String textStr) {
+                int value;
+                try {
+                    value = Integer.parseInt(textStr);
+                } catch (NumberFormatException e) {
+                    return false;
+                }
+                return value == 0 || (value >= min && value <= max);
+            }
+
+            @Override
+            public int getTipsId() {
+                return R.string.dxvk_number_tips;
+            }
+        };
+    }
+
+    /** 数值项的详情位：0 显示「不限制」，其余补上单位。 */
+    @NonNull
+    private String numberDetail(@NonNull ConfigElement element, int zeroResId,
+                                @NonNull String unit) {
+        ConfigPrimitive primitive = element.getAsConfigPrimitive();
+        if (!primitive.isInt())
+            return primitive.toString();
+        int value = primitive.getAsInt();
+        return value == 0 ? context.getString(zeroResId) : value + unit;
+    }
 
     private final TextChecker refreshRateTextChecker = new TextChecker() {
 

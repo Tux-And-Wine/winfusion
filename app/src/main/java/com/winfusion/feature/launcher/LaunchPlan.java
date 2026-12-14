@@ -198,6 +198,27 @@ public final class LaunchPlan {
         // 供容器内的程序识别自己跑在哪个桌面上；后面的用户列表可以覆盖它。
         env.put("XDG_CURRENT_DESKTOP", "tuxdesktop");
 
+        // VKD3D 的三个开关：它只认环境变量，值里的点要换成下划线（12.1 -> 12_1）。
+        // 都是「选了 DXVK & VKD3D」才有意义；帧率 0 与呈现模式 default 表示不限制，
+        // 此时不写变量，让 vkd3d-proton 走自己的默认路径。
+        if ("dxvk".equals(profile.getSettingWrapper().getContainerGraphicsDirectXType())) {
+            SettingWrapper vkd3d = profile.getSettingWrapper();
+            env.put("VKD3D_FEATURE_LEVEL",
+                    vkd3d.getContainerGraphicsVkd3dFeatureLevel().replace('.', '_'));
+            if (vkd3d.getContainerGraphicsVkd3dFrameRate() > 0)
+                env.put("VKD3D_FRAME_RATE",
+                        String.valueOf(vkd3d.getContainerGraphicsVkd3dFrameRate()));
+            String presentMode = vkd3d.getContainerGraphicsVkd3dPresentMode();
+            if (!"default".equals(presentMode))
+                env.put("VKD3D_SWAPCHAIN_PRESENT_MODE", presentMode);
+        }
+
+        // cnc-ddraw 默认在 exe 同目录找 ddraw.ini，游戏不在那个目录下就找不到。
+        // 安装时把配置放在 C:ProgramDatacnc-ddraw，这里显式指过去。
+        if ("cnc-ddraw".equals(
+                profile.getSettingWrapper().getContainerGraphicsDdrawWrapper()))
+            env.put("CNC_DDRAW_CONFIG_FILE", "C:\\ProgramData\\cnc-ddraw\\ddraw.ini");
+
         // 容器 home 下的 .cache：应用下发的几份可重建缓存都落在这里，目录名统一由
         // CacheDirectory 给出——环境变量指到这里，作废判定也按同一份名字找（见该类注释），
         // 两处一旦各写各的，清了 A 缓存却还读着 B 缓存，问题会非常难查。

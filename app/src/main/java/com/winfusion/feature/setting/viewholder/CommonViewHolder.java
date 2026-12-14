@@ -3,7 +3,6 @@ package com.winfusion.feature.setting.viewholder;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_DESCRIPTION;
-import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_DETAILS;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_ICON;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_TITLE;
 import static com.winfusion.feature.setting.model.Constants.INVALID_RES_ID;
@@ -73,10 +72,14 @@ public class CommonViewHolder<T extends BaseModel>
             binding.textSettingDescription.setVisibility(GONE);
         }
 
-        if (model.hasFlag(FLAG_SHOW_DETAILS))
-            binding.textSettingDetails.setVisibility(VISIBLE);
-        else
-            binding.textSettingDetails.setVisibility(GONE);
+        // 值行默认隐藏。基类没有可填的值，只有真正有值来源的子类才给它赋值：
+        // ActionViewHolder 从 subModel 的格式化器取值，CommonSavableViewHolder 走
+        // getDetailsText / chip，两者填完会自己置为可见。
+        //
+        // 这里曾经按 FLAG_SHOW_DETAILS 无条件置可见，于是带这个 flag 却没有值来源的行
+        // （分组入口，例如「DXVK 设置」）就会留下一条空的值行 —— LabelMedium 的行高
+        // 加 2dp 上边距，把标题顶到卡片上半截，看着就是「文字不在卡片中间」。
+        binding.textSettingDetails.setVisibility(GONE);
 
         // 详情入口：模型带了 detailId 才出现，点开弹全文。
         // 长说明（注册表路径、取值编码）不铺在列表上，避免把列表淹掉。

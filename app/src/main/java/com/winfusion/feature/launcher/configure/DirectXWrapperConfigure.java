@@ -6,6 +6,8 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 
 import com.winfusion.R;
+import com.winfusion.core.compression.ArchiveType;
+import com.winfusion.core.compression.TarCompressor;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.fs.CacheDirectory;
 import com.winfusion.core.registry.WineDllOverrides;
@@ -22,10 +24,14 @@ import com.winfusion.feature.launcher.WinePrefixUtils;
 import com.winfusion.feature.launcher.WineServerUtils;
 import com.winfusion.feature.manager.Container;
 import com.winfusion.feature.manager.ContentManager;
+import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.key.SettingWrapper;
+import com.winfusion.utils.FileUtils;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
@@ -50,6 +56,14 @@ public class DirectXWrapperConfigure extends Configure {
     private static final String TAG = "DirectXWrapper";
 
     private static final String NATIVE = "native,builtin";
+
+    /** DirectDraw 封装取值，与 {@code ddrawWrapperValues} 一一对应。 */
+    private static final String DDRAW_WINED3D = "wined3d";
+    private static final String DDRAW_CNC = "cnc-ddraw";
+    private static final String DDRAW_D7VK = "d7vk";
+
+    /** 内置的 ddraw 封装资产，随 APK 打包在 {@code builtin/graphic} 下。 */
+    private static final String ASSET_D7VK = "builtin/graphic/d7vk-2.5.tzst";
 
     @Override
     public void configure(@NonNull Profile profile, @NonNull Context context)
@@ -95,6 +109,13 @@ public class DirectXWrapperConfigure extends Configure {
             throw new LauncherException("Failed to apply dx wrapper: " + e.getMessage());
         }
 
+        try {
+            applyDdrawWrapper(context, wrapper, container, profile);
+        } catch (Exception e) {
+            // 与 DX 封装一样不是启动前提：装不上只影响老游戏，容器本身要能进。
+            Log.w(TAG, "Failed to apply DirectDraw wrapper.", e);
+        }
+
         syncShaderCaches(profile, wrapper, dx8_11, dx12);
 
         // wineboot/前面的步骤可能留下 wineserver，先结束它再直接改写 user.reg，
@@ -117,6 +138,112 @@ public class DirectXWrapperConfigure extends Configure {
         }
 
         profile.saveConfig();
+    }
+
+    /**
+     * 按当前选择同步前缀中的 DirectDraw 封装。
+     *
+     * <p>与 DirectX 封装相互独立：那个管 D3D8-11 走谁，这一项管 DirectDraw 与 D3D7
+     * 及更早版本。三档的实现都在前缀里改物理 dll，{@code Software\Wine\DllOverrides}
+     * 里的 override 由 {@link #configure} 统一写成 {@code native,builtin}。</p>
+     *
+     * <ul>
+     *     <li>{@code wined3d}：把 wine 本体的 {@code ddraw.dll} 复制回前缀；</li>
+     *     <li>{@code cnc-ddraw}：拷 {@code ddraw.ini} 与插值着色器到
+     *     {@code ProgramData/cnc-ddraw}，再解压它自己的 {@code ddraw.dll}；</li>
+     *     <li>{@code d7vk}：先把 wine 自带的 {@code ddraw.dll} 改名成 {@code ddraw_.dll}
+     *     挪开，再解压 d7vk 的 {@code ddraw.dll}——它只提供 32 位那份，64 位继续用 wine 的。</li>
+     * </ul>
+     *
+     * <p>已装记录按容器保存，与当前选择一致时跳过，避免每次启动重复解压。</p>
+     */
+    private void applyDdrawWrapper(@NonNull Context context, @NonNull SettingWrapper wrapper,
+                                   @NonNull Container container, @NonNull Profile profile)
+            throws IOException, CompressorException, LauncherException {
+
+        String selected = wrapper.getContainerGraphicsDdrawWrapper();
+        if (Objects.equals(selected, wrapper.getContainerInstalledDdrawWrapper()))
+            return;
+
+        Path windowsDir = container.getWinePrefixDir().resolve("drive_c/windows");
+        Path syswow64 = windowsDir.resolve("syswow64");
+        if (!Files.isDirectory(syswow64))
+            return;
+
+        switch (selected) {
+            case DDRAW_CNC -> installCncDdraw(container, windowsDir);
+            case DDRAW_D7VK -> installD7vk(context, profile, windowsDir, syswow64);
+            default -> WinePrefixUtils.restoreBuiltinDlls(profile, windowsDir,
+                    List.of("ddraw"));
+        }
+
+        wrapper.setContainerInstalledDdrawWrapper(selected);
+        profile.saveConfig();
+    }
+
+    /** 解压 cnc-ddraw：配置与着色器进 ProgramData，dll 进 windows。 */
+    private static void installCncDdraw(@NonNull Container container, @NonNull Path windowsDir)
+            throws IOException, LauncherException {
+
+        // 整包在环境配置阶段已经解到 rootfs/opt/cnc-ddraw，这里只做拷贝：
+        // dll 进容器的 windows，配置与着色器进容器的 ProgramData。
+        Path sourceDir = Rootfs.INSTANCE.getRootfsDir().resolve("opt/cnc-ddraw");
+        Path sourceDll = sourceDir.resolve("ddraw.dll");
+        if (!Files.isRegularFile(sourceDll))
+            throw new LauncherException("cnc-ddraw is not installed: " + sourceDir);
+
+        Path syswow64 = windowsDir.resolve("syswow64");
+        if (!Files.isDirectory(syswow64))
+            Files.createDirectories(syswow64);
+        Files.copy(sourceDll, syswow64.resolve("ddraw.dll"), StandardCopyOption.REPLACE_EXISTING);
+
+        Path configDir = container.getWinePrefixDir().resolve("drive_c/ProgramData/cnc-ddraw");
+        Files.createDirectories(configDir);
+
+        // 配置只在首次安装时复制：用户改过的 ddraw.ini 属于这个容器，不能被覆盖
+        Path ini = configDir.resolve("ddraw.ini");
+        if (!Files.isRegularFile(ini)) {
+            Path sourceIni = sourceDir.resolve("ddraw.ini");
+            if (Files.isRegularFile(sourceIni))
+                Files.copy(sourceIni, ini, StandardCopyOption.REPLACE_EXISTING);
+        }
+
+        // 着色器目录整体替换：旧版本留下的文件名可能在下一版里被删掉
+        Path shaders = configDir.resolve("Shaders");
+        FileUtils.deletePath(shaders);
+        copyDirectory(sourceDir.resolve("Shaders"), shaders);
+    }
+
+    /** 递归拷贝目录；源不存在时什么都不做。 */
+    private static void copyDirectory(@NonNull Path source, @NonNull Path target)
+            throws IOException {
+        if (!Files.isDirectory(source))
+            return;
+        Files.createDirectories(target);
+        try (var entries = Files.list(source)) {
+            for (Path child : entries.toList()) {
+                Path childTarget = target.resolve(child.getFileName().toString());
+                if (Files.isDirectory(child))
+                    copyDirectory(child, childTarget);
+                else
+                    Files.copy(child, childTarget, StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+    }
+
+    /** 解压 d7vk：先把 wine 自带的 32 位 ddraw 挪成 ddraw_.dll，再覆盖。 */
+    private static void installD7vk(@NonNull Context context, @NonNull Profile profile,
+                                    @NonNull Path windowsDir, @NonNull Path syswow64)
+            throws IOException, CompressorException, LauncherException {
+
+        WinePrefixUtils.restoreBuiltinDlls(profile, windowsDir, List.of("ddraw"));
+        Path builtin = syswow64.resolve("ddraw.dll");
+        if (Files.isRegularFile(builtin))
+            Files.move(builtin, syswow64.resolve("ddraw_.dll"), StandardCopyOption.REPLACE_EXISTING);
+
+        try (InputStream in = context.getAssets().open(ASSET_D7VK)) {
+            TarCompressor.extract(ArchiveType.TAR_ZST, in, windowsDir, null);
+        }
     }
 
     /**
@@ -159,7 +286,7 @@ public class DirectXWrapperConfigure extends Configure {
      */
     @NonNull
     private static String dxvkSpoofKey(@NonNull SettingWrapper wrapper) {
-        if (!wrapper.getContainerGraphicsGpuSpoof() || !wrapper.getContainerGraphicsDxvkGpuSpoof())
+        if (!wrapper.getContainerGraphicsGpuSpoof())
             return "no-spoof";
         return wrapper.getContainerGraphicsGpuPreset();
     }

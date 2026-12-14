@@ -23,6 +23,19 @@
     <string name="directx_type">DX wrapper type</string>
     <string name="directx_type_description">DirectX translation layer.</string>
     <string name="directx_type_dxvk">DXVK &amp; VKD3D</string>
+    <string name="ddraw_wrapper">DirectDraw wrapper</string>
+    <string name="ddraw_wrapper_detail">Which implementation handles DirectDraw and Direct3D 7 or older. Independent of DXVK / VKD3D above.&#10;&#10;WineD3D uses the ddraw.dll shipped with Wine. CNC DDraw is a compatibility layer for classic 2D games with windowed mode, integer scaling and interpolation shaders. D7VK translates Direct3D 7 / 6 / 5 / 3 to Vulkan and only replaces the 32-bit ddraw.dll.&#10;&#10;Restart the container for the change to take effect.</string>
+    <string name="vkd3d_feature_level">Feature level</string>
+    <string name="vkd3d_frame_rate">Frame rate limit</string>
+    <string name="vkd3d_frame_rate_unlimited">Unlimited</string>
+    <string name="vkd3d_frame_rate_tips">Leave empty or enter 0 for no limit; otherwise 1-240.</string>
+    <string name="vkd3d_present_mode">Swapchain present mode</string>
+    <string name="vkd3d_present_mode_default">Not specified</string>
+    <string name="vkd3d_frame_rate_detail">Caps how many frames VKD3D renders per second, passed as the VKD3D_FRAME_RATE environment variable.&#10;&#10;0 means unlimited. Capping the frame rate reduces heat and power use; combined with the MAILBOX present mode it keeps a high refresh display from being dragged down by vertical sync.&#10;&#10;DXVK has the equivalent DXVK_FRAME_RATE variable.</string>
+    <string name="vkd3d_present_mode_detail">Decides how rendered frames are handed to the display, passed as the VKD3D_SWAPCHAIN_PRESENT_MODE environment variable.&#10;&#10;Not specified: vkd3d-proton chooses based on the D3D12 Present arguments, usually vertical sync.&#10;FIFO: vertical sync, no tearing, highest latency.&#10;MAILBOX: triple buffered, drops old frames instead of blocking, no tearing and low latency. Requires driver support.&#10;IMMEDIATE: no vertical sync, lowest latency, may tear. Requires driver support.&#10;FIFO_RELAXED: vertical sync while keeping up, skips it when dropping frames.&#10;FIFO_LATEST_READY: presents the newest finished frame, between FIFO and MAILBOX.</string>
+    <string name="vkd3d_feature_level_detail">The Direct3D feature level VKD3D reports to applications, passed as the VKD3D_FEATURE_LEVEL environment variable.&#10;&#10;12.1 by default. 12.2 needs extra Vulkan features from the driver and fails on some devices; older games do not need a level that high and are often more stable at 11.x.</string>
+    <string name="ddraw_wrapper_cnc">CNC DDraw</string>
+    <string name="ddraw_wrapper_d7vk">D7VK</string>
     <string name="win_components">Wine Libraries</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
@@ -89,6 +102,26 @@
 
     <string name="choose_directx_8_11_wrapper">DXVK version</string>
     <string name="choose_directx_12_wrapper">VKD3D version</string>
+    <string name="dxvk_settings">DXVK settings</string>
+    <string name="dxvk_frame_rate">Frame rate limit</string>
+    <string name="dxvk_device_memory">Device memory limit</string>
+    <string name="dxvk_frame_latency">Max frame latency</string>
+    <string name="dxvk_hide_gpu">Hide GPU vendor</string>
+    <string name="dxvk_hide_gpu_none">Do not hide</string>
+    <string name="dxvk_frame_rate_detail">Caps how many frames DXVK renders per second. Writes both dxgi.maxFrameRate and d3d9.maxFrameRate (the former for D3D10/11, the latter for D3D9 and older).&#10;&#10;0 means unlimited. Capping the frame rate reduces heat and power use, and avoids rendering frames that a high refresh display cannot show anyway.</string>
+    <string name="dxvk_device_memory_detail">The device memory limit reported to applications, written as dxgi.maxDeviceMemory in dxvk.conf (MiB).&#10;&#10;0 means unlimited. Lowering it makes applications allocate textures and buffers more conservatively, which is often more stable on devices tight on memory. Raising it does not add memory, it only makes applications plan for more.</string>
+    <string name="dxvk_frame_latency_detail">Maximum number of queued frames, written as dxgi.maxFrameLatency in dxvk.conf.&#10;&#10;0 means unlimited. Lower values reduce input latency: 1 means a rendered frame goes to the display without extra queueing. Higher values are smoother but add latency.</string>
+    <string name="dxvk_hide_gpu_detail">Hides GPUs from the given vendor, written as dxgi.hideNvidiaGpu / hideAmdGpu / hideIntelGpu in dxvk.conf.&#10;&#10;Some games pick different render paths or quality presets based on the GPU vendor, and hiding one is simpler than spoofing another card. Only affects DXVK, not wined3d.</string>
+    <string name="dxvk_number_tips">Leave empty or enter 0 for no limit.</string>
+    <string name="vkd3d_settings">VKD3D settings</string>
+    <string name="wined3d_settings">WineD3D settings</string>
+    <string name="wined3d_shader_model">Shader model limit</string>
+    <string name="wined3d_sample_count">Forced sample count</string>
+    <string name="wined3d_sample_count_off">Not forced</string>
+    <string name="wined3d_ffp_hlsl">HLSL fixed function pipeline</string>
+    <string name="wined3d_shader_model_detail">Caps the highest shader model wined3d allows, written to MaxShaderModelVS / HS / DS / GS / PS / CS under Software\Wine\Direct3D.&#10;&#10;Unlimited means whatever the application asks for. Old games that render wrong or lose geometry on newer versions often recover at 2 or 3.&#10;&#10;Only affects wined3d; DXVK is a native DLL and does not read these values.</string>
+    <string name="wined3d_sample_count_detail">Forces wined3d to use the given multisample count, written as SampleCount with MultisampleTextures enabled.&#10;&#10;Not forced means the application decides. A forced count that differs from what the application requests makes some programs fail or render wrong, so only enable when needed.</string>
+    <string name="wined3d_ffp_hlsl_detail">Makes the fixed function pipeline use an HLSL implementation, written as ffp_hlsl.&#10;&#10;wine uses GLSL by default; a few old games behave better (or worse) on the HLSL path. Only switch to compare when running into fixed function rendering problems.</string>
     <string name="wined3d">WineD3D</string>
 
     <!-- 容器 -> 图形 -> Vulkan 驱动：rootfs 内置的 wrapper，不是可安装的驱动包 -->
@@ -1110,8 +1143,6 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <!-- 容器 -> 图形 -> 显卡伪装 -->
     <string name="gpu_spoof">Spoof graphics card</string>
     <string name="gpu_spoof_description">Report the selected card instead of the real GPU. Turn off to let programs see the actual device.</string>
-    <string name="gpu_spoof_dxvk">Spoof DXVK</string>
-    <string name="gpu_spoof_dxvk_description">DXVK ignores the registry and reads dxvk.conf. Turn off to let DXVK report the real GPU while the registry entry stays. Ignored when spoofing is off.</string>
     <string name="gpu_preset">Model</string>
     <string name="gpu_preset_description">Decides the device description, the PCI vendor/device id and the video memory Windows sees.</string>
 
