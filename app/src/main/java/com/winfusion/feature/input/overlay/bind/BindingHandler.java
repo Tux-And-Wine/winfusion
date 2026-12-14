@@ -13,6 +13,7 @@ import com.winfusion.feature.input.event.KeyState;
 import com.winfusion.feature.input.event.KeyboardEvent;
 import com.winfusion.feature.input.event.MouseButtonEvent;
 import com.winfusion.feature.input.event.MousePointerEvent;
+import com.winfusion.feature.input.event.MouseScrollEvent;
 import com.winfusion.feature.input.key.StandardAction;
 import com.winfusion.feature.input.key.StandardButton;
 import com.winfusion.feature.input.key.StandardKey;
@@ -78,8 +79,20 @@ public class BindingHandler {
     }
 
     private void handleMouseActionBinding(boolean start) {
+        StandardAction action = (StandardAction) binding.getItem();
+
+        /* 滚轮是一次性动作：按下发一格，抬起什么都不做。它不属于下面那条"按住持续移动"
+         * 的分支，漏在这里会掉进末尾的 else 抛异常 —— 而这条链在 dispatchTouchEvent 里，
+         * 异常逃出去就是闪退。方向与触摸板一致：正值向下滚，负值向上滚。 */
+        if (action == StandardAction.MouseScrollUp || action == StandardAction.MouseScrollDown) {
+            if (start)
+                inputInterface.onMouseScrollEvent(new MouseScrollEvent(
+                        MouseScrollEvent.Dir.Vertical,
+                        action == StandardAction.MouseScrollUp ? -1 : 1));
+            return;
+        }
+
         if (start) {
-            StandardAction action = (StandardAction) binding.getItem();
             float relX, relY;
 
             if (action == StandardAction.MouseMoveUp) {
