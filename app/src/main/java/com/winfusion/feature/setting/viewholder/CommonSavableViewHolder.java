@@ -35,16 +35,12 @@ public class CommonSavableViewHolder extends CommonViewHolder<SavableModel> {
         super.bind(model);
         bindDetails(model);
         if (model.isDisabled()) {
-            // 禁用行只是还看得见，里面任何可点的东西都不能留：chip 的叉、清空按钮、
-            // 行尾按钮。super.bind() 只管了整行的点击，管不到这些子控件。
-            binding.buttonClear.setVisibility(GONE);
+            // 禁用行只是还看得见，里面任何可点的东西都不能留：chip 的叉、行尾按钮。
+            // super.bind() 只管了整行的点击，管不到这些子控件。
             binding.layoutTrailingButtons.setVisibility(GONE);
             binding.layoutTrailingButtons.removeAllViews();
             return;
         }
-        binding.buttonClear.setVisibility(model.canFollowed() ? VISIBLE : GONE);
-        binding.buttonClear.setOnClickListener(v ->
-                viewHolderCallback.onItemClearButtonClick(getBindingAdapterPosition()));
 
         bindTrailingButtons(model);
     }

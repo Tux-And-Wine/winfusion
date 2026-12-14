@@ -302,22 +302,6 @@ public class SettingAdapter
             }
 
             @Override
-            public void onItemClearButtonClick(int position) {
-                List<BaseModel> list = getCurrentList();
-                if (position < 0 || position >= list.size())
-                    return;
-
-                SavableModel savableModel = getSavableModel(position, list);
-                Config.SourceType sourceType = savableModel.getCurrentSourceType();
-                if (sourceType != null) {
-                    savableModel.getConfig().get(savableModel.getCurrentSourceType())
-                            .remove(savableModel.getDataKey());
-                }
-
-                notifyItemChanged(position);
-            }
-
-            @Override
             public void onItemChanged(int position) {
                 notifyAllItemsChanged();
             }

@@ -1,7 +1,5 @@
 package com.winfusion.feature.setting.model;
 
-import static com.winfusion.feature.setting.model.Constants.FLAG_NON_FOLLOWABLE;
-
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -23,7 +21,6 @@ public abstract class SavableModel extends BaseModel implements Resettable {
     protected final Config.SourceType defaultSourceType;
     protected final DetailsFormatter detailsFormatter;
     protected final ElementCreator elementCreator;
-    protected Config.SourceType currentSourceType;
 
     protected SavableModel(@NonNull String labelKey, int iconId, int titleId, int descriptionId,
                            int flags, @NonNull Config config, @NonNull String dataKey,
@@ -70,11 +67,6 @@ public abstract class SavableModel extends BaseModel implements Resettable {
         return defaultSourceType;
     }
 
-    @Nullable
-    public Config.SourceType getCurrentSourceType() {
-        return currentSourceType;
-    }
-
     /**
      * 获取设置项的数据值。
      *
@@ -85,19 +77,16 @@ public abstract class SavableModel extends BaseModel implements Resettable {
     public ConfigElement getValue() {
         // try local first
         ConfigElement value = config.get(defaultSourceType).get(dataKey);
-        currentSourceType = defaultSourceType;
         if (value == null) {
             if (defaultSourceType == Config.SourceType.Local) {
                 // fallback to global
                 value = config.getGlobal().get(dataKey);
-                currentSourceType = Config.SourceType.Global;
                 if (value != null)
                     return value;
             }
 
             // fallback to default
             value = config.getDefault().get(dataKey);
-            currentSourceType = Config.SourceType.Default;
             if (value != null)
                 return value;
 
@@ -128,16 +117,6 @@ public abstract class SavableModel extends BaseModel implements Resettable {
             throw new IllegalStateException("no default value found: " + dataKey);
 
         config.get(defaultSourceType).set(dataKey, value);
-    }
-
-    /**
-     * 判断当前设置项是否能够被设置跟随。
-     *
-     * @return 如果可以被设置则返回 true，否则返回 false
-     */
-    public boolean canFollowed() {
-        return defaultSourceType == Config.SourceType.Local &&
-                currentSourceType == defaultSourceType && !hasFlag(FLAG_NON_FOLLOWABLE);
     }
 
     /**

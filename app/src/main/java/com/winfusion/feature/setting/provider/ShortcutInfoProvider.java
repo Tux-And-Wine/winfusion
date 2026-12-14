@@ -1,6 +1,5 @@
 package com.winfusion.feature.setting.provider;
 
-import static com.winfusion.feature.setting.model.Constants.FLAG_NON_FOLLOWABLE;
 import static com.winfusion.feature.setting.model.Constants.FLAG_NON_RESETTABLE;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_DESCRIPTION;
 import static com.winfusion.feature.setting.model.Constants.FLAG_SHOW_DETAILS;
@@ -24,7 +23,7 @@ public class ShortcutInfoProvider implements SettingsProvider {
 
     private static final int FLAG_NORMAL = FLAG_SHOW_ICON | FLAG_SHOW_TITLE | FLAG_SHOW_DESCRIPTION |
             FLAG_SHOW_DETAILS;
-    private static final int FLAG_TEXT =  FLAG_NORMAL | FLAG_NON_RESETTABLE | FLAG_NON_FOLLOWABLE;
+    private static final int FLAG_TEXT =  FLAG_NORMAL | FLAG_NON_RESETTABLE;
 
     private final HashMap<String, BaseModel> modelMap = new HashMap<>();
     private final Config config;

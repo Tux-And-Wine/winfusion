@@ -156,22 +156,6 @@
 
     </LinearLayout>
 
-    <!--
-      恢复默认按钮。保持 TonalButton 不变（这是原有的交互设计），
-      只把它从「贴着行底部」改为与内容左侧对齐 —— 左侧留出图标列宽度（24dp + 16dp），
-      避免按钮像挂件一样挂在行外。
-    -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/button_clear"
-        style="@style/Widget.Material3.Button.TonalButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="40dp"
-        android:layout_marginTop="8dp"
-        android:visibility="gone"
-        tools:text="Clear"
-        tools:visibility="visible" />
-
 </LinearLayout>
 
 </com.google.android.material.card.MaterialCardView>
