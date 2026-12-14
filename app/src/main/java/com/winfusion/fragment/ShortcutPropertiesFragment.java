@@ -122,7 +122,13 @@ public class ShortcutPropertiesFragment extends Fragment {
                 requireActivity().getOnBackPressedDispatcher().onBackPressed());
         binding.buttonShortcut.setOnClickListener(v -> pinToLauncher());
         binding.buttonStart.setOnClickListener(v -> {
-            // TODO: 启动当前快捷方式
+            // 快捷方式走 Shortcut 模式：Wine 侧要跑的程序由 LaunchPlan 从
+            // ShortcutInfoTarget 取，命令行参数从 ShortcutInfoExecArgs 取，
+            // 所以这里不需要再传 exec_path。
+            ShortcutPropertiesFragmentDirections.ActionToWine action =
+                    ShortcutPropertiesFragmentDirections.actionToWine(
+                            LaunchMode.Shortcut.name(), shortcut.getUUID());
+            NavHostFragment.findNavController(this).navigate(action);
         });
         binding.cardIcon.setOnClickListener(v -> showIconSelectMenu());
     }
