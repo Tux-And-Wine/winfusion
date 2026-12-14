@@ -1,5 +1,5 @@
 {
-  "source": "https://raw.githubusercontent.com/Tux-And-Wine/wfp-winfusion/1dd458740934eb5571bde1b40c1e57a188a7e1cc/builtin",
+  "source": "https://raw.githubusercontent.com/Tux-And-Wine/wfp-winfusion/1c162ffab1702cf41cfda7bed130e3365a8f6e9f/builtin",
   "files": {
     "box64/box64-0.4.0.tzst": "d9db37f888c85b44888d090806db069e6bc68db997b4f08abe754935d4a74da6",
     "box64/box64-0.4.2.tzst": "9d37b43dd30912095b453f54dde5f1630ff32fcb1cc85fec7a8084ad794c60af",
@@ -9,6 +9,8 @@
     "fex/FEX-2610.tzst": "fc94d5ed5a782219d4df7f7b4e8d3caa2b3f946b1460fce111f9626eeae2dd52",
     "fex/FEX-2611.tzst": "dab097165aa8590d81e55afed6c259dff036d56e71587ab7ee62ba945b9acaae",
     "fex/FEX-2612.tzst": "66ec854eb2c1f105b084f599e97f438b0cf5a74d4a2b5bdf7b80679f85d57175",
+    "graphic/cnc-ddraw-7.1.0.0.tzst": "137c13fa5d7133b22eba86473d864852cdaf8abaed796431c5eff871ea388f41",
+    "graphic/d7vk-2.5.tzst": "d954080ac083e498f7ba2fec4aa2a6d9501fa7493f04ff55a026c2f2fe43f092",
     "graphic/dxvk-1.10.3.tzst": "70598a5c1aaed7f3813854a65a5144c2ea54602876e6c9468031c7fe6facf555",
     "graphic/dxvk-2.3.1-interop-r1.tzst": "9f778c2d92d3c1b812c80ced67912e956da6565b1e5d0b8fac9c8214c84fa7ce",
     "graphic/dxvk-2.3.1.tzst": "b64490c49878251c6d21db84b9a22b144f12117e51685757d7aaaad6054bbaf0",
