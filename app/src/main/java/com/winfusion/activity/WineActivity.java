@@ -79,8 +79,9 @@ import com.winfusion.feature.setting.key.SettingOptions;
 import com.winfusion.feature.input.overlay.KeyboardRenderer;
 import com.winfusion.feature.setting.key.SettingWrapper;
 import com.winfusion.utils.LaunchMode;
+import com.winfusion.feature.hud.shm.WfHudDriver;
+import com.winfusion.feature.hud.shm.WfHudShm;
 import com.winfusion.feature.taskmanager.shm.WfHelperDriver;
-import com.winfusion.feature.taskmanager.shm.WfHelperShm;
 import com.winfusion.utils.LifecycleUi;
 import com.winfusion.utils.UiUtils;
 
@@ -132,7 +133,7 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     /** 最近一次收到 HUD 数据的本机时刻；0 表示还没收到过。 */
     private long lastHudAt;
     @Nullable
-    private WfHelperDriver.Listener hudListener;
+    private WfHudDriver.Listener hudListener;
     @Nullable
     private Runnable hudStaleCheck;
     private LaunchMode mode;
@@ -558,7 +559,7 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     /**
      * 订阅容器里的 HUD 数据。
      *
-     * <p>数据由容器内的 MangoHud 节点写进 helper.shm，驱动在轮询线程上读出来回调到这里。
+     * <p>数据由容器内的 MangoHud 节点写进 hud.shm，驱动在轮询线程上读出来回调到这里。
      * 页面销毁时一定要注销 —— 驱动是 Launcher 持有的，活到容器结束，不注销就是把
      * Activity 的引用挂在那上面。</p>
      *
@@ -630,10 +631,10 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             return;
         if (launcher == null)
             return;
-        WfHelperDriver driver = launcher.getHelperDriver();
+        WfHudDriver driver = launcher.getHudDriver();
         if (driver == null)
             return;
-        Log.i(TAG, "Android HUD: subscribing to helper driver");
+        Log.i(TAG, "Android HUD: subscribing to HUD driver");
 
         // HUD 显示哪些项：从容器/快捷方式的配置现读一次（进入页面时读，运行中改设置
         // 不会热更新 —— 设置页和运行中的容器是两个界面，改完下次启动生效即可）。
@@ -658,9 +659,9 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             }
         }
 
-        hudListener = new WfHelperDriver.Listener() {
+        hudListener = new WfHudDriver.Listener() {
             @Override
-            public void onHud(@NonNull WfHelperShm.Hud hud) {
+            public void onHud(@NonNull WfHudShm.Hud hud) {
                 LifecycleUi.post(WineActivity.this, () -> {
                     lastHudAt = SystemClock.elapsedRealtime();
                     if (binding == null) {
@@ -688,7 +689,7 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
 
     private void stopHudUpdates() {
         if (launcher != null) {
-            WfHelperDriver driver = launcher.getHelperDriver();
+            WfHudDriver driver = launcher.getHudDriver();
             if (driver != null && hudListener != null)
                 driver.removeListener(hudListener);
         }
@@ -1827,7 +1828,7 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
 
             @Override
             public void onHelperDriverReady() {
-                // 到这一步 helper.shm 已经建好，可以挂 HUD 监听了。
+                // 到这一步共享映射已经建好，可以挂 HUD 监听了。
                 // 回调在启动线程上，订阅本身是线程安全的（驱动内部有锁）。
                 startHudUpdates();
             }

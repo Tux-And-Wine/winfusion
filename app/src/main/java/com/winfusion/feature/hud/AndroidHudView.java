@@ -13,7 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.winfusion.feature.taskmanager.SystemStats;
-import com.winfusion.feature.taskmanager.shm.WfHelperShm;
+import com.winfusion.feature.hud.shm.WfHudShm;
 import com.winfusion.utils.SystemUtils;
 
 import java.text.SimpleDateFormat;
@@ -145,7 +145,7 @@ public class AndroidHudView extends View {
      *
      * @param hud 驱动读出来的采样，调用方保证 {@code valid}
      */
-    public void update(@NonNull WfHelperShm.Hud hud) {
+    public void update(@NonNull WfHudShm.Hud hud) {
         rows.clear();
 
         // 按配置顺序逐项产出（顺序自由），值由各数据源现取。
@@ -184,7 +184,7 @@ public class AndroidHudView extends View {
                     rows.add(new Row("FPS", String.format(Locale.ROOT, "%.0f", hud.fps), "fps"));
                     break;
                 case "api":
-                    rows.add(new Row("API", WfHelperShm.engineName(hud.engine), "api"));
+                    rows.add(new Row("API", WfHudShm.engineName(hud.engine), "api"));
                     break;
                 case "time":
                     rows.add(new Row("TIME", timeFormat.format(new Date()), "time"));

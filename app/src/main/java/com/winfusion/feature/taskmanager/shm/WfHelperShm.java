@@ -95,91 +95,6 @@ public final class WfHelperShm implements AutoCloseable {
     /** 进程表基址：头 + 命令槽。与 wf_helper.h 的 {@code WF_OFF_PROCS} 同式。 */
     public static final int OFF_PROCS = OFF_CMD + 256;
 
-    /* ---- HUD 块：MangoHud（容器内 unix 侧）写、宿主读 ----
-     *
-     * 这一块与进程表/命令槽互不相干：写方是游戏进程里的 MangoHud 节点，不是
-     * winfusionhelper.exe；用的也是自己的 seq，不参与 proc_seq 那套。
-     *
-     * 布局以 MangoHud 仓库的 src/winfusion_hud.c 为准，那边是权威定义。 */
-
-    /** HUD 块在映射里的偏移。取进程表之后，64KB 里还余 28KB。 */
-    private static final int OFF_HUD = 0x9000;
-
-    private static final int HUD_TICK = 0x04;
-    private static final int HUD_FPS = 0x08;
-    private static final int HUD_FRAMETIME = 0x0C;
-    private static final int HUD_ENGINE = 0x10;
-    private static final int HUD_ENGINE_VER = 0x14;
-    private static final int HUD_APP_VERSION = 0x18;
-    private static final int HUD_PID = 0x1C;
-    private static final int HUD_FLAGS = 0x20;
-    private static final int HUD_GPU_NAME = 0x24;
-    private static final int HUD_GPU_NAME_SIZE = 48;
-    /** HUD 块实际用到的字节数，宿主建映射时按它整体清零。 */
-    private static final int HUD_BLOCK_SIZE = HUD_GPU_NAME + HUD_GPU_NAME_SIZE;
-
-    /** HUD 块里有有效数据。 */
-    public static final int HUD_FLAG_VALID = 0x00000001;
-
-    /**
-     * MangoHud 的 {@code EngineTypes} 值，顺序与 MangoHud {@code src/overlay.h} 的枚举一致。
-     * <p>
-     * 这是跨仓库契约：那边的枚举一改，这里必须跟着改，否则显示的 API 名会错位。
-     * </p>
-     */
-    public static final int ENGINE_UNKNOWN = 0;
-    public static final int ENGINE_OPENGL = 1;
-    public static final int ENGINE_VULKAN = 2;
-    public static final int ENGINE_DXVK = 3;
-    public static final int ENGINE_VKD3D = 4;
-    public static final int ENGINE_DAMAVAND = 5;
-    public static final int ENGINE_ZINK = 6;
-    public static final int ENGINE_WINED3D = 7;
-    public static final int ENGINE_FERAL3D = 8;
-    public static final int ENGINE_TOGL = 9;
-    public static final int ENGINE_GAMESCOPE = 10;
-    public static final int ENGINE_SDL = 11;
-
-    private static final String[] ENGINE_NAMES = {
-            "Unknown", "OpenGL", "VULKAN", "DXVK", "VKD3D", "DAMAVAND",
-            "ZINK", "WINED3D", "Feral3D", "ToGL", "GAMESCOPE", "SDL"
-    };
-
-    /**
-     * 取引擎的显示名。
-     *
-     * @param engine 映射里读出来的枚举值
-     * @return 显示名；越界时返回 {@code Unknown}
-     */
-    @NonNull
-    public static String engineName(int engine) {
-        if (engine < 0 || engine >= ENGINE_NAMES.length)
-            return ENGINE_NAMES[ENGINE_UNKNOWN];
-        return ENGINE_NAMES[engine];
-    }
-
-    /** 一次 HUD 采样。{@code valid == false} 时其余字段无意义。 */
-    public static final class Hud {
-        /** 这一份是不是有效的（有写方、且不是半更新的）。 */
-        public boolean valid;
-        /** 帧率。 */
-        public float fps;
-        /** 单帧毫秒。 */
-        public float frametime;
-        /** 引擎枚举，见 {@code ENGINE_*}。 */
-        public int engine;
-        /** 引擎版本，{@code major<<16 | minor<<8 | patch}；0 表示没有。 */
-        public int engineVersion;
-        /** 应用程序版本（MangoHud 从 VkApplicationInfo 读到的值）；0 表示没有。 */
-        public int appVersion;
-        /** 写方的进程 ID。 */
-        public int pid;
-        /** 写方自己的 tick，用来判「还在写」。 */
-        public int tick;
-        /** GPU 型号（每帧随采样写入，空串表示没读到）。 */
-        public String gpuName = "";
-    }
-
     public static final int FLAG_HELPER_READY = 0x00000001;
     public static final int FLAG_HOST_READY = 0x00000002;
 
@@ -296,11 +211,7 @@ public final class WfHelperShm implements AutoCloseable {
         // （心跳检查能挡住大部分，但"上一次是几秒前退出的"这种刚好落在阈值内）。
         // 清零本身不会打断已打开的 helper：它只在 wf_open() 时校验一次头，
         // 校验失败就 500ms 后重试，等我们写完 MAGIC 自然就能开。
-        // HUD 块必须一起清：等长的旧文件会原样复用，上一次运行留下的 VALID/fps
-        // 会让宿主在容器刚启动、写方还没发布时先显示一帧旧数据；如果这次没开
-        // 安卓 HUD，那个 VALID 甚至永远不会被新写方覆盖。
-        int zeroEnd = Math.max(OFF_PROCS + MAX_PROCESSES * PROC_STRIDE,
-                OFF_HUD + HUD_BLOCK_SIZE);
+        int zeroEnd = OFF_PROCS + MAX_PROCESSES * PROC_STRIDE;
         for (int off = 0; off < zeroEnd; off += 4) {
             map.putInt(off, 0);
         }
@@ -349,68 +260,6 @@ public final class WfHelperShm implements AutoCloseable {
 
     public int procGeneration() {
         return map.getInt(OFF_PROC_GEN);
-    }
-
-    /**
-     * 读一次 HUD 采样。
-     *
-     * <p>不用 seqlock：容器里可能有多个进程同时写这一块，seqlock 要求写方独占序号，
-     * 多写方会把序号互相覆盖。写方改成「清 VALID → 写数据 → 置 VALID」，这里在
-     * 读字段前后各取一次 FLAGS/TICK：前后都 VALID 且 tick 没变，才认为这一帧自洽。
-     * </p>
-     *
-     * <p>注意「有效」有两层：这里的 {@link Hud#valid} 只表示读到的这一帧自洽，
-     * 不代表写方还活着 —— 写方退出后映射里还留着最后一次的值。判断还在不在写，
-     * 要看 {@link Hud#tick} 有没有在变（驱动那边记的是本地时刻）。
-     * </p>
-     *
-     * @return 这一次读到的东西；没有写方写过时 {@code valid == false}
-     */
-    @NonNull
-    public Hud readHud() {
-        Hud hud = new Hud();
-
-        // 不用 seqlock：容器里可能有多个进程同时写这一块（explorer / helper / 游戏进程
-        // 各一份 MangoHud），seqlock 要求写方独占序号，多写方会把序号互相覆盖，
-        // 一旦某个进程停在奇数上宿主就永远读不到。写方改成「清 VALID → 写数据 → 置 VALID」，
-        // 这里读前后各取一次 FLAGS/TICK，保证中间没有开始新的一帧。
-        if ((map.getInt(OFF_HUD + HUD_FLAGS) & HUD_FLAG_VALID) == 0)
-            return hud;
-
-        int tick = map.getInt(OFF_HUD + HUD_TICK);
-        float fps = map.getFloat(OFF_HUD + HUD_FPS);
-        float frametime = map.getFloat(OFF_HUD + HUD_FRAMETIME);
-        int engine = map.getInt(OFF_HUD + HUD_ENGINE);
-        int engineVersion = map.getInt(OFF_HUD + HUD_ENGINE_VER);
-        int appVersion = map.getInt(OFF_HUD + HUD_APP_VERSION);
-        int pid = map.getInt(OFF_HUD + HUD_PID);
-
-        // GPU 型号：定长 C 字符串，逐字节找 0 结尾，避免把未初始化的尾巴读进去
-        // （写入方保证 0 结尾，这里再兜底一次边界）。
-        byte[] gpuBytes = new byte[HUD_GPU_NAME_SIZE];
-        for (int i = 0; i < HUD_GPU_NAME_SIZE; i++)
-            gpuBytes[i] = map.get(OFF_HUD + HUD_GPU_NAME + i);
-        int gpuLen = 0;
-        while (gpuLen < gpuBytes.length && gpuBytes[gpuLen] != 0)
-            gpuLen++;
-        String gpuName = new String(gpuBytes, 0, gpuLen, StandardCharsets.UTF_8);
-
-        // 读字段期间写方可能清掉 VALID 并开始下一帧：tick 变了或 VALID 没了，
-        // 这份数据就是新旧混合的，直接丢弃，下一轮轮询再读。
-        if ((map.getInt(OFF_HUD + HUD_FLAGS) & HUD_FLAG_VALID) == 0
-                || map.getInt(OFF_HUD + HUD_TICK) != tick)
-            return hud;
-
-        hud.valid = true;
-        hud.fps = fps;
-        hud.frametime = frametime;
-        hud.engine = engine;
-        hud.engineVersion = engineVersion;
-        hud.appVersion = appVersion;
-        hud.pid = pid;
-        hud.tick = tick;
-        hud.gpuName = gpuName;
-        return hud;
     }
 
     /** helper 的心跳（它每次发布进程表都会刷）。用它判对面还在不在，光看 READY 位不够。 */

@@ -24,6 +24,7 @@ import java.util.List;
  * <p>与另外两份映射的关系：各自独立，不合并。
  * <ul>
  *     <li>{@code helper.shm} —— 任务管理器，双向（进程表 + 命令槽）</li>
+ *     <li>{@code hud.shm} —— 安卓侧 HUD，单向（容器里的 MangoHud 写、宿主读），放在 rootfs 的 {@code usr/tmp}</li>
  *     <li>{@code controller.shm} —— 手柄，双向（状态 + 震动）</li>
  *     <li>{@code net.shm} —— 网络，<b>单向</b>（这里写、容器里只读）</li>
  * </ul>

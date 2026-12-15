@@ -105,7 +105,14 @@
 ### 5.8 桌面壳 wfm 的安装与启动（强制标准）
 
 - `wfm.exe` 装进前缀的 `drive_c/windows`（`Launcher#installWfm`）。这个目录本来就在 Windows 的 PATH 里，所以容器里按名字 `wfm.exe` 就能找到它 —— **不要**再往命令行里拼 `C:\winfusion\wfm.exe` 这类绝对路径，也**不要**放进 `system32`（那是系统组件的位置，桌面壳不是系统组件）。
-- `drive_c/winfusion` 这个目录仍然要建：容器侧的 `helper.shm` / `net.shm` / `controller.shm` 都落在那里（`Launcher` 在 `installWfm` 之前 `createDirectories`）。三个 shm 驱动各自也会建，但容器侧一上来就 `OpenFileMapping`，不能指望某个驱动先写过文件。
+- `drive_c/winfusion` 这个目录仍然要建：容器侧的 `helper.shm` / `net.shm` / `controller.shm` 都落在那里（`Launcher` 在 `installWfm` 之前 `createDirectories`）。各 shm 驱动各自也会建，但容器侧一上来就 `OpenFileMapping`，不能指望某个驱动先写过文件。
+- 安卓侧 HUD 用独立的 `hud.shm`，不要塞进 `helper.shm`：写方是图形进程里的 MangoHud（`winfusion_hud.c`），不是 `winfusionhelper.exe`；两者的布局、生命周期与读写协议都无关。
+- `helper.shm` / `net.shm` / `controller.shm` 放在 `drive_c/winfusion`（容器里的 `C:\winfusion`）是刻意约定，**不要**改成 `/tmp` 或 `rootfs/usr/tmp`：
+  - `winfusionhelper`、`controller`、`wbemprox` 等消费方是纯 PE 模块，只能通过 `CreateFileW` 打开 Windows 路径，拿不到宿主传入的 POSIX 绝对路径；`C:` 是每个容器前缀自己保证存在的盘。
+  - `rootfs/usr/tmp` 是应用私有存储上的普通目录，不是 tmpfs，而且被所有容器共用；放在那里会跨容器串文件，还要额外做按容器命名和残留清理。
+  - `%TEMP%` 会随用户或进程环境变化，`Z:` 依赖 Wine 的盘符映射且可能被用户改掉；内部 IPC 需要固定、应用私有、按前缀隔离的入口。
+  - 这些文件是宿主创建的命名文件映射，不是 POSIX `shm_open` / `/dev/shm`。unixlib 消费方（`nsiproxy` / MangoHud）另有 `WINFUSION_NET_SHM` / `WINFUSION_HUD_SHM` 绝对路径，PE 侧走 `C:\winfusion\...`，两条入口指向同一个文件。
+- `hud.shm` 是例外：只有 MangoHud（unix 侧）读写，不要求 PE 通过 `C:\winfusion` 打开，所以放在 rootfs 的 `usr/tmp/hud.shm`（应用自己的 tmp，宿主通过 `WINFUSION_HUD_SHM` 下发绝对路径）。启动前和收尾时由 `Launcher` 清理，不要为了统一路径把它挪回前缀。
 - 桌面壳由容器侧 `winfusionhelper.exe` 起：`/daemon [/killservices] /exec wfm.exe`。`explorer.exe /desktop=shell,...` 只负责建虚拟桌面，命令行上不带任何程序（`manage_desktop` 没有 cmdline 时照样跑消息循环，桌面照常在）。
 - `/exec` 必须放在**最后一位**：helper 把后面剩下的一整段原样交给 `CreateProcessW`，写在它后面的开关都会被当成目标程序的参数。
 - `/daemon` 把桌面拉住靠的是**四条**在册线程（主线程 + 三条 hold 线程），不是一条。wineserver 的判据是 `desktop->users == 桌面窗口属主的 running_threads`，而 explorer 自己的两条 Wayland 驱动线程留在 Default 上不计入 `users`；只挂一条时，wfm 退出过程中这条等式会成立，1 秒关桌面定时器随之启动。改动 helper 的桌面逻辑时不要把这几个 hold 线程删掉（wine 侧见 `hold_thread()` 的注释）。

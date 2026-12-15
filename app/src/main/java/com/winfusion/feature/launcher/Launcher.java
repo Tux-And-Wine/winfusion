@@ -76,6 +76,7 @@ import com.winfusion.feature.setting.DebugSettingsConfig;
 import com.winfusion.feature.setting.GlobalSettingsConfig;
 import com.winfusion.feature.setting.key.SettingOptions;
 import com.winfusion.feature.setting.key.SettingWrapper;
+import com.winfusion.feature.hud.shm.WfHudDriver;
 import com.winfusion.feature.taskmanager.shm.WfHelperDriver;
 import com.winfusion.utils.FileUtils;
 import com.winfusion.utils.LaunchMode;
@@ -111,9 +112,11 @@ public class Launcher {
     private static final String WFM_FILE_NAME = "wfm.exe";
     private static final String TUX_TOOLS_FILE_NAME = "Tux-Tools.exe";
     /**
-     * 容器侧共享内存文件所在的目录（{@code helper.shm} / {@code net.shm} / {@code controller.shm}）。
+     * 容器侧共享内存文件所在的目录（{@code helper.shm} / {@code net.shm} /
+     * {@code controller.shm}）。安卓 HUD 的 {@code hud.shm} 不在这里，放在 rootfs 的
+     * {@code usr/tmp}。
      *
-     * <p>三个 shm 驱动类各自也有这个常量，启动时在这里统一建一次目录：容器侧的
+     * <p>各 shm 驱动类自己也会建目录，启动时在这里统一建一次：容器侧的
      * helper / wine 侧一上来就要 {@code OpenFileMapping}，不能指望它们等到某个驱动
      * 第一次写文件时才把目录建出来。</p>
      */
@@ -330,6 +333,16 @@ public class Launcher {
     private WfHelperDriver helperDriver;
 
     /**
+     * 安卓侧 HUD 的映射驱动。
+     *
+     * <p>写方是容器里图形进程加载的 MangoHud 节点（{@code winfusion_hud.c}），不是
+     * winfusionhelper.exe，所以单独用 {@code hud.shm}，与任务管理器那块映射无关。
+     * 只有 unix 侧消费，文件放在 rootfs 的 {@code usr/tmp} 下；只有容器设置开了
+     * 「安卓 HUD」才会创建并启动。</p>
+     */
+    private WfHudDriver hudDriver;
+
+    /**
      * 网络配置的映射驱动。
      *
      * <p>容器里的 {@code nsiproxy} 靠它拿 IPv6 地址与 DNS 服务器 —— 这两样在 Android 上
@@ -468,6 +481,7 @@ public class Launcher {
                 startSHMServer();
                 startControllerShmDriver();
                 startHelperDriver();
+                startHudDriver();
                 startNetShmDriver();
                 // 驱动建好之后再通知：挂在映射上的监听（安卓侧 HUD）要等这一刻
                 emit(cb -> cb.onHelperDriverReady());
@@ -502,7 +516,7 @@ public class Launcher {
                 // socket 出现之前合成器连事件循环都没有，送进去也只会被 ring buffer 拒收。
                 containerRunning = true;
                 /* 容器侧那几个 shm 文件（helper.shm / net.shm / controller.shm）都落在这个目录，
-                 * 这里先把目录建好。三个 shm 驱动自己也会 createDirectories，但容器侧的
+                 * 这里先把目录建好。各 shm 驱动自己也会 createDirectories，但容器侧的
                  * helper 一上来就 OpenFileMapping，不该指望"某个驱动恰好先写过文件"。 */
                 Files.createDirectories(profile.getContainer().getWinePrefixDir()
                         .resolve(SHM_DIR_IN_PREFIX));
@@ -655,6 +669,11 @@ public class Launcher {
     @Nullable
     public WfHelperDriver getHelperDriver() {
         return helperDriver;
+    }
+
+    @Nullable
+    public WfHudDriver getHudDriver() {
+        return hudDriver;
     }
 
     /**
@@ -1612,6 +1631,28 @@ public class Launcher {
     }
 
     /**
+     * 建「安卓 HUD 共享映射」。
+     *
+     * <p>只有开了安卓 HUD 才需要：容器里的 MangoHud 节点按 {@code WINFUSION_HUD} 决定
+     * 要不要打开，没开时连文件都不碰。打开时宿主必须先把文件建好，节点只
+     * {@code open()} 已有文件、不会自建。</p>
+     */
+    private void startHudDriver() {
+        if (!profile.getSettingWrapper().getContainerDisplayAndroidHud())
+            return;
+        Path path = profile.getRootfs().getTmpDir()
+                .resolve(WfHudDriver.SHM_FILE_NAME);
+        WfHudDriver driver = new WfHudDriver(executor, path);
+        hudDriver = driver;
+        try {
+            if (!driver.attach())
+                Log.w(TAG, "HUD mapping attach failed: " + path);
+        } catch (SHMDriverException e) {
+            Log.w(TAG, "HUD mapping attach failed: " + path, e);
+        }
+    }
+
+    /**
      * 建「网络配置共享映射」。
      *
      * <p>容器里的 nsiproxy 只读打开它（{@code open()} + {@code mmap()}，不是 {@code C:\} 路径），
@@ -2222,8 +2263,8 @@ public class Launcher {
     /**
      * 清掉 {@code rootfs/usr/tmp} 里上一轮留下的运行时残骸。
      * <p>
-     * 只处理 wine 自己的东西（{@code .wineserver} 目录、{@code wine-*-esync}）与宿主建的两条
-     * socket；PulseAudio 的 {@code pid} / {@code native} 归 {@code PulseAudioServer} 管，这里
+     * 只处理 wine 自己的东西（{@code .wineserver} 目录、{@code wine-*-esync}）、宿主建的两条
+     * socket 和 HUD 映射；PulseAudio 的 {@code pid} / {@code native} 归 {@code PulseAudioServer} 管，这里
      * 重复清理会把正在使用的运行时状态删掉。
      * </p>
      * <p>
@@ -2235,6 +2276,7 @@ public class Launcher {
         WineServerUtils.cleanRuntime(profile);
         Path tmpDir = profile.getRootfs().getTmpDir();
         try {
+            Files.deleteIfExists(tmpDir.resolve(WfHudDriver.SHM_FILE_NAME));
             Files.deleteIfExists(tmpDir.resolve(
                     LaunchPlan.SHM_SOCKET_NAME + "-" + LaunchPlan.SHM_SOCKET_ID));
             Files.deleteIfExists(tmpDir.resolve(
@@ -2298,6 +2340,10 @@ public class Launcher {
         if (helperDriver != null) {
             helperDriver.detach();
             helperDriver = null;
+        }
+        if (hudDriver != null) {
+            hudDriver.detach();
+            hudDriver = null;
         }
         if (netShmDriver != null) {
             netShmDriver.close();

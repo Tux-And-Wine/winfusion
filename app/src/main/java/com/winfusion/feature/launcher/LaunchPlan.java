@@ -20,7 +20,7 @@ import com.winfusion.feature.launcher.audio.FluidSynthServer;
 import com.winfusion.feature.manager.Rootfs;
 import com.winfusion.feature.setting.DebugSettingsConfig;
 import com.winfusion.feature.setting.key.SettingWrapper;
-import com.winfusion.feature.taskmanager.shm.WfHelperDriver;
+import com.winfusion.feature.hud.shm.WfHudDriver;
 import com.winfusion.utils.LaunchMode;
 
 import java.nio.file.Files;
@@ -453,9 +453,8 @@ public final class LaunchPlan {
         boolean androidHud = wrapper.getContainerDisplayAndroidHud();
         if (androidHud) {
             env.put("WINFUSION_HUD", "1");
-            env.put("WINFUSION_HUD_SHM", profile.getContainer().getWinePrefixDir()
-                    .resolve(WfHelperDriver.SHM_DIR_IN_PREFIX)
-                    .resolve(WfHelperDriver.SHM_FILE_NAME)
+            env.put("WINFUSION_HUD_SHM", profile.getRootfs().getTmpDir()
+                    .resolve(WfHudDriver.SHM_FILE_NAME)
                     .toString());
         }
 
