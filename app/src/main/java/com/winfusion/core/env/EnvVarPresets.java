@@ -149,6 +149,9 @@ public final class EnvVarPresets {
                             "pipelines", "descriptors", "memory", "gpuload", "version", "api",
                             "cs", "compiler", "samplers"),
                     true, ",", true),
+            // Mesa Gallium 的 HUD（OpenGL / zink 侧）
+            new Preset("GALLIUM_HUD", "simple,fps",
+                    Arrays.asList("simple,fps", "fps"), false, "", true),
 
             // 有预设值、但不随新建容器加入默认环境变量的变量
             new Preset("DXVK_LOG_LEVEL", "",
@@ -162,6 +165,10 @@ public final class EnvVarPresets {
                     Arrays.asList("none", "error", "info", "trace"), false, "", false),
             new Preset("MESA_VK_WSI_DEBUG", "",
                     Arrays.asList("-sw", "sw"), false, "", false),
+            // winfusion WSI（libvulkan_wrapper）的 AHB blit 开关：容器侧只判断变量有值，
+            // 填 0 也等于启用，要关闭得删掉这一行。不随新建容器加入环境变量列表。
+            new Preset("WSI_AHB_BLIT", "",
+                    Arrays.asList("1"), false, "", false),
             new Preset("ZINK_CONTEXT_THREADED", "",
                     Arrays.asList("0", "1"), false, "", false),
             new Preset("MESA_GL_VERSION_OVERRIDE", "",
