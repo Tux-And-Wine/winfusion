@@ -173,6 +173,9 @@ public final class LaunchPlan {
                 + ":/system/" + sysLibDir
                 + ":/vendor/" + sysLibDir);
         env.put("XDG_RUNTIME_DIR", tmpDir.toString());
+        // 临时目录固定到 rootfs 的 usr/tmp（rootfs/tmp 也是指向它的软链）。不写进容器
+        // 环境变量列表，与其它启动前注入的路径变量一样，用户环境变量仍可覆盖。
+        env.put("TMPDIR", tmpDir.toString());
 
         // 标准 XDG Base Directory 的路径部分。容器里的资源都在 rootfs 下，而规范给的默认值在
         // Android 上无一可用：XDG_DATA_DIRS / XDG_CONFIG_DIRS 的默认值
