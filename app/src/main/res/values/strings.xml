@@ -144,6 +144,18 @@
     <string name="opengl_driver_zink">Zink</string>
     <string name="opengl_driver_kgsl">KGSL</string>
 
+    <!-- container -> graphics -> Vulkan plugins (wrapper driver only) -->
+    <string name="section_graphics_vulkan_plugins">Vulkan plugins (unstable)</string>
+    <string name="graphics_bcn_layer">BCn decode layer (unstable)</string>
+    <string name="graphics_bcn_layer_description">Decodes BC formats with compute shaders when the driver cannot. Only applies when the driver type is Wrapper.</string>
+    <string name="graphics_bcn_layer_detail">Corresponds to the implicit layer libbcn_layer in the rootfs. Enabling it sets ENABLE_BCN_COMPUTE=1 and BCN_COMPUTE_AUTO=1 (lets the layer step aside when the driver supports BC natively).\n\nThis is leegao/bcn_layer. It intercepts Vulkan image creation and buffer-to-image copies and may be unstable; it is off by default, and is not injected under the Mesa driver package even if enabled here.</string>
+    <string name="graphics_mali_compat_layer">Mali compat layer (unstable)</string>
+    <string name="graphics_mali_compat_layer_description">Supplies the Vulkan capabilities vkd3d needs that the Mali driver lacks. Only applies when the driver type is Wrapper.</string>
+    <string name="graphics_mali_compat_layer_detail">Corresponds to the implicit layer libdxvk_mali_compat_layer in the rootfs. Enabling it sets ENABLE_DXVK_MALI_COMPAT_LAYER=1.\n\nThis is leegao/compat_layer, mainly for vkd3d / D3D12. It intercepts Vulkan calls and may be unstable; off by default.</string>
+    <string name="graphics_descriptor_buffer_layer">Descriptor buffer layer (unstable)</string>
+    <string name="graphics_descriptor_buffer_layer_description">Emulates VK_EXT_descriptor_buffer with command buffers when the driver lacks it. Only applies when the driver type is Wrapper.</string>
+    <string name="graphics_descriptor_buffer_layer_detail">Corresponds to the implicit layer libdescriptor_buffer_layer in the rootfs. Enabling it sets ENABLE_COMPAT_DESCRIPTOR_BUFFER_LAYER=1.\n\nThis is leegao/descriptor_buffer_layer. It intercepts Vulkan calls and may be unstable; off by default.</string>
+
     <string name="choose_wine">Choose Wine</string>
     <string name="choose_box64">Choose Box64</string>
     <string name="choose_fex">Choose FEX</string>

@@ -145,6 +145,18 @@
     <string name="opengl_driver_zink">Zink</string>
     <string name="opengl_driver_kgsl">KGSL</string>
 
+    <!-- 容器 -> 图形 -> Vulkan 插件（仅 Wrapper 驱动显示） -->
+    <string name="section_graphics_vulkan_plugins">Vulkan 插件（不稳定）</string>
+    <string name="graphics_bcn_layer">BCn 解码层（不稳定）</string>
+    <string name="graphics_bcn_layer_description">驱动不支持 BC 格式时用计算着色器解码。仅在驱动类型为 Wrapper 时生效。</string>
+    <string name="graphics_bcn_layer_detail">对应 rootfs 里的隐式层 libbcn_layer。启用时写入 ENABLE_BCN_COMPUTE=1 与 BCN_COMPUTE_AUTO=1（驱动自身支持 BC 时让层自动让路）。\n\n这是 leegao/bcn_layer，会拦截 Vulkan 的图像创建与缓冲区拷贝，可能不稳定；默认关闭，切到 Mesa 驱动包后即使这里打开也不会注入。</string>
+    <string name="graphics_mali_compat_layer">Mali 兼容层（不稳定）</string>
+    <string name="graphics_mali_compat_layer_description">给 vkd3d 补 Mali 驱动缺少的 Vulkan 能力。仅在驱动类型为 Wrapper 时生效。</string>
+    <string name="graphics_mali_compat_layer_detail">对应 rootfs 里的隐式层 libdxvk_mali_compat_layer。启用时写入 ENABLE_DXVK_MALI_COMPAT_LAYER=1。\n\n这是 leegao/compat_layer，主要服务 vkd3d / D3D12，会拦截 Vulkan 调用，可能不稳定，默认关闭。</string>
+    <string name="graphics_descriptor_buffer_layer">Descriptor Buffer 层（不稳定）</string>
+    <string name="graphics_descriptor_buffer_layer_description">驱动不支持 VK_EXT_descriptor_buffer 时用命令缓冲模拟。仅在驱动类型为 Wrapper 时生效。</string>
+    <string name="graphics_descriptor_buffer_layer_detail">对应 rootfs 里的隐式层 libdescriptor_buffer_layer。启用时写入 ENABLE_COMPAT_DESCRIPTOR_BUFFER_LAYER=1。\n\n这是 leegao/descriptor_buffer_layer，会拦截 Vulkan 调用，可能不稳定，默认关闭。</string>
+
     <string name="choose_wine">选择Wine</string>
     <string name="choose_box64">选择Box64</string>
     <string name="choose_fex">选择FEX</string>

@@ -941,6 +941,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
         // 标题行不是卡片，夹在两块卡片之间，卡片靠圆角收口自然分成三段。
         add(new LabelModel.Builder(SettingKeys.LabelGraphicsDriver.key(),
                 R.string.section_graphics_driver).create());
+        add(new LabelModel.Builder(SettingKeys.LabelGraphicsVulkanPlugins.key(),
+                R.string.section_graphics_vulkan_plugins).create());
         add(new LabelModel.Builder(SettingKeys.LabelGraphicsDirectX.key(),
                 R.string.section_graphics_directx).create());
         add(new LabelModel.Builder(SettingKeys.LabelGraphicsSpoof.key(),
@@ -1049,6 +1051,41 @@ public class ContainerSettingsProvider implements SettingsProvider {
         openglInfoModel.setOnClickInterceptor(() -> {
         });
         add(openglInfoModel);
+
+        // container -> graphics -> Vulkan 插件（不稳定，仅 wrapper 驱动显示）
+        // 三组开关对应 rootfs 里 leegao 的三个隐式层；行只在 wrapper 界面出现，
+        // 启动时也只在 wrapper 驱动下注入启用变量。
+        SwitchModel bcnLayerModel =
+                new SwitchModel.Builder(SettingKeys.ContainerGraphicsDriverBcnLayer.key(), config)
+                        .setTitle(R.string.graphics_bcn_layer)
+                        .setDescription(R.string.graphics_bcn_layer_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setDefaultSource(sourceType)
+                        .create();
+        bcnLayerModel.setDetailId(R.string.graphics_bcn_layer_detail);
+        add(bcnLayerModel);
+
+        SwitchModel maliCompatLayerModel =
+                new SwitchModel.Builder(
+                        SettingKeys.ContainerGraphicsDriverMaliCompatLayer.key(), config)
+                        .setTitle(R.string.graphics_mali_compat_layer)
+                        .setDescription(R.string.graphics_mali_compat_layer_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setDefaultSource(sourceType)
+                        .create();
+        maliCompatLayerModel.setDetailId(R.string.graphics_mali_compat_layer_detail);
+        add(maliCompatLayerModel);
+
+        SwitchModel descriptorBufferLayerModel =
+                new SwitchModel.Builder(
+                        SettingKeys.ContainerGraphicsDriverDescriptorBufferLayer.key(), config)
+                        .setTitle(R.string.graphics_descriptor_buffer_layer)
+                        .setDescription(R.string.graphics_descriptor_buffer_layer_description)
+                        .setFlags(FLAG_NORMAL)
+                        .setDefaultSource(sourceType)
+                        .create();
+        descriptorBufferLayerModel.setDetailId(R.string.graphics_descriptor_buffer_layer_detail);
+        add(descriptorBufferLayerModel);
 
         // container -> graphics -> DirectX 封装类型
         //
@@ -2418,7 +2455,12 @@ public class ContainerSettingsProvider implements SettingsProvider {
             // OpenGL 侧在 zink / kgsl 之间选（rootfs 自带 Mesa 的两个后端）。
             case SettingWrapper.DRIVER_TYPE_WRAPPER -> new String[]{
                     SettingKeys.LabelVulkanAdrenoToolsChoose.key(),
-                    SettingKeys.LabelOpenGLChoose.key()
+                    SettingKeys.LabelOpenGLChoose.key(),
+                    // 以下三个插件层只在 wrapper 驱动下可用，切回 mesa 包时整段隐藏。
+                    SettingKeys.LabelGraphicsVulkanPlugins.key(),
+                    SettingKeys.ContainerGraphicsDriverBcnLayer.key(),
+                    SettingKeys.ContainerGraphicsDriverMaliCompatLayer.key(),
+                    SettingKeys.ContainerGraphicsDriverDescriptorBufferLayer.key()
             };
             // mesa：turnip 与 zink 同包，只有「整包版本」这一个入口；OpenGL 固定 zink，
             // 用只读行把版本信息展示出来。

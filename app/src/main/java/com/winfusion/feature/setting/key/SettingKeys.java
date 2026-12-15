@@ -261,6 +261,35 @@ public enum SettingKeys implements Key {
      * </p>
      */
     ContainerGraphicsDriverOpenGLBackend(ContainerGraphicsDriver, "OpenGLBackend", v("zink")),
+    /**
+     * wrapper 类型下启用 rootfs 里的 BCn 解码层（libbcn_layer，leegao/bcn_layer）。
+     * <p>
+     * 驱动不支持 BC 格式时用计算着色器解码；启用时同时注入 {@code ENABLE_BCN_COMPUTE=1}
+     * 与 {@code BCN_COMPUTE_AUTO=1}（驱动自己支持 BC 时让层让路）。会拦截 Vulkan 调用，
+     * 不稳定，默认关闭；只在驱动类型为 wrapper 时生效。
+     * </p>
+     */
+    ContainerGraphicsDriverBcnLayer(ContainerGraphicsDriver, "BcnLayer", v(false)),
+    /**
+     * wrapper 类型下启用 Mali 兼容层（libdxvk_mali_compat_layer，leegao/compat_layer）。
+     * <p>
+     * 给 vkd3d 补 Mali 驱动缺少的 Vulkan 能力；启用时注入
+     * {@code ENABLE_DXVK_MALI_COMPAT_LAYER=1}。会拦截 Vulkan 调用，不稳定，默认关闭；
+     * 只在驱动类型为 wrapper 时生效。
+     * </p>
+     */
+    ContainerGraphicsDriverMaliCompatLayer(ContainerGraphicsDriver, "MaliCompatLayer", v(false)),
+    /**
+     * wrapper 类型下启用 descriptor buffer 层（libdescriptor_buffer_layer，
+     * leegao/descriptor_buffer_layer）。
+     * <p>
+     * 驱动没有 {@code VK_EXT_descriptor_buffer} 时模拟出来；启用时注入
+     * {@code ENABLE_COMPAT_DESCRIPTOR_BUFFER_LAYER=1}。会拦截 Vulkan 调用，不稳定，
+     * 默认关闭；只在驱动类型为 wrapper 时生效。
+     * </p>
+     */
+    ContainerGraphicsDriverDescriptorBufferLayer(ContainerGraphicsDriver,
+            "DescriptorBufferLayer", v(false)),
     ContainerGraphicsDirectXWrapper(ContainerGraphics, "DirectXWrapper"),
     ContainerGraphicsDirectXWrapper8_11(ContainerGraphicsDirectXWrapper, "8_11", v(Constants.BUILTIN_DXVK_VERSION)),
     ContainerGraphicsDirectXWrapper12(ContainerGraphicsDirectXWrapper, "12", v(Constants.BUILTIN_VKD3D_VERSION)),
@@ -809,6 +838,8 @@ public enum SettingKeys implements Key {
 
     /** 容器设置 - 图形页的分组标题。 */
     LabelGraphicsDriver(Label, "GraphicsDriver"),
+    /** 图形驱动里的 Vulkan 插件分节（不稳定，仅 wrapper 驱动显示）。 */
+    LabelGraphicsVulkanPlugins(Label, "GraphicsVulkanPlugins"),
     LabelGraphicsDirectX(Label, "GraphicsDirectX"),
     LabelGraphicsSpoof(Label, "GraphicsSpoof");
 

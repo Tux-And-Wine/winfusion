@@ -1077,6 +1077,32 @@ public class SettingWrapper {
                 new ConfigPrimitive(backend));
     }
 
+    /**
+     * 是否在 wrapper 驱动下启用 BCn 解码层。
+     * 关联 {@link SettingKeys#ContainerGraphicsDriverBcnLayer}
+     */
+    public boolean getContainerGraphicsDriverBcnLayer() {
+        return getFromLocalPriority(SettingKeys.ContainerGraphicsDriverBcnLayer).getAsBool();
+    }
+
+    /**
+     * 是否在 wrapper 驱动下启用 Mali 兼容层。
+     * 关联 {@link SettingKeys#ContainerGraphicsDriverMaliCompatLayer}
+     */
+    public boolean getContainerGraphicsDriverMaliCompatLayer() {
+        return getFromLocalPriority(
+                SettingKeys.ContainerGraphicsDriverMaliCompatLayer).getAsBool();
+    }
+
+    /**
+     * 是否在 wrapper 驱动下启用 descriptor buffer 层。
+     * 关联 {@link SettingKeys#ContainerGraphicsDriverDescriptorBufferLayer}
+     */
+    public boolean getContainerGraphicsDriverDescriptorBufferLayer() {
+        return getFromLocalPriority(
+                SettingKeys.ContainerGraphicsDriverDescriptorBufferLayer).getAsBool();
+    }
+
     /** 用 DXVK（DX 8-11）+ VKD3D（DX 12）作为 DirectX 封装。 */
     public static final String DIRECTX_TYPE_DXVK = "dxvk";
 

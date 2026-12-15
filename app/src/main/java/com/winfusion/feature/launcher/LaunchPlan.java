@@ -407,6 +407,19 @@ public final class LaunchPlan {
                             + ", meta=" + (meta != null) + ", hooks=" + Files.isDirectory(hooksDir));
                 }
             }
+
+            // leegao 的三个 Vulkan 插件层（rootfs 的 implicit layer）。这些层会拦截
+            // Vulkan 调用，不稳定，默认关闭；只在 wrapper 驱动下注入启用变量，
+            // 选 mesa 包时这些设置即使存过也不生效。
+            if (wrapper.getContainerGraphicsDriverBcnLayer()) {
+                env.put("ENABLE_BCN_COMPUTE", "1");
+                // 驱动自己支持 BC 时让层自动让路，否则会把硬件能解的格式也拦下来自己解
+                env.put("BCN_COMPUTE_AUTO", "1");
+            }
+            if (wrapper.getContainerGraphicsDriverMaliCompatLayer())
+                env.put("ENABLE_DXVK_MALI_COMPAT_LAYER", "1");
+            if (wrapper.getContainerGraphicsDriverDescriptorBufferLayer())
+                env.put("ENABLE_COMPAT_DESCRIPTOR_BUFFER_LAYER", "1");
         } else {
             // 注意 LD_LIBRARY_PATH 是「mesa 在前、原来的在后」——与原先各 Configure 的拼接顺序一致。
             String mesaLib = optMesa.resolve("lib").toString();
