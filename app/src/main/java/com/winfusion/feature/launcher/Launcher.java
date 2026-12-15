@@ -442,6 +442,10 @@ public class Launcher {
             if (!launched)
                 return;
 
+            // 每次启动前把共享的 tmp 整个清空：上一轮的 socket / pid / 临时文件都在里面，
+            // 而容器一启动 wineserver 与 helper 就会立刻往里写，这是唯一能清干净的时刻。
+            WineServerUtils.cleanTmpDir(profile);
+
             if (!configureComponents() || !launched)
                 return;
 

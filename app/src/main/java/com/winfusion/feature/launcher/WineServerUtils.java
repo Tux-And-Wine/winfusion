@@ -328,6 +328,27 @@ public final class WineServerUtils {
     }
 
     /**
+     * 清空 rootfs 的 tmp 目录（{@code rootfs/usr/tmp}）。
+     *
+     * <p>wineserver 的运行时目录、{@code wine-*-esync}、Wayland / SHM socket、PulseAudio 的
+     * {@code pid} 与 {@code native} socket，以及 wine 自身作为 {@code TMPDIR} 留下的临时文件，
+     * 全都落在这个目录里。容器起来之后它们会立刻被写入，所以清理只能放在启动之前：每次启动
+     * 前把整个目录清空，这一次从头开始，上一轮异常退出留下的垃圾不会再一直堆着。</p>
+     *
+     * <p>清不掉只记日志，不拦启动。</p>
+     *
+     * @param profile 本次启动的配置；tmp 目录由它推出
+     */
+    public static void cleanTmpDir(@NonNull Profile profile) {
+        Path tmpDir = profile.getRootfs().getTmpDir();
+        try {
+            FileUtils.clearDirectory(tmpDir);
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to clean tmp dir " + tmpDir + ".", e);
+        }
+    }
+
+    /**
      * {@code lockFile} 上是否已有别的进程持有排他锁。
      * <p>
      * 用 {@code tryLock()} 顶替 wine 那边的 {@code F_GETLK}：两者都落到同一种 POSIX 记录锁上，
