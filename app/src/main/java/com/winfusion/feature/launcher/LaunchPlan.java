@@ -151,8 +151,10 @@ public final class LaunchPlan {
      *     <li>音频与 MIDI：PulseAudio 的运行时目录、延迟、合成器三件套；</li>
      *     <li>宿主建的两条通道：SHM socket 与 Wayland display；</li>
      *     <li>设置项与调试开关；</li>
-     *     <li>用户在容器设置里自己加的环境变量 —— 最后落，同名项覆盖上面所有值，
-     *         便于在设备上直接改调试开关（例如换 GL 后端）而不必重新出包。</li>
+     *     <li>用户在容器设置里自己加的环境变量 —— 同名项覆盖上面所有值，
+     *         便于在设备上直接改调试开关（例如换 GL 后端）而不必重新出包；</li>
+     *     <li>Wine 同步方式 —— 最后落，按设置项强制写入或移除 WINEESYNC / WINENTSYNC，
+     *         这两个变量由设置项独占，用户列表里的同名项不能保留。</li>
      * </ol>
      */
     @NonNull
@@ -554,13 +556,26 @@ public final class LaunchPlan {
             env.put("WF_WSI_LOG_LEVEL", debugConfig.getWsiLogLevel());
 
         // ---- 8. 用户自己加的环境变量 ----
-        // 放在最后：容器设置里的同名项覆盖上面 app 下发的所有值（包括 WINEDEBUG、
+        // 放在 app 下发之后：容器设置里的同名项覆盖上面 app 下发的所有值（包括 WINEDEBUG、
         // MESA_LOADER_DRIVER_OVERRIDE 这类调试开关），现场改一个变量就能换行为，
         // 不用重新出包。代价是 HOME、WINEPREFIX、WAYLAND_DISPLAY 这些也能被覆盖，
-        // 设置的人自己承担。
+        // 设置的人自己承担。WINEESYNC / WINENTSYNC 是唯一例外，见第 9 节。
         EnvVars userVars = new EnvVars(wrapper.getContainerEnvVars());
         for (String name : userVars)
             env.put(name, userVars.get(name));
+
+        // ---- 9. Wine 同步方式 ----
+        // 由「容器设置 → Wine → 同步方式」独占，放在用户环境变量之后强制清理：
+        // WINEESYNC 与 WINENTSYNC 只能存在一个，选 wineserver 时两个都不写。
+        // 老容器环境变量里残留的同名行也会在这里被覆盖，避免设置与旧行打架。
+        env.remove(EnvVarPresets.WINEESYNC);
+        env.remove(EnvVarPresets.WINENTSYNC);
+        switch (wrapper.getContainerWineSync()) {
+            case Esync -> env.put(EnvVarPresets.WINEESYNC, "1");
+            case Ntsync -> env.put(EnvVarPresets.WINENTSYNC, "1");
+            case Wineserver -> {
+            }
+        }
 
         return env;
     }

@@ -665,4 +665,18 @@
         <item>essential</item>
         <item>aggressive</item>
     </string-array>
+
+    <!-- Wine 同步方式（取值与 SettingOptions.WineSync 一致） -->
+
+    <string-array name="wineSyncNames">
+        <item>@string/wine_sync_esync</item>
+        <item>@string/wine_sync_ntsync</item>
+        <item>@string/wine_sync_wineserver</item>
+    </string-array>
+
+    <string-array name="wineSyncValues">
+        <item>esync</item>
+        <item>ntsync</item>
+        <item>wineserver</item>
+    </string-array>
 </resources>

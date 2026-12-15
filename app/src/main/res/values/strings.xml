@@ -1125,9 +1125,17 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="services_level_essential">Essential</string>
     <string name="services_level_aggressive">Aggressive</string>
 
+    <!-- container -> wine -> synchronization -->
+    <string name="wine_sync">Synchronization</string>
+    <string name="wine_sync_description">Choose how Wine synchronizes with wineserver. Enabling esync or ntsync turns on the matching synchronization optimization to improve performance. Takes effect on the next container start.</string>
+    <string name="wine_sync_detail">esync sets WINEESYNC=1; ntsync sets WINENTSYNC=1; wineserver sets neither variable.\n\nThe two variables are mutually exclusive. This choice overrides any leftover rows in the container environment variables, and they are also removed from that list when the settings page is saved.\n\nesync relies on file descriptors and is subject to the descriptor limit. Without root that limit cannot be raised, so containers with many open files and sync objects may hit it.\n\nWhen ntsync cannot access the kernel ntsync interface, it falls back to a userspace emulation.</string>
+    <string name="wine_sync_esync">esync</string>
+    <string name="wine_sync_ntsync">ntsync</string>
+    <string name="wine_sync_wineserver">wineserver</string>
+
     <!-- container -> wine group card description: name what is inside, so a setting
          that is rarely used (virtual time) is not hidden behind an opaque card -->
-    <string name="container_wine_description">Wine version, service level, virtual time</string>
+    <string name="container_wine_description">Wine version, service level, virtual time, synchronization</string>
 
     <!-- container -> wine -> virtual time -->
     <string name="virtual_time">Virtual time</string>

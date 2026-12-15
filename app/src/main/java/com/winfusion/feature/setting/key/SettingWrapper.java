@@ -514,6 +514,34 @@ public class SettingWrapper {
     }
 
     /**
+     * 获取容器的 Wine 同步方式。
+     * 关联 {@link SettingKeys#ContainerWineSync}
+     *
+     * <p>取值优先级：设置项存过的值 → 老容器环境变量里残留的 WINEESYNC / WINENTSYNC →
+     * 默认 {@link SettingOptions.WineSync#Esync}。老容器环境变量里写了 0 视为显式关闭，
+     * 对应 wineserver；保存设置页时由 {@link #pruneWineSyncEnvVars()} 清掉这两行。</p>
+     *
+     * @return Wine 同步方式
+     */
+    @NonNull
+    public SettingOptions.WineSync getContainerWineSync() {
+        if (hasStored(SettingKeys.ContainerWineSync))
+            return SettingOptions.WineSync.from(
+                    getFromLocalPriority(SettingKeys.ContainerWineSync).getAsString());
+        EnvVars envVars = new EnvVars(
+                getFromLocalPriority(SettingKeys.ContainerEnvVarsList).getAsString());
+        String ntsync = envVars.get(EnvVarPresets.WINENTSYNC).trim();
+        if (!ntsync.isEmpty() && !"0".equals(ntsync))
+            return SettingOptions.WineSync.Ntsync;
+        String esync = envVars.get(EnvVarPresets.WINEESYNC).trim();
+        if (!esync.isEmpty() && !"0".equals(esync))
+            return SettingOptions.WineSync.Esync;
+        if (envVars.has(EnvVarPresets.WINEESYNC) || envVars.has(EnvVarPresets.WINENTSYNC))
+            return SettingOptions.WineSync.Wineserver;
+        return SettingOptions.WineSync.DEFAULT;
+    }
+
+    /**
      * 获取容器运行时是否允许手柄震动。
      * 关联 {@link SettingKeys#ContainerInputRumble}
      *
@@ -577,6 +605,26 @@ public class SettingWrapper {
         if (!envVars.has(EnvVarPresets.GAMEPAD_API))
             return;
         envVars.remove(EnvVarPresets.GAMEPAD_API);
+        setContainerEnvVars(envVars.toString());
+    }
+
+    /**
+     * 把升级前留在环境变量里的 WINEESYNC / WINENTSYNC 两行删掉。
+     *
+     * <p>删除的前提是同步方式设置项已经存过值：没存过时那两行还是唯一的一份值
+     * （{@link #getContainerWineSync()} 会去读它兜底），删掉会悄悄改掉用户原来的同步方式。
+     * 启动时 LaunchPlan 会按设置项覆盖这两个变量，这里只是清理设置页里的残留行。</p>
+     */
+    public void pruneWineSyncEnvVars() {
+        if (!hasStored(SettingKeys.ContainerWineSync))
+            return;
+        String stored = getFromLocalPriority(SettingKeys.ContainerEnvVarsList).getAsString();
+        EnvVars envVars = new EnvVars(stored);
+        if (!envVars.has(EnvVarPresets.WINEESYNC)
+                && !envVars.has(EnvVarPresets.WINENTSYNC))
+            return;
+        envVars.remove(EnvVarPresets.WINEESYNC);
+        envVars.remove(EnvVarPresets.WINENTSYNC);
         setContainerEnvVars(envVars.toString());
     }
 

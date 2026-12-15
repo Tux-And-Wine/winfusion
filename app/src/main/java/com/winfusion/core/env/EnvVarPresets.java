@@ -41,6 +41,10 @@ public final class EnvVarPresets {
      */
     public static final String GAMEPAD_API = "WINFUSION_GAMEPAD_API";
 
+    /** Wine 同步方式相关的两个环境变量名，值与互斥关系由「Wine → 同步方式」设置项决定。 */
+    public static final String WINEESYNC = "WINEESYNC";
+    public static final String WINENTSYNC = "WINENTSYNC";
+
     /**
      * MangoHud 自己的 HUD 默认配置串。
      * <p>
@@ -119,8 +123,11 @@ public final class EnvVarPresets {
                     false, "", true),
             new Preset("MESA_NO_ERROR", "1",
                     Arrays.asList("1", "0"), false, "", true),
-            new Preset("WINEESYNC", "1",
-                    Arrays.asList("1", "0"), false, "", true),
+            // WINEESYNC 已经收进「容器设置 → Wine → 同步方式」，不再随新建容器写进
+            // 环境变量列表。老容器里残留的这一行由 SettingWrapper 兜底读取，启动时
+            // 也会被设置项覆盖；保存设置页时由 pruneWineSyncEnvVars 清掉。
+            new Preset(WINEESYNC, "1",
+                    Arrays.asList("1", "0"), false, "", false),
             // winfusion 手柄走哪条 API。xinput 与 dinput 两条通道默认都开着，同一只手柄会被
             // 游戏看见两次；更糟的是设备的存在性只由这个通道决定，选错了游戏会一直以为有手柄
             // （切到手柄输入模式、键鼠失效）。none 等于把 winfusion 手柄整体关掉——失控时用它。

@@ -729,6 +729,20 @@ public class ContainerSettingsProvider implements SettingsProvider {
         servicesLevelModel.setDetailId(R.string.services_level_detail);
         add(servicesLevelModel);
 
+        // container -> wine -> sync
+        // 同步方式决定启动时注入 WINEESYNC / WINENTSYNC 还是两者都不写。
+        SingleChoiceModel wineSyncModel =
+                new SingleChoiceModel.Builder(SettingKeys.ContainerWineSync.key(), config)
+                        .setTitle(R.string.wine_sync)
+                        .setDescription(R.string.wine_sync_description)
+                        .setFlags(FLAG_DETAIL)
+                        .setChoiceNamesId(R.array.wineSyncNames)
+                        .setChoiceValuesId(R.array.wineSyncValues)
+                        .setDefaultSource(sourceType)
+                        .create();
+        wineSyncModel.setDetailId(R.string.wine_sync_detail);
+        add(wineSyncModel);
+
         // container -> audio
         GroupModel audioModel = new GroupModel.Builder(SettingKeys.ContainerAudio.key())
                 .setIcon(R.drawable.ic_tune)
@@ -1464,7 +1478,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
                                 // 选的是哪一档；收进这一组后与 Wine 版本并列，语义也更准确。
                                 SettingKeys.ContainerServicesLevel.key(),
                                 // 虚拟时间同属 Wine 本体对外的时间，与服务档位并列。
-                                SettingKeys.LabelWineTimeChoose.key()
+                                SettingKeys.LabelWineTimeChoose.key(),
+                                // 同步方式：WINEESYNC / WINENTSYNC 由这里统一选择。
+                                SettingKeys.ContainerWineSync.key()
                         )
                         .create()
         );

@@ -430,6 +430,15 @@ public enum SettingKeys implements Key {
     ContainerWine(Container, "Wine"), // group
     ContainerWineVersion(ContainerWine, "Version", v(Constants.BUILTIN_WINE_VERSION)),
     /**
+     * Wine 的同步方式：esync / ntsync / wineserver。
+     * <p>
+     * 启动时据此注入 {@code WINEESYNC=1}、{@code WINENTSYNC=1} 或两者都不注入。
+     * 老容器没有这个键时由 {@code SettingWrapper} 按环境变量里残留的行推断，
+     * 保持升级前后的行为一致。
+     * </p>
+     */
+    ContainerWineSync(ContainerWine, "Sync", v(SettingOptions.WineSync.DEFAULT.option())),
+    /**
      * 伪造容器看到的墙钟：存用户选定的**目标时刻**（设备时区的 ISO 本地日期时间），
      * 空串表示不伪造。偏移不存死值，每次启动现算（见
      * {@link com.winfusion.core.time.VirtualClock#offsetSeconds}），所以容器每次起来

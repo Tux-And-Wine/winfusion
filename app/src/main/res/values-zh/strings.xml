@@ -1121,9 +1121,17 @@
     <string name="services_level_essential">基本</string>
     <string name="services_level_aggressive">激进</string>
 
+    <!-- 容器 -> wine -> 同步方式 -->
+    <string name="wine_sync">同步方式</string>
+    <string name="wine_sync_description">选择 Wine 进程与 wineserver 的同步方式。启用 esync 或 ntsync 会打开对应的同步优化，提升运行效率；改动在下次启动容器时生效。</string>
+    <string name="wine_sync_detail">esync 写入 WINEESYNC=1；ntsync 写入 WINENTSYNC=1；wineserver 两个变量都不设置。\n\n两个变量互斥，这里的选择会覆盖容器环境变量里残留的同名行；保存设置页时也会把它们从环境变量列表里清掉。\n\nesync 依赖文件描述符，存在描述符上限；无 root 权限时无法修改该上限，容器内打开的文件和同步对象较多时可能触顶。\n\nntsync 检测到无法访问内核 ntsync 时会回退到用户态模拟实现。</string>
+    <string name="wine_sync_esync">esync</string>
+    <string name="wine_sync_ntsync">ntsync</string>
+    <string name="wine_sync_wineserver">wineserver</string>
+
     <!-- 容器 -> wine 组的卡片描述：点进来之前就得看得出里面有哪些项，
          否则「虚拟时间」这类不常用的设置等于藏起来了 -->
-    <string name="container_wine_description">Wine 版本、服务档位、虚拟时间</string>
+    <string name="container_wine_description">Wine 版本、服务档位、虚拟时间、同步方式</string>
 
     <!-- 容器 -> wine -> 虚拟时间 -->
     <string name="virtual_time">虚拟时间</string>

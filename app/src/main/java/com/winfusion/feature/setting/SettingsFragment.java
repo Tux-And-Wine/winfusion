@@ -114,7 +114,9 @@ public abstract class SettingsFragment extends Fragment {
                     // 现取一次，取不到才退回手里这个。
                     Container live = ContainerManager.getInstance().getContainerByUUID(getUUID());
                     Container target = live != null ? live : container;
-                    new SettingWrapper(target.getConfig()).pruneGamepadApiEnvVar();
+                    SettingWrapper wrapper = new SettingWrapper(target.getConfig());
+                    wrapper.pruneGamepadApiEnvVar();
+                    wrapper.pruneWineSyncEnvVars();
                     target.saveConfig();
                     // 改名、换图标都在这个页面改，写完盘要让容器页立刻看到新样子：容器页在
                     // ViewPager2 里一直是 resumed 的，退回去不会触发 onResume，只靠生命周期

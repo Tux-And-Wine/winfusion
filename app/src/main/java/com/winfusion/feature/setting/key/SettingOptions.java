@@ -674,6 +674,47 @@ public final class SettingOptions {
     }
 
     /**
+     * Wine 的同步方式。
+     *
+     * <p>决定启动时注入哪条环境变量：esync 写 {@code WINEESYNC=1}，ntsync 写
+     * {@code WINENTSYNC=1}，wineserver 两个都不写。两条同步变量互斥，不能同时出现。</p>
+     */
+    public enum WineSync implements Option<String> {
+        /** 使用 esync。 */
+        Esync("esync"),
+        /** 使用 ntsync。 */
+        Ntsync("ntsync"),
+        /** 不写同步变量，由 wineserver 自己处理。 */
+        Wineserver("wineserver");
+
+        /** 没配过时的取值：保持旧默认（WINEESYNC=1）。 */
+        @NonNull
+        public static final WineSync DEFAULT = Esync;
+
+        private final String v;
+
+        WineSync(@NonNull String v) {
+            this.v = v;
+        }
+
+        @NonNull
+        @Override
+        public String option() {
+            return v;
+        }
+
+        /** 取值转枚举。空串、手改坏了的字符串都退回 {@link #DEFAULT}。 */
+        @NonNull
+        public static WineSync from(@Nullable String v) {
+            if (v != null)
+                for (WineSync o : WineSync.values())
+                    if (Objects.equals(o.v, v.trim()))
+                        return o;
+            return DEFAULT;
+        }
+    }
+
+    /**
      * 应用界面的深浅色模式。
      *
      * <p>三档：跟随系统 / 固定浅色 / 固定深色。不提供「省电时自动」与「按日出日落自动」——
