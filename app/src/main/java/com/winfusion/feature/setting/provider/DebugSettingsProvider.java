@@ -385,6 +385,8 @@ public class DebugSettingsProvider implements SettingsProvider {
      * err/warn/fixme 为调试类别而非频道，保留以便按级别输出；不含 trace（全局 trace 等同 +all）。
      * wfhelper 是 winfusionhelper.exe 的频道名：wine 的频道名长度上限是 14 字符
      * （__wine_debug_channel.name 为 char[15]，带编译期断言），装不下程序名本身。
+     * winegstreamer 没有独立的 WINEDEBUG 频道，它的日志走 quartz / mfplat / wmvcore /
+     * wmadec / winediag；GStreamer 自身的 WINE 类别由 GST_DEBUG 控制，不在这里选。
      * </p>
      */
     private static final String[] WINE_DEBUG_CHANNELS = {
@@ -402,7 +404,7 @@ public class DebugSettingsProvider implements SettingsProvider {
             "cryptui", "ctapi32", "cursor", "d2d", "d3d", "d3d10", "d3d10core",
             "d3d11", "d3d12", "d3d8", "d3d9", "d3d_bytecode", "d3d_decl", "d3d_perf", "d3d_shader",
             "d3d_sync", "d3dcompiler", "d3drm", "d3dx", "d3dxof", "d3dxof_dump", "d3dxof_parsing", "data",
-            "dataexchange", "datetime", "davclnt", "dbgeng", "dbghelp", "dbghelp_coff", "dbghelp_dwarf", "dbghelp_macho",
+            "dataexchange", "datetime", "davclnt", "dbus", "dbgeng", "dbghelp", "dbghelp_coff", "dbghelp_dwarf", "dbghelp_macho",
             "dbghelp_msc", "dbghelp_pdb", "dbghelp_stabs", "dbghelp_symt", "dc", "dciman", "dcomp", "ddeml",
             "ddraw", "ddrawex", "debug_buffer", "debugstr", "deskcpl", "devenum", "dhcpcsvc", "dhtmled",
             "dialog", "diasymreader", "dib", "difxapi", "dinput", "dism", "display", "dll",
@@ -411,10 +413,10 @@ public class DebugSettingsProvider implements SettingsProvider {
             "dpa", "dplay", "dplaysvr", "dpnet", "dpnhpast", "dpnhupnp", "dpnsvr", "dpvoice",
             "dpvsetup", "driver", "dsa", "dsdmo", "dsound", "dsound3d", "dsquery",
             "dssenh", "dsuiext", "dswave", "dwmapi", "dwrite", "dwrite_file", "dx8vb", "dxcore",
-            "dxdiag", "dxgi", "dxtrans", "dxva2", "edit", "eject", "enhmetafile", "enumeration",
+            "dxdiag", "dxgi", "dxgkrnl", "dxgmms1", "dxtrans", "dxva2", "eax", "edit", "eject", "enhmetafile", "enumeration",
             "environ", "esync", "event", "eventlog", "evr", "exec",
             "explorer", "explorerframe", "extrac32", "faultrep", "fc", "file", "find", "findstr",
-            "fixup", "fltlib", "fltmgr", "font", "fontcache", "fontsub", "fps",
+            "fixup", "fltlib", "fltmgr", "fluidsynth", "font", "fontcache", "fontsub", "fps",
             "frametime", "fsutil", "fusion", "fwpuclnt", "g711", "gamebar", "gameux", "gamingtcui",
             "gdi", "gdiplus", "gecko", "geolocator", "gl_compat", "global", "globalmem",
             "glu", "graphics", "gsm", "handle", "header", "heap", "hid", "hlink",
@@ -430,7 +432,7 @@ public class DebugSettingsProvider implements SettingsProvider {
             "messaging", "metafile", "mfplat", "mgmtapi", "midi", "mlang", "mmc",
             "mmdevapi", "mmio", "mmsys", "mmtime", "model", "module", "mofcomp", "monthcal",
             "mountmgr", "mp3dmod", "mpeg3", "mpr", "mprapi", "msacm", "msado15", "msasn1",
-            "mscms", "msctf", "msctfmonitor", "msdasql", "msdmo", "msdrm", "msftedit",
+            "mscms", "mscoree", "msctf", "msctfmonitor", "msdasql", "msdmo", "msdrm", "msftedit",
             "msg", "msgbox", "mshtml", "msi", "msidb", "msident", "msiexec", "msimg32",
             "msimtf", "msinfo", "msisip", "msisys", "msnet", "msopc", "mspatcha",
             "msrle32", "msscript", "mssign", "mstask", "msttsengine", "msvcirt", "msvcm", "msvcp",
@@ -458,12 +460,12 @@ public class DebugSettingsProvider implements SettingsProvider {
             "text", "theme_scroll", "thread", "threadname", "threadpool", "thunk", "tiff", "timestamp",
             "toolbar", "toolhelp", "tooltips", "trackbar", "traffic", "treeview", "twain", "twinapi",
             "typelib", "ui", "uianimation", "uiautomation", "uiribbon", "uninstaller", "uniscribe",
-            "unwind", "updown", "updspapi", "url", "urlmon", "usb", "usbd", "user",
+            "unwind", "updown", "updspapi", "url", "urlmon", "usb", "usbd", "user", "userenv",
             "uxtheme", "variant", "vbscript", "vbscript_disas", "vcomp", "vcruntime", "vdmdbg",
-            "ver", "virtdisk", "virtual", "virtual_ranges", "vkd3d", "volume", "vulkan", "vxd",
+            "ver", "virtdisk", "virtual", "virtual_ranges", "vkd3d", "volume", "vssapi", "vulkan", "vxd",
             "wavemap", "waylanddrv", "wbemdisp", "wbemprox", "web", "webservices", "websocket",
             "wer", "wevtapi", "wevtutil", "wfhelper", "wgl", "where", "whoami", "wia",
-            "wimgapi", "win", "wincodecs", "wineboot", "winebrowser", "winecfg", "winedbg", "winediag",
+            "wimgapi", "win", "win32k", "wincodecs", "wineboot", "winebrowser", "winebth", "winecfg", "winedbg", "winediag",
             "winemapi", "winemine", "winemsibuilder", "wineusb", "winevdm", "wing",
             "winhelp", "winhttp", "wininet", "winmgmt", "winmm", "winprint", "winscard", "winsock",
             "winspool", "winsta", "winstation", "winstring", "wintab", "wintab32", "wintrust", "wintypes",
@@ -471,6 +473,6 @@ public class DebugSettingsProvider implements SettingsProvider {
             "wmp", "wmplayer", "wmvcore", "wnet", "wofutil", "wordpad", "wow", "wpc",
             "wpcap", "wscript", "wsdapi", "wshom", "wsnmp32", "wtsapi", "wuapi", "wuauserv",
             "wusa", "x11drv", "xaml", "xaudio2", "xcopy", "xdnd", "xim", "xinput",
-            "xmllite", "xolehlp", "xrandr", "xrender", "xtajit", "xvidmode",
+            "xmlhttp", "xmllite", "xolehlp", "xrandr", "xrender", "xtajit", "xvidmode",
 };
 }
