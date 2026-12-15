@@ -793,7 +793,7 @@ public enum SettingKeys implements Key {
     LabelDirectXWrapper(Label, "DirectXWrapper"),
     LabelDirectXWrapper8_11(LabelDirectXWrapper, "8_11"),
     LabelDirectXWrapper8_11Choose(LabelDirectXWrapper8_11, "Choose"),
-    /** DXVK 那一层的「设置」入口，点开是特性弹窗（ddraw 封装等）。 */
+    /** DXVK 那一层的「设置」入口，点开是帧率、显存、排队帧数、隐藏 GPU 等次要选项。 */
     LabelDirectXWrapper8_11Settings(LabelDirectXWrapper8_11, "Settings"),
     LabelDirectXWrapper12(LabelDirectXWrapper, "12"),
     LabelDirectXWrapper12Choose(LabelDirectXWrapper12, "Choose"),

@@ -25,6 +25,7 @@
     <string name="directx_type_description">DirectX 翻译层设置。</string>
     <string name="directx_type_dxvk">DXVK &amp; VKD3D</string>
     <string name="ddraw_wrapper">DirectDraw 封装</string>
+    <string name="ddraw_wrapper_description">DirectDraw 与 Direct3D 7 及更早版本走哪个实现，与 DXVK / VKD3D 相互独立。</string>
     <string name="ddraw_wrapper_detail">DirectDraw 与 Direct3D 7 及更早版本走哪个实现，与上面的 DXVK / VKD3D 相互独立。&#10;&#10;· WineD3D：用 Wine 自带的 ddraw.dll，不用额外安装任何东西。&#10;· CNC DDraw：经典 2D 游戏的兼容层，提供窗口化、整数缩放、插值滤镜，配置在 ProgramData/cnc-ddraw/ddraw.ini。&#10;· D7VK：把 Direct3D 7 / 6 / 5 / 3 翻译成 Vulkan。只替换 32 位的 ddraw.dll，64 位仍用 Wine 自带那份。&#10;&#10;切换后需要重新启动容器才会生效。</string>
     <string name="vkd3d_feature_level">特性等级</string>
     <string name="vkd3d_frame_rate">帧率上限</string>

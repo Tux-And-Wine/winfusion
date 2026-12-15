@@ -94,23 +94,28 @@ public class DirectXWrapperConfigure extends Configure {
         }
 
         Container container = profile.getContainer();
+        boolean dxWrapperUpdated = false;
         try {
             if (applyWrapper(context, wrapper, container, profile, dx8_11, WfpType.DXVK,
                     dllOverrides.getDirect3d("dx8_11"))) {
                 wrapper.setContainerInstalledDirectXWrapper8_11(dx8_11);
                 profile.saveConfig();
+                dxWrapperUpdated = true;
             }
             if (applyWrapper(context, wrapper, container, profile, dx12, WfpType.VKD3D,
                     dllOverrides.getDirect3d("dx12"))) {
                 wrapper.setContainerInstallDirectXWrapper12(dx12);
                 profile.saveConfig();
+                dxWrapperUpdated = true;
             }
         } catch (Exception e) {
             throw new LauncherException("Failed to apply dx wrapper: " + e.getMessage());
         }
 
         try {
-            applyDdrawWrapper(context, wrapper, container, profile);
+            // DXVK 包没有 ddraw.dll，ddraw 由下面这一项单独管理；DX 封装刚解压过时
+            // 强制重装一次，避免第三方包装器带着 ddraw.dll 覆盖掉用户选的封装。
+            applyDdrawWrapper(context, wrapper, container, profile, dxWrapperUpdated);
         } catch (Exception e) {
             // 与 DX 封装一样不是启动前提：装不上只影响老游戏，容器本身要能进。
             Log.w(TAG, "Failed to apply DirectDraw wrapper.", e);
@@ -156,13 +161,16 @@ public class DirectXWrapperConfigure extends Configure {
      * </ul>
      *
      * <p>已装记录按容器保存，与当前选择一致时跳过，避免每次启动重复解压。</p>
+     *
+     * @param force 为 true 时忽略已装记录强制同步（DX 封装刚被解压覆盖过）
      */
     private void applyDdrawWrapper(@NonNull Context context, @NonNull SettingWrapper wrapper,
-                                   @NonNull Container container, @NonNull Profile profile)
+                                   @NonNull Container container, @NonNull Profile profile,
+                                   boolean force)
             throws IOException, CompressorException, LauncherException {
 
         String selected = wrapper.getContainerGraphicsDdrawWrapper();
-        if (Objects.equals(selected, wrapper.getContainerInstalledDdrawWrapper()))
+        if (!force && Objects.equals(selected, wrapper.getContainerInstalledDdrawWrapper()))
             return;
 
         Path windowsDir = container.getWinePrefixDir().resolve("drive_c/windows");

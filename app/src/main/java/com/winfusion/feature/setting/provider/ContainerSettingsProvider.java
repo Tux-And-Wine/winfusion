@@ -1154,15 +1154,14 @@ public class ContainerSettingsProvider implements SettingsProvider {
         );
 
         // container -> graphics -> 三个「设置」入口（点进去是各自的设置页）
-        // 版本行只负责选包；这里是那一层自己的特性设置。ddraw 与主层相互独立，
-        // 所以 DXVK 与 WineD3D 两个子页都挂了它；VKD3D 那个只挂特性等级。
+        // 版本行只负责选包；这里是那一层自己的次要运行时选项。DirectDraw 封装是
+        // 独立的主设置，放在 DirectX 分组顶层，不塞进这些子页。
         GroupModel dxvkSettingsModel =
                 new GroupModel.Builder(SettingKeys.LabelDirectXWrapper8_11Settings.key())
                         .setTitle(R.string.dxvk_settings)
                         .setFlags(FLAG_DETAIL)
                         .create();
         dxvkSettingsModel.setChildrenKeysProvider(() -> new String[]{
-                SettingKeys.ContainerGraphicsDdrawWrapper.key(),
                 SettingKeys.ContainerGraphicsDxvkFrameRate.key(),
                 SettingKeys.ContainerGraphicsDxvkMaxDeviceMemory.key(),
                 SettingKeys.ContainerGraphicsDxvkMaxFrameLatency.key(),
@@ -1188,18 +1187,18 @@ public class ContainerSettingsProvider implements SettingsProvider {
                         .setFlags(FLAG_DETAIL)
                         .create();
         wined3dSettingsModel.setChildrenKeysProvider(() -> new String[]{
-                SettingKeys.ContainerGraphicsDdrawWrapper.key(),
                 SettingKeys.ContainerGraphicsWined3dMaxShaderModel.key(),
                 SettingKeys.ContainerGraphicsWined3dSampleCount.key(),
                 SettingKeys.ContainerGraphicsWined3dFfpHlsl.key()
         });
         add(wined3dSettingsModel);
 
-        // 三个子页里的实际设置项。无论当前是哪个主体都要在 modelMap 里，
-        // 否则切到另一个主体再进子页会抛 Model not found。
+        // 子页里的实际设置项与 DirectX 分组顶层的 DirectDraw 封装。无论当前是哪个主体
+        // 都要在 modelMap 里，否则切到另一个主体再进子页会抛 Model not found。
         SingleChoiceModel ddrawWrapperModel =
                 new SingleChoiceModel.Builder(SettingKeys.ContainerGraphicsDdrawWrapper.key(), config)
                         .setTitle(R.string.ddraw_wrapper)
+                        .setDescription(R.string.ddraw_wrapper_description)
                         .setFlags(FLAG_DETAIL)
                         .setChoiceNamesId(R.array.ddrawWrapperNames)
                         .setChoiceValuesId(R.array.ddrawWrapperValues)
@@ -2470,12 +2469,18 @@ public class ContainerSettingsProvider implements SettingsProvider {
             };
         };
 
-        // DirectX 侧：先是一行「封装类型」选择，再按类型决定下面出现哪些版本入口。
-        //   dxvk    → DX 8-11（DXVK）+ DX 12（VKD3D）两个版本行
-        //   wined3d → 不加任何封装行，直接对接后面的伪装开关
+        // DirectX 侧：先是「封装类型」选择，再跟一项独立的 DirectDraw 封装主设置，
+        // 最后按类型决定下面出现哪些版本入口。DXVK 没有 ddraw.dll 实现，DirectDraw 与
+        // D3D7 及更早版本本来就不归它管，所以这一项不放进 DXVK 子页。
+        //   dxvk    → DX 8-11（DXVK）+ DX 12（VKD3D）两个版本行及各自的次要设置入口
+        //   wined3d → 只有 WineD3D 的次要设置入口
         String[] directXRows = SettingWrapper.DIRECTX_TYPE_WINED3D.equals(directXType)
-                ? new String[]{SettingKeys.LabelWined3dSettings.key()}
+                ? new String[]{
+                        SettingKeys.ContainerGraphicsDdrawWrapper.key(),
+                        SettingKeys.LabelWined3dSettings.key()
+                }
                 : new String[]{
+                        SettingKeys.ContainerGraphicsDdrawWrapper.key(),
                         SettingKeys.LabelDirectXWrapper8_11Choose.key(),
                         SettingKeys.LabelDirectXWrapper8_11Settings.key(),
                         SettingKeys.LabelDirectXWrapper12Choose.key(),

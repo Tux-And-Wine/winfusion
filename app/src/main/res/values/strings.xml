@@ -24,6 +24,7 @@
     <string name="directx_type_description">DirectX translation layer.</string>
     <string name="directx_type_dxvk">DXVK &amp; VKD3D</string>
     <string name="ddraw_wrapper">DirectDraw wrapper</string>
+    <string name="ddraw_wrapper_description">Which implementation handles DirectDraw and Direct3D 7 or older. Independent of DXVK / VKD3D.</string>
     <string name="ddraw_wrapper_detail">Which implementation handles DirectDraw and Direct3D 7 or older. Independent of DXVK / VKD3D above.&#10;&#10;WineD3D uses the ddraw.dll shipped with Wine. CNC DDraw is a compatibility layer for classic 2D games with windowed mode, integer scaling and interpolation shaders. D7VK translates Direct3D 7 / 6 / 5 / 3 to Vulkan and only replaces the 32-bit ddraw.dll.&#10;&#10;Restart the container for the change to take effect.</string>
     <string name="vkd3d_feature_level">Feature level</string>
     <string name="vkd3d_frame_rate">Frame rate limit</string>

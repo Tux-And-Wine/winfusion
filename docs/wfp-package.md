@@ -223,10 +223,13 @@ syswow64/dxgi.dll
 
 应用管理的 DLL 列表来自 `app/src/main/assets/builtin/wineprefix/wine_dll_overrides.json`：
 
-- DXVK：`d3d8`、`d3d9`、`d3d10`、`d3d10_1`、`d3d10core`、`d3d11`、`dxgi`、`ddraw`
+- DXVK：`d3d8`、`d3d9`、`d3d10`、`d3d10_1`、`d3d10core`、`d3d11`、`dxgi`
 - VKD3D：`d3d12`、`d3d12core`
 
 缺少某个 DLL 不会导致解压失败，但对应用会回落到 Wine 内置实现。
+
+DXVK 不提供 `ddraw.dll`，DirectDraw 与 Direct3D 7 及更早版本由容器设置里的
+「DirectDraw 封装」单独管理（`wined3d` / `cnc-ddraw` / `d7vk`），不随 DXVK 包切换。
 
 ### 4.7 mesa
 
