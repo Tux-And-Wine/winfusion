@@ -380,11 +380,11 @@ public enum SettingKeys implements Key {
     /**
      * 命令流多线程（{@code HKCU\Software\Wine\Direct3D} 的 {@code csmt}，DWORD 位标志）。
      *
-     * <p>0 = 关、1 = 开（wine 默认）、3 = 开 + 强制串行化。默认取 3：出问题时的日志好读，
-     * 而这点性能代价在容器里通常看不出来。</p>
+     * <p>0 = 关、1 = 开（wine 默认）、3 = 开 + 强制串行化。默认取 1（开启），
+     * 3 只保留作排错档；强制串行化会拖慢 wined3d 的 CPU/GPU 流水。</p>
      */
     ContainerRegistryCsmt(ContainerRegistry, "Csmt",
-            v(SettingOptions.Wined3dCsmt.OnSerialize.option())),
+            v(SettingOptions.Wined3dCsmt.On.option())),
     /**
      * 渲染器（{@code renderer}）。{@code auto} = 不写注册表，由 wined3d 自己挑。
      */
