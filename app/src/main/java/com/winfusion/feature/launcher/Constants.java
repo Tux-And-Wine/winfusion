@@ -169,8 +169,15 @@ public final class Constants {
 
     public static final String USER_NAME = "tux";
 
+    /**
+     * 默认挂载盘：只挂手机的 Download 目录（D:）。
+     * <p>
+     * 原先还挂了一个 E: 指向手机根目录（{@code Environment.getExternalStorageDirectory()}），
+     * 那等于把整个共享存储都暴露给容器，默认配置里不需要这么大的权限面；容器里换文件
+     * 走 D: 的 Download 即可。
+     * </p>
+     */
     @SuppressWarnings("deprecation")
     public static final String DEFAULT_DRIVES = "D:" +
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) +
-            "E:" + Environment.getExternalStorageDirectory();
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
 }

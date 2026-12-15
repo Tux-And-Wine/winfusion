@@ -275,7 +275,7 @@ public enum SettingKeys implements Key {
     ContainerGraphicsDdrawWrapper(ContainerGraphics, "DdrawWrapper", v("wined3d")),
     /**
      * VKD3D 的特性等级（{@code VKD3D_FEATURE_LEVEL} 环境变量），取值 11.0 / 11.1 / 12.0 /
-     * 12.1 / 12.2。默认 12.1 与 winlator 一致：12.2 在部分驱动上会缺少必要的 Vulkan 特性。
+     * 12.1 / 12.2。默认 12.1。12.2 在部分驱动上会缺少必要的 Vulkan 特性。
      */
     ContainerGraphicsVkd3dFeatureLevel(ContainerGraphics, "Vkd3dFeatureLevel", v("12.1")),
     /**

@@ -190,7 +190,12 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     private boolean ballPositionRestored;
     /** 判定「拖动」还是「点击」的位移阈值。 */
     private int touchSlop;
-    /** 最近一次实测到的系统键盘高度（px），内容区按它定高，三档共用。 */
+    /**
+     * 最近一次实测到的停靠式系统键盘高度（px）。
+     *
+     * <p>悬浮键盘不占屏幕底部，不会产生这个高度；输入法档用不上它（悬浮时内容区为 0），
+     * 快捷键 / 电脑键盘两档没有可沿用的 IME 高度时按键盘宽高比另算。</p>
+     */
     private int lastImeHeight;
 
     /** 面板当前停在哪一档，与 {@link #applyKeyboardMode(int)} 的入参一致。 */
@@ -198,6 +203,12 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
 
     /** 系统键盘此刻是否可见：用来区分"用户自己收起键盘"和"我们切档时主动收掉"。 */
     private boolean imeVisible;
+
+    /** 当前可见的系统键盘占用的底部高度（px）；悬浮键盘可见但不占底部，这里是 0。 */
+    private int imeBottom;
+
+    /** 最近一次可见的系统键盘是否是悬浮键盘（可见但不占底部 inset）。 */
+    private boolean imeFloating;
 
     /** 面板内容区当前显示哪一档。 */
     private static final int KEYBOARD_MODE_IME = 0;
@@ -316,22 +327,33 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         setContentView(binding.getRoot());
 
         /* adjustNothing 下窗口不变形，系统键盘盖在画面最上层。面板内容区留出和它一样的高度，
-         * 于是系统键盘正好坐在那块区域上，面板在两档之间也不会改高度。 */
+         * 于是系统键盘正好坐在那块区域上，面板在两档之间也不会改高度。
+         *
+         * 悬浮键盘可见但不占底部（ime inset 为 0），不能拿"inset 是否为 0"判断键盘有没有弹，
+         * 否则切成悬浮键盘会被当成收起、面板连同键盘一起关掉。可见性走 isVisible，高度另算。 */
         ViewCompat.setOnApplyWindowInsetsListener(binding.keyboardPanel, (v, insets) -> {
-            int imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
-            if (imeBottom > 0) {
-                imeVisible = true;
-                /* 只在键盘真的弹着时记录：收起那一刻 inset 归零，记下 0 就把上次量到的高度丢了。 */
-                if (imeBottom != lastImeHeight) {
-                    lastImeHeight = imeBottom;
-                    applyKeyboardContentHeight();
+            boolean visible = insets.isVisible(WindowInsetsCompat.Type.ime());
+            int bottom = visible
+                    ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
+            if (visible == imeVisible && bottom == imeBottom)
+                return insets;
+
+            imeVisible = visible;
+            imeBottom = bottom;
+            if (visible) {
+                if (bottom > 0) {
+                    imeFloating = false;
+                    lastImeHeight = bottom;
+                } else {
+                    /* 键盘窗口在，但没占底部：悬浮键盘 */
+                    imeFloating = true;
                 }
-            } else if (imeVisible) {
-                /* 系统键盘从可见变成不可见。输入法档下这是用户按了系统键盘自己的收起（或返回键），
-                 * 面板跟着收掉；切档时是我们主动收键盘，那时档位已经不是输入法，不能连面板一起收。 */
-                imeVisible = false;
-                if (keyboardMode == KEYBOARD_MODE_IME)
-                    hideKeyboardPanel();
+                applyKeyboardContentHeight();
+            } else if (keyboardMode == KEYBOARD_MODE_IME
+                    && binding.keyboardPanel.getVisibility() == VISIBLE) {
+                /* 输入法档下系统键盘被用户收起（或返回键），面板跟着收掉。
+                 * 切档时是我们主动收键盘，那时档位已经不是输入法，不能连面板一起收。 */
+                hideKeyboardPanel();
             }
             return insets;
         });
@@ -1017,24 +1039,52 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     }
 
     /**
-     * 把内容区高度设成实测的系统键盘高度。
+     * 按当前档位与系统键盘形态计算内容区高度。
      *
-     * <p>两档共用这一个高度：输入法档时这块区域正好被系统键盘盖住，电脑键盘档时放自绘键盘，
-     * 面板总高度因此在两档之间不变，切换时不会先缩回底部再被顶上去。</p>
+     * <p>输入法档：内容区就是被系统键盘盖住的那一块。停靠键盘取最近一次的键盘高度；
+     * 悬浮键盘不占屏幕底部，内容区收成 0，只留工具栏。</p>
      *
-     * <p>还没量到过（这次会话里系统键盘没弹起来过）就按自绘键盘自身的比例走。</p>
+     * <p>快捷键 / 电脑键盘两档：需要一块实际放内容的高度。停靠键盘沿用最近一次的键盘高度，
+     * 使这三档之间切换时面板高度不变；悬浮键盘（或本次会话还没量到过停靠键盘）没有这个
+     * 高度可用，按面板宽度与键盘自身宽高比算。</p>
      */
     private void applyKeyboardContentHeight() {
         if (binding == null)
             return;
-        ViewGroup.LayoutParams params = binding.keyboardContent.getLayoutParams();
-        int target = lastImeHeight > 0
-                ? lastImeHeight
-                : Math.round(binding.virtualKeyboard.getWidth()
-                        / KeyboardRenderer.ASPECT_RATIO);
-        if (target <= 0 || params.height == target)
+
+        if (keyboardMode == KEYBOARD_MODE_IME) {
+            // 悬浮键盘收成 0；停靠键盘（或还没弹起但上次是停靠的）沿用 lastImeHeight，
+            // 这样重新呼出面板时工具栏先出现在键盘上方，不会先缩在底部再被顶上去。
+            setKeyboardContentHeight(imeFloating ? 0 : lastImeHeight);
             return;
-        params.height = target;
+        }
+
+        int target = !imeFloating && lastImeHeight > 0
+                ? lastImeHeight
+                : fallbackKeyboardHeight();
+        if (target > 0)
+            setKeyboardContentHeight(target);
+    }
+
+    /**
+     * 没有可沿用的 IME 高度时，按键盘自身宽高比算内容区高度。
+     *
+     * <p>宽度依次取内容区、面板、窗口：呼出面板时内容区还没布局，先退回窗口宽度。</p>
+     */
+    private int fallbackKeyboardHeight() {
+        int width = binding.keyboardContent.getWidth();
+        if (width <= 0)
+            width = binding.keyboardPanel.getWidth();
+        if (width <= 0)
+            width = binding.getRoot().getWidth();
+        return width > 0 ? Math.round(width / KeyboardRenderer.ASPECT_RATIO) : 0;
+    }
+
+    private void setKeyboardContentHeight(int height) {
+        ViewGroup.LayoutParams params = binding.keyboardContent.getLayoutParams();
+        if (params.height == height)
+            return;
+        params.height = height;
         binding.keyboardContent.setLayoutParams(params);
     }
 

@@ -177,6 +177,12 @@
             app:popExitAnim="@anim/anim_slide_out" />
 
         <action
+            android:id="@+id/action_to_wine"
+            app:destination="@id/activity_wine"
+            app:enterAnim="@anim/anim_slide_in"
+            app:popExitAnim="@anim/anim_slide_out" />
+
+        <action
             android:id="@+id/action_to_overlay_profiles"
             app:destination="@id/nav_overlay_profiles"
             app:enterAnim="@anim/anim_slide_in"

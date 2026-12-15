@@ -316,7 +316,6 @@
     <string name="container_info_description">Container Name, region, creation date</string>
     <string name="shortcut_info_description">Shortcut Name, exec arguments, region</string>
 
-    <string name="use_container_setting">Use container setting</string>
 
     <string name="registry_editor">Registry Editor</string>
     <string name="registry_editor_description">View and edit the container registry.</string>

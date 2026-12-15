@@ -96,9 +96,6 @@ public class CommonViewHolder<T extends BaseModel>
         binding.switchWidget.setVisibility(GONE);
         binding.switchWidget.setClickable(false);
 
-        binding.buttonClear.setVisibility(GONE);
-        binding.buttonClear.setText(R.string.use_container_setting);
-
         // 禁用态：内容的透明度按 MD3 的 disabled 档（38%）压下去，点击与长按全部摘掉。
         //
         // 透明度加在卡内的内容容器上，不加在卡片根视图上，两点原因：
