@@ -593,6 +593,14 @@ public enum SettingKeys implements Key {
      */
     GlobalPointerSpeed(Global, "PointerSpeed", v(GlobalSettingsConfig.DEFAULT_POINTER_SPEED)),
     /**
+     * 触摸屏上的鼠标控件（触摸板等）移动时，是否按屏幕像素换算。
+     *
+     * <p>关闭时手指位移直接作为容器输出像素的位移（原来的行为）；打开时按画面
+     * View 与容器输出的比例换算，手指在屏幕上移动多少像素，指针就在屏幕上移动
+     * 多少像素，与物理鼠标一致。只影响安卓侧的屏幕鼠标控件，外接物理鼠标不受影响。</p>
+     */
+    GlobalPointerScreenPixels(Global, "PointerScreenPixels", v(false)),
+    /**
      * 虚拟按键的总透明度（百分比）。全局一份，所有方案共用。
      * <p>
      * 各控件自己的透明度是相对值，最终 alpha = 控件透明度 × 这一项，

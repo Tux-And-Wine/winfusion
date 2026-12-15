@@ -170,6 +170,14 @@ public class Launcher {
      */
     private int pointerButtonsDown;
     /**
+     * 屏幕上的鼠标控件（触摸板、虚拟鼠标键）当前按下的键，位掩码同 {@link #buttonBit}。
+     *
+     * <p>和外接鼠标的 {@link #pointerButtonsDown} 分开记账：两者是独立的输入源，
+     * 外接鼠标某个键的抬起事件丢了（窗口失焦、捕获被系统收走）不能把屏幕上虚拟
+     * 鼠标的点击也一起卡死。各来源内部仍然只发真实的状态变化。</p>
+     */
+    private int virtualButtonsDown;
+    /**
      * 滚轮的累计量，单位是"格"（正数＝向下 / 向右滚），不满一格先攒着。两个轴各一份。
      *
      * <p>只发连续值是滚不动的：客户端那边的 {@code wl_pointer.axis} 处理是空的——Wine 的
@@ -281,6 +289,8 @@ public class Launcher {
     private int pendingPointerType = -1;
     private float pendingPointerX;
     private float pendingPointerY;
+    /** 是否已经向合成器送过至少一次指针位置（见 emitMouseButton 的首次落位）。 */
+    private boolean pointerPositionSent;
 
     /**
      * 上一次真正送进容器的指针位置（输出坐标，已经过灵敏度放大）。
@@ -1129,6 +1139,9 @@ public class Launcher {
      * 真的变了才发事件。
      */
     private void sendMouseButton(@NonNull StandardButton button, boolean pressed) {
+        if (!inputReady())
+            return;
+
         int bit = buttonBit(button);
         if (bit == 0)
             return;
@@ -1138,8 +1151,62 @@ public class Launcher {
             return;
 
         pointerButtonsDown = pressed ? pointerButtonsDown | bit : pointerButtonsDown & ~bit;
-        inputInterface.onMouseButtonEvent(new MouseButtonEvent(
-                pressed ? KeyState.Pressed : KeyState.Released, button));
+        emitMouseButton(button, pressed, false);
+    }
+
+    /**
+     * 屏幕上的虚拟鼠标键（触摸板轻点、虚拟按键绑定的鼠标键）。
+     *
+     * <p>按键状态单独记账，不和 Android 外接鼠标的去重状态共用。</p>
+     */
+    private void sendOverlayMouseButton(@NonNull StandardButton button, boolean pressed) {
+        if (!inputReady())
+            return;
+
+        int bit = buttonBit(button);
+        if (bit == 0)
+            return;
+
+        boolean down = (virtualButtonsDown & bit) != 0;
+        if (down == pressed)
+            return;
+
+        virtualButtonsDown = pressed ? virtualButtonsDown | bit : virtualButtonsDown & ~bit;
+        emitMouseButton(button, pressed, true);
+    }
+
+    /**
+     * 把一次鼠标键变化送进容器。
+     *
+     * <p>按键必须排在对应的移动之后（点击落在哪个位置取决于前面那条 motion），
+     * 所以和移动一起送到指针线程上按序发送。</p>
+     */
+    private void emitMouseButton(@NonNull StandardButton button, boolean pressed,
+                                 boolean ensurePointerPlaced) {
+        int code = waylandButtonKeymap.toCode(button);
+        int state = pressed ? WL_POINTER_BUTTON_STATE_PRESSED
+                : WL_POINTER_BUTTON_STATE_RELEASED;
+        Log.d(TAG, "mouse button " + button + (pressed ? " pressed" : " released"));
+
+        // 交给指针线程发：主线程不碰容器里的那次跨库调用。移动也在同一条线程上发出，
+        // 放在一起才不用额外同步。
+        pointerHandler.post(() -> {
+            synchronized (pointerLock) {
+                WestonInput input = inputReady() ? westonInput : null;
+                if (input == null)
+                    return;
+
+                boolean moved = flushPointerLocked();
+                if (ensurePointerPlaced && pressed && !moved && !pointerPositionSent) {
+                    // 虚拟鼠标在容器启动后的第一次按下可能还没有任何 motion，合成器里
+                    // 指针没有位置也没有焦点，按钮会被丢掉。补一次零位移的相对 motion
+                    // 让指针落位；以后的位置由后续移动或后端落位逻辑负责。
+                    input.performPointer(WESTON_POINTER_MOTION_REL, 0f, 0f);
+                    pointerPositionSent = true;
+                }
+                input.performButton(code, state);
+            }
+        });
     }
 
     private static int buttonBit(@NonNull StandardButton button) {
@@ -1172,18 +1239,18 @@ public class Launcher {
      * 顺序换了就会点到旧位置上。
      */
     private void queuePointer(int pointerType, float x, float y) {
-        /* 相对位移（触控板、外接鼠标的相对模式）直接按灵敏度缩放：这一路本来就是增量，
-         * 乘系数就是"同样划一下走多远"。绝对坐标那一路在 sendPointerAt 里按位移放大。 */
-        if (pointerType == WESTON_POINTER_MOTION_REL) {
-            int speed = GlobalSettingsConfig.getInstance().getPointerSpeed();
-            if (speed != GlobalSettingsConfig.DEFAULT_POINTER_SPEED) {
-                float k = speed / 100f;
-                x *= k;
-                y *= k;
-            }
-        }
-
         synchronized (pointerLock) {
+            /* 相对位移（触控板、外接鼠标的相对模式）直接按灵敏度缩放：这一路本来就是增量，
+             * 乘系数就是"同样划一下走多远"。绝对坐标那一路在 sendPointerAt 里按位移放大。 */
+            if (pointerType == WESTON_POINTER_MOTION_REL) {
+                int speed = GlobalSettingsConfig.getInstance().getPointerSpeed();
+                if (speed != GlobalSettingsConfig.DEFAULT_POINTER_SPEED) {
+                    float k = speed / 100f;
+                    x *= k;
+                    y *= k;
+                }
+            }
+
             long now = SystemClock.uptimeMillis();
             if (pointerFlushScheduled && now - pointerFlushScheduledAt > POINTER_FLUSH_STALL_MS) {
                 // 排着的那次 flush 一直没跑：指针线程被堵住，或者它已经不在了。发掉攒着的
@@ -1238,13 +1305,13 @@ public class Launcher {
     }
 
     /** 见 {@link #flushPointer()}；调用方必须已经持有 {@link #pointerLock}。 */
-    private void flushPointerLocked() {
+    private boolean flushPointerLocked() {
         pointerHandler.removeCallbacks(pointerFlushTask);
         pointerFlushScheduled = false;
 
         int pointerType = pendingPointerType;
         if (pointerType < 0)
-            return;
+            return false;
 
         float x = pendingPointerX;
         float y = pendingPointerY;
@@ -1273,10 +1340,12 @@ public class Launcher {
                 pointerDropLoggedAt = now;
                 pointerDropCount = 0;
             }
-            return;
+            return false;
         }
 
         input.performPointer(pointerType, x, y);
+        pointerPositionSent = true;
+        return true;
     }
 
 
@@ -1507,17 +1576,6 @@ public class Launcher {
      * 那条路用同一套比例（见 {@link #outputX}），只是这里作用在增量上。
      */
     private void sendCapturedMotion(@NonNull MotionEvent event) {
-        // 三个引用都先读进局部变量：收尾线程（clean）会把它们置空，先判空再解引用会撞上那一下。
-        WestonSurfaceView view = westonSurfaceView;
-        Weston w = weston;
-        if (westonInput == null || view == null || w == null)
-            return;
-
-        int viewWidth = view.getWidth();
-        int viewHeight = view.getHeight();
-        int outWidth = w.getConfig().getScreenWidth();
-        int outHeight = w.getConfig().getScreenHeight();
-
         // 捕获流给的是相对位移，而一次事件里可能压着好几个采样（主线程来不及派发时系统会合并），
         // 只取最后一个就等于把中间的位移丢掉：快速划一下，指针走不到手指到的地方，而且每次都
         // 少一点、越划偏得越多。逐个累加才是完整的位移。h 取 -1 表示"事件本身那一点"。
@@ -1528,10 +1586,48 @@ public class Launcher {
             if (deltaX == 0 && deltaY == 0)
                 continue;
 
-            queuePointer(WESTON_POINTER_MOTION_REL,
-                    toOutput(deltaX, viewWidth, outWidth),
-                    toOutput(deltaY, viewHeight, outHeight));
+            queueCapturedRelativePointer(deltaX, deltaY);
         }
+    }
+
+    /**
+     * 把捕获后的外接鼠标的一段相对位移送进容器。
+     *
+     * <p>捕获后系统给的是屏幕像素的增量，而画面 View 显示的是缩放后的容器输出，
+     * 换算比例和其它物理鼠标路径一致（见 {@link #toOutput}）。</p>
+     */
+    private void queueCapturedRelativePointer(float deltaX, float deltaY) {
+        WestonSurfaceView view = westonSurfaceView;
+        Weston w = weston;
+        if (westonInput == null || view == null || w == null)
+            return;
+
+        queuePointer(WESTON_POINTER_MOTION_REL,
+                toOutput(deltaX, view.getWidth(), w.getConfig().getScreenWidth()),
+                toOutput(deltaY, view.getHeight(), w.getConfig().getScreenHeight()));
+    }
+
+    /**
+     * 屏幕上的鼠标控件（触摸板、虚拟移动按键等）的一段相对位移。
+     *
+     * <p>默认保持旧行为，手指位移直接作为容器输出像素。通用设置里打开「触摸板按屏幕
+     * 像素移动」后，按画面 View 与输出的比例换算，屏幕上的位移与物理鼠标一致。</p>
+     */
+    private void queueOverlayRelativePointer(float deltaX, float deltaY) {
+        if (!GlobalSettingsConfig.getInstance().isPointerScreenPixelsEnabled()) {
+            queuePointer(WESTON_POINTER_MOTION_REL, deltaX, deltaY);
+            return;
+        }
+
+        WestonSurfaceView view = westonSurfaceView;
+        Weston w = weston;
+        if (view == null || w == null) {
+            queuePointer(WESTON_POINTER_MOTION_REL, deltaX, deltaY);
+            return;
+        }
+        queuePointer(WESTON_POINTER_MOTION_REL,
+                toOutput(deltaX, view.getWidth(), w.getConfig().getScreenWidth()),
+                toOutput(deltaY, view.getHeight(), w.getConfig().getScreenHeight()));
     }
 
     /**
@@ -2176,12 +2272,13 @@ public class Launcher {
 
         @Override
         public void onMousePointerEvent(@NonNull MousePointerEvent event) {
-            if (westonInput == null)
+            // 与物理鼠标同一道判据（见 dispatchCapturedPointerEvent /
+            // forwardMouseMotion）：输入通道未就绪时，触摸板不能把移动单独送进去。
+            if (!inputReady())
                 return;
 
             switch (event.getType()) {
-                case Relative -> queuePointer(WESTON_POINTER_MOTION_REL, event.getX(),
-                        event.getY());
+                case Relative -> queueOverlayRelativePointer(event.getX(), event.getY());
                 case Absolute -> queuePointer(WESTON_POINTER_MOTION_ABS, event.getX(),
                         event.getY());
             }
@@ -2189,34 +2286,14 @@ public class Launcher {
 
         @Override
         public void onMouseButtonEvent(@NonNull MouseButtonEvent event) {
-            if (westonInput == null)
-                return;
-
-            Log.d(TAG, event.toString());
-
-            int code = waylandButtonKeymap.toCode(event.getButton());
-            int state = event.getState() == KeyState.Pressed
-                    ? WL_POINTER_BUTTON_STATE_PRESSED
-                    : WL_POINTER_BUTTON_STATE_RELEASED;
-
-            // 交给指针线程发：主线程不碰容器里的那次跨库调用。按钮必须排在对应的移动之后
-            // ——点击落在哪个位置取决于前面那条 motion——而移动也是在那条线程上发出去的，
-            // 放在一起才不用额外同步。所有按钮都汇聚到这里（触摸板控件、overlay 映射、
-            // 捕获流），拦在这一层比拦在 sendMouseButton 里更彻底。
-            pointerHandler.post(() -> {
-                synchronized (pointerLock) {
-                    WestonInput input = inputReady() ? westonInput : null;
-                    if (input == null)
-                        return;
-
-                    flushPointerLocked();
-                    input.performButton(code, state);
-                }
-            });
+            sendOverlayMouseButton(event.getButton(), event.getState() == KeyState.Pressed);
         }
 
         @Override
         public void onMouseScrollEvent(@NonNull MouseScrollEvent event) {
+            if (!inputReady())
+                return;
+
             WestonInput input = westonInput;
             if (input == null)
                 return;
@@ -2295,6 +2372,7 @@ public class Launcher {
         // 按键状态跟着容器一起作废，否则下一次进容器时"这个键还按着"会让第一次点击被吞掉。
         // 键盘的按住名单同理：合成器马上就没了，这里不用补松开事件，清掉即可。
         pointerButtonsDown = 0;
+        virtualButtonsDown = 0;
         physicalKeysDown.clear();
         // 滚轮的"攒了几格"和捕获标记也跟着作废：新容器起来后一切从头算，避免上一次残留的
         // 半格在第一次滚动时就吐出去。
@@ -2308,6 +2386,9 @@ public class Launcher {
             pendingPointerType = -1;
             pendingPointerX = 0;
             pendingPointerY = 0;
+            pointerPositionSent = false;
+            lastPointerX = Float.NaN;
+            lastPointerY = Float.NaN;
         }
         if (helperExecutor != null) {
             try {

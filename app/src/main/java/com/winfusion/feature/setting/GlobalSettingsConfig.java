@@ -261,6 +261,18 @@ public class GlobalSettingsConfig {
     }
 
     /**
+     * 触摸屏上的鼠标控件是否按屏幕像素换算位移。
+     *
+     * <p>打开时手指在屏幕上的位移与指针在屏幕上的位移等量（物理鼠标的手感）；
+     * 关闭时手指位移直接作为容器输出像素的位移，与旧版本一致。</p>
+     *
+     * @return true 表示按屏幕像素换算；配置里是坏值时按「关」处理
+     */
+    public boolean isPointerScreenPixelsEnabled() {
+        return getBool(SettingKeys.GlobalPointerScreenPixels, false);
+    }
+
+    /**
      * 虚拟按键的总透明度（百分比），0~100。
      *
      * <p>全局一份，所有方案共用；各控件自己的透明度是相对它的倍率。</p>

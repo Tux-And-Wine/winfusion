@@ -347,6 +347,9 @@
     <string name="cursor_size_description">Base size of the standard cursor, scaled up on high-DPI outputs. Applies to the compositor-drawn cursor only.</string>
     <string name="pointer_speed">Pointer speed</string>
     <string name="pointer_speed_description">How far the pointer travels for the same finger movement. 100% keeps it unchanged.</string>
+    <string name="pointer_screen_pixels">Scale touchpad by screen pixels</string>
+    <string name="pointer_screen_pixels_description">Make touchpad movement match a physical mouse on this screen.</string>
+    <string name="pointer_screen_pixels_detail">When off, one pixel of finger movement moves the in-container pointer by one output pixel, as older versions did. When on, the movement is scaled between the display and the container output, so moving a finger a given distance on screen moves the pointer the same distance on screen, just like a physical mouse. Only on-screen mouse controls are affected; an external mouse keeps its own behavior.</string>
     <string name="section_audio_sound">Sound</string>
 
 

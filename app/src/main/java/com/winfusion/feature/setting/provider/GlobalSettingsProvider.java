@@ -33,7 +33,7 @@ import java.util.Map;
  * <p>
  * 总设置页（不是容器设置）：这里的项与具体容器无关，对所有容器生效，落在
  * {@link GlobalSettingsConfig}（settings.json）里。目前有「打开链接」与「杂项」
- * （光标主题导入 / 光标大小 / 鼠标灵敏度）。外观（深浅色 / 动态取色）虽然也存在这里，
+ * （光标主题导入 / 光标大小 / 鼠标灵敏度 / 触摸板屏幕像素移动）。外观（深浅色 / 动态取色）虽然也存在这里，
  * 但展示在单独的「外观」页，见 {@link AppearanceSettingsProvider}。
  * </p>
  */
@@ -98,6 +98,7 @@ public class GlobalSettingsProvider implements SettingsProvider {
                         SettingKeys.GlobalCursorTheme.key(),
                         SettingKeys.GlobalCursorSize.key(),
                         SettingKeys.GlobalPointerSpeed.key(),
+                        SettingKeys.GlobalPointerScreenPixels.key(),
                         // 会动文件系统的导入放这一组最下面，防误触（AGENTS §7.3）
                         SettingKeys.ActionImportCursorTheme.key(),
                         SettingKeys.LabelGeneralInput.key(),
@@ -210,6 +211,22 @@ public class GlobalSettingsProvider implements SettingsProvider {
         pointerSpeedModel.setIconTintAttr(
                 com.google.android.material.R.attr.colorOnSurfaceVariant);
         add(pointerSpeedModel);
+
+        // global -> 杂项 -> 触摸板按屏幕像素移动
+        // 关闭时保持旧行为（手指位移直接作为容器输出像素）；打开时按画面 View 与
+        // 输出的比例换算，让屏幕上的位移与物理鼠标一样按屏幕像素计算。
+        SwitchModel pointerScreenPixelsModel =
+                new SwitchModel.Builder(SettingKeys.GlobalPointerScreenPixels.key(),
+                        GlobalSettingsConfig.getInstance().getConfig())
+                        .setIcon(R.drawable.ic_ads_click)
+                        .setTitle(R.string.pointer_screen_pixels)
+                        .setDescription(R.string.pointer_screen_pixels_description)
+                        .setFlags(FLAG_NORMAL)
+                        .create();
+        pointerScreenPixelsModel.setIconTintAttr(
+                com.google.android.material.R.attr.colorOnSurfaceVariant);
+        pointerScreenPixelsModel.setDetailId(R.string.pointer_screen_pixels_detail);
+        add(pointerScreenPixelsModel);
 
         // global -> 杂项 -> 按键透明度
         // 全局一份，所有按键方案共用；各按键自己的透明度是相对它的倍率。

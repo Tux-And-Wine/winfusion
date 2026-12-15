@@ -2,9 +2,12 @@ package com.winfusion.feature.input.overlay.widget;
 
 import android.graphics.Canvas;
 import android.graphics.PointF;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.winfusion.feature.input.event.KeyState;
 import com.winfusion.feature.input.event.MouseButtonEvent;
@@ -26,9 +29,22 @@ public class TouchpadWidget extends BaseWidget<TouchpadWidget.TouchpadConfig> {
      * （{@link TouchpadConfig#sensitivity}）。太小会滚得飞快，太大又推不动。
      */
     private static final float SCROLL_PIXELS_PER_NOTCH = 40f;
+    /**
+     * 轻点合成出来的点击至少保持这么久（毫秒）。
+     *
+     * <p>轻点的按下和抬起只能在抬指那一刻一起发出来，间隔为零。游戏里的 DirectInput
+     * 或在每一帧里轮询按键状态的写法，可能两次都没看到按下；外接物理鼠标的点击天生
+     * 会跨过至少一帧。这里让抬起晚一点发，让点击在容器里保持一个能被看到的时长。</p>
+     */
+    private static final long TAP_CLICK_MIN_HOLD_MS = 50;
 
     private final FingerHandler fingerHandler;
     private final PointF lastPoint;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    @Nullable
+    private Runnable pendingLeftTapRelease;
+    @Nullable
+    private Runnable pendingRightTapRelease;
     /**
      * 双指滚动的累计量，单位是一帧手指移过的像素；不满一格留在下一次接着攒。两个轴各一份。
      *
@@ -91,6 +107,8 @@ public class TouchpadWidget extends BaseWidget<TouchpadWidget.TouchpadConfig> {
         // 先让状态机收尾（长按还在进行时它会补一个 FINISH，把左键松开），再兜一道：
         // 手势被打断而没收到 FINISH 的话，左键会一直按在容器里。
         fingerHandler.reset();
+        flushPendingTapRelease(StandardButton.BtnLeft);
+        flushPendingTapRelease(StandardButton.BtnRight);
         if (dragButtonHeld) {
             dragButtonHeld = false;
             trace("长按：手势被打断，补发左键松开");
@@ -129,10 +147,7 @@ public class TouchpadWidget extends BaseWidget<TouchpadWidget.TouchpadConfig> {
     }
 
     private void handleOneFingerClick(@NonNull Gesture gesture) {
-        if (gesture.getStage() == Gesture.Stage.START)
-            inputInterface.onMouseButtonEvent(new MouseButtonEvent(KeyState.Pressed, StandardButton.BtnLeft));
-        else if (gesture.getStage() == Gesture.Stage.FINISH)
-            inputInterface.onMouseButtonEvent(new MouseButtonEvent(KeyState.Released, StandardButton.BtnLeft));
+        handleTapClick(StandardButton.BtnLeft, gesture);
     }
 
     private void handleOneFingerDrag(@NonNull Gesture gesture) {
@@ -143,10 +158,74 @@ public class TouchpadWidget extends BaseWidget<TouchpadWidget.TouchpadConfig> {
     }
 
     private void handleTwoFingerClick(@NonNull Gesture gesture) {
-        if (gesture.getStage() == Gesture.Stage.START)
-            inputInterface.onMouseButtonEvent(new MouseButtonEvent(KeyState.Pressed, StandardButton.BtnRight));
-        else if (gesture.getStage() == Gesture.Stage.FINISH)
-            inputInterface.onMouseButtonEvent(new MouseButtonEvent(KeyState.Released, StandardButton.BtnRight));
+        handleTapClick(StandardButton.BtnRight, gesture);
+    }
+
+    /**
+     * 一次轻点的按下与抬起。
+     *
+     * <p>抬起延后 {@link #TAP_CLICK_MIN_HOLD_MS} 发出（见该常量的说明）；期间若有新的
+     * 手势开始，{@link #resetInputState(boolean)} 会立刻把上一次的抬起补出去。</p>
+     */
+    private void handleTapClick(@NonNull StandardButton button, @NonNull Gesture gesture) {
+        if (gesture.getStage() == Gesture.Stage.START) {
+            flushPendingTapRelease(button);
+            inputInterface.onMouseButtonEvent(new MouseButtonEvent(KeyState.Pressed, button));
+        } else if (gesture.getStage() == Gesture.Stage.FINISH) {
+            scheduleTapRelease(button);
+        }
+    }
+
+    private void scheduleTapRelease(@NonNull StandardButton button) {
+        flushPendingTapRelease(button);
+        TapRelease release = new TapRelease(button);
+        if (button == StandardButton.BtnLeft)
+            pendingLeftTapRelease = release;
+        else if (button == StandardButton.BtnRight)
+            pendingRightTapRelease = release;
+        else
+            return;
+        mainHandler.postDelayed(release, TAP_CLICK_MIN_HOLD_MS);
+    }
+
+    private void flushPendingTapRelease(@NonNull StandardButton button) {
+        Runnable pending = takePendingTapRelease(button);
+        if (pending == null)
+            return;
+        mainHandler.removeCallbacks(pending);
+        pending.run();
+    }
+
+    @Nullable
+    private Runnable takePendingTapRelease(@NonNull StandardButton button) {
+        if (button == StandardButton.BtnLeft) {
+            Runnable pending = pendingLeftTapRelease;
+            pendingLeftTapRelease = null;
+            return pending;
+        }
+        if (button == StandardButton.BtnRight) {
+            Runnable pending = pendingRightTapRelease;
+            pendingRightTapRelease = null;
+            return pending;
+        }
+        return null;
+    }
+
+    private final class TapRelease implements Runnable {
+        private final StandardButton button;
+
+        TapRelease(@NonNull StandardButton button) {
+            this.button = button;
+        }
+
+        @Override
+        public void run() {
+            if (button == StandardButton.BtnLeft && pendingLeftTapRelease == this)
+                pendingLeftTapRelease = null;
+            else if (button == StandardButton.BtnRight && pendingRightTapRelease == this)
+                pendingRightTapRelease = null;
+            inputInterface.onMouseButtonEvent(new MouseButtonEvent(KeyState.Released, button));
+        }
     }
 
     /**

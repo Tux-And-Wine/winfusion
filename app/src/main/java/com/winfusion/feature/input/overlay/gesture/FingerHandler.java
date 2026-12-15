@@ -50,9 +50,7 @@ public class FingerHandler {
         TWO_FINGER_MOVE_DRAG
     }
 
-    public static final int DefaultMoveTriggerTime = 150; // ms
     public static final int DefaultMoveTriggerDistance = 10; // px
-    public static final int DefaultTwoFingerTapTime = 200;
     public static final int DefaultTwoFingerChordTime = 100;
     public static final int DefaultTwoFingerReleaseTime = 100;
 
@@ -97,7 +95,6 @@ public class FingerHandler {
     private Finger lastFinger2;
     private int releasedFingerId;
     private long firstReleaseTime;
-    private int moveTriggerTime = DefaultMoveTriggerTime; // move: actionTime - downTime > clickTriggerTime (ms)
     private int moveTriggerDistance = DefaultMoveTriggerDistance; // move: distance > clickTriggerDistance (px)
 
     /** 长按（{@code TWO_FINGER_MOVE_DRAG}）里"驱动光标"的那根手指；-1 表示还没有。 */
@@ -122,10 +119,6 @@ public class FingerHandler {
 
     public void setLogger(@Nullable Consumer<String> logger) {
         this.logger = logger;
-    }
-
-    public void setMoveTriggerTime(int time) {
-        moveTriggerTime = time;
     }
 
     public void setMoveTriggerDistance(int distance) {
@@ -216,17 +209,18 @@ public class FingerHandler {
             pendingFrameTime = -1;
             pendingFrameFingers = 0;
         } else if (finger.getAction() == Finger.Action.Move) {
-            if (fingerDistance(finger, downFinger1) > moveTriggerDistance ||
-                    finger.getActionTime() - downFinger1.getActionTime() > moveTriggerTime) {
+            // 只有真的移动了才算拖拽。按住的时间长短不影响判定：
+            // 触屏轻点经常因为手指微抖或游戏卡顿超过某个时长，时间一到就把
+            // 这次轻点判成拖拽，抬指时既没点击也没位移，点击就凭空丢了。
+            if (fingerDistance(finger, downFinger1) > moveTriggerDistance) {
                 state = State.ONE_FINGER_MOVE_BLOCK;
                 callback.accept(oneFingerDrag(Gesture.Stage.START, finger));
                 lastFinger1 = finger;
             }
         } else if (finger.getAction() == Finger.Action.Up) {
-            if (finger.getActionTime() - downFinger1.getActionTime() <= moveTriggerTime) {
-                callback.accept(oneFingerClick(Gesture.Stage.START));
-                callback.accept(oneFingerClick(Gesture.Stage.FINISH));
-            }
+            // 还没越过拖拽距离就是一次轻点，按下的时间长短不影响它是不是点击。
+            callback.accept(oneFingerClick(Gesture.Stage.START));
+            callback.accept(oneFingerClick(Gesture.Stage.FINISH));
             fingerCount = 0;
             clearFingerCache();
             state = State.IDLE;
@@ -280,7 +274,7 @@ public class FingerHandler {
         if (finger.getAction() == Finger.Action.Up) {
             updateLastFinger(finger);
             fingerCount--;
-            if (isTwoFingerTap(finger.getActionTime())) {
+            if (isTwoFingerTap()) {
                 releasedFingerId = finger.getId();
                 firstReleaseTime = finger.getActionTime();
                 state = State.TWO_FINGER_TAP_RELEASED;
@@ -303,7 +297,7 @@ public class FingerHandler {
             updateLastFinger(finger);
             pendingFrameFingers++;
 
-            if (isTwoFingerTap(finger.getActionTime()))
+            if (isTwoFingerTap())
                 return;
 
             // 还没等到同一帧的第二根：等；等太久（另一根的事件被别的控件吃掉）就按现有数据判一次，
@@ -358,13 +352,13 @@ public class FingerHandler {
             return;
         if (finger.getAction() == Finger.Action.Move) {
             updateLastFinger(finger);
-            if (!isTwoFingerTap(finger.getActionTime()) ||
+            if (!isTwoFingerTap() ||
                     finger.getActionTime() - firstReleaseTime > DefaultTwoFingerReleaseTime)
                 state = State.BLOCK;
         } else if (finger.getAction() == Finger.Action.Up) {
             updateLastFinger(finger);
             fingerCount--;
-            if (isTwoFingerTap(finger.getActionTime()) &&
+            if (isTwoFingerTap() &&
                     finger.getActionTime() - firstReleaseTime <= DefaultTwoFingerReleaseTime) {
                 callback.accept(twoFingerClick(Gesture.Stage.START));
                 callback.accept(twoFingerClick(Gesture.Stage.FINISH));
@@ -558,12 +552,11 @@ public class FingerHandler {
         return downFinger2 == null || lastFinger2 == null ? 0 : fingerDistance(lastFinger2, downFinger2);
     }
 
-    private boolean isTwoFingerTap(long actionTime) {
+    private boolean isTwoFingerTap() {
         if (downFinger1 == null || downFinger2 == null || lastFinger1 == null || lastFinger2 == null)
             return false;
         return Math.abs(downFinger2.getActionTime() - downFinger1.getActionTime()) <=
                 DefaultTwoFingerChordTime &&
-                actionTime - downFinger1.getActionTime() <= DefaultTwoFingerTapTime &&
                 fingerDistance(lastFinger1, downFinger1) <= moveTriggerDistance &&
                 fingerDistance(lastFinger2, downFinger2) <= moveTriggerDistance;
     }

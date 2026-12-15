@@ -339,6 +339,9 @@
     <string name="cursor_size_description">标准光标的基准尺寸，高 DPI 屏上会再按输出缩放放大。只影响合成器画的标准光标。</string>
     <string name="pointer_speed">鼠标灵敏度</string>
     <string name="pointer_speed_description">同样的手指位移让指针走多远。100% 为原样。</string>
+    <string name="pointer_screen_pixels">触摸板按屏幕像素移动</string>
+    <string name="pointer_screen_pixels_description">让触摸板的手感与物理鼠标在屏幕上一致。</string>
+    <string name="pointer_screen_pixels_detail">关闭时手指位移直接作为容器输出像素的位移，与旧版本一致。打开时按画面显示尺寸与容器输出分辨率的比例换算：手指在屏幕上移动多少像素，指针就在屏幕上移动多少像素，和物理鼠标一样。只影响安卓侧的屏幕鼠标控件，外接物理鼠标不受影响。</string>
     <string name="section_audio_sound">声音设置</string>
 
 
