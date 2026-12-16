@@ -193,8 +193,8 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     /**
      * 最近一次实测到的停靠式系统键盘高度（px）。
      *
-     * <p>悬浮键盘不占屏幕底部，不会产生这个高度；输入法档用不上它（悬浮时内容区为 0），
-     * 快捷键 / 电脑键盘两档没有可沿用的 IME 高度时按键盘宽高比另算。</p>
+     * <p>悬浮键盘不占屏幕底部，不会产生这个高度；只供输入法档使用（悬浮时内容区为 0），
+     * 快捷键 / 电脑键盘两档按键盘宽高比自行计算。</p>
      */
     private int lastImeHeight;
 
@@ -326,8 +326,8 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
         UiUtils.setActivityEdgeToEdge(this);
         setContentView(binding.getRoot());
 
-        /* adjustNothing 下窗口不变形，系统键盘盖在画面最上层。面板内容区留出和它一样的高度，
-         * 于是系统键盘正好坐在那块区域上，面板在两档之间也不会改高度。
+        /* adjustNothing 下窗口不变形，系统键盘盖在画面最上层。输入法档的内容区留出和它一样
+         * 的高度，系统键盘正好坐在那块区域上。
          *
          * 悬浮键盘可见但不占底部（ime inset 为 0），不能拿"inset 是否为 0"判断键盘有没有弹，
          * 否则切成悬浮键盘会被当成收起、面板连同键盘一起关掉。可见性走 isVisible，高度另算。 */
@@ -1039,14 +1039,12 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     }
 
     /**
-     * 按当前档位与系统键盘形态计算内容区高度。
+     * 按当前档位计算内容区高度。
      *
      * <p>输入法档：内容区就是被系统键盘盖住的那一块。停靠键盘取最近一次的键盘高度；
      * 悬浮键盘不占屏幕底部，内容区收成 0，只留工具栏。</p>
      *
-     * <p>快捷键 / 电脑键盘两档：需要一块实际放内容的高度。停靠键盘沿用最近一次的键盘高度，
-     * 使这三档之间切换时面板高度不变；悬浮键盘（或本次会话还没量到过停靠键盘）没有这个
-     * 高度可用，按面板宽度与键盘自身宽高比算。</p>
+     * <p>快捷键 / 电脑键盘两档：不沿用系统键盘高度，只按面板宽度与键盘自身宽高比计算。</p>
      */
     private void applyKeyboardContentHeight() {
         if (binding == null)
@@ -1059,15 +1057,13 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             return;
         }
 
-        int target = !imeFloating && lastImeHeight > 0
-                ? lastImeHeight
-                : fallbackKeyboardHeight();
+        int target = fallbackKeyboardHeight();
         if (target > 0)
             setKeyboardContentHeight(target);
     }
 
     /**
-     * 没有可沿用的 IME 高度时，按键盘自身宽高比算内容区高度。
+     * 按键盘自身宽高比算内容区高度。
      *
      * <p>宽度依次取内容区、面板、窗口：呼出面板时内容区还没布局，先退回窗口宽度。</p>
      */
