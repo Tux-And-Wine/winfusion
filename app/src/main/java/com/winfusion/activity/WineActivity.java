@@ -571,7 +571,7 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
     @Override
     protected void onStop() {
         if (launcher != null)
-            launcher.stopControllerRouter();
+            launcher.releaseControllerInputs();
         // 页面离开就收起 HUD：后台不需要继续画，也省掉一次每秒的 invalidate
         if (binding != null)
             binding.androidHud.clear();
@@ -847,6 +847,8 @@ public class WineActivity extends AppCompatActivity implements LogDialogFragment
             launcher.releasePhysicalKeys();
         if (binding != null)
             binding.overlay.resetInputState();
+        if (launcher != null)
+            launcher.releaseControllerInputs();
         // 焦点没了，鼠标不能再算我们的（弹窗、分屏、回桌面都会走到这里）。
         updatePointerCapture(false);
     }

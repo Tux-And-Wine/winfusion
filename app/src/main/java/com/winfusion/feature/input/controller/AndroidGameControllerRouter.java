@@ -201,6 +201,26 @@ public class AndroidGameControllerRouter implements InputManager.InputDeviceList
         }
     }
 
+    /**
+     * 把所有手柄输入归中，但不改变任何手柄的连接状态。
+     *
+     * <p>页面退后台 / 失焦时只该松开按住的键与摇杆，不能让手柄在容器里"断开"。容器里的
+     * 游戏还在跑，而引擎多半只在开局枚举一次手柄，看到设备消失后不会因为设备回来再重新
+     * 接上——所以切一次屏回来，虚拟手柄控件就整个失效。物理手柄同理：它并没有被拔掉，
+     * 只是宿主暂时收不到按键。
+     */
+    public void releaseInputs() {
+        synchronized (stateLock) {
+            for (PhysicalController controller : byControllerId.values()) {
+                cancelVibration(controller);
+                controller.resetInputState();
+                publishLocked(controller.controllerId, controller.state);
+            }
+            virtualState.clear();
+            publishLocked(VirtualControllerId, virtualState);
+        }
+    }
+
     public void setDriver(GameControllerDriver driver) {
         synchronized (stateLock) {
             this.driver = driver;
@@ -934,6 +954,17 @@ public class AndroidGameControllerRouter implements InputManager.InputDeviceList
             this.controllerId = controllerId;
             this.device = device;
             vibrator = vibratorOf(device);
+        }
+
+        /** 松开当前输入并清掉轴缓存，下一次事件从真实值重新开始算。 */
+        private void resetInputState() {
+            state.clear();
+            for (int i = 0; i < 2; i++) {
+                rawLeft[i] = 0f;
+                shapedLeft[i] = 0f;
+                rawRight[i] = 0f;
+                shapedRight[i] = 0f;
+            }
         }
     }
 

@@ -676,8 +676,8 @@ public class Launcher {
         controllerRouter.start();
     }
 
-    public void stopControllerRouter() {
-        controllerRouter.stop();
+    public void releaseControllerInputs() {
+        controllerRouter.releaseInputs();
     }
 
     @Nullable
