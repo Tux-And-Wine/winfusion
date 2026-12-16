@@ -147,6 +147,9 @@ public class ButtonWidgetUiHandler extends UiHandler<LayoutButtonWidgetEditorBin
             @Override
             public void updateBinding(@Nullable Binding binding) {
                 getWidget().getConfig().bindings[index] = binding;
+                /* 槽位数量是按已填数量现算的：绑定一变就得重走一遍，否则填完第一个
+                 * 不会露出第二个，组合键永远只配得上一个绑定。 */
+                onWidgetChanged();
                 callConfigUpdate();
             }
         };
