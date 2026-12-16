@@ -21,21 +21,21 @@
     <string name="vulkan">Vulkan</string>
     <string name="opengl">OpenGL</string>
     <string name="directx_wrapper">DirectX 封装</string>
-    <string name="directx_type">DX 封装类型</string>
-    <string name="directx_type_description">DirectX 翻译层设置。</string>
+    <string name="directx_type">DirectX 封装类型</string>
+    <string name="directx_type_description">选择运行 DirectX 程序时使用的翻译层。</string>
     <string name="directx_type_dxvk">DXVK &amp; VKD3D</string>
     <string name="ddraw_wrapper">DirectDraw 封装</string>
-    <string name="ddraw_wrapper_description">DirectDraw 与 Direct3D 7 及更早版本走哪个实现，与 DXVK / VKD3D 相互独立。</string>
-    <string name="ddraw_wrapper_detail">DirectDraw 与 Direct3D 7 及更早版本走哪个实现，与上面的 DXVK / VKD3D 相互独立。&#10;&#10;· WineD3D：用 Wine 自带的 ddraw.dll，不用额外安装任何东西。&#10;· CNC DDraw：经典 2D 游戏的兼容层，提供窗口化、整数缩放、插值滤镜，配置在 ProgramData/cnc-ddraw/ddraw.ini。&#10;· D7VK：把 Direct3D 7 / 6 / 5 / 3 翻译成 Vulkan。只替换 32 位的 ddraw.dll，64 位仍用 Wine 自带那份。&#10;&#10;切换后需要重新启动容器才会生效。</string>
+    <string name="ddraw_wrapper_description">选择 DirectDraw 与 Direct3D 7 及更早版本的实现。</string>
+    <string name="ddraw_wrapper_detail">· WineD3D：使用 Wine 自带的 ddraw.dll。\n· CNC DDraw：经典 2D 游戏的兼容层，支持窗口化、整数缩放和插值滤镜。\n· D7VK：将 Direct3D 7 / 6 / 5 / 3 翻译为 Vulkan，仅替换 32 位的 ddraw.dll。\n\n此项与 DXVK / VKD3D 设置相互独立。\n\n切换后需要重启容器。</string>
     <string name="vkd3d_feature_level">特性等级</string>
     <string name="vkd3d_frame_rate">帧率上限</string>
     <string name="vkd3d_frame_rate_unlimited">不限制</string>
-    <string name="vkd3d_frame_rate_tips">留空或输入 0 表示不限制；其余接受 1–240。</string>
+    <string name="vkd3d_frame_rate_tips">留空或输入 0 表示不限制；其他情况下可输入 1–240。</string>
     <string name="vkd3d_present_mode">交换链呈现模式</string>
     <string name="vkd3d_present_mode_default">不指定</string>
-    <string name="vkd3d_frame_rate_detail">限制 VKD3D 每秒最多渲染多少帧，写进环境变量 VKD3D_FRAME_RATE。&#10;&#10;0 表示不限制。限制帧率能压低发热和功耗；配合「交换链呈现模式」选 MAILBOX，可以避免高刷屏被垂直同步拖成低刷新率。&#10;&#10;DXVK 那边有同名的 DXVK_FRAME_RATE，两者的作用完全一样。</string>
-    <string name="vkd3d_present_mode_detail">决定渲染完的帧怎么交给屏幕，写进环境变量 VKD3D_SWAPCHAIN_PRESENT_MODE。&#10;&#10;不指定：由 vkd3d-proton 按 D3D12 的 Present 参数自己决定，通常是垂直同步。&#10;FIFO：垂直同步，无撕裂，延迟最高。&#10;MAILBOX：三重缓冲，队列满时丢弃旧帧、不阻塞，无撕裂且延迟低。需要驱动支持。&#10;IMMEDIATE：不等垂直同步，延迟最低，可能出现撕裂。需要驱动支持。&#10;FIFO_RELAXED：能跟上就垂直同步，掉帧时不等。&#10;FIFO_LATEST_READY：取最新画完的那帧显示，介于 FIFO 与 MAILBOX 之间。</string>
-    <string name="vkd3d_feature_level_detail">VKD3D 向程序声明的 Direct3D 特性等级，写进环境变量 VKD3D_FEATURE_LEVEL。&#10;&#10;默认 12.1。12.2 需要驱动提供额外的 Vulkan 特性，部分设备上会失败；老游戏不需要那么高的等级，降到 11.x 反而更稳。</string>
+    <string name="vkd3d_frame_rate_detail">限制 VKD3D 每秒最多渲染的帧数。\n\n0 表示不限制。限制帧率可降低发热和功耗；配合「交换链呈现模式」中的 MAILBOX 可避免高刷新率屏幕受垂直同步限制。\n\nDXVK 也有对应的帧率上限。</string>
+    <string name="vkd3d_present_mode_detail">控制渲染完成的帧如何交给屏幕。\n\n· 不指定：由 VKD3D 根据程序设置决定，通常为垂直同步。\n· FIFO：垂直同步，无撕裂，延迟最高。\n· MAILBOX：三重缓冲，队列满时丢弃旧帧，不阻塞，无撕裂且延迟较低，需要驱动支持。\n· IMMEDIATE：不等待垂直同步，延迟最低，可能撕裂，需要驱动支持。\n· FIFO_RELAXED：能跟上时垂直同步，掉帧时跳过同步。\n· FIFO_LATEST_READY：显示最新完成的帧，介于 FIFO 与 MAILBOX 之间。</string>
+    <string name="vkd3d_feature_level_detail">选择 VKD3D 向程序报告的最大 Direct3D 特性等级。\n\n默认 12.1。12.2 需要驱动提供额外的 Vulkan 功能，部分设备上会失败；较老的游戏降到 11.x 可能更稳定。</string>
     <string name="ddraw_wrapper_cnc">CNC DDraw</string>
     <string name="ddraw_wrapper_d7vk">D7VK</string>
     <string name="win_components">Wine 函数库</string>
@@ -50,7 +50,7 @@
     <string name="container_work_dir">容器工作目录</string>
     <string name="creation_date">创建日期</string>
     <string name="wine_version_at_creation">Wine 版本</string>
-    <string name="lnk_name">Lnk名称</string>
+    <string name="lnk_name">LNK 名称</string>
     <string name="uuid">UUID</string>
     <string name="region">区域</string>
 
@@ -65,7 +65,7 @@
     <string name="scale">缩放</string>
     <string name="opacity">不透明度</string>
     <string name="overlay_opacity">按键透明度</string>
-    <string name="overlay_opacity_description">全局统一缩放所有按键，所有方案共用这一个值；100% 时各按键保持各自的透明度。</string>
+    <string name="overlay_opacity_description">统一调整所有虚拟按键的透明度，所有方案共用此设置；100% 时保持各按键原有透明度。</string>
     <string name="opacity_percent">%1$d%%</string>
 
     <string name="landscape">横屏</string>
@@ -77,30 +77,30 @@
     <string name="pulse_audio">PulseAudio</string>
 
     <string name="audio_path">音频通路</string>
-    <string name="audio_path_description">AAudio 直通延迟更低，PulseAudio 会起守护进程混音。</string>
-    <string name="audio_path_pulse">PulseAudio（守护进程）</string>
-    <string name="audio_path_aaudio">AAudio（不起守护进程）</string>
+    <string name="audio_path_description">选择容器播放音频的路径。</string>
+    <string name="audio_path_pulse">PulseAudio（混音）</string>
+    <string name="audio_path_aaudio">AAudio（直通）</string>
     <string name="audio_backend">PulseAudio 后端</string>
-    <string name="audio_backend_description">PulseAudio 守护进程的后端。</string>
+    <string name="audio_backend_description">选择 PulseAudio 使用的音频接口。</string>
     <string name="audio_volume_gain">PulseAudio 音量</string>
     <string name="audio_latency">PulseAudio 延迟</string>
 
     <string name="soundfont">音色库</string>
-    <string name="midi_soundfont">MIDI音色库</string>
-    <string name="midi_volume_gain">MIDI音量</string>
+    <string name="midi_soundfont">MIDI 音色库</string>
+    <string name="midi_volume_gain">MIDI 音量</string>
     <string name="auto">自动</string>
 
     <string name="reset">重置</string>
     <string name="reset_setting_to_default">是否将此设置重置为默认值？</string>
 
-    <string name="choose_vulkan_driver">选择Vulkan驱动</string>
+    <string name="choose_vulkan_driver">选择 Vulkan 驱动</string>
     <string name="mesa">Mesa</string>
     <string name="choose_mesa_version">选择 Mesa 版本</string>
-    <string name="graphics_mesa_description">Mesa 上游官方包：turnip 提供 Vulkan，zink 提供 OpenGL，两者版本绑定。</string>
-    <string name="config_vulkan_driver">配置Vulkan驱动</string>
+    <string name="graphics_mesa_description">Mesa 驱动包：Turnip 提供 Vulkan，Zink 提供 OpenGL。</string>
+    <string name="config_vulkan_driver">配置 Vulkan 驱动</string>
 
-    <string name="choose_opengl_driver">选择OpenGL驱动</string>
-    <string name="config_opengl_driver">配置OpenGL驱动</string>
+    <string name="choose_opengl_driver">选择 OpenGL 驱动</string>
+    <string name="config_opengl_driver">配置 OpenGL 驱动</string>
 
     <string name="choose_directx_8_11_wrapper">DXVK 版本</string>
     <string name="choose_directx_12_wrapper">VKD3D 版本</string>
@@ -110,10 +110,10 @@
     <string name="dxvk_frame_latency">最大排队帧数</string>
     <string name="dxvk_hide_gpu">隐藏 GPU 厂商</string>
     <string name="dxvk_hide_gpu_none">不隐藏</string>
-    <string name="dxvk_frame_rate_detail">限制 DXVK 每秒最多渲染多少帧，同时写 dxgi.maxFrameRate 与 d3d9.maxFrameRate 两行（前者管 D3D10/11，后者管 D3D9 及更早）。&#10;&#10;0 表示不限制。限制帧率能压低发热与功耗；配合高刷新率屏幕时可以减少无谓的满帧渲染。</string>
-    <string name="dxvk_device_memory_detail">对程序报告的显存上限，写 dxvk.conf 的 dxgi.maxDeviceMemory（单位 MiB）。&#10;&#10;0 表示不限制。调低它能让程序更保守地分配贴图与缓冲，在显存紧张的设备上反而更稳；调高不会真的增加显存，只会让程序按更大的空间去规划。</string>
-    <string name="dxvk_frame_latency_detail">允许排队的最大帧数，写 dxvk.conf 的 dxgi.maxFrameLatency。&#10;&#10;0 表示不限制。调小能降低输入延迟：1 表示渲染完一帧就交给屏幕、不额外排队；数值越大越平滑但延迟越高。</string>
-    <string name="dxvk_hide_gpu_detail">对程序隐藏指定厂商的 GPU，写 dxvk.conf 的 dxgi.hideNvidiaGpu / hideAmdGpu / hideIntelGpu。&#10;&#10;有些游戏按显卡厂商走不同的渲染路径或画质预设，隐藏掉不想要的那条比伪装成另一块卡更省事。注意它只影响 DXVK，不影响 wined3d。</string>
+    <string name="dxvk_frame_rate_detail">限制 DXVK 每秒最多渲染的帧数。\n\n0 表示不限制。限制帧率可降低发热和功耗，并减少高刷新率屏幕下不必要的渲染。</string>
+    <string name="dxvk_device_memory_detail">设置程序可见的显存上限，单位为 MB。\n\n0 表示不限制。调低后程序会更保守地分配贴图与缓冲，在显存较少的设备上可能更稳定；调高不会增加实际显存，只会让程序按更大的空间规划。</string>
+    <string name="dxvk_frame_latency_detail">设置允许排队的最大帧数。\n\n0 表示不限制。调低可减少输入延迟：1 表示渲染完一帧就交给屏幕，不额外排队；调高画面更平滑，但延迟更高。</string>
+    <string name="dxvk_hide_gpu_detail">对程序隐藏指定厂商的显卡。\n\n有些游戏会按显卡厂商选择渲染路径或画质预设，隐藏不想要的厂商比伪装成另一块卡更简单。\n\n仅对 DXVK 生效，不影响 WineD3D。</string>
     <string name="dxvk_number_tips">留空或输入 0 表示不限制。</string>
     <string name="vkd3d_settings">VKD3D 设置</string>
     <string name="wined3d_settings">WineD3D 设置</string>
@@ -121,50 +121,50 @@
     <string name="wined3d_sample_count">强制采样数</string>
     <string name="wined3d_sample_count_off">不强制</string>
     <string name="wined3d_ffp_hlsl">固定管线用 HLSL</string>
-    <string name="wined3d_shader_model_detail">限制 wined3d 允许使用的最高着色器模型，写注册表 Software\Wine\Direct3D 下的 MaxShaderModelVS / HS / DS / GS / PS / CS 六个值。&#10;&#10;不限制表示按程序申请的给。老游戏在新版本下出现画面错乱、模型缺失时，压到 2 或 3 常常能恢复。&#10;&#10;只对 wined3d 生效；DXVK 是原生 DLL，不读这些值。</string>
-    <string name="wined3d_sample_count_detail">强制 wined3d 使用指定的多重采样数量，写注册表 SampleCount，同时打开 MultisampleTextures。&#10;&#10;不强制表示由程序自己决定。强制采样数与程序申请的不一致时，部分程序会直接报错或画面异常，只在明确需要时开。</string>
-    <string name="wined3d_ffp_hlsl_detail">让固定管线（FFP）改用 HLSL 实现，写注册表 ffp_hlsl。&#10;&#10;wine 默认用 GLSL 实现固定管线；个别老游戏在 HLSL 路径下表现更好（或反之）。只在遇到固定管线相关的画面问题时切换验证。</string>
+    <string name="wined3d_shader_model_detail">限制 WineD3D 允许使用的最高着色器模型。\n\n不限制表示按程序申请的值。老游戏在新版本下出现画面错乱或模型缺失时，调到 2 或 3 通常可以恢复。\n\n仅对 WineD3D 生效；DXVK 为原生 DLL，不读取此设置。</string>
+    <string name="wined3d_sample_count_detail">强制 WineD3D 使用指定的多重采样数，并启用多重采样纹理。\n\n不强制由程序自行决定。强制值与程序申请的不一致时，部分程序会报错或画面异常，建议只在明确需要时开启。</string>
+    <string name="wined3d_ffp_hlsl_detail">固定管线（FFP）改用 HLSL 实现。\n\nWine 默认使用 GLSL；个别老游戏在 HLSL 路径下表现更好（或更差）。遇到固定管线相关的画面问题时，可用它对比切换。</string>
     <string name="wined3d">WineD3D</string>
 
     <!-- 容器 -> 图形 -> Vulkan 驱动：rootfs 内置的 wrapper，不是可安装的驱动包 -->
     <string name="vulkan_wrapper">Vulkan 包装层</string>
     <string name="vulkan_adrenotools_driver">Adrenotools 驱动</string>
     <string name="adrenotools_driver">Adrenotools 驱动</string>
-    <string name="adrenotools_zip_only_description">这个分类只接受 adrenotools 驱动包（zip 格式）。</string>
-    <string name="adrenotools_invalid_description">不是有效的 adrenotools 驱动包：zip 里需要 meta.json 与驱动库文件。</string>
-    <string name="vulkan_adrenotools_driver_description">仅在 Vulkan 驱动选择「Vulkan 包装层」时生效。不选则由包装层直接调用系统 Vulkan 驱动。</string>
+    <string name="adrenotools_zip_only_description">此分类仅接受 Adrenotools 驱动包（zip 格式）。</string>
+    <string name="adrenotools_invalid_description">无效的 Adrenotools 驱动包：zip 中需要包含 meta.json 和驱动库文件。</string>
+    <string name="vulkan_adrenotools_driver_description">选择 Adrenotools 驱动包；不选时使用系统 Vulkan 驱动。</string>
     <string name="vulkan_adrenotools_none">不使用（系统 Vulkan）</string>
     <!-- 容器 -> 图形 -> 驱动类型（决定图形页出现哪些行） -->
     <string name="driver_type">驱动类型</string>
-    <string name="driver_type_description">决定这个容器用哪一套图形驱动。两种类型的区别在于下面出现的行不同。</string>
+    <string name="driver_type_description">选择容器使用的图形驱动类型；不同驱动类型会显示不同的选项。</string>
     <string name="driver_type_mesa">Mesa</string>
-    <string name="driver_type_wrapper">Wrapper</string>
+    <string name="driver_type_wrapper">Vulkan 包装层</string>
     <string name="opengl_driver">OpenGL 驱动</string>
-    <string name="opengl_driver_mesa_description">OpenGL 固定使用所选 Mesa 包中的 zink，版本跟随上面的整包版本。</string>
-    <string name="opengl_driver_zink_mesa">zink · Mesa %1$s</string>
-    <string name="opengl_driver_wrapper_description">使用 rootfs 自带 Mesa 的 OpenGL 后端。Zink 经 Vulkan 包装层渲染，KGSL 直接驱动 GPU。</string>
+    <string name="opengl_driver_mesa_description">OpenGL 使用上方所选 Mesa 包中的 Zink，版本随该包变化。</string>
+    <string name="opengl_driver_zink_mesa">Zink · Mesa %1$s</string>
+    <string name="opengl_driver_wrapper_description">Zink 通过 Vulkan 包装层渲染，KGSL 直接驱动 GPU。</string>
     <string name="opengl_driver_zink">Zink</string>
     <string name="opengl_driver_kgsl">KGSL</string>
 
     <!-- 容器 -> 图形 -> Vulkan 插件（仅 Wrapper 驱动显示） -->
     <string name="section_graphics_vulkan_plugins">Vulkan 插件（不稳定）</string>
     <string name="graphics_bcn_layer">BCn 解码层（不稳定）</string>
-    <string name="graphics_bcn_layer_description">驱动不支持 BC 格式时用计算着色器解码。仅在驱动类型为 Wrapper 时生效。</string>
-    <string name="graphics_bcn_layer_detail">对应 rootfs 里的隐式层 libbcn_layer。启用时写入 ENABLE_BCN_COMPUTE=1 与 BCN_COMPUTE_AUTO=1（驱动自身支持 BC 时让层自动让路）。\n\n这是 leegao/bcn_layer，会拦截 Vulkan 的图像创建与缓冲区拷贝，可能不稳定；默认关闭，切到 Mesa 驱动包后即使这里打开也不会注入。</string>
+    <string name="graphics_bcn_layer_description">驱动不支持 BC 压缩格式时用计算着色器解码。</string>
+    <string name="graphics_bcn_layer_detail">会拦截 Vulkan 图像创建与缓冲区拷贝，可能影响稳定性；默认关闭。\n\n使用 Mesa 驱动包时不会启用。</string>
     <string name="graphics_mali_compat_layer">Mali 兼容层（不稳定）</string>
-    <string name="graphics_mali_compat_layer_description">给 vkd3d 补 Mali 驱动缺少的 Vulkan 能力。仅在驱动类型为 Wrapper 时生效。</string>
-    <string name="graphics_mali_compat_layer_detail">对应 rootfs 里的隐式层 libdxvk_mali_compat_layer。启用时写入 ENABLE_DXVK_MALI_COMPAT_LAYER=1。\n\n这是 leegao/compat_layer，主要服务 vkd3d / D3D12，会拦截 Vulkan 调用，可能不稳定，默认关闭。</string>
+    <string name="graphics_mali_compat_layer_description">为 VKD3D 补充 Mali 驱动缺少的 Vulkan 功能。</string>
+    <string name="graphics_mali_compat_layer_detail">为 VKD3D / D3D12 补充 Mali 驱动缺少的 Vulkan 功能。\n\n会拦截 Vulkan 调用，可能影响稳定性；默认关闭。</string>
     <string name="graphics_descriptor_buffer_layer">Descriptor Buffer 层（不稳定）</string>
-    <string name="graphics_descriptor_buffer_layer_description">驱动不支持 VK_EXT_descriptor_buffer 时用命令缓冲模拟。仅在驱动类型为 Wrapper 时生效。</string>
-    <string name="graphics_descriptor_buffer_layer_detail">对应 rootfs 里的隐式层 libdescriptor_buffer_layer。启用时写入 ENABLE_COMPAT_DESCRIPTOR_BUFFER_LAYER=1。\n\n这是 leegao/descriptor_buffer_layer，会拦截 Vulkan 调用，可能不稳定，默认关闭。</string>
+    <string name="graphics_descriptor_buffer_layer_description">驱动不支持 VK_EXT_descriptor_buffer 时用命令缓冲模拟。</string>
+    <string name="graphics_descriptor_buffer_layer_detail">会拦截 Vulkan 调用，可能影响稳定性；默认关闭。</string>
 
-    <string name="choose_wine">选择Wine</string>
-    <string name="choose_box64">选择Box64</string>
-    <string name="choose_fex">选择FEX</string>
-    <string name="box64_preset">Box64预设</string>
-    <string name="box64_preset_description">注入到启动进程的Box64动态翻译预设。</string>
+    <string name="choose_wine">切换版本</string>
+    <string name="choose_box64">选择 Box64</string>
+    <string name="choose_fex">选择 FEX</string>
+    <string name="box64_preset">Box64 预设</string>
+    <string name="box64_preset_description">启动容器时注入的 Box64 预设。</string>
     <string name="manage_box64_presets">管理预设</string>
-    <string name="manage_box64_presets_description">创建、编辑、导入或导出Box64预设。</string>
+    <string name="manage_box64_presets_description">创建、编辑、导入或导出 Box64 预设。</string>
     <string name="import_preset">导入预设</string>
     <string name="export_preset">导出</string>
     <string name="delete_preset">删除</string>
@@ -177,7 +177,7 @@
     <string name="no_custom_presets">暂无自定义预设，从内置预设创建一个吧。</string>
     <string name="empty_preset_name">预设名称不能为空。</string>
     <string name="preset_exported">预设已导出。</string>
-    <string name="preset_import_failed">预设导入失败。</string>
+    <string name="preset_import_failed">无法导入预设。</string>
     <string name="builtin_preset">内置</string>
     <string name="custom_preset">自定义</string>
     <string name="builtin_preset_edit_hint">内置预设不能直接编辑，请先复制后再修改。</string>
@@ -185,25 +185,25 @@
     <string name="preset_copy_suffix">（副本）</string>
     <string name="preset_duplicated">预设已复制。</string>
     <string name="preset_imported">预设已导入。</string>
-    <string name="preset_name_conflict">已存在同名预设"%1$s"，是否继续？</string>
+    <string name="preset_name_conflict">已存在名为“%1$s”的预设，是否继续？</string>
     <string name="preset_name_still_conflict">名称仍与现有预设冲突，请另取一个名称。</string>
 
-    <string name="wine_version_description">此容器运行使用的 Wine 包。</string>
-    <string name="box64_version_description">用于翻译 x86_64 程序的 Box64 包。</string>
+    <string name="wine_version_description">选择容器使用的 Wine 版本。</string>
+    <string name="box64_version_description">选择用于翻译 x86_64 程序的 Box64 版本。</string>
 
     <string name="fex">FEX</string>
-    <string name="fex_description">ARM64EC Wine 的模拟设置。</string>
+    <string name="fex_description">选择 ARM64EC 下的 64 位与 32 位模拟器。</string>
     <string name="simulation_settings">模拟设置</string>
-    <string name="fex_version_description">ARM64EC 下用于翻译 x86_64 程序的 FEX 包。</string>
+    <string name="fex_version_description">选择 ARM64EC 下使用的 FEX 版本。</string>
     <string name="fex_preset">FEX 预设</string>
-    <string name="fex_preset_description">注入到启动进程的 FEX-Emu 预设。</string>
+    <string name="fex_preset_description">启动容器时注入的 FEX 预设。</string>
     <string name="section_emulator_64">64 位（x86-64）</string>
     <string name="section_emulator_32">32 位（x86）</string>
     <string name="section_emulator_presets">预设</string>
     <string name="fex_hodll64">HODLL64（64 位模拟器）</string>
-    <string name="fex_hodll64_description">ARM64EC 下运行 64 位（x86-64）模块所使用的模拟器。</string>
+    <string name="fex_hodll64_description">选择运行 64 位（x86-64）程序使用的模拟器。</string>
     <string name="fex_hodll">HODLL（32 位模拟器）</string>
-    <string name="fex_hodll_description">ARM64EC 下运行 32 位（wow64）模块所使用的模拟器。</string>
+    <string name="fex_hodll_description">选择运行 32 位（wow64）程序使用的模拟器。</string>
     <string name="fex_hodll64_fex">libarm64ecfex.dll</string>
     <string name="fex_hodll64_box64ec">box64ec.dll</string>
     <string name="fex_hodll_libwow64fex">libwow64fex.dll</string>
@@ -212,39 +212,39 @@
     <string name="manage_fex_presets_description">创建、编辑、导入或导出 FEX 预设。</string>
 
     <string name="wowbox64">wowbox64</string>
-    <string name="wowbox64_version_description">提供 wowbox64.dll 的 wowbox64 包。仅在 32 位模拟器选为 wowbox64 时使用。</string>
+    <string name="wowbox64_version_description">选择 32 位模拟器为 wowbox64 时使用的版本。</string>
 
     <string name="box64ec">Box64EC</string>
-    <string name="box64ec_version_description">ARM64EC 下用于翻译 x86-64 程序的 Box64EC 包。</string>
+    <string name="box64ec_version_description">选择 64 位（x86-64）程序使用的 Box64EC 版本。</string>
 
-    <string name="switch_wine_prefix_title">切换 Wine 版本</string>
-    <string name="switch_wine_prefix_description">此容器的 Wine 前缀已初始化。切换 Wine 版本将删除当前的 Wine 前缀，并在下次启动时重新配置。</string>
+    <string name="switch_wine_prefix_title">切换版本</string>
+    <string name="switch_wine_prefix_description">当前容器已创建 Wine 前缀。切换版本会删除该前缀，并在下次启动容器时重新创建。</string>
     <string name="switch_wine_prefix_continue">继续</string>
     <string name="switch_wine_prefix_warning_title">删除 Wine 前缀</string>
-    <string name="switch_wine_prefix_warning_description">此操作将永久删除 Wine 前缀，包括其中的 C 盘、已安装应用及所有数据，且不可恢复。</string>
+    <string name="switch_wine_prefix_warning_description">将永久删除 Wine 前缀，包括 C 盘、已安装的应用和其中的全部数据，无法恢复。</string>
     <string name="switch_wine_prefix_delete">删除并切换</string>
-    <string name="switch_wine_prefix_failed">删除 Wine 前缀失败。</string>
+    <string name="switch_wine_prefix_failed">无法删除 Wine 前缀。</string>
 
     <string name="env_vars">环境变量</string>
-    <string name="container_env_vars_description">注入到启动进程的环境变量。</string>
+    <string name="container_env_vars_description">设置在容器启动时注入的环境变量。</string>
     <string name="env_var_name">名称</string>
     <string name="stability">稳定</string>
     <string name="compatibility">兼容</string>
-    <string name="intermediate">快速</string>
+    <string name="intermediate">均衡</string>
     <string name="performance">性能</string>
     <string name="env_var_value">值</string>
     <string name="env_var_edit">编辑变量</string>
     <string name="remove">删除</string>
     <string name="env_var_add">添加变量</string>
-    <string name="env_vars_empty">还没有环境变量，点击右上角 + 添加一个。</string>
+    <string name="env_vars_empty">暂无环境变量，点击右上角 + 添加。</string>
     <string name="env_var_exists">环境变量已存在。</string>
     <string name="env_var_import">从其他容器导入</string>
     <string name="env_var_import_source">选择来源容器</string>
-    <string name="env_var_import_no_container">没有其它容器可以导入。</string>
+    <string name="env_var_import_no_container">没有其他容器可供导入。</string>
     <string name="env_var_import_empty">该容器没有环境变量。</string>
     <string name="env_var_import_done">已导入 %1$d 个变量。</string>
     <string name="env_var_import_title">从「%1$s」导入</string>
-    <string name="env_var_import_summary">新增 %1$d 个，已存在 %2$d 个。已存在的要不要覆盖由下面决定。</string>
+    <string name="env_var_import_summary">新增 %1$d 个，已存在 %2$d 个。是否覆盖已有变量请在下方选择。</string>
     <string name="env_var_import_section_new">新增</string>
     <string name="env_var_import_section_conflict">已存在</string>
     <string name="env_var_import_overwrite_all">全部覆盖</string>
@@ -253,11 +253,11 @@
     <string name="env_var_import_incoming">来源：%1$s</string>
     <string name="preset_custom">自定义…</string>
     <string name="drives">挂载盘</string>
-    <string name="container_drives_description">挂载到 Wine 前缀的磁盘。</string>
+    <string name="container_drives_description">管理挂载到容器的磁盘和文件夹。</string>
     <string name="drive_letter">盘符</string>
     <string name="drive_path">路径</string>
     <string name="drive_add">添加磁盘</string>
-    <string name="drives_empty">还没有挂载盘，点击右上角 + 添加一个。</string>
+    <string name="drives_empty">暂无挂载盘，点击右上角 + 添加。</string>
     <string name="drive_edit">编辑磁盘</string>
     <string name="browse_path">浏览</string>
     <string name="drive_path_resolve_failed">无法解析所选路径，请手动输入。</string>
@@ -270,18 +270,18 @@
     <string name="drives_need_save_description">挂载盘已修改，是否保存更改？</string>
     <string name="env_vars_need_save_description">环境变量已修改，是否保存更改？</string>
 
-    <string name="container_win_components_description">设置 Wine 的函数库实现。</string>
+    <string name="container_win_components_description">选择 Wine 函数库的实现方式。</string>
     <string name="win_components_need_save_description">Wine 函数库已修改，是否保存更改？</string>
     <string name="win_components_load_failed">加载 Wine 函数库列表失败。</string>
-    <string name="builtin_only">内建(Wine)</string>
-    <string name="native_only">原装(Windows)</string>
+    <string name="builtin_only">内建（Wine）</string>
+    <string name="native_only">原装（Windows）</string>
     <string name="builtin_native">内建先于原装</string>
     <string name="native_builtin">原装先于内建</string>
     <string name="general">常规</string>
 
-    <string name="empty_container_list_description">未找到容器，请先创建一个。</string>
-    <string name="empty_shortcut_list_description">未找到快捷方式，请先在容器中创建一个。</string>
-    <string name="empty_content_list_description">未找到内容，请先安装一个。</string>
+    <string name="empty_container_list_description">暂无容器，请先创建一个。</string>
+    <string name="empty_shortcut_list_description">暂无快捷方式，请先在容器中创建。</string>
+    <string name="empty_content_list_description">暂无组件，请先安装。</string>
 
     <string name="contents_manager">组件管理</string>
     <string name="contents_manager_description">安装和卸载 Wine、Box64、显卡驱动等组件。</string>
@@ -307,9 +307,9 @@
     <string name="target_file_path">目标文件路径</string>
 
     <string name="settings">设置</string>
-    <string name="container_settings_description">编辑此容器的特定设置</string>
+    <string name="container_settings_description">编辑此容器的设置。</string>
 
-    <string name="shortcut_settings_description">编辑此快捷方式的特定设置</string>
+    <string name="shortcut_settings_description">编辑此快捷方式的设置。</string>
 
     <string name="install">安装</string>
     <string name="installed">已安装</string>
@@ -319,7 +319,7 @@
 
     <string name="info">信息</string>
     <string name="container_info_description">容器名称、区域、创建日期</string>
-    <string name="shortcut_info_description">快捷方式名称、执行参数、区域</string>
+    <string name="shortcut_info_description">查看快捷方式的名称、执行参数与区域。</string>
 
 
     <string name="registry_editor">注册表编辑器</string>
@@ -334,26 +334,26 @@
     <string name="section_general_input">输入与剪贴板</string>
 
     <string name="import_cursor_theme">导入光标主题</string>
-    <string name="import_cursor_theme_description">选一个 Linux 光标主题包（zip、tar.xz、tar.gz、tar 都认）。可以去 KDE / XFCE 的主题站（例如 store.kde.org、xfce-look.org）下载，再导入这里——会解压到容器里的 usr/share/icons。</string>
+    <string name="import_cursor_theme_description">导入 Linux 光标主题包（支持 zip、tar.xz、tar.gz、tar）。</string>
     <string name="import_cursor_theme_confirm_message">导入「%1$s」？\n\n同名主题会被整个覆盖。</string>
     <string name="import_cursor_theme_progress">正在导入光标主题…</string>
-    <string name="import_cursor_theme_done">已导入「%1$s」（%2$d 个条目）到 usr/share/icons。\n\n重开一次容器即可生效。</string>
-    <string name="import_cursor_theme_failed">导入失败：%1$s</string>
+    <string name="import_cursor_theme_done">已导入「%1$s」（%2$d 个条目）。\n\n重启容器后生效。</string>
+    <string name="import_cursor_theme_failed">无法导入光标主题：%1$s</string>
     <string name="cursor_theme">光标主题</string>
-    <string name="cursor_theme_description">合成器用哪套 Xcursor 主题画标准光标。主题在下面导入；选第一项时沿用容器环境变量，容器没设就用内置的 Notwaita-White。</string>
+    <string name="cursor_theme_description">选择合成器绘制标准光标使用的主题。</string>
     <string name="cursor_theme_follow_container">跟随容器环境变量</string>
     <string name="cursor_theme_delete">删除光标主题</string>
     <string name="cursor_theme_delete_none">当前没有选中已导入的主题。</string>
-    <string name="cursor_theme_delete_confirm_message">把「%1$s」从 usr/share/icons 删掉？要恢复只能重新导入。</string>
+    <string name="cursor_theme_delete_confirm_message">删除光标主题「%1$s」？删除后需要重新导入才能恢复。</string>
     <string name="cursor_theme_deleted">已删除光标主题</string>
-    <string name="cursor_theme_delete_failed">删除失败：%1$s</string>
+    <string name="cursor_theme_delete_failed">无法删除光标主题：%1$s</string>
     <string name="cursor_size">光标大小</string>
-    <string name="cursor_size_description">标准光标的基准尺寸，高 DPI 屏上会再按输出缩放放大。只影响合成器画的标准光标。</string>
+    <string name="cursor_size_description">设置标准光标的基准大小，高 DPI 屏幕会按缩放比例放大。</string>
     <string name="pointer_speed">鼠标灵敏度</string>
-    <string name="pointer_speed_description">同样的手指位移让指针走多远。100% 为原样。</string>
+    <string name="pointer_speed_description">设置触摸移动时指针的移动速度，100% 为原始速度。</string>
     <string name="pointer_screen_pixels">触摸板按屏幕像素移动</string>
-    <string name="pointer_screen_pixels_description">让触摸板的手感与物理鼠标在屏幕上一致。</string>
-    <string name="pointer_screen_pixels_detail">关闭时手指位移直接作为容器输出像素的位移，与旧版本一致。打开时按画面显示尺寸与容器输出分辨率的比例换算：手指在屏幕上移动多少像素，指针就在屏幕上移动多少像素，和物理鼠标一样。只影响安卓侧的屏幕鼠标控件，外接物理鼠标不受影响。</string>
+    <string name="pointer_screen_pixels_description">让触摸板按屏幕像素移动，手感与物理鼠标一致。</string>
+    <string name="pointer_screen_pixels_detail">关闭时，手指在触摸板上的位移直接作为容器输出像素的位移。\n\n开启后，按画面显示尺寸与容器输出分辨率的比例换算：手指在屏幕上移动多少像素，指针就移动多少像素，手感与物理鼠标一致。\n\n只影响安卓侧的屏幕鼠标控件，外接物理鼠标不受影响。</string>
     <string name="section_audio_sound">声音设置</string>
 
 
@@ -369,7 +369,7 @@
     <string name="create_shortcut_description">从容器的驱动器中选择文件创建快捷方式。</string>
     <string name="create_shortcut_name">快捷方式名称</string>
     <string name="create_shortcut_creating">正在创建快捷方式…</string>
-    <string name="create_shortcut_failed">创建快捷方式失败。</string>
+    <string name="create_shortcut_failed">无法创建快捷方式。</string>
     <string name="create_shortcut_succeeded">快捷方式已创建。</string>
 
     <string name="clear_cache">清除缓存</string>
@@ -377,23 +377,23 @@
     <string name="clear_cache_warning_description">清除容器与应用的缓存？壁纸、着色器缓存等文件会在下次启动时自动重建。</string>
     <string name="clearing_cache">正在清除缓存…</string>
     <string name="clear_cache_succeeded">缓存已清除。</string>
-    <string name="clear_cache_failed">清除缓存失败。</string>
+    <string name="clear_cache_failed">无法清除缓存。</string>
 
     <string name="duplicate">复制</string>
-    <string name="duplicate_container_description">创建容器C盘及其设置的副本。</string>
+    <string name="duplicate_container_description">复制该容器的 C 盘和设置。</string>
     <string name="duplicating_container">正在复制容器…</string>
     <string name="duplicate_container_succeeded">容器已复制。</string>
-    <string name="duplicate_container_failed">复制容器失败。</string>
+    <string name="duplicate_container_failed">无法复制容器。</string>
 
     <string name="delete">删除</string>
-    <string name="delete_container_description">永久删除容器的设置和C盘。</string>
+    <string name="delete_container_description">永久删除该容器的设置和 C 盘。</string>
 
-    <string name="delete_container_warning_description">此操作将不可逆地删除此容器C盘的所有文件及其设置。</string>
-    <string name="delete_container_failed">删除容器失败。</string>
+    <string name="delete_container_warning_description">将永久删除该容器 C 盘中的所有文件及其设置，无法恢复。</string>
+    <string name="delete_container_failed">无法删除容器。</string>
 
     <string name="registry_not_found_description">未找到注册表，请先启动容器。</string>
     <string name="registry_need_save_description">注册表已修改，是否保存更改？</string>
-    <string name="registry_default">(默认)</string>
+    <string name="registry_default">（默认）</string>
     <string name="unset">未设置</string>
     <string name="unsupported">不支持</string>
     <string name="details">详情</string>
@@ -405,15 +405,15 @@
     <string name="name_duplicate_description">名称已存在。</string>
     <string name="edit_registry_item">编辑注册表项</string>
     <string name="edit_registry_value">编辑注册表值</string>
-    <string name="export_to_reg">导出为.reg</string>
+    <string name="export_to_reg">导出为 .reg 文件</string>
 
     <string name="delete_registry_item_description">是否删除此注册表项及其所有子项？</string>
     <string name="delete_registry_value_description">是否删除此注册表值？</string>
 
     <string name="registry_type_sz">字符串值</string>
     <string name="registry_type_binary">二进制值</string>
-    <string name="registry_type_dword">DWORD (32位) 值</string>
-    <string name="registry_type_qword">QWORD (64位) 值</string>
+    <string name="registry_type_dword">DWORD（32 位）值</string>
+    <string name="registry_type_qword">QWORD（64 位）值</string>
     <string name="registry_type_multi_sz">多字符串值</string>
     <string name="registry_type_expand_sz">可扩展字符串值</string>
     <string name="registry_type_raw">原始值</string>
@@ -435,66 +435,60 @@
     <string name="invalid_input_multi_string_description">输入无效：不允许空字符串。</string>
 
     <string name="container_name_description">菜单中显示的容器名称。</string>
-    <string name="container_creation_time_description">容器配置文件的创建时间。</string>
-    <string name="container_wine_version_at_creation_description">容器首次启动时使用的Wine版本。</string>
+    <string name="container_creation_time_description">容器的创建时间。</string>
+    <string name="container_wine_version_at_creation_description">容器首次启动时使用的 Wine 版本。</string>
     <string name="wine_prefix_not_created">未创建 Wine 前缀</string>
     <string name="container_uuid_description">容器的唯一标识符。</string>
 
-    <string name="container_display_description">分辨率、刷新率、缩放模式、方向</string>
-    <string name="display_resolution_description">虚拟显示器的屏幕尺寸。</string>
-    <string name="display_scaling_mode_description">虚拟显示器适应屏幕的方法。</string>
-    <string name="display_refresh_rate_description">虚拟显示器的刷新率。（Hz）</string>
+    <string name="container_display_description">调整虚拟显示器、屏幕行为与性能监控。</string>
+    <string name="display_resolution_description">设置虚拟显示器的分辨率。</string>
+    <string name="display_scaling_mode_description">选择虚拟显示器适配屏幕的方式。</string>
+    <string name="display_refresh_rate_description">设置虚拟显示器的刷新率（Hz）。</string>
     <string name="refresh_rate_warning_description">刷新率必须在 30 Hz 到本机屏幕支持的最高刷新率之间。</string>
     <string name="keep_screen_on">屏幕长亮</string>
-    <string name="keep_screen_on_description">容器运行期间不让屏幕熄灭。</string>
+    <string name="keep_screen_on_description">容器运行时保持屏幕常亮。</string>
     <string name="container_input">控件</string>
-    <string name="container_input_description">虚拟控件设置。</string>
+    <string name="container_input_description">调整虚拟控件、手柄与震动反馈。</string>
     <string name="container_input_rumble">手柄震动</string>
-    <string name="container_input_rumble_description">游戏让手柄震动时震动设备。</string>
+    <string name="container_input_rumble_description">游戏触发手柄震动时让设备震动。</string>
     <string name="global_auto_ime">自动弹出输入法</string>
-    <string name="global_auto_ime_description">容器里的光标落进输入框时自动弹出手机键盘。</string>
-    <string name="global_auto_ime_detail">容器里的程序把光标立进输入框（EDIT 一类控件拿到焦点）时就弹出手机键盘，不用再去侧栏或悬浮球上点键盘按钮；容器窗口失去键盘焦点后自动收起。
-
-只对会报光标位置的程序有效。用自绘输入框、或者自己关掉系统输入法的游戏不会弹，那种情况仍然用侧栏或悬浮球上的键盘按钮。
-
-开着之后在容器里点进输入框就会弹键盘盖住画面，嫌吵可以关掉。</string>
+    <string name="global_auto_ime_description">容器内的输入框获得焦点时自动弹出键盘。</string>
+    <string name="global_auto_ime_detail">容器中的程序把光标放进输入框（EDIT 等控件获得焦点）时弹出手机键盘，不需要再点侧栏或悬浮球上的键盘按钮；容器窗口失去键盘焦点后自动收起。\n\n仅对会报告光标位置的程序有效。使用自绘输入框或自行关闭系统输入法的游戏不会弹出，此时仍需使用侧栏或悬浮球上的键盘按钮。\n\n开启后，在容器中点进输入框就会弹出键盘并遮住部分画面；不需要时可在本页关闭。</string>
     <string name="global_clipboard_share">共享文本剪贴板</string>
-    <string name="global_clipboard_share_description">容器里复制的文本进系统剪贴板，系统剪贴板里的文本也能在容器里粘。</string>
-    <string name="global_clipboard_share_detail">只搬纯文本：容器里 Ctrl+C 的文本进系统剪贴板，安卓侧复制的文本在容器里 Ctrl+V 就能粘出来。图片、文件、富文本没做。
-
-改这条要下次进容器才生效：共享靠的是合成器对外发布的那个 wayland 剪贴板接口，发布哪些接口是建合成器那一刻定下来的。</string>
+    <string name="global_clipboard_share_description">允许容器与系统剪贴板之间复制、粘贴文本。</string>
+    <string name="global_clipboard_share_detail">仅支持纯文本：容器中通过 Ctrl+C 复制的文本会进入系统剪贴板，安卓侧复制的文本可在容器中通过 Ctrl+V 粘贴。图片、文件和富文本不支持。\n\n修改此项后，需要重启容器才会生效。</string>
     <string name="container_input_gamepad_api">手柄 API</string>
-    <string name="container_input_gamepad_api_description">手柄经哪条 Windows API 暴露给容器。</string>
-    <string name="container_input_gamepad_api_both">两条都开（XInput + DirectInput）</string>
-    <string name="container_input_gamepad_api_xinput">只开 XInput</string>
-    <string name="container_input_gamepad_api_dinput">只开 DirectInput</string>
+    <string name="container_input_gamepad_api_description">选择手柄在容器中使用的 API。</string>
+    <string name="container_input_gamepad_api_both">同时启用（XInput + DirectInput）</string>
+    <string name="container_input_gamepad_api_xinput">仅 XInput</string>
+    <string name="container_input_gamepad_api_dinput">仅 DirectInput</string>
     <string name="container_input_gamepad_api_none">关闭（隐藏手柄）</string>
     <string name="container_input_stick_calibration">摇杆满量程校准</string>
-    <string name="container_input_stick_calibration_description">把推不到底的手柄拉伸到满量程。</string>
-    <string name="container_input_gamepad_api_detail">两条都开时同一只手柄会被看见两次，只认一种的游戏可能找错地方；新游戏选 XInput，老游戏（以及 joy.cpl 的 DirectInput 页）选 DirectInput。选「关闭」则完全隐藏手柄 —— 没手柄时游戏却一直以为有、键鼠因此失效，用它退出来。下次进容器生效。</string>
-    <string name="container_input_stick_calibration_detail">很多手柄推到底也到不了满量程（在 joy.cpl 里小球挨不到圆圈边是正常的），打开后按实际推到的最大幅度拉伸到满量程。默认关闭，即如实转发手柄自己的数值。下次进入容器时生效。</string>
+    <string name="container_input_stick_calibration_description">把无法推满的手柄校准到满量程。</string>
+    <string name="container_input_gamepad_api_detail">· 同时启用：同一只手柄同时通过 XInput 与 DirectInput 暴露。\n· 只开 XInput：适合大多数新游戏。\n· 只开 DirectInput：适合老游戏，也是 joy.cpl 中显示的手柄。\n· 关闭：完全隐藏手柄，可解决没有手柄时游戏仍认为手柄已连接的问题。\n\n同时启用两种方式时，同一只手柄会被识别两次，只识别一种的游戏可能选错设备。\n\n改动在下次启动容器时生效。</string>
+    <string name="container_input_stick_calibration_detail">部分手柄推到底也达不到最大量程（joy.cpl 中小球碰不到圆圈边缘属于正常现象）。开启后会按实际推到的最大幅度拉伸到满量程。\n\n默认关闭，手柄数值会原样传递。\n\n改动在下次启动容器时生效。</string>
 
     <string name="container_input_stick_reset">重置摇杆校准</string>
-    <string name="container_input_stick_reset_description">换手柄、或校准时没把摇杆推满导致学到的值偏小，用它清回未校准状态。</string>
+    <string name="container_input_stick_reset_description">清除已记录的校准值，恢复未校准状态。</string>
 
-    <string name="container_audio_description">音频驱动、音量、MIDI合成器</string>
+    <string name="container_audio_description">选择音频通路与音量，管理 MIDI 合成器。</string>
     <string name="midi">MIDI</string>
     <string name="choose_soundfont">选择音色库</string>
-    <string name="audio_midi_volume_gain_description">MIDI 输出音量。</string>
-    <string name="audio_volume_gain_description">PulseAudio 通路的输出音量，0% 即静音。</string>
-    <string name="audio_latency_description">PulseAudio 通路的缓冲时长。</string>
-    <string name="midi_audio_driver">MIDI合成器输出</string>
-    <string name="midi_audio_driver_description">MIDI 音频驱动。</string>
-    <string name="audio_path_detail">AAudio 直通把缓冲直接交给设备，延迟更低、性能更好；播放中插拔耳机、切蓝牙会自己跟到新设备上（重建一次流，只有极短停顿）。PulseAudio 会在容器里起守护进程替你混音，兼容性更好，也能选择后端。</string>
-    <string name="audio_backend_detail">只对 PulseAudio 通路有效。这里的 AAudio 指守护进程的后端，与上面的直通不是一回事：延迟低，但切换输出设备时靠挂起再恢复来重开流，可能丢一段声音；OpenSLES 由系统混音器转发，可以自由切换设备，代价是延迟略高。</string>
-    <string name="audio_volume_gain_detail">PulseAudio 通路的输出音量，0% 即静音。AAudio 直通没有中间混音器，这一项不参与。</string>
-    <string name="audio_latency_detail">PulseAudio 通路的缓冲时长（PULSE_LATENCY_MSEC），单位毫秒。越小延迟越低，太小会断续、爆音；AAudio 直通不经过 libpulse，这一项不参与。</string>
-    <string name="midi_soundfonts_detail">合成器加载的音色库。勾一个就只听它，勾几个就叠加。两个库提供同一个 bank/program 时，靠后的那个生效。音色库文件的导入与删除在设置主页的「MIDI 音色库管理」。</string>
-    <string name="audio_midi_volume_gain_detail">MIDI合成器的音量，0% 即静音。</string>
-    <string name="midi_audio_driver_detail">MIDI合成器使用的音频驱动。选「自动」则交给 Wine 自己挑。</string>
+    <string name="audio_midi_volume_gain_description">调整 MIDI 合成器的输出音量。</string>
+    <string name="audio_volume_gain_description">调整 PulseAudio 的输出音量，0% 为静音。</string>
+    <string name="audio_latency_description">设置 PulseAudio 的缓冲时长。</string>
+    <string name="midi_audio_driver">MIDI 合成器输出</string>
+    <string name="midi_audio_driver_description">选择 MIDI 合成器使用的音频驱动。</string>
+    <string name="audio_path_detail">· PulseAudio：在容器内运行守护进程并混音，兼容性更好，可选择后端与缓冲时长。\n· AAudio：直接将音频交给设备，延迟更低；切换输出设备时会短暂中断后自动恢复。</string>
+    <string name="audio_backend_detail">仅在使用 PulseAudio 时生效。\n\n· OpenSLES：由系统混音器转发，可以自由切换输出设备，延迟略高。\n· AAudio：延迟更低；切换输出设备时会重新打开音频流，可能丢失一小段声音。</string>
+    <string name="audio_volume_gain_detail">仅在使用 PulseAudio 时生效；AAudio 直通没有混音器，不使用此设置。</string>
+    <string name="audio_latency_detail">缓冲时长越短，声音延迟越低；过短会导致断续或爆音。\n\n仅在使用 PulseAudio 时生效。</string>
+    <string name="midi_soundfonts_detail">可以同时选择多个音色库，它们会叠加播放；多个音色库提供同一乐器时，后一个生效。\n\n音色库文件的导入与删除在设置主页的「MIDI 音色库管理」中完成。</string>
+    <string name="audio_midi_volume_gain_detail">仅影响 MIDI 合成器的输出，不影响其他音频。</string>
+    <string name="midi_audio_driver_detail">选择「自动」时由 Wine 选择；指定驱动不可用时不会回退到其他驱动。</string>
 
     <string name="midi_soundfonts">加载的音色库</string>
-    <string name="midi_soundfonts_description">合成器加载的音色库，勾几个就叠加。</string>
+    <string name="midi_soundfonts_description">选择合成器加载的音色库。</string>
     <string name="midi_soundfont_select">选择要加载的音色库</string>
     <string name="midi_soundfont_search_hint">搜索音色库</string>
     <string name="midi_soundfont_none">未勾选</string>
@@ -504,53 +498,53 @@
 
     <string name="exec_args">执行参数</string>
 
-    <string name="container_graphics_description">OpenGL、Vulkan、DirectX</string>
-    <string name="graphics_directx8_11_description">运行大多数Windows游戏和软件所需。</string>
-    <string name="graphics_directx12_description">运行最新Windows游戏所需。</string>
-    <string name="graphics_opengl_driver_description">提供OpenGL实现，WineD3D所需。</string>
-    <string name="graphics_vulkan_driver_description">提供Vulkan实现，DXVK、VKD3D和Zink所需。</string>
-    <string name="graphics_driver_description">提供Mesa Vulkan和OpenGL图形栈。</string>
-    <string name="null_data">(未知)</string>
+    <string name="container_graphics_description">配置图形驱动、DirectX 封装与显卡伪装。</string>
+    <string name="graphics_directx8_11_description">运行大多数 Windows 游戏和软件所需。</string>
+    <string name="graphics_directx12_description">运行最新 Windows 游戏所需。</string>
+    <string name="graphics_opengl_driver_description">提供 OpenGL 实现，WineD3D 所需。</string>
+    <string name="graphics_vulkan_driver_description">提供 Vulkan 实现，DXVK、VKD3D 和 Zink 所需。</string>
+    <string name="graphics_driver_description">提供 Mesa 的 Vulkan 与 OpenGL 图形栈。</string>
+    <string name="null_data">（未知）</string>
 
     <string name="sound_engine">音效引擎</string>
     <string name="version">版本</string>
-    <string name="rom_name">ROM名称</string>
-    <string name="rom_version">ROM版本</string>
+    <string name="rom_name">ROM 名称</string>
+    <string name="rom_version">ROM 版本</string>
     <string name="engineer">工程师</string>
     <string name="product">产品</string>
     <string name="copyright">版权</string>
     <string name="comment">备注</string>
     <string name="software">软件</string>
 
-    <string name="install_content_description">"请选择WFP文件，通常是.wfp格式，或者是.tar.xz、.tar.zst、.tar.gz或.zip文件。"</string>
-    <string name="install_sf2_description">请选择SoundFont文件，通常是.sf2格式</string>
-    <string name="install_wfp_description">请选择WFP文件，通常是.wfp格式，或者是.tar.xz、.tar.zst、.tar.gz或.zip文件。</string>
+    <string name="install_content_description">请选择组件包（.wfp、.tar.xz、.tar.zst、.tar.gz 或 .zip）。</string>
+    <string name="install_sf2_description">请选择 SoundFont 文件（.sf2）。</string>
+    <string name="install_wfp_description">请选择组件包（.wfp、.tar.xz、.tar.zst、.tar.gz 或 .zip）。</string>
     <string name="select_file">选择文件</string>
     <string name="uninstall">卸载</string>
-    <string name="uninstall_content_description">是否卸载此内容？</string>
+    <string name="uninstall_content_description">是否卸载此组件？</string>
 
     <string name="_continue">继续</string>
     <string name="install_failed">安装失败</string>
     <string name="invalid_file_format_description">无法识别的文件格式。</string>
-    <string name="sf3_unsupported_description">当前 rootfs 的合成器不支持 SF3（Ogg 压缩的音色库），请改用 .sf2。</string>
+    <string name="sf3_unsupported_description">当前 Rootfs 中的合成器不支持 SF3（Ogg 压缩的音色库），请改用 .sf2。</string>
 
-    <string name="install_success_description">安装成功！</string>
+    <string name="install_success_description">安装成功。</string>
     <string name="install_soundfont_success_description">音色库已导入，并加入「加载的音色库」。</string>
-    <string name="install_soundfont_installed_description">音色库已导入。在容器的音频设置里勾选后才会加载。</string>
+    <string name="install_soundfont_installed_description">音色库已导入。在容器音频设置中勾选后才会加载。</string>
     <string name="switch_content">切换组件</string>
-    <string name="switch_content_description">是否切换到"%1$s"？</string>
-    <string name="switch_content_success">组件切换成功。</string>
+    <string name="switch_content_description">是否切换到“%1$s”？</string>
+    <string name="switch_content_success">已切换组件。</string>
     <string name="download_and_install">下载并安装</string>
-    <string name="download_content_description">是否下载并安装"%1$s"？</string>
+    <string name="download_content_description">是否下载并安装“%1$s”？</string>
 
-    <string name="wfp_already_exists_description">此内容包已安装。</string>
-    <string name="wfp_broken_description">此内容包已损坏。</string>
-    <string name="wfp_in_use_description">此内容包正被容器或快捷方式使用。</string>
+    <string name="wfp_already_exists_description">此组件已安装。</string>
+    <string name="wfp_broken_description">此组件已损坏。</string>
+    <string name="wfp_in_use_description">此组件正被容器或快捷方式使用。</string>
 
     <string name="renderer_backend">渲染后端</string>
 
-    <string name="pixman_renderer">软件 (Pixman)</string>
-    <string name="opengles_renderer">硬件 (OpenGL ES)</string>
+    <string name="pixman_renderer">软件（Pixman）</string>
+    <string name="opengles_renderer">硬件（OpenGL ES）</string>
 
     <string name="profile">配置</string>
     <string name="toolbar">工具栏</string>
@@ -609,10 +603,10 @@
     <string name="binding_left">绑定左</string>
     <string name="binding_right">绑定右</string>
 
-    <string name="dpad_8way_mode">方向键8方向模式</string>
-    <string name="stick_8way_mode">摇杆8方向模式</string>
-    <string name="invert_x_axis">反转X轴</string>
-    <string name="invert_y_axis">反转Y轴</string>
+    <string name="dpad_8way_mode">方向键 8 方向模式</string>
+    <string name="stick_8way_mode">摇杆 8 方向模式</string>
+    <string name="invert_x_axis">反转 X 轴</string>
+    <string name="invert_y_axis">反转 Y 轴</string>
     <string name="switch_to_preview">切换到预览</string>
     <string name="switch_to_edit">切换到编辑</string>
     <string name="grid_lines">网格线</string>
@@ -637,21 +631,21 @@
     <string name="custom_overlay_manager">虚拟控件管理</string>
 
     <string name="controls_overlay">编辑虚拟控件</string>
-    <string name="cusom_overlay_description">创建、编辑和管理虚拟控件</string>
+    <string name="cusom_overlay_description">创建、编辑和管理虚拟控件方案。</string>
 
 
     <string name="untitled_container">未命名容器</string>
-    <string name="container_default_name">容器%1$d</string>
-    <string name="container_launch_hint">快速点击两次启动容器，长按进入容器设置</string>
-    <string name="shortcut_launch_hint">快速点击两次启动快捷方式，长按进入快捷方式设置</string>
+    <string name="container_default_name">容器 %1$d</string>
+    <string name="container_launch_hint">双击启动容器，长按进入容器设置。</string>
+    <string name="shortcut_launch_hint">双击启动快捷方式，长按进入快捷方式设置。</string>
 
     <!-- 把快捷方式发送到 Android 桌面 -->
     <string name="pin_to_launcher">发送到桌面</string>
-    <string name="pin_to_launcher_description">在手机桌面上创建一个快捷方式，点一下就能直接启动。</string>
+    <string name="pin_to_launcher_description">在手机桌面上创建快捷方式，点击即可直接启动。</string>
     <string name="pin_to_launcher_unsupported">当前系统不支持添加桌面快捷方式。</string>
-    <string name="pin_to_launcher_requested">已请求添加到桌面，请在弹框中确认。</string>
-    <string name="pin_to_launcher_failed">添加桌面快捷方式失败。</string>
-    <string name="pin_to_launcher_pinned">这个快捷方式已经在桌面上了。</string>
+    <string name="pin_to_launcher_requested">已请求添加到桌面，请在弹窗中确认。</string>
+    <string name="pin_to_launcher_failed">无法添加桌面快捷方式。</string>
+    <string name="pin_to_launcher_pinned">该快捷方式已在桌面上。</string>
     <string name="container_last_used">上次使用</string>
     <string name="container_view_switch_to_list">切换到列表视图</string>
     <string name="container_view_switch_to_grid">切换到图标视图</string>
@@ -666,23 +660,23 @@
     <string name="close">关闭</string>
 
     <string name="choose_icon_from_gallery">从图库选择图标</string>
-    <string name="extract_icon_from_target_exe_file">从目标exe文件提取图标</string>
-    <string name="extract_icon_from_file">从exe文件提取图标</string>
+    <string name="extract_icon_from_target_exe_file">从目标 exe 文件提取图标</string>
+    <string name="extract_icon_from_file">从 exe 文件提取图标</string>
     <string name="save_icon_to_storage">保存图标到存储</string>
     <string name="restore_default_icon">恢复默认图标</string>
     <string name="icon">图标</string>
     <string name="icon_none_description">没有可保存的图标。</string>
-    <string name="icon_change_failed">更换图标失败。</string>
+    <string name="icon_change_failed">无法更换图标。</string>
     <string name="icon_changed">图标已更换。</string>
     <string name="icon_restored">已恢复默认图标。</string>
     <string name="icon_processing">正在处理图标…</string>
 
     <string name="saved_to">已保存到：</string>
     <string name="import_success">导入成功。</string>
-    <string name="import_failed">导入失败：文件读不到，或者不是有效的控件方案。</string>
+    <string name="import_failed">导入失败：无法读取文件，或文件不是有效的虚拟控件方案。</string>
     <string name="overlay_count">%1$d 个方案</string>
     <string name="overlay_widget_count">%1$d 个控件</string>
-    <string name="overlays_empty">还没有方案。用右下角的「新建方案」建一个，或者「导入」现成的控件文件。</string>
+    <string name="overlays_empty">暂无虚拟控件方案。点击右下角的「新建方案」创建，或点击「导入」导入已有方案。</string>
     <string name="invalid_container">容器无效。</string>
     <string name="invalid_parameter">参数无效。</string>
     <string name="unsupported_value">不支持的值。</string>
@@ -703,7 +697,7 @@
     <string name="aaudio">AAudio</string>
     <string name="pulseaudio">PulseAudio</string>
 
-    <string name="import_reg_failed_description">导入reg失败，发生错误。</string>
+    <string name="import_reg_failed_description">无法导入注册表文件。</string>
     <string name="id">ID</string>
 
     <string name="task_manager">任务管理器</string>
@@ -775,7 +769,7 @@
     <string name="debug_settings_description">Wine 调试、Box64 日志级别与日志文件选项。</string>
 
     <string name="about">关于</string>
-    <string name="about_description">查看版本信息、开发者与开源许可</string>
+    <string name="about_description">查看版本信息、开发者与开源许可。</string>
     <string name="about_subtitle">在 Android 上运行 Windows 应用</string>
     <string name="about_details">详情</string>
     <string name="about_version">版本</string>
@@ -789,7 +783,7 @@
     <string name="about_github">GitHub 仓库</string>
     <string name="about_github_description">github.com/Tux-And-Wine/winfusion</string>
     <string name="about_report_issue">报告问题</string>
-    <string name="about_report_issue_description">访问 GitHub 仓库的 Issues 反映问题</string>
+    <string name="about_report_issue_description">前往 GitHub Issues 反馈问题。</string>
     <string name="about_copy_system_info">复制系统信息</string>
     <string name="about_copied">已复制到剪贴板</string>
     <string name="about_unknown">未知</string>
@@ -800,12 +794,12 @@
     <string name="about_organization_url">github.com/Tux-And-Wine</string>
     <string name="about_actions">操作项</string>
     <string name="about_acknowledgements">鸣谢</string>
-    <string name="about_acknowledgements_description">感谢所有为 WinFusion 提供支持的项目</string>
+    <string name="about_acknowledgements_description">感谢所有支持 WinFusion 的项目。</string>
     <string name="about_license">开源协议</string>
     <string name="about_license_description">GNU 通用公共许可证 v3.0</string>
     <string name="wine_debug">Wine 调试</string>
-    <string name="wine_debug_description">容器启动时注入的 WINEDEBUG 频道。未选择任何频道时不注入。</string>
-    <string name="wine_debug_detail">未选择频道时 Wine 保持自带的 err/warn/fixme 输出；要彻底静音，在容器环境变量里设 WINEDEBUG=-all。\n\n选 +all 会打开全部频道，日志量足以拖慢启动、把界面卡住，只在追某个具体问题时开。</string>
+    <string name="wine_debug_description">选择启动容器时要启用的 Wine 调试频道；不选择时使用 Wine 的默认输出。</string>
+    <string name="wine_debug_detail">未选择频道时，Wine 保持自带的 err / warn / fixme 输出。\n\n选择 +all 会打开全部频道，日志量可能拖慢启动，建议只在排查具体问题时开启。</string>
     <string name="wine_debug_search_hint">搜索频道…</string>
     <string name="wine_debug_custom_hint">自定义频道或过滤条件</string>
     <string name="wine_debug_custom_add">添加</string>
@@ -813,109 +807,107 @@
     <string name="wine_debug_all_warning_message">启用 +all 将开启 Wine 的全部调试频道，日志量会急剧增加，可能导致性能严重下降、界面卡死甚至闪退。确定要启用吗？</string>
     <string name="wine_debug_all_warning_confirm">确定启用</string>
     <string name="box64_log">Box64 日志</string>
-    <string name="box64_log_description">容器启动时注入的 BOX64_LOG 级别。</string>
+    <string name="box64_log_description">选择 Box64 的日志级别。</string>
     <string name="box64_log_disabled">关闭</string>
     <string name="box64_log_minimal">最小</string>
     <string name="box64_log_debug">调试</string>
     <string name="box64_log_verbose">详细</string>
     <string name="write_log_file">写入日志到文件</string>
-    <string name="write_log_file_description">将容器输出实时写入 /sdcard/Download/WinFusion/wine_logs.txt，合成器日志写入同目录的 weston_logs.txt。</string>
+    <string name="write_log_file_description">把容器输出写入 Download/WinFusion/wine_logs.txt，合成器日志写入同目录的 weston_logs.txt。</string>
     <string name="wineboot_log">Wine 前缀日志</string>
-    <string name="wineboot_log_description">将 wine 前缀配置阶段（wineboot）的输出写入 /sdcard/Download/WinFusion/wineboot_log.txt。</string>
+    <string name="wineboot_log_description">把 Wine 前缀配置（wineboot）的输出写入 Download/WinFusion/wineboot_log.txt。</string>
     <string name="log_enabled">启用日志</string>
-    <string name="log_enabled_description">这一组日志的总开关。关闭后同组各项置灰，启动时不注入任何日志变量。</string>
-    <string name="log_enabled_detail">关闭后，容器启动时注入 WINEDEBUG=-all、BOX64_LOG=0、DXVK_LOG_LEVEL=none、WF_WSI_LOG_LEVEL=none，并且不再写日志文件（含 wine 前缀日志）。\n\n同组各项已经选好的值会保留，只是启动时不生效，重新打开总开关就恢复原来的设置。</string>
+    <string name="log_enabled_description">控制本页所有日志开关；关闭后其他日志选项会置灰，启动时不再输出日志。</string>
+    <string name="log_enabled_detail">关闭后会停止写入所有日志文件（包括 Wine 前缀日志），并关闭 Wine、Box64、DXVK 与 WSI 的日志输出。\n\n各日志选项已选的值仍会保留，重新开启后恢复生效。</string>
     <string name="dxvk_log">DXVK 日志等级</string>
-    <string name="dxvk_log_description">容器启动时注入的 DXVK_LOG_LEVEL。等级在 info 及以上时，DXVK 会在游戏目录旁写一份 dxvk.log。</string>
+    <string name="dxvk_log_description">选择 DXVK 的日志级别；选择 info 及以上时，还会在游戏目录旁生成 dxvk.log。</string>
     <string name="wsi_log">WSI 日志等级</string>
-    <string name="wsi_log_description">容器启动时注入的 WF_WSI_LOG_LEVEL，默认 none（什么都不写）。只在选了 Vulkan Wrapper 驱动时注入。</string>
-    <string name="wsi_log_detail">error 只留失败路径：缓冲导入、swapchain 建立。info 加一次性事件：wsi 初始化、surface 与 swapchain 的建立和销毁汇总。trace 再加每帧一条 acquire / present，每帧都要往 /sdcard 上的日志文件写一行，只在追帧率时用。这个变量是 Wrapper 驱动专属，选 mesa 驱动包时没东西读它，那种情况不注入。</string>
+    <string name="wsi_log_description">选择 WSI 的日志级别，仅在使用 Vulkan 包装层时生效。</string>
+    <string name="wsi_log_detail">error：只记录失败路径。\ninfo：额外记录初始化、surface 与交换链的创建和销毁。\ntrace：每帧记录一次 acquire / present，日志量大，仅在排查帧率问题时使用。\n\n此设置仅在使用 Vulkan 包装层时生效。</string>
     <string name="remove_selected_item">移除</string>
     <string name="reinstall_rootfs">重装 Rootfs</string>
-    <string name="reinstall_rootfs_description">重新解压内置 rootfs。容器与 Wine 前缀会保留，内置 wine 需重新解压。</string>
-    <string name="reinstall_rootfs_confirm_message">将重新解压内置 rootfs。容器与 Wine 前缀会保留，但内置 wine 需重新解压，耗时较长。是否继续？</string>
+    <string name="reinstall_rootfs_description">重新解压内置 Rootfs；容器与 Wine 前缀保留，内置 Wine 需要重新解压。</string>
+    <string name="reinstall_rootfs_confirm_message">将重新解压内置 Rootfs。容器与 Wine 前缀保留，但内置 Wine 需要重新解压，耗时较长。是否继续？</string>
     <string name="reinstall_rootfs_extra">重装字体与光标主题</string>
-    <string name="reinstall_rootfs_extra_description">只重新解压内置的 rootfs-extra 包，找回被删掉的字体与光标主题，不动 rootfs 的其它内容。</string>
-    <string name="reinstall_rootfs_extra_detail">落点是 &lt;rootfs&gt;/usr/share/fonts 与 usr/share/icons，只覆盖包里有的同名文件，你自己导入的光标主题不会被删掉。容器与 Wine 前缀都不动；前缀里的 drive_c/windows/Fonts 在下次启动容器时按这批字体自动补齐。不改内置 rootfs 的版本标记，所以下次启动不会整包重装。字体以外的东西也缺了，请用「重装 Rootfs」。</string>
-    <string name="reinstall_rootfs_extra_confirm_message">将把内置的字体与光标主题重新解压回 rootfs。容器、Wine 前缀与 rootfs 的其它内容都不受影响。是否继续？</string>
+    <string name="reinstall_rootfs_extra_description">重新解压内置字体与光标主题包，恢复被删除的文件，不影响 Rootfs 的其他内容。</string>
+    <string name="reinstall_rootfs_extra_detail">会将字体与光标主题重新解压到 &lt;rootfs&gt;/usr/share/fonts 与 &lt;rootfs&gt;/usr/share/icons，只覆盖包内已有的同名文件，自行导入的光标主题不会删除。\n\n容器与 Wine 前缀不受影响；前缀中的字体会在下次启动容器时自动补齐。\n\n此操作不会修改 Rootfs 的版本标记，因此不会触发整包重装。</string>
+    <string name="reinstall_rootfs_extra_confirm_message">将重新解压内置字体与光标主题。容器、Wine 前缀与 Rootfs 的其他内容不受影响。是否继续？</string>
     <string name="reinstall_rootfs_extra_progress">正在重装字体与光标主题…</string>
     <string name="import_archive">导入 tar 包</string>
-    <string name="import_archive_description">把构建系统产出的 tar（pkgs/&lt;包名&gt;-&lt;版本&gt;-&lt;架构&gt;.tar）直接解到 rootfs 上。不用重打 rootfs.tzst，包内同名文件被替换，其余原样保留。</string>
-    <string name="import_archive_confirm_message">将用 %1$s 覆盖 rootfs 里的同名文件。容器与 Wine 前缀会保留，导入前请先退出正在运行的容器。是否继续？</string>
+    <string name="import_archive_description">把 tar 包直接解压到 Rootfs，包内同名文件会被覆盖。</string>
+    <string name="import_archive_confirm_message">将用 %1$s 覆盖 Rootfs 中的同名文件。容器与 Wine 前缀保留；导入前请先退出正在运行的容器。是否继续？</string>
     <string name="import_archive_progress">正在导入 tar 包…</string>
     <string name="import_archive_done">tar 包已导入，重启容器后生效。</string>
-    <string name="import_archive_failed">导入失败：%1$s</string>
-    <string name="import_archive_unsupported">不支持这个归档。请选构建系统产出的 .tar、.tar.xz、.tar.zst 或 .tar.gz。</string>
-    <string name="reinstall_wine">重装 wine</string>
-    <string name="reinstall_wine_description">删除并重新解压内置 wine。容器与 Wine 前缀保留，rootfs 本体不受影响。</string>
-    <string name="reinstall_wine_confirm_message">将删除并重新解压内置 wine。容器与 Wine 前缀会保留，是否继续？</string>
+    <string name="import_archive_failed">无法导入 tar 包：%1$s</string>
+    <string name="import_archive_unsupported">不支持该归档格式，请选择 .tar、.tar.xz、.tar.zst 或 .tar.gz 文件。</string>
+    <string name="reinstall_wine">重装 Wine</string>
+    <string name="reinstall_wine_description">重新解压内置 Wine；容器与 Wine 前缀保留，Rootfs 本体不受影响。</string>
+    <string name="reinstall_wine_confirm_message">将删除并重新解压内置 Wine。容器与 Wine 前缀保留，是否继续？</string>
     <string name="reinstall_box64">重新解包 Box64</string>
-    <string name="reinstall_box64_description">删除并重新解压设备上当前生效的那份内置 Box64（不看容器的版本选择）。内置包内容改了、版本号却没变时用它。</string>
-    <string name="reinstall_box64_confirm_message">将删除并重新解压设备上当前生效的内置 Box64（%1$s）。换掉的是设备上已装的这一份，不是容器里另选的版本；容器与 Wine 前缀保留。请先退出正在运行的容器。是否继续？</string>
+    <string name="reinstall_box64_description">重新解压设备上当前生效的内置 Box64，与各容器中选择的版本无关；内置包已更新但版本号未变时使用。</string>
+    <string name="reinstall_box64_confirm_message">将删除并重新解压设备上当前生效的内置 Box64（%1$s）。此操作替换的是设备上已安装的版本，与容器中选择的版本无关；容器与 Wine 前缀保留。请先退出正在运行的容器。是否继续？</string>
     <string name="reinstall_mesa">重新解包 Mesa 驱动</string>
-    <string name="reinstall_mesa_description">删除并重新解压设备上当前生效的那份内置 Mesa 驱动，并重建 rootfs/opt/mesa 软链（不看容器的版本选择）。</string>
+    <string name="reinstall_mesa_description">重新解压设备上当前生效的内置 Mesa 驱动并重建其链接，与各容器中选择的版本无关。</string>
     <string name="reinstall_box64_progress">正在重新解包 Box64</string>
     <string name="reinstall_mesa_progress">正在重新解包 Mesa 驱动</string>
-    <string name="reinstall_mesa_confirm_message">将删除并重新解压设备上当前生效的内置 Mesa 驱动（%1$s），并重建其软链。换掉的是设备上已装的这一份，不是容器里另选的版本；容器与 Wine 前缀保留。请先退出正在运行的容器。是否继续？</string>
+    <string name="reinstall_mesa_confirm_message">将删除并重新解压设备上当前生效的内置 Mesa 驱动（%1$s），并重建其链接。此操作替换的是设备上已安装的版本，与容器中选择的版本无关；容器与 Wine 前缀保留。请先退出正在运行的容器。是否继续？</string>
     <string name="reextract_win_components">重新解包容器组件</string>
-    <string name="reextract_win_components_description">按当前选择把某个容器的原生 wine 库重新解包一遍，忽略前缀里的已生效记录。用于组件包内容改了、但标识没变的情况。</string>
-    <string name="reextract_win_components_confirm_message">将重新解包容器 %1$s 的原生组件并重写其 DLL override。目标容器必须处于停止状态，是否继续？</string>
+    <string name="reextract_win_components_description">按当前选择重新解包指定容器的 Wine 函数库，用于组件包内容已更新但版本标识未变的情况。</string>
+    <string name="reextract_win_components_confirm_message">将重新解包容器 %1$s 的 Wine 函数库，并重写其 DLL 覆盖设置。目标容器必须处于停止状态，是否继续？</string>
     <string name="reextract_win_components_progress">正在重新解包容器组件…</string>
     <string name="reextract_win_components_done">容器组件已重新解包。</string>
-    <string name="reextract_win_components_failed">重新解包失败：%1$s</string>
+    <string name="reextract_win_components_failed">无法重新解包容器组件：%1$s</string>
     <string name="reextract_win_components_no_container">没有可用的容器。</string>
-    <string name="reextract_win_components_no_prefix">该容器还没有 wine 前缀，先启动一次再重新解包。</string>
+    <string name="reextract_win_components_no_prefix">该容器尚未创建 Wine 前缀，请先启动一次容器。</string>
     <string name="container_log">日志</string>
-    <string name="log_empty_hint">暂无日志输出。容器启动后，wine 写出的标准输出与错误输出会显示在这里。</string>
+    <string name="log_empty_hint">暂无日志输出。容器启动后，Wine 的标准输出和错误输出会显示在这里。</string>
     <string name="pause">暂停</string>
     <string name="resume">继续</string>
-    <string name="clear_log">清理</string>
+    <string name="clear_log">清空日志</string>
     <string name="export_log">导出</string>
-    <string name="log_exported">日志已导出到 /sdcard/Download/WinFusion/output_logs.txt。</string>
-    <string name="log_export_failed">日志导出失败。</string>
+    <string name="log_exported">日志已导出到 Download/WinFusion/output_logs.txt。</string>
+    <string name="log_export_failed">无法导出日志。</string>
     <string name="container_missing">该容器已不存在。</string>
     <string name="suspend_container">暂停容器</string>
     <string name="resume_container">恢复容器</string>
     <string name="floating_ball">悬浮球</string>
     <string name="container_suspended">容器已暂停</string>
     <string name="container_resumed">容器已恢复</string>
-    <string name="container_suspend_failed">容器还没起来，没有可暂停的进程。</string>
+    <string name="container_suspend_failed">容器尚未启动，没有可暂停的进程。</string>
     <string name="launch_warning_wallpaper">壁纸未能应用，已跳过（不影响启动）。</string>
-    <string name="launch_warning_step_failed">有一步设置未能应用（%1$s），容器仍会启动。</string>
-    <string name="launch_warning_audio_driver">音频驱动名未能写入注册表，wine 可能沿用旧驱动。</string>
-    <string name="launch_warning_audio">音频未能初始化，容器里可能没有声音。</string>
+    <string name="launch_warning_step_failed">有一项设置未能应用（%1$s），容器仍会启动。</string>
+    <string name="launch_warning_audio_driver">音频驱动名称未能写入注册表，Wine 可能继续使用旧驱动。</string>
+    <string name="launch_warning_audio">音频未能初始化，容器中可能没有声音。</string>
     <string name="launch_warning_startmenu">开始菜单条目未能生成，已跳过（不影响启动）。</string>
     <string name="wallpaper">桌面壁纸</string>
     <string name="container_wallpaper_description">桌面壁纸与配色主题。</string>
     <!-- 安卓侧 HUD（与 MangoHud 自己的 HUD 无关） -->
-    <string name="android_hud">性能监控(HUD)</string>
+    <string name="android_hud">性能监控（HUD）</string>
     <string name="section_host_hud">宿主 HUD</string>
     <string name="section_mangohud_hud">MangoHud</string>
-    <string name="android_hud_description">在容器画面上叠加性能信息，并控制 MangoHud 自己的游戏内 HUD。</string>
+    <string name="android_hud_description">配置性能监控的显示与样式。</string>
     <string name="mangohud_wrapper">MangoHud 包装器</string>
-    <string name="mangohud_wrapper_description">纯 OpenGL 驱动下，性能监控要靠它才取得到帧。</string>
-    <string name="mangohud_wrapper_detail">通过 mangohud 包装器启动，命令行变成 mangohud [box64] wine …。包装器会设置 MANGOHUD=1 并预加载 libMangoHud_shim.so，由 shim 接管 EGL 的 swap。纯 OpenGL 驱动（不经 zink 转译 Vulkan）只有走这条路径才拿得到帧；只靠 Vulkan 层时生效的永远是 zink 生成的那个 Vulkan 实例。
-
-它只负责启动方式与 EGL 注入，画不画 MangoHud 自己的 HUD 由下面两项决定。</string>
+    <string name="mangohud_wrapper_description">纯 OpenGL 驱动需要它才能采集性能数据。</string>
+    <string name="mangohud_wrapper_detail">通过 MangoHud 包装器启动容器（mangohud [box64] wine …），由它接管 OpenGL 画面输出。\n\n仅在纯 OpenGL 驱动下需要；使用 Vulkan 或 Zink 时无需开启。\n\n它只负责启动与图形注入，是否显示 MangoHud HUD 由上面的开关决定。</string>
     <string name="mangohud_hud">MangoHud HUD</string>
-    <string name="mangohud_hud_description">在游戏窗口内显示 MangoHud 自己的叠加层。</string>
-    <string name="mangohud_hud_detail">与宿主 HUD 互不冲突，可以同时开。Vulkan / zink 驱动只要有 MANGOHUD=1 就能加载层；纯 OpenGL 驱动还需要同时打开「MangoHud 包装器」，否则 shim 不会预加载，GL 的 swap 没人接管。
-
-关掉时下发 no_display=1，包装器只采集不绘制。</string>
+    <string name="mangohud_hud_description">在游戏窗口内显示 MangoHud HUD。</string>
+    <string name="mangohud_hud_detail">与宿主 HUD 可同时开启。\n\n· Vulkan 与 Zink 驱动会自动加载 MangoHud 图层。\n· 仅使用 OpenGL 时，还需要开启「MangoHud 包装器」。\n\n关闭后仍会采集数据，只是不显示 HUD。</string>
     <string name="mangohud_config">MangoHud 参数</string>
     <string name="android_hud_enable">启用性能监控</string>
-    <string name="android_hud_enable_description">开启后，容器运行时将在画面上方叠加显示所选的监控信息。</string>
+    <string name="android_hud_enable_description">在容器画面上显示已选择的监控项目。</string>
     <string name="android_hud_items">显示项目</string>
-    <string name="android_hud_items_description">设置 HUD 的显示内容。</string>
+    <string name="android_hud_items_description">选择在 HUD 中显示的项目。</string>
     <string name="android_hud_preview">预览</string>
     <string name="android_hud_style">布局样式</string>
     <string name="android_hud_style_vertical">竖式</string>
     <string name="android_hud_style_horizontal">横式</string>
-    <string name="android_hud_style_description">竖式：左上角卡片，逐行显示；横式：顶部通栏，横向排列。</string>
+    <string name="android_hud_style_description">竖式在左上角逐行显示，横式在顶部通栏排列。</string>
     <string name="android_hud_bg_alpha">背景不透明度</string>
-    <string name="android_hud_bg_alpha_description">HUD 背景的透明度。</string>
+    <string name="android_hud_bg_alpha_description">设置 HUD 背景的不透明度。</string>
     <string name="android_hud_label_colors">标签颜色</string>
+    <string name="android_hud_label_colors_description">为 HUD 中各类标签选择颜色。</string>
     <string name="android_hud_value_colors">内容颜色</string>
+    <string name="android_hud_value_colors_description">为 HUD 中各类数值选择颜色。</string>
     <string name="android_hud_color_item">%1$s 颜色</string>
     <string name="android_hud_color_picker_title">选择颜色</string>
     <string name="hud_item_move_up">上移</string>
@@ -946,10 +938,10 @@
     <string name="appearance_theme_light">浅色</string>
     <string name="appearance_theme_dark">深色</string>
     <string name="appearance_dynamic_color">动态取色</string>
-    <string name="appearance_dynamic_color_description">用系统壁纸的配色给界面着色，Android 12 以下不支持。</string>
+    <string name="appearance_dynamic_color_description">使用系统壁纸的配色，Android 12 及以上可用。</string>
 
     <string name="open_link">打开链接</string>
-    <string name="open_link_description">容器里点开的链接（http / https / mailto）怎么处理。</string>
+    <string name="open_link_description">选择在容器内点击链接（http / https / mailto）时的处理方式。</string>
     <string name="open_link_ask">每次询问</string>
     <string name="open_link_browser">直接用安卓浏览器打开</string>
     <string name="open_link_never">不打开</string>
@@ -976,14 +968,14 @@
     <string name="file_manager_pick_invalid">只能选择可执行文件作为快捷方式的目标。</string>
     <string name="file_manager_pick_icon_title">选择图标来源</string>
     <string name="file_manager_pick_icon_invalid">只能选择 exe、dll 或 ico 文件作为图标来源。</string>
-    <string name="file_manager_prefix_not_initialized">容器尚未启动，暂无可用的驱动器。请先启动一次容器以初始化 Wine 前缀。</string>
+    <string name="file_manager_prefix_not_initialized">容器尚未启动，没有可用的驱动器。请先启动一次容器以初始化 Wine 前缀。</string>
     <string name="file_manager_view_style">切换视图样式</string>
-    <string name="file_manager_read_failed">读取文件夹失败。</string>
-    <string name="file_manager_operation_failed">操作失败。</string>
-    <string name="file_manager_create_folder_failed">创建文件夹失败。</string>
-    <string name="file_manager_rename_failed">重命名失败。</string>
-    <string name="file_manager_remove_failed">删除失败。</string>
-    <string name="file_manager_paste_failed">粘贴失败。</string>
+    <string name="file_manager_read_failed">无法读取文件夹。</string>
+    <string name="file_manager_operation_failed">无法完成操作。</string>
+    <string name="file_manager_create_folder_failed">无法创建文件夹。</string>
+    <string name="file_manager_rename_failed">无法重命名。</string>
+    <string name="file_manager_remove_failed">无法删除。</string>
+    <string name="file_manager_paste_failed">无法粘贴。</string>
     <string name="file_manager_paste_invalid">无法在此处粘贴。</string>
     <string name="file_manager_copying">正在复制文件…</string>
     <string name="file_manager_removing">正在删除文件…</string>
@@ -1007,11 +999,11 @@
     <!-- GStreamer 工具 -->
     <string name="gstreamer_plugins">GStreamer</string>
     <string name="gst_tools">GStreamer 工具</string>
-    <string name="gst_tools_description">查看插件、做解码自检、禁用插件。</string>
-    <string name="gst_plugins_unavailable">rootfs 尚未安装，请先启动一次容器。</string>
+    <string name="gst_tools_description">查看和禁用插件，并进行解码自检。</string>
+    <string name="gst_plugins_unavailable">Rootfs 尚未安装，请先启动一次容器。</string>
     <string name="gst_plugins_empty">没有找到插件文件。</string>
     <string name="gst_plugin_no_match">没有符合条件的插件。</string>
-    <string name="gst_plugin_hint">勾选即禁用该插件（重命名为 *.so.disabled）。</string>
+    <string name="gst_plugin_hint">勾选即禁用该插件。</string>
     <string name="gst_search_hint">搜索插件、元素或描述</string>
     <string name="gst_plugin_toggle">启用或禁用该插件</string>
     <string name="gst_plugin_state_enabled">启用中</string>
@@ -1025,7 +1017,7 @@
     <string name="gst_plugin_details_disabled">该插件处于禁用状态，gst-inspect 查不到它。</string>
     <string name="gst_plugin_disabled_toast">已禁用：%1$s</string>
     <string name="gst_plugin_enabled_toast">已启用：%1$s</string>
-    <string name="gst_plugin_operation_failed">修改插件状态失败。</string>
+    <string name="gst_plugin_operation_failed">无法修改插件状态。</string>
     <string name="gst_refresh">重新扫描</string>
     <string name="gst_full_list">全部插件信息</string>
     <string name="gst_blacklist">插件黑名单</string>
@@ -1041,17 +1033,17 @@
     <string name="gst_self_test_resolve_failed">无法把该文件解析成设备路径，请手动填写。</string>
     <string name="gst_self_test_video_decoder_hint">视频解码器（元素名）</string>
     <string name="gst_self_test_audio_decoder_hint">音频解码器（元素名）</string>
-    <string name="gst_self_test_decoder_helper">填元素名，如 avdec_h264、vp9dec，会以最高优先级交给 decodebin 选用；留空表示由它自动挑。可用 gst-inspect-1.0 查名字。</string>
+    <string name="gst_self_test_decoder_helper">填写元素名（如 avdec_h264、vp9dec），会以最高优先级提供给 decodebin 选用；留空则由它自动选择。元素名可用 gst-inspect-1.0 查询。</string>
     <string name="gst_self_test_decoder_bad">只填元素名：不能含空格、逗号、冒号或感叹号。</string>
-    <string name="gst_self_test_sink_fake">自检不启动图形环境：视频与音频都接到 fake sink。本 rootfs 带 debugutilsbad 插件，用的是它提供的 fakevideosink / fakeaudiosink。</string>
-    <string name="gst_self_test_sink_fallback">自检不启动图形环境：视频与音频都接到 fake sink。本 rootfs 没有 debugutilsbad 插件，它提供的 fakevideosink / fakeaudiosink 不可用，改用 coreelements 的 fakesink。</string>
-    <string name="gst_self_test_perf_note">自检只说明「这条流用这套 rootfs 的插件能不能解出来」：它跑的是 playbin + sync=false，不等时钟、不碰图形与音频设备，是尽快解完而不是按实时速度播。Wine 走的是 winegstreamer 自建管线（decodebin → 裸 pad 拷到 Windows 侧 → quartz/MF → 应用），还要过一道呈现环节，所以自检通过不等于容器里播放流畅，播放性能请在容器里实测；反过来，「找不到插件」这类错误通常两边同样成立（同一份插件目录），不过 Wine 还会按自己的规则跳过个别元素。</string>
-    <string name="gst_self_test_perf_note_short">自检只覆盖解码环节，不代表 Wine 在容器里的实际播放性能，请在容器中实测。</string>
+    <string name="gst_self_test_sink_fake">自检不启动图形环境，视频和音频都接到 fake sink。</string>
+    <string name="gst_self_test_sink_fallback">自检不启动图形环境，视频和音频都接到 fake sink。</string>
+    <string name="gst_self_test_perf_note">自检只验证当前 Rootfs 中的插件能否解码这条流：不等待时钟，也不使用图形或音频设备，因此不能代表容器中的实际播放性能。\n\nWine 使用自己的播放管线，请以容器内的实际播放测试为准。插件缺失等问题通常在两种环境中都会出现。</string>
+    <string name="gst_self_test_perf_note_short">自检只覆盖解码环节，不代表 Wine 在容器中的实际播放性能，请在容器中实测。</string>
     <string name="gst_self_test_debug_hint">GST_DEBUG（可选）</string>
-    <string name="gst_self_test_debug_helper">0=关闭 1=ERROR 2=WARNING 3=FIXME 4=INFO 5=DEBUG 6=LOG 7=TRACE。也可按分类过滤，如 vpx*:6、GST_VIDEO_DECODER:5,oggdemux:6，用来定位某个插件。5 及以上输出量巨大，完整输出写入日志文件。</string>
+    <string name="gst_self_test_debug_helper">0=关闭 1=ERROR 2=WARNING 3=FIXME 4=INFO 5=DEBUG 6=LOG 7=TRACE。\n\n也可按分类过滤，例如 vpx*:6、GST_VIDEO_DECODER:5,oggdemux:6，用来定位某个插件。5 及以上的输出量很大，完整输出会写入日志文件。</string>
     <string name="gst_self_test_debug_bad">GST_DEBUG 不能包含空格、等号或分号。</string>
     <string name="gst_self_test_rank_hint">GST_PLUGIN_FEATURE_RANK（可选）</string>
-    <string name="gst_self_test_rank_helper">进阶用法：直接写 GST_PLUGIN_FEATURE_RANK 原文，例如 vp9dec:NONE 把某个解码器踢出候选。会与上面的解码器合并，同名以这里为准。</string>
+    <string name="gst_self_test_rank_helper">填写 GST_PLUGIN_FEATURE_RANK 的内容，例如 vp9dec:NONE 可将某个解码器移出候选列表。会与上面的解码器设置合并，同名项以这里为准。</string>
     <string name="gst_self_test_rank_bad">每项要写成「元素名:优先级」，优先级为数字或 NONE/MARGINAL/SECONDARY/PRIMARY/MAX。</string>
     <string name="gst_self_test_status_running">运行中… 已接收 %1$d 行（界面只保留最后 %2$d 行）</string>
     <string name="gst_self_test_status_finished">已结束 · 退出码 %1$d · 共 %2$d 行</string>
@@ -1060,14 +1052,14 @@
     <string name="gst_self_test_status_failed">启动失败：%1$s</string>
     <string name="gst_self_test_log_hint">完整日志：%1$s</string>
     <string name="gst_self_test_log_size">已写入 %1$s</string>
-    <string name="gst_self_test_log_failed">日志文件打开失败，本次输出只显示在界面里。</string>
+    <string name="gst_self_test_log_failed">无法打开日志文件，本次输出只显示在界面中。</string>
     <string name="gst_self_test_log_capped">日志超过 %1$d MB，已停止写入。</string>
     <string name="gst_self_test_log_dropped">写盘跟不上，已丢弃 %1$d 行。</string>
     <string name="gst_live_stop">停止</string>
     <string name="gst_live_copy_log">复制日志路径</string>
     <string name="gst_live_log_copied">已复制日志路径。</string>
     <string name="gst_live_no_session">本次自检会话已结束。</string>
-    <string name="gst_live_dismiss_running">解码仍在后台进行，完整输出继续写入日志文件；再点一次「解码自检」可以回到这个窗口。</string>
+    <string name="gst_live_dismiss_running">解码仍在后台进行，完整输出会继续写入日志文件；再次打开「解码自检」可回到此窗口。</string>
     <string name="gst_live_reopened">解码仍在进行，已切回输出窗口。</string>
     <string name="gst_command_timeout">命令超时，已终止。</string>
     <string name="gst_command_failed">命令执行失败。</string>
@@ -1082,9 +1074,9 @@
     <string name="gst_feature_details">特性详情</string>
 
     <string name="midi_test">MIDI 测试</string>
-    <string name="midi_test_description">启动 FluidSynth，用屏幕上的钢琴确认 MIDI 是否正常。</string>
-    <string name="midi_test_hint">直接从 rootfs 启动 FluidSynth。容器里的合成器和这里是同一个进程，测试前请先停掉容器。</string>
-    <string name="midi_test_soundfont">音乐字体</string>
+    <string name="midi_test_description">启动 FluidSynth，用屏幕钢琴测试 MIDI 输出。</string>
+    <string name="midi_test_hint">直接从 Rootfs 启动 FluidSynth。容器中的合成器与这里共用同一个进程，测试前请先停止容器。</string>
+    <string name="midi_test_soundfont">音色库</string>
     <string name="midi_test_instrument">乐器</string>
     <string name="midi_test_audio_driver">音频驱动</string>
     <string name="midi_test_octave">八度</string>
@@ -1102,7 +1094,7 @@
     <string name="midi_test_state_running">运行中</string>
     <string name="midi_test_state_stopped">已停止</string>
     <string name="midi_test_no_note">无</string>
-    <string name="midi_test_no_output">还没有输出。先点「启动合成器」。</string>
+    <string name="midi_test_no_output">暂无输出。请先点击「启动合成器」。</string>
     <string name="midi_test_started">合成器已启动。</string>
     <string name="midi_test_stopped">合成器已停止。</string>
     <string name="midi_test_reset_sent">已发送复位。</string>
@@ -1110,100 +1102,100 @@
     <string name="midi_test_start_failed">启动 FluidSynth 失败：%1$s</string>
     <string name="midi_test_pulse_start_failed">启动 PulseAudio 失败：%1$s</string>
     <string name="midi_test_start_failed_unknown">未知错误</string>
-    <string name="midi_test_no_soundfont">没有可用的音乐字体，请先在内容管理里安装。</string>
-    <string name="midi_test_soundfont_unreadable">音乐字体不可读：%1$s</string>
+    <string name="midi_test_no_soundfont">没有可用的音色库，请先安装。</string>
+    <string name="midi_test_soundfont_unreadable">无法读取音色库：%1$s</string>
 
     <!-- 容器 -> 网络 -->
     <string name="network">网络</string>
-    <string name="container_network_description">容器内网络设置。</string>
+    <string name="container_network_description">配置容器内的网络接口。</string>
     <string name="nic_spoof">使用伪装网卡</string>
-    <string name="nic_spoof_description">不直接暴露 unix 接口名。</string>
+    <string name="nic_spoof_description">向容器隐藏真实的网卡接口名。</string>
     <string name="nic_preset">型号</string>
-    <string name="nic_preset_description">决定 Windows 看到的设备描述、PCI 号与驱动服务名。</string>
+    <string name="nic_preset_description">设置 Windows 看到的网卡型号与 PCI 信息。</string>
     <string name="nic_mac">MAC 地址</string>
-    <string name="nic_mac_description">留空或格式不对时用内置默认值。</string>
+    <string name="nic_mac_description">留空或格式不正确时使用默认地址。</string>
     <string name="nic_preset_intel_i219v">Intel I219-V</string>
     <string name="nic_preset_intel_i225v">Intel I225-V</string>
     <string name="nic_preset_realtek_rtl8168">Realtek RTL8168</string>
 
     <!-- 容器 -> 服务 -->
     <string name="services_level">服务档位</string>
-    <string name="services_level_description">决定容器启动时把哪些常驻服务关掉。默认「正常」，写回 wine 建前缀时的默认值。</string>
-    <string name="services_level_detail">写入前缀 system.reg 里 HKLM\\System\\CurrentControlSet\\Services\\&lt;服务名&gt; 的 Start（DWORD）：3 为手动启动、2 为自动启动、4 为禁用。\n\n正常：把下面这些服务写回 wine 建前缀时的默认值（3 或 2）。注意这一档同样会写注册表 —— 手动改过这几项 Start 的，会被覆盖回默认值。\n\n基本：把 BITS、Eventlog、HTTP、LanmanServer、NDIS、PlugPlay、RpcSs、Schedule、Spooler、StiSvc、TermService、Winmgmt、wuauserv、scardsvr、winebth 写成 4（禁用）。这些都是与游戏无关、却会常驻的组件，关掉能省内存与启动时间。\n\n激进：在上面基础上再关掉 nsiproxy、MSIServer、FontCache，并在容器起来之后直接结束 services.exe。代价是装 MSI 包、改字体缓存这类操作会失败，装完东西想恢复正常要切回「正常」再重启容器。\n\n改档位会立即改写注册表，重启容器后生效；切回「正常」就恢复默认值。</string>
+    <string name="services_level_description">选择容器启动时关闭哪些常驻服务，默认恢复 Wine 的默认设置。</string>
+    <string name="services_level_detail">共三档：\n\n· 正常：把服务恢复为 Wine 创建前缀时的默认启动方式；手动改过的也会被覆盖。\n· 基本：禁用 BITS、Eventlog、HTTP、LanmanServer、NDIS、PlugPlay、RpcSs、Schedule、Spooler、StiSvc、TermService、Winmgmt、wuauserv、scardsvr、winebth。这些服务与游戏无关，关闭后可减少内存占用并加快启动。\n· 激进：在基本档基础上再禁用 nsiproxy、MSIServer、FontCache，并在容器启动后结束 services.exe。启用后安装 MSI 包与更新字体缓存会失败；需要时切回「正常」并重启容器。\n\n改动在下次启动容器时生效。</string>
     <string name="services_level_normal">正常</string>
     <string name="services_level_essential">基本</string>
     <string name="services_level_aggressive">激进</string>
 
     <!-- 容器 -> wine -> 同步方式 -->
     <string name="wine_sync">同步方式</string>
-    <string name="wine_sync_description">选择 Wine 进程与 wineserver 的同步方式。启用 esync 或 ntsync 会打开对应的同步优化，提升运行效率；改动在下次启动容器时生效。</string>
-    <string name="wine_sync_detail">esync 写入 WINEESYNC=1；ntsync 写入 WINENTSYNC=1；wineserver 两个变量都不设置。\n\n两个变量互斥，这里的选择会覆盖容器环境变量里残留的同名行；保存设置页时也会把它们从环境变量列表里清掉。\n\nesync 依赖文件描述符，存在描述符上限；无 root 权限时无法修改该上限，容器内打开的文件和同步对象较多时可能触顶。\n\nntsync 检测到无法访问内核 ntsync 时会回退到用户态模拟实现。</string>
+    <string name="wine_sync_description">选择 Wine 进程与 wineserver 的同步方式。改动在下次启动容器时生效。</string>
+    <string name="wine_sync_detail">· esync：通过文件描述符同步，可提升性能；打开的文件与同步对象较多时，可能触及系统的文件描述符上限。\n· ntsync：使用内核同步机制；无法访问内核 ntsync 时自动回退到用户态实现。\n· wineserver：不启用 esync 与 ntsync。\n\n选择后会覆盖容器环境变量中的同名设置；保存设置页时也会从环境变量列表中移除这些项。</string>
     <string name="wine_sync_esync">esync</string>
     <string name="wine_sync_ntsync">ntsync</string>
     <string name="wine_sync_wineserver">wineserver</string>
 
     <!-- 容器 -> wine 组的卡片描述：点进来之前就得看得出里面有哪些项，
          否则「虚拟时间」这类不常用的设置等于藏起来了 -->
-    <string name="container_wine_description">Wine 版本、服务档位、虚拟时间、同步方式</string>
+    <string name="container_wine_description">切换版本，调整服务档位、虚拟时间与同步方式。</string>
 
     <!-- 容器 -> wine -> 虚拟时间 -->
     <string name="virtual_time">虚拟时间</string>
-    <string name="virtual_time_description">让容器里的程序看到一个假的当前日期时间。默认关闭，用设备的真实时间。</string>
-    <string name="virtual_time_detail">目标时刻按容器保存。每次启动把「目标时刻 - 当时的真实时刻」写进前缀 system.reg 的 HKLM\\Software\\Wine\\Clock\\RealtimeOffset（REG_QWORD，单位秒，可为负）。wine 的 ntdll 与 wineserver 两侧都只把它加在墙钟上，所以日期变了、流逝的时间没变：TickCount、QueryPerformanceCounter、定时器、输入与音频时戳都还是真实节奏。清掉这一项就删掉那个键值，wine 回到真实时间。\n\n需要带时间补丁的 wine（wine-gura 的 patches/time，实测 wine 9.0 ~ 11.11）。没打补丁时没人读这个值，这一项不生效。\n\n这个值每次启动只读一次，容器正在跑的时候改它，下一轮启动才生效。文件时间不伪造 —— 仍来自真实文件系统，所以刚写出来的文件日期会差同样的量。licence 与证书有效期会跟着假日期走，日期落在证书有效期之外时 TLS 校验会失败。</string>
+    <string name="virtual_time_description">让容器中的程序使用指定的日期和时间。默认关闭，使用设备的真实时间。</string>
+    <string name="virtual_time_detail">设置后，容器中的程序会看到选定的日期和时间；改动在下次启动容器时生效。\n\n· 仅影响日期与时间，系统计时、定时器及音视频时间戳仍按真实时间流逝。\n· 文件时间不会被修改，仍来自真实文件系统，因此文件日期会与设定时间相差同样的偏移。\n· 证书和许可证的有效期按设定的时间校验，超出有效期时 TLS 连接会失败。\n\n需要支持时间偏移的 Wine；不支持时此设置不会生效。</string>
     <string name="virtual_time_real">真实时间</string>
     <string name="virtual_time_pick">选择目标日期和时间</string>
-    <string name="virtual_time_reset">取消伪造（用真实时间）</string>
+    <string name="virtual_time_reset">取消虚拟时间（使用真实时间）</string>
     <string name="virtual_time_pick_date">目标日期</string>
     <string name="virtual_time_pick_time">目标时间</string>
     <string name="virtual_time_shift_days">%1$+.1f 天</string>
     <string name="virtual_time_shift_hours">%1$+.1f 小时</string>
-    <string name="virtual_time_launch_notice">虚拟时间已生效：容器里的日期时间是 %1$s（在容器设置的 Wine 组里可关）</string>
+    <string name="virtual_time_launch_notice">虚拟时间已启用：容器当前时间为 %1$s（可在容器的 Wine 设置中关闭）</string>
 
     <!-- 容器 -> 图形 -> 显卡伪装 -->
     <string name="gpu_spoof">伪装显卡</string>
-    <string name="gpu_spoof_description">把显卡报告成选中的型号，而不是真实的 GPU。关掉后程序看到的就是本机设备。</string>
+    <string name="gpu_spoof_description">向程序报告选定的显卡型号，而不是真实 GPU。</string>
     <string name="gpu_preset">型号</string>
-    <string name="gpu_preset_description">决定 Windows 看到的设备描述、PCI 厂商号/设备号与显存大小。</string>
+    <string name="gpu_preset_description">设置 Windows 看到的显卡名称、PCI 信息与显存大小。</string>
 
     <!-- 容器 -> 图形 -> wined3d -->
     <string name="registry_settings">注册表设置</string>
-    <string name="registry_settings_description">修改 user.reg 里的注册表值。</string>
+    <string name="registry_settings_description">调整常用的 Wine 注册表设置。</string>
     <string name="wined3d_csmt">命令流</string>
-    <string name="wined3d_csmt_description">控制 D3D 调用的提交方式。</string>
+    <string name="wined3d_csmt_description">选择 D3D 调用的提交方式。</string>
 
     <!-- 注册表各项的详细说明：列表只显示上面那句提示，全文放在行尾 ⓘ 里 -->
-    <string name="wined3d_csmt_detail">对应 HKCU\\Software\\Wine\\Direct3D 的 csmt（DWORD，位标志 0x1 开命令流、0x2 强制串行化，「开启 + 串行化」写的就是 0x3）。关掉后所有 D3D 调用都在调用线程上跑。</string>
-    <string name="wined3d_renderer_detail">对应 HKCU\\Software\\Wine\\Direct3D 的 renderer（字符串）：gl / vulkan / gdi（gdi 与 no3d 同义，等于关掉 3D）。选「自动」时把这个值从注册表删掉，由 wined3d 自己挑（先试 Vulkan）。</string>
-    <string name="wined3d_shader_backend_detail">对应 HKCU\\Software\\Wine\\Direct3D 的 shader_backend（字符串）：glsl 用 Wine 自己的编译器，glsl-vkd3d 交给 vkd3d-shader（DXVK 也在用，对新着色器模型通常更准）。选「自动」时删掉这个值。</string>
-    <string name="wined3d_video_memory_detail">只改变程序看到的显存数字，不改变实际可用显存。对应 HKCU\Software\Wine\Direct3D 的 VideoMemorySize（字符串，wined3d 用 atoi 读，单位 MB）。填 0 表示删掉这个值，沿用显卡表里那条记录。</string>
-    <string name="wined3d_strict_shader_math_detail">对应 HKCU\\Software\\Wine\\Direct3D 的 strict_shader_math（DWORD）：1 按 IEEE 规则算浮点、0 用快速近似。选「自动」时删掉这个值（Wine 默认关闭）。</string>
-    <string name="windows_version_detail">对应 HKCU\\Software\\Wine 的 Version（字符串）。wine 认得的版本全在这里，从 Windows 2.0 到 11；win2k / nt2k / winvista 这类别名已经并到对应版本上。写错一个字母 wine 会忽略它并退回 win10；选「自动」时删掉这个值。</string>
-    <string name="mouse_warp_detail">对应 HKCU\\Software\\Wine\\DirectInput 的 MouseWarpOverride（字符串）。wine 只认 disable 与 force，写别的（含 enable）一律按启用处理。全屏游戏里光标跑到桌面上就选「不锁定」；选「自动」时删掉这个值。</string>
+    <string name="wined3d_csmt_detail">· 关闭：所有 D3D 调用都在调用线程执行。\n· 开启：使用命令流提交（Wine 默认）。\n· 开启并串行化：使用命令流并强制串行执行。\n\n一般保持默认；出现画面或性能问题时再调整。</string>
+    <string name="wined3d_renderer_detail">WineD3D 是 Wine 自带的 Direct3D 渲染实现，这里决定它使用哪种图形接口渲染画面。\n\n· 自动：由 WineD3D 自行选择，优先尝试 Vulkan。\n· OpenGL：使用 OpenGL 渲染。\n· Vulkan：使用 Vulkan 渲染。\n· 关闭（不做 3D）：关闭 3D 渲染，只保留 2D 输出。\n\n此设置只影响 WineD3D；DirectX 封装选为 DXVK / VKD3D 时，Direct3D 8 及以上由它们处理。修改后下次启动容器生效。</string>
+    <string name="wined3d_shader_backend_detail">· GLSL：使用 Wine 自带的着色器编译器。\n· GLSL（vkd3d-shader）：使用 vkd3d-shader，通常对新着色器模型支持更好。\n\n选择「自动」由 WineD3D 自行决定。</string>
+    <string name="wined3d_video_memory_detail">只改变程序看到的显存大小，不增加实际可用显存。\n\n填 0 表示不指定，沿用显卡的默认值。</string>
+    <string name="wined3d_strict_shader_math_detail">· 自动：使用 Wine 的默认设置（关闭）。\n· 严格：按 IEEE 规则计算浮点。\n· 快速：使用快速近似计算。</string>
+    <string name="windows_version_detail">选择程序报告的 Windows 版本，不影响 Wine 本身。\n\n选择「自动」由 Wine 使用默认值。</string>
+    <string name="mouse_warp_detail">· 锁定：使用 Wine 的默认行为。\n· 不锁定：允许光标离开游戏窗口。\n· 始终锁定：强制锁定光标。\n\n选择「自动」时不修改此项。</string>
 
 
     <string name="wined3d_csmt_off">关闭（单线程）</string>
     <string name="wined3d_csmt_on">开启（Wine 默认）</string>
-    <string name="wined3d_csmt_serialize">开启 + 串行化</string>
+    <string name="wined3d_csmt_serialize">开启并串行化</string>
     <string name="wined3d_renderer">渲染器</string>
-    <string name="wined3d_renderer_description">WineD3D 的渲染后端实现。</string>
+    <string name="wined3d_renderer_description">选择 WineD3D 渲染 Direct3D 画面使用的图形接口。</string>
     <string name="wined3d_renderer_no3d">关闭（不做 3D）</string>
     <string name="wined3d_shader_backend">着色器后端</string>
-    <string name="wined3d_shader_backend_description">着色器后端选择。</string>
+    <string name="wined3d_shader_backend_description">选择 WineD3D 的着色器后端。</string>
     <string name="wined3d_video_memory">显存大小</string>
-    <string name="wined3d_video_memory_description"></string>
+    <string name="wined3d_video_memory_description">设置程序看到的显存大小，不影响实际可用显存。</string>
     <string name="wined3d_video_memory_warning">请输入 0 到 32768 之间的数字（MB）。</string>
     <string name="wined3d_strict_shader_math">严格着色器数学</string>
-    <string name="wined3d_strict_shader_math_description">浮点运算是否严格按 IEEE 规则。</string>
+    <string name="wined3d_strict_shader_math_description">选择浮点运算是否严格遵循 IEEE 规则。</string>
     <string name="wined3d_strict_shader_math_on">严格</string>
     <string name="wined3d_strict_shader_math_off">快速</string>
 
     <!-- 容器 -> Wine -> Windows 版本 -->
     <string name="windows_version">Windows 版本</string>
-    <string name="windows_version_description"></string>
+    <string name="windows_version_description">设置程序报告的 Windows 版本。</string>
 
     <!-- 容器 -> 输入 -> 鼠标锁定 -->
     <string name="mouse_warp">鼠标锁定</string>
-    <string name="mouse_warp_description"></string>
+    <string name="mouse_warp_description">控制全屏游戏中光标是否可以移出窗口。</string>
     <string name="mouse_warp_enable">锁定（Wine 默认）</string>
     <string name="mouse_warp_disable">不锁定</string>
     <string name="mouse_warp_force">始终锁定</string>

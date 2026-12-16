@@ -257,7 +257,7 @@ public final class OverlayManager {
             return cleaned;
         String candidate = cleaned;
         do {
-            candidate += "(副本)";
+            candidate += "（副本）";
         } while (Files.exists(overlayDir.resolve(candidate + ".iec")));
         return candidate;
     }

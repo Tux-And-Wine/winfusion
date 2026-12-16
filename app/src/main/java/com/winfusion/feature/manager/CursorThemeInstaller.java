@@ -82,7 +82,7 @@ public final class CursorThemeInstaller {
 
             Path themeRoot = findThemeRoot(staging);
             if (themeRoot == null)
-                throw new IOException("包里没有 cursors 目录，不像是一套 Xcursor 主题");
+                throw new IOException("压缩包内没有 cursors 目录，不是有效的 Xcursor 主题包");
 
             String themeName = themeRoot.getFileName().toString();
             if (themeRoot.equals(staging))
@@ -141,16 +141,16 @@ public final class CursorThemeInstaller {
      */
     public static void deleteTheme(@NonNull String themeName) throws IOException {
         if (themeName.isEmpty() || themeName.contains("/") || themeName.contains(".."))
-            throw new IOException("主题名不合法：" + themeName);
+            throw new IOException("主题名称无效：" + themeName);
 
         Path iconsDir = Rootfs.INSTANCE.getRootfsDir().resolve("usr/share/icons");
         Path target = iconsDir.resolve(themeName);
         if (!Files.isDirectory(target.resolve("cursors")))
-            throw new IOException("找不到这套主题：" + themeName);
+            throw new IOException("未找到该主题：" + themeName);
 
         deleteRecursively(target);
         if (Files.exists(target))
-            throw new IOException("删不掉：" + themeName);
+            throw new IOException("主题目录仍有残留：" + themeName);
     }
 
     /**
@@ -169,7 +169,7 @@ public final class CursorThemeInstaller {
                 TarCompressor.ExtractStats stats =
                         TarCompressor.extractWithStats(type, uri, dest, null, context);
                 if (stats.entries == 0)
-                    throw new IOException("包是空的");
+                    throw new IOException("压缩包为空");
                 return (int) Math.min(stats.entries, Integer.MAX_VALUE);
             } catch (IOException e) {
                 throw e;
@@ -177,12 +177,12 @@ public final class CursorThemeInstaller {
                 /* CompressorException 在有些版本里不在 IOException 的继承链上，
                  * 统一收成 IOException，免得调用方要认识压缩库的异常类型。 */
                 String reason = e.getMessage() == null ? e.toString() : e.getMessage();
-                throw new IOException("解压失败：" + reason, e);
+                throw new IOException("解压出错：" + reason, e);
             }
         }
 
         if (!looksLikeZip(context, uri))
-            throw new IOException("认不出这个压缩包，支持 zip / tar / tar.gz / tar.xz / tar.zst");
+            throw new IOException("无法识别压缩包格式，支持 zip、tar、tar.gz、tar.xz 与 tar.zst");
 
         return extractZip(context, uri, dest);
     }
@@ -192,7 +192,7 @@ public final class CursorThemeInstaller {
             throws IOException {
         try (InputStream in = context.getContentResolver().openInputStream(uri)) {
             if (in == null)
-                throw new IOException("打不开选中的文件");
+                throw new IOException("无法打开所选文件");
 
             byte[] magic = new byte[4];
             int read = 0;
@@ -221,7 +221,7 @@ public final class CursorThemeInstaller {
 
         try (InputStream raw = context.getContentResolver().openInputStream(uri)) {
             if (raw == null)
-                throw new IOException("打不开选中的文件");
+                throw new IOException("无法打开所选文件");
 
             try (ZipInputStream zip = new ZipInputStream(raw)) {
                 ZipEntry entry;
@@ -232,7 +232,7 @@ public final class CursorThemeInstaller {
 
                     Path out = dest.resolve(name).normalize();
                     if (!out.startsWith(dest))
-                        throw new IOException("包里有非法路径：" + name);
+                        throw new IOException("压缩包包含非法路径：" + name);
 
                     if (entry.isDirectory()) {
                         Files.createDirectories(out);
@@ -253,7 +253,7 @@ public final class CursorThemeInstaller {
         }
 
         if (entries == 0)
-            throw new IOException("包是空的");
+            throw new IOException("压缩包为空");
 
         return entries;
     }

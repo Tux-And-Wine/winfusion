@@ -20,21 +20,21 @@
     <string name="vulkan">Vulkan</string>
     <string name="opengl">OpenGL</string>
     <string name="directx_wrapper">DirectX Wrapper</string>
-    <string name="directx_type">DX wrapper type</string>
-    <string name="directx_type_description">DirectX translation layer.</string>
+    <string name="directx_type">DirectX wrapper type</string>
+    <string name="directx_type_description">Choose the translation layer used for DirectX games.</string>
     <string name="directx_type_dxvk">DXVK &amp; VKD3D</string>
     <string name="ddraw_wrapper">DirectDraw wrapper</string>
-    <string name="ddraw_wrapper_description">Which implementation handles DirectDraw and Direct3D 7 or older. Independent of DXVK / VKD3D.</string>
-    <string name="ddraw_wrapper_detail">Which implementation handles DirectDraw and Direct3D 7 or older. Independent of DXVK / VKD3D above.&#10;&#10;WineD3D uses the ddraw.dll shipped with Wine. CNC DDraw is a compatibility layer for classic 2D games with windowed mode, integer scaling and interpolation shaders. D7VK translates Direct3D 7 / 6 / 5 / 3 to Vulkan and only replaces the 32-bit ddraw.dll.&#10;&#10;Restart the container for the change to take effect.</string>
+    <string name="ddraw_wrapper_description">Choose the implementation for DirectDraw and Direct3D 7 or older.</string>
+    <string name="ddraw_wrapper_detail">· WineD3D: uses the ddraw.dll shipped with Wine.\n· CNC DDraw: a compatibility layer for classic 2D games, with windowed mode, integer scaling and interpolation shaders.\n· D7VK: translates Direct3D 7 / 6 / 5 / 3 to Vulkan and replaces only the 32-bit ddraw.dll.\n\nThis setting is independent of DXVK / VKD3D.\n\nRestart the container for the change to take effect.</string>
     <string name="vkd3d_feature_level">Feature level</string>
     <string name="vkd3d_frame_rate">Frame rate limit</string>
     <string name="vkd3d_frame_rate_unlimited">Unlimited</string>
-    <string name="vkd3d_frame_rate_tips">Leave empty or enter 0 for no limit; otherwise 1-240.</string>
+    <string name="vkd3d_frame_rate_tips">Leave empty or enter 0 for no limit; otherwise enter a value from 1 to 240.</string>
     <string name="vkd3d_present_mode">Swapchain present mode</string>
     <string name="vkd3d_present_mode_default">Not specified</string>
-    <string name="vkd3d_frame_rate_detail">Caps how many frames VKD3D renders per second, passed as the VKD3D_FRAME_RATE environment variable.&#10;&#10;0 means unlimited. Capping the frame rate reduces heat and power use; combined with the MAILBOX present mode it keeps a high refresh display from being dragged down by vertical sync.&#10;&#10;DXVK has the equivalent DXVK_FRAME_RATE variable.</string>
-    <string name="vkd3d_present_mode_detail">Decides how rendered frames are handed to the display, passed as the VKD3D_SWAPCHAIN_PRESENT_MODE environment variable.&#10;&#10;Not specified: vkd3d-proton chooses based on the D3D12 Present arguments, usually vertical sync.&#10;FIFO: vertical sync, no tearing, highest latency.&#10;MAILBOX: triple buffered, drops old frames instead of blocking, no tearing and low latency. Requires driver support.&#10;IMMEDIATE: no vertical sync, lowest latency, may tear. Requires driver support.&#10;FIFO_RELAXED: vertical sync while keeping up, skips it when dropping frames.&#10;FIFO_LATEST_READY: presents the newest finished frame, between FIFO and MAILBOX.</string>
-    <string name="vkd3d_feature_level_detail">The Direct3D feature level VKD3D reports to applications, passed as the VKD3D_FEATURE_LEVEL environment variable.&#10;&#10;12.1 by default. 12.2 needs extra Vulkan features from the driver and fails on some devices; older games do not need a level that high and are often more stable at 11.x.</string>
+    <string name="vkd3d_frame_rate_detail">Cap how many frames per second VKD3D renders.\n\n0 means unlimited. Capping the frame rate reduces heat and power use; combined with MAILBOX present mode it avoids vertical sync limiting high refresh displays.\n\nDXVK has its own frame rate limit.</string>
+    <string name="vkd3d_present_mode_detail">Controls how rendered frames are handed to the display.\n\n· Not specified: VKD3D chooses based on the application settings, usually vertical sync.\n· FIFO: vertical sync, no tearing, highest latency.\n· MAILBOX: triple buffered, drops old frames instead of blocking, no tearing and lower latency; requires driver support.\n· IMMEDIATE: no vertical sync, lowest latency, may tear; requires driver support.\n· FIFO_RELAXED: vertical sync while keeping up, skips it when dropping frames.\n· FIFO_LATEST_READY: presents the newest finished frame, between FIFO and MAILBOX.</string>
+    <string name="vkd3d_feature_level_detail">Choose the Direct3D feature level VKD3D reports to applications.\n\n12.1 by default. 12.2 needs extra Vulkan features from the driver and fails on some devices; older games are often more stable at 11.x.</string>
     <string name="ddraw_wrapper_cnc">CNC DDraw</string>
     <string name="ddraw_wrapper_d7vk">D7VK</string>
     <string name="win_components">Wine Libraries</string>
@@ -49,7 +49,7 @@
     <string name="container_work_dir">Container working directory</string>
     <string name="creation_date">Creation date</string>
     <string name="wine_version_at_creation">Wine version</string>
-    <string name="lnk_name">Lnk name</string>
+    <string name="lnk_name">LNK name</string>
     <string name="uuid">UUID</string>
     <string name="region">Region</string>
 
@@ -64,7 +64,7 @@
     <string name="scale">Scale</string>
     <string name="opacity">Opacity</string>
     <string name="overlay_opacity">Key opacity</string>
-    <string name="overlay_opacity_description">Scales all on-screen keys at once across every profile. 100% keeps each key at its own opacity.</string>
+    <string name="overlay_opacity_description">Scale the opacity of all virtual controls at once; this setting is shared by every profile. 100% keeps the original opacity of each control.</string>
     <string name="opacity_percent">%1$d%%</string>
 
     <string name="landscape">Landscape</string>
@@ -76,30 +76,30 @@
     <string name="pulse_audio">PulseAudio</string>
 
     <string name="audio_path">Audio path</string>
-    <string name="audio_path_description">AAudio passthrough has lower latency; PulseAudio runs a daemon to mix.</string>
-    <string name="audio_path_pulse">PulseAudio (daemon)</string>
-    <string name="audio_path_aaudio">AAudio (no daemon)</string>
+    <string name="audio_path_description">Choose the audio path used by the container.</string>
+    <string name="audio_path_pulse">PulseAudio (mixer)</string>
+    <string name="audio_path_aaudio">AAudio (direct)</string>
     <string name="audio_backend">PulseAudio backend</string>
-    <string name="audio_backend_description">The backend of the PulseAudio daemon.</string>
+    <string name="audio_backend_description">Choose the audio interface used by PulseAudio.</string>
     <string name="audio_volume_gain">PulseAudio volume</string>
     <string name="audio_latency">PulseAudio latency</string>
 
     <string name="soundfont">Soundfont</string>
-    <string name="midi_soundfont">MIDI Soundfont</string>
+    <string name="midi_soundfont">MIDI SoundFont</string>
     <string name="midi_volume_gain">MIDI volume</string>
     <string name="auto">Auto</string>
 
     <string name="reset">Reset</string>
     <string name="reset_setting_to_default">Do you want to reset this setting to its default value?</string>
 
-    <string name="choose_vulkan_driver">Choose vulkan driver</string>
+    <string name="choose_vulkan_driver">Choose Vulkan driver</string>
     <string name="mesa">Mesa</string>
     <string name="choose_mesa_version">Choose Mesa version</string>
-    <string name="graphics_mesa_description">The upstream Mesa package: turnip provides Vulkan, zink provides OpenGL.</string>
-    <string name="config_vulkan_driver">Configure vulkan driver</string>
+    <string name="graphics_mesa_description">Mesa package: Turnip provides Vulkan and Zink provides OpenGL.</string>
+    <string name="config_vulkan_driver">Configure Vulkan driver</string>
 
-    <string name="choose_opengl_driver">Choose opengl driver</string>
-    <string name="config_opengl_driver">Configure opengl driver</string>
+    <string name="choose_opengl_driver">Choose OpenGL driver</string>
+    <string name="config_opengl_driver">Configure OpenGL driver</string>
 
     <string name="choose_directx_8_11_wrapper">DXVK version</string>
     <string name="choose_directx_12_wrapper">VKD3D version</string>
@@ -109,10 +109,10 @@
     <string name="dxvk_frame_latency">Max frame latency</string>
     <string name="dxvk_hide_gpu">Hide GPU vendor</string>
     <string name="dxvk_hide_gpu_none">Do not hide</string>
-    <string name="dxvk_frame_rate_detail">Caps how many frames DXVK renders per second. Writes both dxgi.maxFrameRate and d3d9.maxFrameRate (the former for D3D10/11, the latter for D3D9 and older).&#10;&#10;0 means unlimited. Capping the frame rate reduces heat and power use, and avoids rendering frames that a high refresh display cannot show anyway.</string>
-    <string name="dxvk_device_memory_detail">The device memory limit reported to applications, written as dxgi.maxDeviceMemory in dxvk.conf (MiB).&#10;&#10;0 means unlimited. Lowering it makes applications allocate textures and buffers more conservatively, which is often more stable on devices tight on memory. Raising it does not add memory, it only makes applications plan for more.</string>
-    <string name="dxvk_frame_latency_detail">Maximum number of queued frames, written as dxgi.maxFrameLatency in dxvk.conf.&#10;&#10;0 means unlimited. Lower values reduce input latency: 1 means a rendered frame goes to the display without extra queueing. Higher values are smoother but add latency.</string>
-    <string name="dxvk_hide_gpu_detail">Hides GPUs from the given vendor, written as dxgi.hideNvidiaGpu / hideAmdGpu / hideIntelGpu in dxvk.conf.&#10;&#10;Some games pick different render paths or quality presets based on the GPU vendor, and hiding one is simpler than spoofing another card. Only affects DXVK, not wined3d.</string>
+    <string name="dxvk_frame_rate_detail">Cap how many frames per second DXVK renders.\n\n0 means unlimited. Capping the frame rate reduces heat and power use and avoids rendering frames a high refresh display cannot show.</string>
+    <string name="dxvk_device_memory_detail">Set the device memory limit reported to applications, in MB.\n\n0 means unlimited. Lowering it makes applications allocate textures and buffers more conservatively, which can be more stable on devices with little memory; raising it does not add memory, it only makes applications plan for more.</string>
+    <string name="dxvk_frame_latency_detail">Set the maximum number of queued frames.\n\n0 means unlimited. Lower values reduce input latency: 1 presents each rendered frame without extra queueing. Higher values are smoother but add latency.</string>
+    <string name="dxvk_hide_gpu_detail">Hides the GPU of the selected vendor from applications.\n\nSome games choose render paths or quality presets based on the GPU vendor, and hiding one is simpler than spoofing another card.\n\nOnly affects DXVK, not WineD3D.</string>
     <string name="dxvk_number_tips">Leave empty or enter 0 for no limit.</string>
     <string name="vkd3d_settings">VKD3D settings</string>
     <string name="wined3d_settings">WineD3D settings</string>
@@ -120,48 +120,48 @@
     <string name="wined3d_sample_count">Forced sample count</string>
     <string name="wined3d_sample_count_off">Not forced</string>
     <string name="wined3d_ffp_hlsl">HLSL fixed function pipeline</string>
-    <string name="wined3d_shader_model_detail">Caps the highest shader model wined3d allows, written to MaxShaderModelVS / HS / DS / GS / PS / CS under Software\Wine\Direct3D.&#10;&#10;Unlimited means whatever the application asks for. Old games that render wrong or lose geometry on newer versions often recover at 2 or 3.&#10;&#10;Only affects wined3d; DXVK is a native DLL and does not read these values.</string>
-    <string name="wined3d_sample_count_detail">Forces wined3d to use the given multisample count, written as SampleCount with MultisampleTextures enabled.&#10;&#10;Not forced means the application decides. A forced count that differs from what the application requests makes some programs fail or render wrong, so only enable when needed.</string>
-    <string name="wined3d_ffp_hlsl_detail">Makes the fixed function pipeline use an HLSL implementation, written as ffp_hlsl.&#10;&#10;wine uses GLSL by default; a few old games behave better (or worse) on the HLSL path. Only switch to compare when running into fixed function rendering problems.</string>
+    <string name="wined3d_shader_model_detail">Caps the highest shader model WineD3D allows.\n\nUnlimited uses whatever the application requests. Old games that render wrong or lose geometry on newer versions often recover at 2 or 3.\n\nOnly affects WineD3D; DXVK is a native DLL and does not read these values.</string>
+    <string name="wined3d_sample_count_detail">Forces WineD3D to use the given multisample count and enables multisample textures.\n\nNot forced lets the application decide. A forced count that differs from what the application requests makes some programs fail or render wrong, so enable only when needed.</string>
+    <string name="wined3d_ffp_hlsl_detail">Makes the fixed function pipeline (FFP) use an HLSL implementation.\n\nWine uses GLSL by default; a few old games behave better (or worse) on the HLSL path. Use this to compare when running into fixed function rendering problems.</string>
     <string name="wined3d">WineD3D</string>
 
     <!-- 容器 -> 图形 -> Vulkan 驱动：rootfs 内置的 wrapper，不是可安装的驱动包 -->
     <string name="vulkan_wrapper">Vulkan Wrapper</string>
     <string name="vulkan_adrenotools_driver">Adrenotools driver</string>
     <string name="adrenotools_driver">Adrenotools driver</string>
-    <string name="adrenotools_zip_only_description">This category only accepts adrenotools driver packages in zip format.</string>
-    <string name="adrenotools_invalid_description">Not a valid adrenotools driver package: the zip must contain meta.json and the driver library.</string>
-    <string name="vulkan_adrenotools_driver_description">Only applies when the Vulkan driver is set to Vulkan Wrapper. Leave it unset to let the wrapper call the system Vulkan driver directly.</string>
+    <string name="adrenotools_zip_only_description">This category only accepts Adrenotools driver packages (zip format).</string>
+    <string name="adrenotools_invalid_description">Invalid Adrenotools driver package: the zip must contain meta.json and the driver library.</string>
+    <string name="vulkan_adrenotools_driver_description">Choose an Adrenotools driver package; leave unset to use the system Vulkan driver.</string>
     <string name="vulkan_adrenotools_none">Not used (system Vulkan)</string>
     <!-- Graphics -> driver type（决定图形页出现哪些行） -->
     <string name="driver_type">Driver type</string>
-    <string name="driver_type_description">Determines which driver stack this container uses. The two types swap the rows below.</string>
+    <string name="driver_type_description">Choose the graphics driver type for this container; different types show different options.</string>
     <string name="driver_type_mesa">Mesa</string>
-    <string name="driver_type_wrapper">Wrapper</string>
+    <string name="driver_type_wrapper">Vulkan Wrapper</string>
     <string name="opengl_driver">OpenGL driver</string>
-    <string name="opengl_driver_mesa_description">OpenGL is always zink here. Its version follows the selected Mesa package above.</string>
-    <string name="opengl_driver_zink_mesa">zink · Mesa %1$s</string>
-    <string name="opengl_driver_wrapper_description">OpenGL backend from the Mesa bundled in the rootfs. Zink renders through the Vulkan wrapper; KGSL drives the GPU directly.</string>
+    <string name="opengl_driver_mesa_description">OpenGL uses Zink from the Mesa package selected above; its version follows that package.</string>
+    <string name="opengl_driver_zink_mesa">Zink · Mesa %1$s</string>
+    <string name="opengl_driver_wrapper_description">Zink renders through the Vulkan wrapper; KGSL drives the GPU directly.</string>
     <string name="opengl_driver_zink">Zink</string>
     <string name="opengl_driver_kgsl">KGSL</string>
 
     <!-- container -> graphics -> Vulkan plugins (wrapper driver only) -->
     <string name="section_graphics_vulkan_plugins">Vulkan plugins (unstable)</string>
     <string name="graphics_bcn_layer">BCn decode layer (unstable)</string>
-    <string name="graphics_bcn_layer_description">Decodes BC formats with compute shaders when the driver cannot. Only applies when the driver type is Wrapper.</string>
-    <string name="graphics_bcn_layer_detail">Corresponds to the implicit layer libbcn_layer in the rootfs. Enabling it sets ENABLE_BCN_COMPUTE=1 and BCN_COMPUTE_AUTO=1 (lets the layer step aside when the driver supports BC natively).\n\nThis is leegao/bcn_layer. It intercepts Vulkan image creation and buffer-to-image copies and may be unstable; it is off by default, and is not injected under the Mesa driver package even if enabled here.</string>
+    <string name="graphics_bcn_layer_description">Decodes BC formats with compute shaders when the driver cannot.</string>
+    <string name="graphics_bcn_layer_detail">Intercepts Vulkan image creation and buffer copies and may affect stability; off by default.\n\nNot applied with Mesa driver packages.</string>
     <string name="graphics_mali_compat_layer">Mali compat layer (unstable)</string>
-    <string name="graphics_mali_compat_layer_description">Supplies the Vulkan capabilities vkd3d needs that the Mali driver lacks. Only applies when the driver type is Wrapper.</string>
-    <string name="graphics_mali_compat_layer_detail">Corresponds to the implicit layer libdxvk_mali_compat_layer in the rootfs. Enabling it sets ENABLE_DXVK_MALI_COMPAT_LAYER=1.\n\nThis is leegao/compat_layer, mainly for vkd3d / D3D12. It intercepts Vulkan calls and may be unstable; off by default.</string>
+    <string name="graphics_mali_compat_layer_description">Supplies Vulkan features VKD3D needs that the Mali driver lacks.</string>
+    <string name="graphics_mali_compat_layer_detail">Supplies Vulkan features that the Mali driver lacks for VKD3D / D3D12.\n\nIntercepts Vulkan calls and may affect stability; off by default.</string>
     <string name="graphics_descriptor_buffer_layer">Descriptor buffer layer (unstable)</string>
-    <string name="graphics_descriptor_buffer_layer_description">Emulates VK_EXT_descriptor_buffer with command buffers when the driver lacks it. Only applies when the driver type is Wrapper.</string>
-    <string name="graphics_descriptor_buffer_layer_detail">Corresponds to the implicit layer libdescriptor_buffer_layer in the rootfs. Enabling it sets ENABLE_COMPAT_DESCRIPTOR_BUFFER_LAYER=1.\n\nThis is leegao/descriptor_buffer_layer. It intercepts Vulkan calls and may be unstable; off by default.</string>
+    <string name="graphics_descriptor_buffer_layer_description">Emulates VK_EXT_descriptor_buffer with command buffers when the driver lacks it.</string>
+    <string name="graphics_descriptor_buffer_layer_detail">Intercepts Vulkan calls and may affect stability; off by default.</string>
 
-    <string name="choose_wine">Choose Wine</string>
+    <string name="choose_wine">Switch version</string>
     <string name="choose_box64">Choose Box64</string>
     <string name="choose_fex">Choose FEX</string>
     <string name="box64_preset">Box64 Preset</string>
-    <string name="box64_preset_description">Box64 dynarec preset injected into the launched process.</string>
+    <string name="box64_preset_description">Box64 presets injected when the container starts.</string>
     <string name="manage_box64_presets">Manage Presets</string>
     <string name="manage_box64_presets_description">Create, edit, import or export Box64 presets.</string>
     <string name="import_preset">Import Preset</string>
@@ -176,7 +176,7 @@
     <string name="no_custom_presets">No custom presets yet. Create one from a builtin preset.</string>
     <string name="empty_preset_name">Preset name cannot be empty.</string>
     <string name="preset_exported">Preset exported.</string>
-    <string name="preset_import_failed">Failed to import preset.</string>
+    <string name="preset_import_failed">Unable to import preset.</string>
     <string name="builtin_preset">Builtin</string>
     <string name="custom_preset">Custom</string>
     <string name="builtin_preset_edit_hint">Built-in presets cannot be edited directly. Duplicate it first, then edit the copy.</string>
@@ -187,44 +187,44 @@
     <string name="preset_name_conflict">A preset named "%1$s" already exists. Continue?</string>
     <string name="preset_name_still_conflict">The name still conflicts with an existing preset. Please choose another name.</string>
 
-    <string name="wine_version_description">Wine package used to run this container.</string>
-    <string name="box64_version_description">Box64 package used to translate x86_64 binaries.</string>
+    <string name="wine_version_description">Choose the Wine version used by this container.</string>
+    <string name="box64_version_description">Choose the Box64 version used to translate x86_64 programs.</string>
 
     <string name="fex">FEX</string>
-    <string name="fex_description">Emulation settings for ARM64EC Wine.</string>
+    <string name="fex_description">Choose the 64-bit and 32-bit emulators for ARM64EC.</string>
     <string name="simulation_settings">Simulation</string>
-    <string name="fex_version_description">FEX package used to translate x86_64 binaries under ARM64EC.</string>
+    <string name="fex_version_description">Choose the FEX version used under ARM64EC.</string>
     <string name="fex_preset">FEX Preset</string>
-    <string name="fex_preset_description">FEX-Emu preset injected into the launched process.</string>
+    <string name="fex_preset_description">FEX presets injected when the container starts.</string>
     <string name="section_emulator_64">64-bit (x86-64)</string>
     <string name="section_emulator_32">32-bit (x86)</string>
     <string name="section_emulator_presets">Presets</string>
     <string name="fex_hodll64">HODLL64 (64-bit emulator)</string>
-    <string name="fex_hodll64_description">Emulator used to run 64-bit (x86-64) modules under ARM64EC.</string>
+    <string name="fex_hodll64_description">Choose the emulator used to run 64-bit (x86-64) programs.</string>
     <string name="fex_hodll">HODLL (32-bit emulator)</string>
-    <string name="fex_hodll_description">Emulator used to run 32-bit (wow64) modules under ARM64EC.</string>
+    <string name="fex_hodll_description">Choose the emulator used to run 32-bit (wow64) programs.</string>
     <string name="fex_hodll64_fex">libarm64ecfex.dll</string>
     <string name="fex_hodll64_box64ec">box64ec.dll</string>
     <string name="fex_hodll_libwow64fex">libwow64fex.dll</string>
     <string name="fex_hodll_wowbox64">wowbox64.dll</string>
     <string name="box64ec">Box64EC</string>
-    <string name="box64ec_version_description">Box64EC package used to translate x86-64 binaries under ARM64EC.</string>
+    <string name="box64ec_version_description">Choose the Box64EC version used for 64-bit (x86-64) programs.</string>
     <string name="manage_fex_presets">Manage Presets</string>
     <string name="manage_fex_presets_description">Create, edit, import or export FEX presets.</string>
 
     <string name="wowbox64">wowbox64</string>
-    <string name="wowbox64_version_description">wowbox64 package providing wowbox64.dll. Only used when the 32-bit emulator is wowbox64.</string>
+    <string name="wowbox64_version_description">Choose the wowbox64 version used when the 32-bit emulator is set to wowbox64.</string>
 
-    <string name="switch_wine_prefix_title">Switch Wine version</string>
-    <string name="switch_wine_prefix_description">The Wine prefix of this container has already been initialized. Switching the Wine version will delete the current Wine prefix and recreate it on the next launch.</string>
+    <string name="switch_wine_prefix_title">Switch version</string>
+    <string name="switch_wine_prefix_description">This container already has a Wine prefix. Switching versions deletes it and creates a new one on the next container start.</string>
     <string name="switch_wine_prefix_continue">Continue</string>
     <string name="switch_wine_prefix_warning_title">Delete Wine prefix</string>
     <string name="switch_wine_prefix_warning_description">This permanently deletes the Wine prefix, including the C drive, installed applications and all data inside it. This cannot be undone.</string>
     <string name="switch_wine_prefix_delete">Delete and switch</string>
-    <string name="switch_wine_prefix_failed">Failed to delete the Wine prefix.</string>
+    <string name="switch_wine_prefix_failed">Unable to delete the Wine prefix.</string>
 
     <string name="env_vars">Environment Variables</string>
-    <string name="container_env_vars_description">Environment variables injected into the launched process.</string>
+    <string name="container_env_vars_description">Set environment variables injected when the container starts.</string>
     <string name="env_var_name">Name</string>
     <string name="stability">Stability</string>
     <string name="compatibility">Compatibility</string>
@@ -234,15 +234,15 @@
     <string name="env_var_edit">Edit variable</string>
     <string name="remove">Remove</string>
     <string name="env_var_add">Add variable</string>
-    <string name="env_vars_empty">No environment variables yet. Tap + to add one.</string>
+    <string name="env_vars_empty">No environment variables yet. Tap + in the top right to add one.</string>
     <string name="env_var_exists">Variable already exists.</string>
     <string name="env_var_import">Import from container</string>
     <string name="env_var_import_source">Select source container</string>
-    <string name="env_var_import_no_container">No other container to import from.</string>
+    <string name="env_var_import_no_container">No other containers to import from.</string>
     <string name="env_var_import_empty">That container has no environment variables.</string>
     <string name="env_var_import_done">Imported %1$d variables.</string>
     <string name="env_var_import_title">Import from \"%1$s\"</string>
-    <string name="env_var_import_summary">%1$d new, %2$d already exist. Choose below which existing ones to overwrite.</string>
+    <string name="env_var_import_summary">%1$d new, %2$d already exist. Choose below which existing variables to overwrite.</string>
     <string name="env_var_import_section_new">New</string>
     <string name="env_var_import_section_conflict">Already exists</string>
     <string name="env_var_import_overwrite_all">Overwrite all</string>
@@ -251,11 +251,11 @@
     <string name="env_var_import_incoming">Source: %1$s</string>
     <string name="preset_custom">Custom…</string>
     <string name="drives">Drives</string>
-    <string name="container_drives_description">Drives mounted into the Wine prefix.</string>
+    <string name="container_drives_description">Manage drives and folders available in the container.</string>
     <string name="drive_letter">Letter</string>
     <string name="drive_path">Path</string>
     <string name="drive_add">Add drive</string>
-    <string name="drives_empty">No drives yet. Tap + to add one.</string>
+    <string name="drives_empty">No drives yet. Tap + in the top right to add one.</string>
     <string name="drive_edit">Edit drive</string>
     <string name="browse_path">Browse</string>
     <string name="drive_path_resolve_failed">Failed to resolve the selected path. Please enter it manually.</string>
@@ -268,11 +268,11 @@
     <string name="drives_need_save_description">Drives have been modified. Save changes?</string>
     <string name="env_vars_need_save_description">Environment variables have been modified. Save changes?</string>
 
-    <string name="container_win_components_description">Set Wine\'s library implementation.</string>
+    <string name="container_win_components_description">Choose how Wine libraries are implemented.</string>
     <string name="win_components_need_save_description">Wine libraries have been modified. Save changes?</string>
     <string name="win_components_load_failed">Failed to load the Wine libraries list.</string>
-    <string name="builtin_only">builtin</string>
-    <string name="native_only">native</string>
+    <string name="builtin_only">Builtin (Wine)</string>
+    <string name="native_only">Native (Windows)</string>
     <string name="builtin_native">builtin,native</string>
     <string name="native_builtin">native,builtin</string>
     <string name="direct3d" translatable="false">Direct3D</string>
@@ -287,9 +287,9 @@
     <string name="directx" translatable="false">DirectX</string>
     <string name="general">General</string>
 
-    <string name="empty_container_list_description">No containers found. Please create one first.</string>
-    <string name="empty_shortcut_list_description">No shortcuts found. Please create one in a container first.</string>
-    <string name="empty_content_list_description">No contents found. Please install one first.</string>
+    <string name="empty_container_list_description">No containers yet. Create one first.</string>
+    <string name="empty_shortcut_list_description">No shortcuts yet. Create one in a container first.</string>
+    <string name="empty_content_list_description">No components yet. Install one first.</string>
 
     <string name="contents_manager">Components</string>
     <string name="contents_manager_description">Install and uninstall Wine, Box64, graphics drivers and other components.</string>
@@ -315,9 +315,9 @@
     <string name="target_file_path">Target file path</string>
 
     <string name="settings">Settings</string>
-    <string name="container_settings_description">Edit settings specific to this container</string>
+    <string name="container_settings_description">Edit the settings for this container.</string>
 
-    <string name="shortcut_settings_description">Edit settings specific to this shortcut</string>
+    <string name="shortcut_settings_description">Edit the settings for this shortcut.</string>
 
     <string name="install">Install</string>
     <string name="installed">Installed</string>
@@ -327,7 +327,7 @@
 
     <string name="info">Info</string>
     <string name="container_info_description">Container Name, region, creation date</string>
-    <string name="shortcut_info_description">Shortcut Name, exec arguments, region</string>
+    <string name="shortcut_info_description">View the shortcut name, launch arguments and region.</string>
 
 
     <string name="registry_editor">Registry Editor</string>
@@ -342,26 +342,26 @@
     <string name="section_general_input">Input and clipboard</string>
 
     <string name="import_cursor_theme">Import cursor theme</string>
-    <string name="import_cursor_theme_description">Pick a Linux cursor theme package (zip, tar.xz, tar.gz or tar). Download one from a KDE or XFCE theme site (for example store.kde.org or xfce-look.org), then import it here — it is unpacked into usr/share/icons inside the container.</string>
+    <string name="import_cursor_theme_description">Import a Linux cursor theme package (zip, tar.xz, tar.gz or tar).</string>
     <string name="import_cursor_theme_confirm_message">Import “%1$s”?\n\nA theme with the same name is replaced.</string>
     <string name="import_cursor_theme_progress">Importing cursor theme…</string>
-    <string name="import_cursor_theme_done">Imported “%1$s” (%2$d entries) into usr/share/icons.\n\nRestart the container to see it.</string>
-    <string name="import_cursor_theme_failed">Import failed: %1$s</string>
+    <string name="import_cursor_theme_done">Imported “%1$s” (%2$d entries).\n\nRestart the container to apply.</string>
+    <string name="import_cursor_theme_failed">Unable to import the cursor theme: %1$s</string>
     <string name="cursor_theme">Cursor theme</string>
-    <string name="cursor_theme_description">Which Xcursor theme the compositor draws the standard cursor with. Import one below; the first item keeps using the container environment variable, falling back to the built-in Notwaita-White.</string>
+    <string name="cursor_theme_description">Choose the theme used for the standard cursor.</string>
     <string name="cursor_theme_follow_container">Follow container environment</string>
     <string name="cursor_theme_delete">Delete cursor theme</string>
     <string name="cursor_theme_delete_none">No imported theme is selected.</string>
-    <string name="cursor_theme_delete_confirm_message">Delete “%1$s” from usr/share/icons? It can only come back by importing it again.</string>
+    <string name="cursor_theme_delete_confirm_message">Delete the cursor theme “%1$s”? It must be imported again to restore it.</string>
     <string name="cursor_theme_deleted">Cursor theme deleted</string>
-    <string name="cursor_theme_delete_failed">Delete failed: %1$s</string>
+    <string name="cursor_theme_delete_failed">Unable to delete the cursor theme: %1$s</string>
     <string name="cursor_size">Cursor size</string>
-    <string name="cursor_size_description">Base size of the standard cursor, scaled up on high-DPI outputs. Applies to the compositor-drawn cursor only.</string>
+    <string name="cursor_size_description">Set the base size of the standard cursor; high DPI screens scale it further.</string>
     <string name="pointer_speed">Pointer speed</string>
-    <string name="pointer_speed_description">How far the pointer travels for the same finger movement. 100% keeps it unchanged.</string>
+    <string name="pointer_speed_description">Set how fast the pointer moves for the same touch movement. 100% is the original speed.</string>
     <string name="pointer_screen_pixels">Scale touchpad by screen pixels</string>
-    <string name="pointer_screen_pixels_description">Make touchpad movement match a physical mouse on this screen.</string>
-    <string name="pointer_screen_pixels_detail">When off, one pixel of finger movement moves the in-container pointer by one output pixel, as older versions did. When on, the movement is scaled between the display and the container output, so moving a finger a given distance on screen moves the pointer the same distance on screen, just like a physical mouse. Only on-screen mouse controls are affected; an external mouse keeps its own behavior.</string>
+    <string name="pointer_screen_pixels_description">Move the pointer by screen pixels so the touchpad matches a physical mouse.</string>
+    <string name="pointer_screen_pixels_detail">When off, touchpad movement maps directly to container output pixels.\n\nWhen on, movement is scaled using the on-screen display size and the container output resolution: the pointer moves as many screen pixels as the finger, matching a physical mouse.\n\nOnly affects the on-screen mouse controls; an external mouse is unaffected.</string>
     <string name="section_audio_sound">Sound</string>
 
 
@@ -377,7 +377,7 @@
     <string name="create_shortcut_description">Choose a file from the container\'s drive to create a shortcut.</string>
     <string name="create_shortcut_name">Shortcut name</string>
     <string name="create_shortcut_creating">Creating shortcut…</string>
-    <string name="create_shortcut_failed">Failed to create the shortcut.</string>
+    <string name="create_shortcut_failed">Unable to create the shortcut.</string>
     <string name="create_shortcut_succeeded">Shortcut created.</string>
 
     <string name="clear_cache">Clear cache</string>
@@ -385,19 +385,19 @@
     <string name="clear_cache_warning_description">Clear the container and app cache? Files such as the wallpaper and shader caches will be regenerated on the next launch.</string>
     <string name="clearing_cache">Clearing cache…</string>
     <string name="clear_cache_succeeded">Cache cleared.</string>
-    <string name="clear_cache_failed">Failed to clear the cache.</string>
+    <string name="clear_cache_failed">Unable to clear the cache.</string>
 
     <string name="duplicate">Duplicate</string>
     <string name="duplicate_container_description">Create a duplicate of the container\'s C drive and its settings.</string>
     <string name="duplicating_container">Duplicating the container…</string>
     <string name="duplicate_container_succeeded">Container duplicated.</string>
-    <string name="duplicate_container_failed">Failed to duplicate the container.</string>
+    <string name="duplicate_container_failed">Unable to duplicate the container.</string>
 
     <string name="delete">Delete</string>
     <string name="delete_container_description">Permanently delete the container\'s settings and C drive.</string>
 
-    <string name="delete_container_warning_description">This irrecoverably removes all of files from this container\'s C drive and its settings.</string>
-    <string name="delete_container_failed">Failed to delete the container.</string>
+    <string name="delete_container_warning_description">This permanently deletes all files and settings on the C drive of this container. This cannot be undone.</string>
+    <string name="delete_container_failed">Unable to delete the container.</string>
 
     <string name="registry_not_found_description">Registry not found. Please start the container first.</string>
     <string name="registry_need_save_description">Registry has been modified. Do you want to save the changes?</string>
@@ -413,15 +413,15 @@
     <string name="name_duplicate_description">Name is already exist.</string>
     <string name="edit_registry_item">Edit registry item</string>
     <string name="edit_registry_value">Edit registry value</string>
-    <string name="export_to_reg">Export to .reg</string>
+    <string name="export_to_reg">Export to .reg file</string>
 
     <string name="delete_registry_item_description">Do you want to delete this registry item and all its subkeys?</string>
     <string name="delete_registry_value_description">Do you want to delete this registry value?</string>
 
     <string name="registry_type_sz">String Value</string>
     <string name="registry_type_binary">Binary Value</string>
-    <string name="registry_type_dword">DWORD (32-bit) Value</string>
-    <string name="registry_type_qword">QWORD (64-bit) Value</string>
+    <string name="registry_type_dword">DWORD (32-bit) value</string>
+    <string name="registry_type_qword">QWORD (64-bit) value</string>
     <string name="registry_type_multi_sz">Multi-String Value</string>
     <string name="registry_type_expand_sz">Expandable String Value</string>
     <string name="registry_type_raw">Raw Value</string>
@@ -443,66 +443,60 @@
     <string name="invalid_input_multi_string_description">Invalid input: Empty strings are not allowed.</string>
 
     <string name="container_name_description">Name of the container displayed in the menu.</string>
-    <string name="container_creation_time_description">The time when the container\'s configuration file was created.</string>
-    <string name="container_wine_version_at_creation_description">Version of Wine used when the container was first startup.</string>
+    <string name="container_creation_time_description">The time the container was created.</string>
+    <string name="container_wine_version_at_creation_description">The Wine version used when the container first started.</string>
     <string name="wine_prefix_not_created">Wine prefix not created</string>
     <string name="container_uuid_description">Unique identifier of the container.</string>
 
-    <string name="container_display_description">Resolution, refresh rate, scaling mode, orientation</string>
-    <string name="display_resolution_description">Screen size of the virtual display.</string>
-    <string name="display_scaling_mode_description">Method of virtual display adapting to the screen.</string>
-    <string name="display_refresh_rate_description">Refresh rate of the virtual display. (Hz)</string>
+    <string name="container_display_description">Adjust the virtual display, screen behavior and performance overlays.</string>
+    <string name="display_resolution_description">Set the resolution of the virtual display.</string>
+    <string name="display_scaling_mode_description">Choose how the virtual display fits the screen.</string>
+    <string name="display_refresh_rate_description">Set the refresh rate of the virtual display (Hz).</string>
     <string name="refresh_rate_warning_description">The refresh rate must be between 30 Hz and the maximum this display supports.</string>
     <string name="keep_screen_on">Keep screen on</string>
     <string name="keep_screen_on_description">Keep the screen on while the container is running.</string>
     <string name="container_input">Controls</string>
-    <string name="container_input_description">Virtual control settings.</string>
+    <string name="container_input_description">Adjust virtual controls, gamepads and vibration.</string>
     <string name="container_input_rumble">Gamepad rumble</string>
-    <string name="container_input_rumble_description">Vibrate the device when the game makes the gamepad rumble.</string>
+    <string name="container_input_rumble_description">Vibrate the device when the game triggers gamepad rumble.</string>
     <string name="global_auto_ime">Auto keyboard</string>
-    <string name="global_auto_ime_description">Open the phone keyboard when the caret lands in a text field inside the container.</string>
-    <string name="global_auto_ime_detail">Shows the phone keyboard as soon as a program inside the container puts a caret into an input box, instead of having to tap the keyboard button in the sidebar or on the floating ball. It hides again when that window loses keyboard focus.
-
-Only programs that report a caret position trigger this. Games with custom-drawn input fields, or that disable the system IME, will not pop it — use the keyboard button there.
-
-With it on, tapping into an input box pops the keyboard over the picture. Turn it off if that is too noisy.</string>
+    <string name="global_auto_ime_description">Show the keyboard automatically when a text field in the container gets focus.</string>
+    <string name="global_auto_ime_detail">Shows the phone keyboard when a program in the container puts the caret into an input field (EDIT controls and similar get focus), instead of requiring the keyboard button in the sidebar or on the floating ball. It hides automatically when the container window loses keyboard focus.\n\nOnly works with programs that report a caret position. Games with custom-drawn input fields or games that disable the system input method will not trigger it; use the keyboard button in those cases.\n\nWhen enabled, tapping into an input field in the container shows the keyboard over the picture; turn it off on this page if it gets in the way.</string>
     <string name="global_clipboard_share">Share text clipboard</string>
-    <string name="global_clipboard_share_description">Text copied in the container lands on the system clipboard, and text copied there can be pasted inside.</string>
-    <string name="global_clipboard_share_detail">Plain text only: Ctrl+C inside the container reaches the system clipboard, and text copied on Android can be pasted with Ctrl+V inside. Images, files and rich text are not shared.
-
-Changing this takes effect on the next container start: sharing depends on a Wayland clipboard interface the compositor advertises, and which interfaces exist is decided when the compositor is built.</string>
+    <string name="global_clipboard_share_description">Share text between the container and the system clipboard.</string>
+    <string name="global_clipboard_share_detail">Text only: text copied with Ctrl+C in the container goes to the system clipboard, and text copied on Android can be pasted in the container with Ctrl+V. Images, files and rich text are not shared.\n\nChanges take effect the next time the container starts.</string>
     <string name="container_input_gamepad_api">Gamepad API</string>
-    <string name="container_input_gamepad_api_description">Which Windows API exposes the gamepad to the container.</string>
+    <string name="container_input_gamepad_api_description">Choose which API games use to access the gamepad.</string>
     <string name="container_input_gamepad_api_both">Both (XInput + DirectInput)</string>
     <string name="container_input_gamepad_api_xinput">XInput only</string>
     <string name="container_input_gamepad_api_dinput">DirectInput only</string>
     <string name="container_input_gamepad_api_none">Off (hide the gamepad)</string>
     <string name="container_input_stick_calibration">Stick full-range calibration</string>
-    <string name="container_input_stick_calibration_description">Stretches a gamepad that never reaches full range.</string>
-    <string name="container_input_gamepad_api_detail">Both makes one gamepad visible twice, so a game that only looks for a controller may find it in the wrong place; pick XInput for modern games and DirectInput for older ones (and the DirectInput page of joy.cpl). None hides the gamepad entirely — use it if a game keeps thinking a controller is connected when there is none. Takes effect next time the container starts.</string>
-    <string name="container_input_stick_calibration_detail">Many gamepads never reach the full axis range even when pushed to the edge (the dot not touching the circle in joy.cpl is normal). When on, the stick is stretched to full range by the largest deflection actually reached. Off by default, which forwards the gamepad values as they are. Takes effect next time the container starts.</string>
+    <string name="container_input_stick_calibration_description">Calibrate gamepads that cannot reach full range.</string>
+    <string name="container_input_gamepad_api_detail">· Both: exposes the same gamepad through XInput and DirectInput at once.\n· XInput only: best for most modern games.\n· DirectInput only: best for older games, and the device shown in joy.cpl.\n· Off: hides the gamepad entirely; use this if a game thinks a gamepad is connected when there is none.\n\nWith both enabled, the same gamepad appears twice, so games that recognize only one API may pick the wrong device.\n\nTakes effect the next time the container starts.</string>
+    <string name="container_input_stick_calibration_detail">Many gamepads cannot reach the full axis range even when pushed all the way (the dot not touching the circle in joy.cpl is normal). When enabled, readings are stretched to full range based on the largest deflection actually reached.\n\nOff by default; gamepad values are forwarded as they are.\n\nTakes effect the next time the container starts.</string>
 
     <string name="container_input_stick_reset">Reset stick calibration</string>
-    <string name="container_input_stick_reset_description">Use this after changing gamepads, or when the calibration learned a value that is too small because the stick was not pushed all the way.</string>
+    <string name="container_input_stick_reset_description">Clear the learned calibration values and return to the uncalibrated state.</string>
 
-    <string name="container_audio_description">Audio driver, volume, midi synthesizer</string>
+    <string name="container_audio_description">Choose the audio path and volume, and manage the MIDI synthesizer.</string>
     <string name="midi">MIDI</string>
     <string name="choose_soundfont">Choose soundfont</string>
-    <string name="audio_midi_volume_gain_description">MIDI output volume.</string>
-    <string name="audio_volume_gain_description">Output volume of the PulseAudio path, 0% is silent.</string>
-    <string name="audio_latency_description">Buffer length of the PulseAudio path.</string>
+    <string name="audio_midi_volume_gain_description">Set the MIDI synthesizer output volume.</string>
+    <string name="audio_volume_gain_description">Set the PulseAudio output volume; 0% is silent.</string>
+    <string name="audio_latency_description">Set the buffer length for PulseAudio.</string>
     <string name="midi_audio_driver">MIDI synthesizer output</string>
-    <string name="midi_audio_driver_description">MIDI audio driver.</string>
-    <string name="audio_path_detail">AAudio hands the buffer straight to the device: lower latency and better performance. When the output device changes mid-playback (headset plugged in, Bluetooth connected), it follows to the new device by rebuilding the stream, with only a very short pause. PulseAudio runs a daemon inside the container and mixes for you; it is more compatible and lets you pick the backend.</string>
-    <string name="audio_backend_detail">Only used by the PulseAudio path. The AAudio here is the daemon\'s backend, which is not the same thing as the direct path above: it has lower latency, but on an output device change it reopens the stream by suspending and resuming, so a chunk of sound may be lost. OpenSLES goes through the system mixer, so it can follow the route freely at the cost of a little more latency.</string>
-    <string name="audio_volume_gain_detail">Output volume of the PulseAudio path. 0% is silent. The AAudio path has no mixer in between, so this does not apply to it.</string>
-    <string name="audio_latency_detail">Buffer length of the PulseAudio path in milliseconds (PULSE_LATENCY_MSEC). Lower means less delay; too low causes dropouts and crackling. The AAudio path does not go through libpulse, so this does not apply to it.</string>
-    <string name="midi_soundfonts_detail">Soundfonts the synthesizer loads. Check one to hear only it; check several to layer them. When two of them provide the same bank and program, the later one wins. The files themselves are imported and deleted in MIDI SoundFont manager.</string>
-    <string name="audio_midi_volume_gain_detail">Volume of the MIDI synthesizer. 0% is silent.</string>
-    <string name="midi_audio_driver_detail">Audio driver the MIDI synthesizer outputs to. Auto lets Wine pick one.</string>
+    <string name="midi_audio_driver_description">Choose the audio driver used by the MIDI synthesizer.</string>
+    <string name="audio_path_detail">· PulseAudio: runs a daemon inside the container to mix audio, with better compatibility and configurable backend and buffer length.\n· AAudio: hands audio straight to the device with lower latency; when the output device changes, playback pauses briefly and resumes automatically.</string>
+    <string name="audio_backend_detail">Only used with PulseAudio.\n\n· OpenSLES: routed through the system mixer, so the output device can change freely, at the cost of slightly higher latency.\n· AAudio: lower latency; changing the output device reopens the stream, so a short piece of audio may be lost.</string>
+    <string name="audio_volume_gain_detail">Only used with PulseAudio; AAudio passes audio straight to the device without a mixer, so this does not apply.</string>
+    <string name="audio_latency_detail">Shorter buffers reduce audio latency; too short causes dropouts or crackling.\n\nOnly used with PulseAudio.</string>
+    <string name="midi_soundfonts_detail">You can select several SoundFonts; they are layered. When multiple SoundFonts provide the same bank and program, the later one wins.\n\nSoundFont files are imported and deleted in MIDI SoundFont manager on the main settings page.</string>
+    <string name="audio_midi_volume_gain_detail">Affects only the MIDI synthesizer output, not other audio.</string>
+    <string name="midi_audio_driver_detail">Auto lets Wine choose. If the selected driver is unavailable, Wine does not fall back to another driver.</string>
 
     <string name="midi_soundfonts">Soundfonts to load</string>
-    <string name="midi_soundfonts_description">SoundFonts loaded by the synth; several are layered.</string>
+    <string name="midi_soundfonts_description">Choose the SoundFonts loaded by the synthesizer.</string>
     <string name="midi_soundfont_select">Select soundfonts</string>
     <string name="midi_soundfont_search_hint">Search soundfonts</string>
     <string name="midi_soundfont_none">Nothing checked</string>
@@ -512,48 +506,48 @@ Changing this takes effect on the next container start: sharing depends on a Way
 
     <string name="exec_args">Exec arguments</string>
 
-    <string name="container_graphics_description">OpenGL, Vulkan, DirectX</string>
+    <string name="container_graphics_description">Configure graphics drivers, DirectX wrappers and GPU spoofing.</string>
     <string name="graphics_directx8_11_description">Required to run most Windows games and software.</string>
     <string name="graphics_directx12_description">Required to run the latest Windows games.</string>
-    <string name="graphics_opengl_driver_description">Provides OpenGL implementation, required by WineD3D.</string>
-    <string name="graphics_vulkan_driver_description">Provides Vulkan implementation, required by DXVK, VKD3D and Zink.</string>
+    <string name="graphics_opengl_driver_description">Provides an OpenGL implementation, required by WineD3D.</string>
+    <string name="graphics_vulkan_driver_description">Provides a Vulkan implementation, required by DXVK, VKD3D and Zink.</string>
     <string name="graphics_driver_description">Provides the Mesa Vulkan and OpenGL graphics stack.</string>
     <string name="null_data">(unknown)</string>
 
     <string name="sound_engine">Sound engine</string>
     <string name="version">Version</string>
-    <string name="rom_name">Rom name</string>
-    <string name="rom_version">Rom version</string>
+    <string name="rom_name">ROM name</string>
+    <string name="rom_version">ROM version</string>
     <string name="engineer">Engineer</string>
     <string name="product">Product</string>
     <string name="copyright">Copyright</string>
     <string name="comment">Comment</string>
     <string name="software">Software</string>
 
-    <string name="install_content_description">"Please select a WFP file, typically a .wfp, or alternatively a .tar.xz, .tar.zst, .tar.gz, or .zip file."</string>
-    <string name="install_sf2_description">Please select a SoundFont file, usually a .sf2</string>
-    <string name="install_wfp_description">Please select a WFP file, typically a .wfp, or alternatively a .tar.xz, .tar.zst, .tar.gz, or .zip file.</string>
+    <string name="install_content_description">Choose a component package (.wfp, .tar.xz, .tar.zst, .tar.gz or .zip).</string>
+    <string name="install_sf2_description">Choose a SoundFont file (.sf2).</string>
+    <string name="install_wfp_description">Choose a component package (.wfp, .tar.xz, .tar.zst, .tar.gz or .zip).</string>
     <string name="select_file">Select file</string>
     <string name="uninstall">Uninstall</string>
-    <string name="uninstall_content_description">Do you want to uninstall this content?</string>
+    <string name="uninstall_content_description">Uninstall this component?</string>
 
     <string name="_continue">Continue</string>
     <string name="install_failed">Install failed</string>
     <string name="invalid_file_format_description">Unrecognized file format.</string>
-    <string name="sf3_unsupported_description">SF3 (Ogg-compressed SoundFont) is not supported by the synthesizer in this rootfs. Pick the .sf2 version instead.</string>
+    <string name="sf3_unsupported_description">The synthesizer in the current Rootfs does not support SF3 (Ogg-compressed SoundFonts). Use the .sf2 version instead.</string>
 
-    <string name="install_success_description">Installation successful!</string>
+    <string name="install_success_description">Installed.</string>
     <string name="install_soundfont_success_description">SoundFont installed and added to the loaded list.</string>
-    <string name="install_soundfont_installed_description">SoundFont installed. It loads once you check it in the audio settings of the container.</string>
+    <string name="install_soundfont_installed_description">SoundFont imported. It loads after you select it in the audio settings of a container.</string>
     <string name="switch_content">Switch component</string>
     <string name="switch_content_description">Switch to "%1$s"?</string>
     <string name="switch_content_success">Component switched.</string>
     <string name="download_and_install">Download and install</string>
     <string name="download_content_description">Download and install "%1$s"?</string>
 
-    <string name="wfp_already_exists_description">This content package has been installed already.</string>
-    <string name="wfp_broken_description">This content package is broken.</string>
-    <string name="wfp_in_use_description">This content package is in use by a container or shortcut.</string>
+    <string name="wfp_already_exists_description">This component is already installed.</string>
+    <string name="wfp_broken_description">This component is damaged.</string>
+    <string name="wfp_in_use_description">This component is in use by a container or shortcut.</string>
 
     <string name="renderer_backend">Renderer backend</string>
 
@@ -617,7 +611,7 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="binding_left">Binding left</string>
     <string name="binding_right">Binding right</string>
 
-    <string name="dpad_8way_mode">DPad 8-way mode</string>
+    <string name="dpad_8way_mode">D-pad 8-way mode</string>
     <string name="stick_8way_mode">Stick 8-way mode</string>
     <string name="invert_x_axis">Invert X axis</string>
     <string name="invert_y_axis">Invert Y axis</string>
@@ -645,20 +639,20 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="custom_overlay_manager">Custom Overlay Manager</string>
 
     <string name="controls_overlay">Controls overlay</string>
-    <string name="cusom_overlay_description">Choose the custom controls overlay.</string>
+    <string name="cusom_overlay_description">Create, edit and manage virtual control profiles.</string>
 
 
     <string name="untitled_container">Untitled container</string>
     <string name="container_default_name">Container %1$d</string>
-    <string name="container_launch_hint">Double-click to launch, long-press for settings</string>
-    <string name="shortcut_launch_hint">Double-click to launch, long-press for settings</string>
+    <string name="container_launch_hint">Double-tap to launch the container, long-press for settings.</string>
+    <string name="shortcut_launch_hint">Double-tap to launch the shortcut, long-press for settings.</string>
 
     <!-- Send a shortcut to the Android launcher -->
     <string name="pin_to_launcher">Send to home screen</string>
     <string name="pin_to_launcher_description">Creates a shortcut on the phone home screen that starts it directly.</string>
     <string name="pin_to_launcher_unsupported">This device does not support adding home screen shortcuts.</string>
-    <string name="pin_to_launcher_requested">Asked to add to the home screen, please confirm in the dialog.</string>
-    <string name="pin_to_launcher_failed">Failed to add the home screen shortcut.</string>
+    <string name="pin_to_launcher_requested">Requested to add to the home screen. Confirm in the dialog.</string>
+    <string name="pin_to_launcher_failed">Unable to add the home screen shortcut.</string>
     <string name="pin_to_launcher_pinned">This shortcut is already on the home screen.</string>
     <string name="container_last_used">Last used</string>
     <string name="container_view_switch_to_list">Switch to list view</string>
@@ -679,7 +673,7 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="restore_default_icon">Restore default icon</string>
     <string name="icon">Icon</string>
     <string name="icon_none_description">No icon to save.</string>
-    <string name="icon_change_failed">Failed to change the icon.</string>
+    <string name="icon_change_failed">Unable to change the icon.</string>
     <string name="icon_changed">Icon changed.</string>
     <string name="icon_restored">Default icon restored.</string>
     <string name="icon_processing">Processing the icon…</string>
@@ -689,7 +683,7 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="import_failed">Import failed: the file is unreadable or not a valid overlay profile.</string>
     <string name="overlay_count">%1$d overlays</string>
     <string name="overlay_widget_count">%1$d widgets</string>
-    <string name="overlays_empty">No overlays yet. Create one with New overlay at the bottom right, or import an existing profile file.</string>
+    <string name="overlays_empty">No overlay profiles yet. Use New overlay at the bottom right to create one, or Import to open an existing profile.</string>
     <string name="invalid_container">Invalid container.</string>
     <string name="invalid_parameter">Invalid parameter.</string>
     <string name="unsupported_value">Unsupported value.</string>
@@ -783,7 +777,7 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="debug_settings_description">Wine debug channels, Box64 log level and log file options.</string>
 
     <string name="about">About</string>
-    <string name="about_description">View version info, developers and open source licenses</string>
+    <string name="about_description">View version info, developers and open source licenses.</string>
     <string name="about_subtitle">Run Windows applications on Android</string>
     <string name="about_details">Details</string>
     <string name="about_version">Version</string>
@@ -797,7 +791,7 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="about_github">GitHub Repository</string>
     <string name="about_github_description">github.com/Tux-And-Wine/winfusion</string>
     <string name="about_report_issue">Report an Issue</string>
-    <string name="about_report_issue_description">Visit the GitHub repository Issues to report problems</string>
+    <string name="about_report_issue_description">Visit GitHub Issues to report a problem.</string>
     <string name="about_copy_system_info">Copy System Info</string>
     <string name="about_copied">Copied to clipboard</string>
     <string name="about_unknown">Unknown</string>
@@ -808,12 +802,12 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="about_organization_url">github.com/Tux-And-Wine</string>
     <string name="about_actions">Actions</string>
     <string name="about_acknowledgements">Acknowledgements</string>
-    <string name="about_acknowledgements_description">Thanks to all projects that support WinFusion</string>
+    <string name="about_acknowledgements_description">Thanks to all projects that support WinFusion.</string>
     <string name="about_license">License</string>
     <string name="about_license_description">GNU General Public License v3.0</string>
     <string name="wine_debug">Wine debug</string>
-    <string name="wine_debug_description">WINEDEBUG channels injected at container launch. Nothing is injected when no channel is selected.</string>
-    <string name="wine_debug_detail">With no channel selected, Wine keeps its built-in err/warn/fixme output. To silence everything, set WINEDEBUG=-all in the container environment variables.\n\n+all turns on every channel; the log volume is enough to slow down startup and stall the UI, so only use it to chase one specific problem.</string>
+    <string name="wine_debug_description">Choose the Wine debug channels to enable at container launch; none keeps the Wine default.</string>
+    <string name="wine_debug_detail">With no channel selected, Wine keeps its built-in err / warn / fixme output.\n\n+all enables every channel; the log volume can slow down startup, so use it only to investigate a specific problem.</string>
     <string name="wine_debug_search_hint">Search channels…</string>
     <string name="wine_debug_custom_hint">Custom channel or filter</string>
     <string name="wine_debug_custom_add">Add</string>
@@ -821,73 +815,73 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="wine_debug_all_warning_message">Enabling +all turns on every Wine debug channel. Log volume will explode and this can cause severe slowdowns, freezes or crashes. Are you sure you want to enable it?</string>
     <string name="wine_debug_all_warning_confirm">Enable</string>
     <string name="box64_log">Box64 log</string>
-    <string name="box64_log_description">BOX64_LOG level injected at container launch.</string>
+    <string name="box64_log_description">Choose the Box64 log level.</string>
     <string name="box64_log_disabled">Disabled</string>
     <string name="box64_log_minimal">Minimal</string>
     <string name="box64_log_debug">Debug</string>
     <string name="box64_log_verbose">Verbose</string>
     <string name="write_log_file">Write logs to file</string>
-    <string name="write_log_file_description">Write container output to /sdcard/Download/WinFusion/wine_logs.txt in real time, and the compositor log to weston_logs.txt in the same folder.</string>
+    <string name="write_log_file_description">Write container output to Download/WinFusion/wine_logs.txt and the compositor log to weston_logs.txt in the same folder.</string>
     <string name="wineboot_log">Wine prefix logs</string>
-    <string name="wineboot_log_description">Write wine prefix configuration (wineboot) output to /sdcard/Download/WinFusion/wineboot_log.txt.</string>
+    <string name="wineboot_log_description">Write the Wine prefix setup (wineboot) output to Download/WinFusion/wineboot_log.txt.</string>
     <string name="log_enabled">Enable logging</string>
-    <string name="log_enabled_description">Master switch for this group. When off, the items below are greyed out and no log variables are injected.</string>
-    <string name="log_enabled_detail">When off, the container is launched with WINEDEBUG=-all, BOX64_LOG=0, DXVK_LOG_LEVEL=none and WF_WSI_LOG_LEVEL=none, and no log file is written (including the wine prefix log).\n\nThe values already chosen in this group are kept; they are simply not applied at launch. Turn the switch back on to restore them.</string>
+    <string name="log_enabled_description">Master switch for the logging options on this page. When off, the other log options are disabled and no logs are written at startup.</string>
+    <string name="log_enabled_detail">When off, no log files are written (including the Wine prefix log), and Wine, Box64, DXVK and WSI logging is turned off.\n\nThe values already chosen for each log option are kept and take effect again when this switch is turned back on.</string>
     <string name="dxvk_log">DXVK log level</string>
-    <string name="dxvk_log_description">DXVK_LOG_LEVEL injected at container launch. DXVK writes dxvk.log next to the game at info and above.</string>
+    <string name="dxvk_log_description">Choose the DXVK log level; info and above also write dxvk.log next to the game.</string>
     <string name="wsi_log">Vulkan WSI log level</string>
-    <string name="wsi_log_description">WF_WSI_LOG_LEVEL for the Vulkan Wrapper driver. Default none: nothing is written. Injected only when that driver is selected.</string>
-    <string name="wsi_log_detail">error keeps failures only: buffer import and swapchain creation. info adds the one-off events: WSI init, surface and swapchain create/destroy summaries. trace adds one line per acquire and present, which writes through /sdcard for every frame, so use it only when chasing frame rate. This variable is wrapper-specific: a Mesa driver package does not read it, so nothing is injected in that case.</string>
+    <string name="wsi_log_description">Choose the WSI log level; only applies with the Vulkan wrapper.</string>
+    <string name="wsi_log_detail">error: records failures only.\ninfo: also records initialization and surface and swapchain creation and destruction.\ntrace: records an acquire and present for every frame; the log volume is high, so use it only when investigating frame rate issues.\n\nOnly applies with the Vulkan wrapper.</string>
     <string name="remove_selected_item">Remove</string>
     <string name="reinstall_rootfs">Reinstall rootfs</string>
-    <string name="reinstall_rootfs_description">Re-extract the built-in rootfs. Containers and Wine prefixes are kept, but the built-in Wine is extracted again.</string>
-    <string name="reinstall_rootfs_confirm_message">The built-in rootfs will be re-extracted. Containers and Wine prefixes are preserved, but the built-in Wine must be extracted again, which takes a while. Continue?</string>
+    <string name="reinstall_rootfs_description">Re-extract the built-in Rootfs. Containers and Wine prefixes are kept; the built-in Wine must be extracted again.</string>
+    <string name="reinstall_rootfs_confirm_message">The built-in Rootfs will be re-extracted. Containers and Wine prefixes are kept, but the built-in Wine must be extracted again, which takes a while. Continue?</string>
     <string name="reinstall_rootfs_extra">Reinstall fonts and cursor themes</string>
-    <string name="reinstall_rootfs_extra_description">Re-extract only the built-in rootfs-extra package. Brings back deleted fonts and cursor themes without touching the rest of the rootfs.</string>
-    <string name="reinstall_rootfs_extra_detail">Files land in &lt;rootfs&gt;/usr/share/fonts and usr/share/icons, and only entries present in the package are overwritten — cursor themes you imported yourself stay. Containers and Wine prefixes are untouched; a prefix\'s drive_c/windows/Fonts is refilled from these fonts the next time the container starts. The built-in rootfs version marker is not changed, so the next launch will not re-extract the whole rootfs. If something beyond fonts and icons is missing, use \"Reinstall rootfs\".</string>
-    <string name="reinstall_rootfs_extra_confirm_message">The built-in fonts and cursor themes will be extracted back into the rootfs. Containers, Wine prefixes and the rest of the rootfs are left as they are. Continue?</string>
+    <string name="reinstall_rootfs_extra_description">Re-extract the built-in fonts and cursor themes package to restore deleted files without touching the rest of the Rootfs.</string>
+    <string name="reinstall_rootfs_extra_detail">Fonts and cursor themes are extracted to &lt;rootfs&gt;/usr/share/fonts and &lt;rootfs&gt;/usr/share/icons, overwriting only files with the same path from the package. Cursor themes you imported are kept.\n\nContainers and Wine prefixes are not affected; fonts in a prefix are restored automatically the next time the container starts.\n\nThe Rootfs version marker is not changed, so this does not trigger a full reinstall.</string>
+    <string name="reinstall_rootfs_extra_confirm_message">The built-in fonts and cursor themes will be extracted again. Containers, Wine prefixes and the rest of the Rootfs are not affected. Continue?</string>
     <string name="reinstall_rootfs_extra_progress">Reinstalling fonts and cursor themes…</string>
     <string name="import_archive">Import tar package</string>
-    <string name="import_archive_description">Extract a tar produced by the build system (pkgs/&lt;name&gt;-&lt;version&gt;-&lt;arch&gt;.tar) over the rootfs. No need to repack rootfs.tzst; files in the archive are replaced, everything else is kept.</string>
-    <string name="import_archive_confirm_message">Rootfs files will be overwritten by %1$s. Containers and Wine prefixes are kept. Close any running container first. Continue?</string>
+    <string name="import_archive_description">Extract a tar archive directly onto the Rootfs, overwriting files with the same path.</string>
+    <string name="import_archive_confirm_message">Rootfs files with the same paths will be overwritten by %1$s. Containers and Wine prefixes are kept. Exit any running container before importing. Continue?</string>
     <string name="import_archive_progress">Importing archive…</string>
     <string name="import_archive_done">Archive imported. Restart the container to apply it.</string>
-    <string name="import_archive_failed">Import failed: %1$s</string>
-    <string name="import_archive_unsupported">Unsupported archive. Pick a .tar, .tar.xz, .tar.zst or .tar.gz produced by the build system.</string>
+    <string name="import_archive_failed">Unable to import the tar package: %1$s</string>
+    <string name="import_archive_unsupported">Unsupported archive format. Choose a .tar, .tar.xz, .tar.zst or .tar.gz file.</string>
     <string name="reinstall_wine">Reinstall Wine</string>
-    <string name="reinstall_wine_description">Delete and re-extract the built-in Wine. Containers and their Wine prefixes are kept, and the rootfs itself is left untouched.</string>
-    <string name="reinstall_wine_confirm_message">The built-in Wine will be deleted and extracted again. Containers and their Wine prefixes are preserved. Continue?</string>
+    <string name="reinstall_wine_description">Re-extract the built-in Wine. Containers and Wine prefixes are kept, and the Rootfs itself is not affected.</string>
+    <string name="reinstall_wine_confirm_message">The built-in Wine will be deleted and extracted again. Containers and Wine prefixes are kept. Continue?</string>
     <string name="reinstall_box64">Re-extract Box64</string>
-    <string name="reinstall_box64_description">Delete and re-extract the built-in Box64 that is currently in effect on the device, regardless of the version a container selects. Use it when the built-in package changed but its version did not.</string>
-    <string name="reinstall_box64_confirm_message">The built-in Box64 currently in effect (%1$s) will be deleted and extracted again. That is the copy installed on the device, not a version selected per container. Containers and their Wine prefixes are preserved; stop running containers first. Continue?</string>
+    <string name="reinstall_box64_description">Re-extract the built-in Box64 currently in effect on the device, independent of the version selected in containers. Use this when the package changed but its version number did not.</string>
+    <string name="reinstall_box64_confirm_message">The built-in Box64 currently in effect (%1$s) will be deleted and extracted again. This replaces the copy installed on the device, not the version selected in a container. Containers and Wine prefixes are kept; stop any running container first. Continue?</string>
     <string name="reinstall_mesa">Re-extract Mesa driver</string>
-    <string name="reinstall_mesa_description">Delete and re-extract the built-in Mesa driver currently in effect on the device and rebuild its rootfs/opt/mesa link, regardless of the version a container selects.</string>
+    <string name="reinstall_mesa_description">Re-extract the built-in Mesa driver currently in effect on the device and recreate its link, independent of the version selected in containers.</string>
     <string name="reinstall_box64_progress">Re-extracting Box64</string>
     <string name="reinstall_mesa_progress">Re-extracting Mesa driver</string>
-    <string name="reinstall_mesa_confirm_message">The built-in Mesa driver currently in effect (%1$s) will be deleted and extracted again and its link re-created. That is the copy installed on the device, not a version selected per container. Containers and their Wine prefixes are preserved; stop running containers first. Continue?</string>
+    <string name="reinstall_mesa_confirm_message">The built-in Mesa driver currently in effect (%1$s) will be deleted and extracted again, and its link recreated. This replaces the copy installed on the device, not the version selected in a container. Containers and Wine prefixes are kept; stop any running container first. Continue?</string>
     <string name="reextract_win_components">Re-extract container components</string>
-    <string name="reextract_win_components_description">Extract the native Wine libraries of one container again, ignoring the applied record. Use it when a component package changed but its identifier did not.</string>
-    <string name="reextract_win_components_confirm_message">The native components of %1$s will be extracted again and its DLL overrides rewritten. That container must not be running. Continue?</string>
+    <string name="reextract_win_components_description">Re-extract the Wine libraries of the selected container using its current selection. Use this when the package contents changed but the identifier did not.</string>
+    <string name="reextract_win_components_confirm_message">The Wine libraries of container %1$s will be extracted again and its DLL overrides rewritten. That container must be stopped. Continue?</string>
     <string name="reextract_win_components_progress">Re-extracting container components…</string>
     <string name="reextract_win_components_done">Container components re-extracted.</string>
-    <string name="reextract_win_components_failed">Re-extraction failed: %1$s</string>
+    <string name="reextract_win_components_failed">Unable to re-extract the container components: %1$s</string>
     <string name="reextract_win_components_no_container">No container available.</string>
-    <string name="reextract_win_components_no_prefix">This container has no Wine prefix yet. Start it once, then extract again.</string>
+    <string name="reextract_win_components_no_prefix">This container has no Wine prefix yet. Start it once first.</string>
     <string name="container_log">Log</string>
     <string name="log_empty_hint">No log output yet. Content shows up after the container starts and Wine writes to stdout or stderr.</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
     <string name="clear_log">Clear</string>
     <string name="export_log">Export</string>
-    <string name="log_exported">Log exported to /sdcard/Download/WinFusion/output_logs.txt.</string>
-    <string name="log_export_failed">Failed to export log.</string>
+    <string name="log_exported">Log exported to Download/WinFusion/output_logs.txt.</string>
+    <string name="log_export_failed">Unable to export the log.</string>
     <string name="container_missing">This container no longer exists.</string>
     <string name="suspend_container">Pause container</string>
     <string name="resume_container">Resume container</string>
     <string name="floating_ball">Floating ball</string>
     <string name="container_suspended">Container paused</string>
     <string name="container_resumed">Container resumed</string>
-    <string name="container_suspend_failed">Nothing to pause yet — the container has not started.</string>
+    <string name="container_suspend_failed">The container has not started yet, so there is nothing to pause.</string>
     <string name="launch_warning_wallpaper">Could not apply the wallpaper. Skipped.</string>
     <string name="launch_warning_step_failed">A setup step failed (%1$s); the container will still start.</string>
     <string name="launch_warning_audio_driver">Could not write the audio driver name to the registry; Wine may keep using the previous one.</string>
@@ -899,27 +893,29 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="android_hud">Performance Monitor (HUD)</string>
     <string name="section_host_hud">Host HUD</string>
     <string name="section_mangohud_hud">MangoHud</string>
-    <string name="android_hud_description">Overlays performance data on the container screen, and controls MangoHud\'s own in-game HUD.</string>
+    <string name="android_hud_description">Configure performance overlays.</string>
     <string name="mangohud_wrapper">MangoHud wrapper</string>
-    <string name="mangohud_wrapper_description">Real OpenGL drivers need it for the performance monitor to receive frames.</string>
-    <string name="mangohud_wrapper_detail">The command line becomes mangohud [box64] wine …. The wrapper sets MANGOHUD=1 and preloads libMangoHud_shim.so, which takes over the EGL swap. Real OpenGL drivers (no zink translation to Vulkan) only get real frames through this path; relying on the Vulkan layer alone always reports the Vulkan instance zink created.\n\nIt only controls the launch method and the EGL hook; whether MangoHud draws its own HUD is decided by the two items below.</string>
+    <string name="mangohud_wrapper_description">Required to collect performance data with OpenGL-only drivers.</string>
+    <string name="mangohud_wrapper_detail">Starts the container through the MangoHud wrapper (mangohud [box64] wine …), which takes over OpenGL presentation.\n\nOnly needed for OpenGL-only drivers; unnecessary with Vulkan or Zink.\n\nOnly handles launching and graphics injection; the switch above decides whether the MangoHud HUD is drawn.</string>
     <string name="mangohud_hud">MangoHud HUD</string>
-    <string name="mangohud_hud_description">Shows MangoHud\'s own overlay inside the game window.</string>
-    <string name="mangohud_hud_detail">Independent of the host HUD, both can be enabled at once. Vulkan / zink drivers only need MANGOHUD=1 to load the layer; OpenGL drivers additionally need the MangoHud wrapper, otherwise the shim is not preloaded and nothing takes over the GL swap.\n\nWhen disabled, no_display=1 is passed so the wrapper only collects data.</string>
+    <string name="mangohud_hud_description">Show the MangoHud overlay inside the game window.</string>
+    <string name="mangohud_hud_detail">Can be used together with the host HUD.\n\n· Vulkan and Zink drivers load the MangoHud layer automatically.\n· With OpenGL only, also enable the MangoHud wrapper.\n\nWhen off, data is still collected but the HUD is not drawn.</string>
     <string name="mangohud_config">MangoHud options</string>
     <string name="android_hud_enable">Enable performance monitor</string>
-    <string name="android_hud_enable_description">When enabled, the selected monitor information is overlaid on the container screen at runtime.</string>
+    <string name="android_hud_enable_description">Show the selected items over the container screen.</string>
     <string name="android_hud_items">Displayed items</string>
-    <string name="android_hud_items_description">Configure the HUD display contents.</string>
+    <string name="android_hud_items_description">Choose which items to show in the HUD.</string>
     <string name="android_hud_preview">Preview</string>
     <string name="android_hud_style">Layout</string>
     <string name="android_hud_style_vertical">Vertical</string>
     <string name="android_hud_style_horizontal">Horizontal</string>
-    <string name="android_hud_style_description">Vertical: card in the corner, rows stacked. Horizontal: full-width bar at the top.</string>
+    <string name="android_hud_style_description">Vertical shows rows in a corner card; horizontal shows a bar across the top.</string>
     <string name="android_hud_bg_alpha">Background opacity</string>
-    <string name="android_hud_bg_alpha_description">Transparency of the HUD background.</string>
+    <string name="android_hud_bg_alpha_description">Set the opacity of the HUD background.</string>
     <string name="android_hud_label_colors">Label colors</string>
+    <string name="android_hud_label_colors_description">Choose the color for each HUD label.</string>
     <string name="android_hud_value_colors">Value colors</string>
+    <string name="android_hud_value_colors_description">Choose the color for each HUD value.</string>
     <string name="android_hud_color_item">%1$s color</string>
     <string name="android_hud_color_picker_title">Pick color</string>
     <string name="hud_item_move_up">Move up</string>
@@ -950,10 +946,10 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="appearance_theme_light">Light</string>
     <string name="appearance_theme_dark">Dark</string>
     <string name="appearance_dynamic_color">Dynamic color</string>
-    <string name="appearance_dynamic_color_description">Colors the UI from the system wallpaper. Requires Android 12 or later.</string>
+    <string name="appearance_dynamic_color_description">Use colors from the system wallpaper; requires Android 12 or later.</string>
 
     <string name="open_link">Open links</string>
-    <string name="open_link_description">What to do with links (http / https / mailto) clicked inside the container.</string>
+    <string name="open_link_description">Choose how links (http / https / mailto) clicked inside the container are handled.</string>
     <string name="open_link_ask">Ask every time</string>
     <string name="open_link_browser">Open with the Android browser</string>
     <string name="open_link_never">Never open</string>
@@ -980,14 +976,14 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="file_manager_pick_invalid">Only executable files can be used as a shortcut target.</string>
     <string name="file_manager_pick_icon_title">Choose an icon source</string>
     <string name="file_manager_pick_icon_invalid">Only exe, dll or ico files can be used as an icon source.</string>
-    <string name="file_manager_prefix_not_initialized">The container has not been started yet, so no drives are available. Start the container once to initialize its Wine prefix.</string>
+    <string name="file_manager_prefix_not_initialized">The container has not been started yet, so no drives are available. Start it once to initialize its Wine prefix.</string>
     <string name="file_manager_view_style">Switch view style</string>
-    <string name="file_manager_read_failed">Failed to read the folder.</string>
-    <string name="file_manager_operation_failed">Operation failed.</string>
-    <string name="file_manager_create_folder_failed">Failed to create the folder.</string>
-    <string name="file_manager_rename_failed">Failed to rename.</string>
-    <string name="file_manager_remove_failed">Failed to remove.</string>
-    <string name="file_manager_paste_failed">Failed to paste.</string>
+    <string name="file_manager_read_failed">Unable to read the folder.</string>
+    <string name="file_manager_operation_failed">Unable to complete the operation.</string>
+    <string name="file_manager_create_folder_failed">Unable to create the folder.</string>
+    <string name="file_manager_rename_failed">Unable to rename.</string>
+    <string name="file_manager_remove_failed">Unable to delete.</string>
+    <string name="file_manager_paste_failed">Unable to paste.</string>
     <string name="file_manager_paste_invalid">Cannot paste here.</string>
     <string name="file_manager_copying">Copying files…</string>
     <string name="file_manager_removing">Removing files…</string>
@@ -1011,11 +1007,11 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <!-- GStreamer tools -->
     <string name="gstreamer_plugins">GStreamer</string>
     <string name="gst_tools">GStreamer tools</string>
-    <string name="gst_tools_description">Inspect plugins, run a decode self-test and disable plugins.</string>
-    <string name="gst_plugins_unavailable">The rootfs has not been installed yet. Start a container once to install it.</string>
+    <string name="gst_tools_description">View and disable plugins, and run decoding self-tests.</string>
+    <string name="gst_plugins_unavailable">The Rootfs has not been installed yet. Start a container once to install it.</string>
     <string name="gst_plugins_empty">No plugin files found.</string>
     <string name="gst_plugin_no_match">No plugin matches the filter.</string>
-    <string name="gst_plugin_hint">Tick a plugin to disable it (renamed to *.so.disabled).</string>
+    <string name="gst_plugin_hint">Check a plugin to disable it.</string>
     <string name="gst_search_hint">Search plugin, element or description</string>
     <string name="gst_plugin_toggle">Enable or disable this plugin</string>
     <string name="gst_plugin_state_enabled">Enabled</string>
@@ -1029,7 +1025,7 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="gst_plugin_details_disabled">This plugin is disabled, so gst-inspect cannot find it.</string>
     <string name="gst_plugin_disabled_toast">Disabled: %1$s</string>
     <string name="gst_plugin_enabled_toast">Enabled: %1$s</string>
-    <string name="gst_plugin_operation_failed">Failed to change the plugin state.</string>
+    <string name="gst_plugin_operation_failed">Unable to change the plugin state.</string>
     <string name="gst_refresh">Rescan</string>
     <string name="gst_full_list">All plugin information</string>
     <string name="gst_blacklist">Plugin blacklist</string>
@@ -1045,17 +1041,17 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="gst_self_test_resolve_failed">Cannot turn this file into a device path, type it manually.</string>
     <string name="gst_self_test_video_decoder_hint">Video decoder (element name)</string>
     <string name="gst_self_test_audio_decoder_hint">Audio decoder (element name)</string>
-    <string name="gst_self_test_decoder_helper">An element name such as avdec_h264 or vp9dec; it is handed to decodebin with the highest priority. Empty means decodebin picks by itself, and the names can be looked up with gst-inspect-1.0.</string>
+    <string name="gst_self_test_decoder_helper">Enter an element name such as avdec_h264 or vp9dec. It is passed to decodebin with the highest priority; leave empty to let decodebin choose. Element names can be looked up with gst-inspect-1.0.</string>
     <string name="gst_self_test_decoder_bad">Enter an element name only: no spaces, commas, colons or exclamation marks.</string>
-    <string name="gst_self_test_sink_fake">No graphics environment is started: video and audio both go to a fake sink. This rootfs ships the debugutilsbad plugin, so its fakevideosink / fakeaudiosink are used.</string>
-    <string name="gst_self_test_sink_fallback">No graphics environment is started: video and audio both go to a fake sink. This rootfs has no debugutilsbad plugin, so the fakevideosink / fakeaudiosink it provides are unavailable and fakesink from coreelements is used instead.</string>
-    <string name="gst_self_test_perf_note">A pass only tells you that this stream can be decoded with the plugins in this rootfs: the test runs playbin with sync=false, so nothing waits for the clock, no graphics or audio device is touched, and decoding goes as fast as possible rather than in real time. Wine runs a winegstreamer pipeline of its own (decodebin, a bare sink pad, frames copied over to the Windows side, then quartz/MF into the app) and has to present them as well, so passing here does not mean smooth playback inside a container; measure that there. Missing plugins are usually missing for both, since it is the same plugin directory, though Wine also skips a few elements by its own rules.</string>
-    <string name="gst_self_test_perf_note_short">The self-test covers decoding only; it does not reflect how smoothly Wine plays the file in a container, so measure that there.</string>
+    <string name="gst_self_test_sink_fake">No graphics environment is started; video and audio both go to a fake sink.</string>
+    <string name="gst_self_test_sink_fallback">No graphics environment is started; video and audio both go to a fake sink.</string>
+    <string name="gst_self_test_perf_note">The self-test only checks whether the plugins in the current Rootfs can decode this stream. It does not wait for the clock and uses no graphics or audio devices, so it does not represent real playback performance in a container.\n\nWine uses its own playback pipeline; test actual playback inside the container. Problems such as missing plugins usually occur in both environments.</string>
+    <string name="gst_self_test_perf_note_short">The self-test covers decoding only and does not reflect actual Wine playback performance in a container; test inside the container.</string>
     <string name="gst_self_test_debug_hint">GST_DEBUG (optional)</string>
-    <string name="gst_self_test_debug_helper">0=off 1=ERROR 2=WARNING 3=FIXME 4=INFO 5=DEBUG 6=LOG 7=TRACE. A category filter such as vpx*:6 or GST_VIDEO_DECODER:5,oggdemux:6 pinpoints one plugin. From 5 upwards the output is huge: everything goes into the log file.</string>
+    <string name="gst_self_test_debug_helper">0=off 1=ERROR 2=WARNING 3=FIXME 4=INFO 5=DEBUG 6=LOG 7=TRACE.\n\nYou can also filter by category, for example vpx*:6 or GST_VIDEO_DECODER:5,oggdemux:6, to target one plugin. From 5 upwards the output is huge; everything goes into the log file.</string>
     <string name="gst_self_test_debug_bad">GST_DEBUG must not contain spaces, equals signs or semicolons.</string>
     <string name="gst_self_test_rank_hint">GST_PLUGIN_FEATURE_RANK (optional)</string>
-    <string name="gst_self_test_rank_helper">Advanced: raw GST_PLUGIN_FEATURE_RANK text, e.g. vp9dec:NONE to knock one decoder out of the running. Merged with the decoders above; on a name clash this field wins.</string>
+    <string name="gst_self_test_rank_helper">Enter raw GST_PLUGIN_FEATURE_RANK content, for example vp9dec:NONE to remove a decoder from the candidates. Merged with the decoder settings above; on a name conflict this field wins.</string>
     <string name="gst_self_test_rank_bad">Every entry must look like element:RANK, with RANK being a number or NONE/MARGINAL/SECONDARY/PRIMARY/MAX.</string>
     <string name="gst_self_test_status_running">Running… %1$d lines received (this view keeps the last %2$d)</string>
     <string name="gst_self_test_status_finished">Finished · exit code %1$d · %2$d lines</string>
@@ -1064,14 +1060,14 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="gst_self_test_status_failed">Could not start: %1$s</string>
     <string name="gst_self_test_log_hint">Full log: %1$s</string>
     <string name="gst_self_test_log_size">%1$s written so far</string>
-    <string name="gst_self_test_log_failed">The log file could not be opened, output stays in this view only.</string>
+    <string name="gst_self_test_log_failed">Unable to open the log file; this output is shown in the UI only.</string>
     <string name="gst_self_test_log_capped">Log writing stopped at %1$d MB.</string>
     <string name="gst_self_test_log_dropped">%1$d lines were dropped: writing to disk could not keep up.</string>
     <string name="gst_live_stop">Stop</string>
     <string name="gst_live_copy_log">Copy log path</string>
     <string name="gst_live_log_copied">Log path copied.</string>
     <string name="gst_live_no_session">This self-test session has ended.</string>
-    <string name="gst_live_dismiss_running">Decoding continues in the background and the full output keeps going to the log file. Open the self-test again to come back to this view.</string>
+    <string name="gst_live_dismiss_running">Decoding continues in the background and the full output keeps going to the log file. Open the self-test again to return to this view.</string>
     <string name="gst_live_reopened">Decoding is still running, back to the output view.</string>
     <string name="gst_command_timeout">The command timed out and was killed.</string>
     <string name="gst_command_failed">Failed to run the command.</string>
@@ -1086,8 +1082,8 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="gst_feature_details">Feature details</string>
 
     <string name="midi_test">MIDI test</string>
-    <string name="midi_test_description">Start FluidSynth and play the on-screen piano to check whether MIDI works.</string>
-    <string name="midi_test_hint">Starts FluidSynth from the rootfs directly. A running container shares the same synthesizer process, so stop it before testing.</string>
+    <string name="midi_test_description">Start FluidSynth and test MIDI output with the on-screen piano.</string>
+    <string name="midi_test_hint">Starts FluidSynth directly from the Rootfs. A running container shares the same synthesizer process, so stop it before testing.</string>
     <string name="midi_test_soundfont">SoundFont</string>
     <string name="midi_test_instrument">Instrument</string>
     <string name="midi_test_audio_driver">Audio driver</string>
@@ -1114,100 +1110,100 @@ Changing this takes effect on the next container start: sharing depends on a Way
     <string name="midi_test_start_failed">Failed to start FluidSynth: %1$s</string>
     <string name="midi_test_pulse_start_failed">Failed to start PulseAudio: %1$s</string>
     <string name="midi_test_start_failed_unknown">unknown error</string>
-    <string name="midi_test_no_soundfont">No SoundFont available. Install one in Contents first.</string>
-    <string name="midi_test_soundfont_unreadable">SoundFont is not readable: %1$s</string>
+    <string name="midi_test_no_soundfont">No SoundFont available. Install one first.</string>
+    <string name="midi_test_soundfont_unreadable">Unable to read the SoundFont: %1$s</string>
 
     <!-- 容器 -> 网络 -->
     <string name="network">Network</string>
-    <string name="container_network_description">Network settings inside the container.</string>
+    <string name="container_network_description">Configure the network interface inside the container.</string>
     <string name="nic_spoof">Use a spoofed adapter</string>
-    <string name="nic_spoof_description">Do not expose the unix interface name directly.</string>
+    <string name="nic_spoof_description">Hide the real interface name from the container.</string>
     <string name="nic_preset">Model</string>
-    <string name="nic_preset_description">Decides the device description, the PCI id and the driver service name Windows sees.</string>
+    <string name="nic_preset_description">Set the NIC model and PCI information that Windows sees.</string>
     <string name="nic_mac">MAC address</string>
-    <string name="nic_mac_description">Empty or malformed falls back to the built-in default.</string>
+    <string name="nic_mac_description">Leave empty or invalid to use the default address.</string>
     <string name="nic_preset_intel_i219v">Intel I219-V</string>
     <string name="nic_preset_intel_i225v">Intel I225-V</string>
     <string name="nic_preset_realtek_rtl8168">Realtek RTL8168</string>
 
     <!-- 容器 -> 服务 -->
     <string name="services_level">Service level</string>
-    <string name="services_level_description">Which resident services to turn off when the container starts. Normal writes back the wine defaults.</string>
-    <string name="services_level_detail">Writes the Start value (DWORD) under HKLM\\System\\CurrentControlSet\\Services\\&lt;name&gt; in the prefix system.reg: 3 is manual, 2 is automatic, 4 is disabled.\n\nNormal: writes the listed services back to the defaults wine set when the prefix was created (3 or 2). This level does touch the registry too, so a hand-edited Start on one of these services is reset.\n\nEssential: BITS, Eventlog, HTTP, LanmanServer, NDIS, PlugPlay, RpcSs, Schedule, Spooler, StiSvc, TermService, Winmgmt, wuauserv, scardsvr and winebth are set to 4 (disabled). None of them matters for games, and all of them stay resident.\n\nAggressive: also disables nsiproxy, MSIServer and FontCache, and ends services.exe once the container is up. Installing MSI packages or rebuilding the font cache will fail while this is on; switch back to Normal and restart the container afterwards.\n\nThe registry is rewritten as soon as the level changes and takes effect on the next container start.</string>
+    <string name="services_level_description">Choose which resident services to turn off at startup. Normal restores the Wine defaults.</string>
+    <string name="services_level_detail">Three levels:\n\n· Normal: restores the default startup type of the affected services from when Wine created the prefix. Manual changes are overwritten.\n· Essential: disables BITS, Eventlog, HTTP, LanmanServer, NDIS, PlugPlay, RpcSs, Schedule, Spooler, StiSvc, TermService, Winmgmt, wuauserv, scardsvr and winebth. None of them is needed for games; disabling them saves memory and speeds up startup.\n· Aggressive: also disables nsiproxy, MSIServer and FontCache, then ends services.exe after the container starts. Installing MSI packages and updating the font cache will fail; switch back to Normal and restart the container when needed.\n\nChanges take effect on the next container start.</string>
     <string name="services_level_normal">Normal</string>
     <string name="services_level_essential">Essential</string>
     <string name="services_level_aggressive">Aggressive</string>
 
     <!-- container -> wine -> synchronization -->
     <string name="wine_sync">Synchronization</string>
-    <string name="wine_sync_description">Choose how Wine synchronizes with wineserver. Enabling esync or ntsync turns on the matching synchronization optimization to improve performance. Takes effect on the next container start.</string>
-    <string name="wine_sync_detail">esync sets WINEESYNC=1; ntsync sets WINENTSYNC=1; wineserver sets neither variable.\n\nThe two variables are mutually exclusive. This choice overrides any leftover rows in the container environment variables, and they are also removed from that list when the settings page is saved.\n\nesync relies on file descriptors and is subject to the descriptor limit. Without root that limit cannot be raised, so containers with many open files and sync objects may hit it.\n\nWhen ntsync cannot access the kernel ntsync interface, it falls back to a userspace emulation.</string>
+    <string name="wine_sync_description">Choose how Wine processes synchronize with wineserver. Takes effect on the next container start.</string>
+    <string name="wine_sync_detail">· esync: synchronizes through file descriptors and can improve performance. With many open files and sync objects, it may hit the system file descriptor limit.\n· ntsync: uses the kernel synchronization interface and falls back to a userspace implementation when the kernel interface is unavailable.\n· wineserver: leaves both esync and ntsync off.\n\nThe choice overrides matching entries in the container environment variables; saving the settings page also removes them from the environment variable list.</string>
     <string name="wine_sync_esync">esync</string>
     <string name="wine_sync_ntsync">ntsync</string>
     <string name="wine_sync_wineserver">wineserver</string>
 
     <!-- container -> wine group card description: name what is inside, so a setting
          that is rarely used (virtual time) is not hidden behind an opaque card -->
-    <string name="container_wine_description">Wine version, service level, virtual time, synchronization</string>
+    <string name="container_wine_description">Switch versions and adjust the service level, virtual time and synchronization.</string>
 
     <!-- container -> wine -> virtual time -->
     <string name="virtual_time">Virtual time</string>
-    <string name="virtual_time_description">Make programs in the container see a different current date and time. Off by default; the device clock is used.</string>
-    <string name="virtual_time_detail">The target date and time are stored per container. Every start writes the difference between the target and the actual time into system.reg as HKLM\\Software\\Wine\\Clock\\RealtimeOffset (REG_QWORD, seconds, may be negative). Both halves of wine - ntdll and wineserver - add it to the wall clock only, so the date moves while elapsed time does not: the tick count, QueryPerformanceCounter, timers and the input and audio timestamps all stay on the real monotonic clock. Clearing this row deletes the registry value and wine reports the real time again.\n\nNeeds a wine build with the time patch applied (wine-gura patches/time, verified on wine 9.0 - 11.11). Without that patch nothing reads the value and this setting does nothing.\n\nThe value is read once per start, so changing it while the container runs takes effect on the next start. File dates are not faked - they still come from the real file system, so a file written now looks off by the same amount. Licence and certificate validity follow the fake date, which can also make TLS checks fail.</string>
+    <string name="virtual_time_description">Make programs in the container use a chosen date and time. Off by default; the device time is used.</string>
+    <string name="virtual_time_detail">Programs in the container see the selected date and time. Changes take effect on the next container start.\n\n· Only the date and time change; timers, the system clock and audio/video timestamps still advance at the real rate.\n· File dates are not changed; they still come from the real file system, so they appear shifted by the same amount.\n· Certificate and licence validity follow the selected date; TLS connections fail once it is outside their validity period.\n\nRequires a Wine build with time shift support; this setting has no effect otherwise.</string>
     <string name="virtual_time_real">Real time</string>
     <string name="virtual_time_pick">Pick a target date and time</string>
-    <string name="virtual_time_reset">Stop faking (use real time)</string>
+    <string name="virtual_time_reset">Turn off virtual time (use real time)</string>
     <string name="virtual_time_pick_date">Target date</string>
     <string name="virtual_time_pick_time">Target time</string>
     <string name="virtual_time_shift_days">%1$+.1f days</string>
     <string name="virtual_time_shift_hours">%1$+.1f hours</string>
-    <string name="virtual_time_launch_notice">Virtual time is on: the container sees %1$s (turn it off under Wine in the container settings)</string>
+    <string name="virtual_time_launch_notice">Virtual time is on: the container time is %1$s (turn it off in the container Wine settings)</string>
 
     <!-- 容器 -> 图形 -> 显卡伪装 -->
     <string name="gpu_spoof">Spoof graphics card</string>
-    <string name="gpu_spoof_description">Report the selected card instead of the real GPU. Turn off to let programs see the actual device.</string>
+    <string name="gpu_spoof_description">Report the selected graphics card instead of the real GPU.</string>
     <string name="gpu_preset">Model</string>
-    <string name="gpu_preset_description">Decides the device description, the PCI vendor/device id and the video memory Windows sees.</string>
+    <string name="gpu_preset_description">Set the graphics card name, PCI information and video memory that Windows sees.</string>
 
     <!-- 容器 -> 图形 -> wined3d -->
     <string name="registry_settings">Registry settings</string>
-    <string name="registry_settings_description">Change the registry values in user.reg.</string>
+    <string name="registry_settings_description">Adjust common Wine registry settings.</string>
     <string name="wined3d_csmt">Command stream</string>
-    <string name="wined3d_csmt_description">How D3D calls are submitted.</string>
+    <string name="wined3d_csmt_description">Choose how D3D calls are submitted.</string>
 
     <!-- Per-item details for the registry settings: the list only shows the short hint above, the full text lives behind the trailing info icon -->
-    <string name="wined3d_csmt_detail">HKCU\\Software\\Wine\\Direct3D, value csmt (DWORD, bit flags 0x1 command stream, 0x2 serialize; On, serialized writes 0x3). Off runs every D3D call on the calling thread.</string>
-    <string name="wined3d_renderer_detail">HKCU\\Software\\Wine\\Direct3D, value renderer (string): gl, vulkan, or gdi (same as no3d, disables 3D). Auto deletes the value and lets wined3d pick, starting with Vulkan.</string>
-    <string name="wined3d_shader_backend_detail">HKCU\\Software\\Wine\\Direct3D, value shader_backend (string): glsl uses the Wine compiler, glsl-vkd3d hands it to vkd3d-shader (also used by DXVK, usually better at newer shader models). Auto deletes the value.</string>
-    <string name="wined3d_video_memory_detail">Only changes the number programs see, not the memory actually available. HKCU\Software\Wine\Direct3D, value VideoMemorySize (string, read with atoi, in MB). 0 deletes the value and keeps the graphics card table entry.</string>
-    <string name="wined3d_strict_shader_math_detail">HKCU\\Software\\Wine\\Direct3D, value strict_shader_math (DWORD): 1 evaluates floating point by the IEEE rules, 0 uses fast approximations. Auto deletes the value (off by default).</string>
-    <string name="windows_version_detail">HKCU\\Software\\Wine, value Version (string). Every version wine knows is listed, from Windows 2.0 to Windows 11; aliases such as win2k and winvista are folded into one entry. A typo is ignored and wine falls back to win10; Auto deletes the value.</string>
-    <string name="mouse_warp_detail">HKCU\\Software\\Wine\\DirectInput, value MouseWarpOverride (string). wine only recognises disable and force; anything else, including enable, counts as enabled. Auto deletes the value.</string>
+    <string name="wined3d_csmt_detail">· Off: all D3D calls run on the calling thread.\n· On: submits through the command stream (Wine default).\n· On, serialized: uses the command stream and forces serial execution.\n\nLeave at the default unless you see rendering or performance problems.</string>
+    <string name="wined3d_renderer_detail">WineD3D is the Direct3D renderer built into Wine. This setting chooses which graphics API it renders with.\n\n· Auto: lets WineD3D choose, trying Vulkan first.\n· OpenGL: renders through OpenGL.\n· Vulkan: renders through Vulkan.\n· Disabled (no 3D): turns off 3D rendering and keeps 2D output only.\n\nOnly affects WineD3D; with the DirectX wrapper set to DXVK / VKD3D, Direct3D 8 and later are handled by them. Takes effect on the next container start.</string>
+    <string name="wined3d_shader_backend_detail">· GLSL: uses the Wine shader compiler.\n· GLSL (vkd3d-shader): uses vkd3d-shader, which usually supports newer shader models better.\n\nAuto lets WineD3D decide.</string>
+    <string name="wined3d_video_memory_detail">Only changes the video memory size applications see; it does not add real memory.\n\n0 leaves the value unset and uses the graphics card default.</string>
+    <string name="wined3d_strict_shader_math_detail">· Auto: uses the Wine default (off).\n· Strict: evaluates floating point by IEEE rules.\n· Fast: uses fast approximations.</string>
+    <string name="windows_version_detail">Choose the Windows version reported to applications. This does not change the Wine version.\n\nAuto lets Wine use its default.</string>
+    <string name="mouse_warp_detail">· Locked: uses the Wine default.\n· Not locked: lets the cursor leave the game window.\n· Always locked: forces the cursor to stay locked.\n\nAuto leaves this unset.</string>
 
 
     <string name="wined3d_csmt_off">Off (single-threaded)</string>
     <string name="wined3d_csmt_on">On (Wine default)</string>
     <string name="wined3d_csmt_serialize">On, serialized</string>
     <string name="wined3d_renderer">Renderer</string>
-    <string name="wined3d_renderer_description">The render backend WineD3D uses.</string>
+    <string name="wined3d_renderer_description">Choose the graphics API WineD3D uses to render Direct3D content.</string>
     <string name="wined3d_renderer_no3d">Disabled (no 3D)</string>
     <string name="wined3d_shader_backend">Shader backend</string>
-    <string name="wined3d_shader_backend_description">Shader backend selection.</string>
+    <string name="wined3d_shader_backend_description">Choose the shader backend for WineD3D.</string>
     <string name="wined3d_video_memory">Video memory</string>
-    <string name="wined3d_video_memory_description"></string>
+    <string name="wined3d_video_memory_description">Set the video memory size reported to applications without changing actual memory.</string>
     <string name="wined3d_video_memory_warning">Enter a number from 0 to 32768 MB.</string>
     <string name="wined3d_strict_shader_math">Strict shader math</string>
-    <string name="wined3d_strict_shader_math_description">Whether floating point follows the IEEE rules.</string>
+    <string name="wined3d_strict_shader_math_description">Choose whether floating point strictly follows IEEE rules.</string>
     <string name="wined3d_strict_shader_math_on">Strict</string>
     <string name="wined3d_strict_shader_math_off">Fast</string>
 
     <!-- 容器 -> Wine -> Windows 版本 -->
     <string name="windows_version">Windows version</string>
-    <string name="windows_version_description"></string>
+    <string name="windows_version_description">Set the Windows version reported to applications.</string>
 
     <!-- 容器 -> 输入 -> 鼠标锁定 -->
     <string name="mouse_warp">Mouse lock</string>
-    <string name="mouse_warp_description"></string>
+    <string name="mouse_warp_description">Control whether the cursor can leave the window in fullscreen games.</string>
     <string name="mouse_warp_enable">Locked (Wine default)</string>
     <string name="mouse_warp_disable">Not locked</string>
     <string name="mouse_warp_force">Always locked</string>

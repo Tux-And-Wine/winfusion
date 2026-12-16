@@ -503,7 +503,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
         GroupModel hudLabelColorsModel =
                 new GroupModel.Builder(SettingKeys.ContainerDisplayAndroidHudLabelColors.key())
                         .setTitle(R.string.android_hud_label_colors)
-                        .setDescription(R.string.android_hud_label_colors)
+                        .setDescription(R.string.android_hud_label_colors_description)
                         .setFlags(FLAG_DETAIL)
                         .setChildrenKeys(
                                 SettingKeys.ContainerDisplayAndroidHudLabelCpuColor.key(),
@@ -522,7 +522,7 @@ public class ContainerSettingsProvider implements SettingsProvider {
         GroupModel hudValueColorsModel =
                 new GroupModel.Builder(SettingKeys.ContainerDisplayAndroidHudValueColors.key())
                         .setTitle(R.string.android_hud_value_colors)
-                        .setDescription(R.string.android_hud_value_colors)
+                        .setDescription(R.string.android_hud_value_colors_description)
                         .setFlags(FLAG_DETAIL)
                         .setChildrenKeys(
                                 SettingKeys.ContainerDisplayAndroidHudValueCpuColor.key(),
