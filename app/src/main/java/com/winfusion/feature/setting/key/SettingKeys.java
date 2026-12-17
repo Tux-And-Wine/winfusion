@@ -808,6 +808,8 @@ public enum SettingKeys implements Key {
     LabelBox64(Label, "Box64"),
     LabelBox64Choose(LabelBox64, "Choose"),
     LabelBox64ManagePresets(LabelBox64, "ManagePresets"),
+    /** Box64 配置文件（box64rc）管理页入口。 */
+    LabelBox64ManageRunControlFiles(LabelBox64, "ManageRunControlFiles"),
     LabelFEX(Label, "FEX"),
     /** 模拟设置页的分节标题：64 位一段、32 位一段，做法同图形页的「图形驱动 / DirectX」。 */
     LabelEmulator64(Label, "Emulator64"),

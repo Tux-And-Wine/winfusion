@@ -1,244 +1,135 @@
 package com.winfusion.core.box64;
 
-import android.content.Context;
-import android.net.Uri;
-
 import androidx.annotation.NonNull;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.google.gson.JsonPrimitive;
 import com.winfusion.core.box64.exception.Box64ProfileBadFormatException;
 import com.winfusion.utils.FileUtils;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
-import java.io.FileNotFoundException;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Objects;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
+/**
+ * box64rc 的读写。
+ *
+ * <p>解析规则与 Box64 的 {@code src/tools/env.c} 保持一致：每行先去掉 {@code #} 及其后的
+ * 注释并去掉首尾空白；空行跳过；{@code [段名]} 开启一个程序段；{@code KEY=VALUE} 是该段下的
+ * 参数，按第一个 {@code =} 切分，值可以包含空格与等号。不同之处是遇到无法识别的行会直接报错，
+ * 便于在导入时告诉用户文件有问题，而不是悄悄忽略。</p>
+ *
+ * <p>注释会保存在模型里，格式化为文本时按原位置写回；段的顺序与段内参数的顺序都不做排序。</p>
+ */
 public final class Box64RunControlFileParser {
 
-    private static final String Name = "name";
-    private static final String Builtin = "builtin";
-    private static final String Groups = "groups";
-    private static final String Items = "items";
-    private static final String Comment = "comment";
-    private static final String Key = "key";
-    private static final String Value = "value";
-
     private Box64RunControlFileParser() {
-
-    }
-
-    @NonNull
-    public static Box64RunControlFile parse(@NonNull Path path)
-            throws IOException, Box64ProfileBadFormatException {
-
-        try (InputStream inputStream = Files.newInputStream(path)) {
-            return parse(inputStream);
-        }
-    }
-
-    @NonNull
-    public static Box64RunControlFile parse(@NonNull Uri uri, @NonNull Context context)
-            throws IOException, Box64ProfileBadFormatException {
-
-        try (InputStream inputStream = context.getContentResolver().openInputStream(uri)) {
-            if (inputStream == null)
-                throw new FileNotFoundException("Failed to open uri: " + uri);
-            return parse(inputStream);
-        }
-    }
-
-    @NonNull
-    public static Box64RunControlFile parseFromAssets(@NonNull String path, @NonNull Context context)
-        throws IOException, Box64ProfileBadFormatException {
-
-        try (InputStream inputStream = context.getAssets().open(path)) {
-            return parse(inputStream);
-        }
     }
 
     @NonNull
     public static Box64RunControlFile parse(@NonNull InputStream inputStream)
             throws IOException, Box64ProfileBadFormatException {
 
-        String content = new String(FileUtils.readAllBytes(inputStream), StandardCharsets.UTF_8);
-        try {
-            JsonElement jsonElement = JsonParser.parseString(content);
-            return parseAsJson(jsonElement.getAsJsonObject());
-        } catch (RuntimeException e) {
-            return parseAsIni(content);
-        }
+        return parse(new String(FileUtils.readAllBytes(inputStream), StandardCharsets.UTF_8));
     }
 
+    /**
+     * 解析 box64rc 文本。
+     *
+     * @param content 文件内容
+     * @return 解析结果
+     * @throws Box64ProfileBadFormatException 文件格式无法识别，异常信息带行号
+     */
     @NonNull
-    public static Box64RunControlFile parseAsJson(@NonNull JsonObject json)
+    public static Box64RunControlFile parse(@NonNull String content)
             throws Box64ProfileBadFormatException {
 
-        try {
-            return buildBox64RCFile(json);
-        } catch (RuntimeException e) {
-            throw new Box64ProfileBadFormatException(e);
-        }
-    }
-
-    @NonNull
-    public static Box64RunControlFile parseAsIni(@NonNull String content)
-            throws IOException, Box64ProfileBadFormatException {
-
-        try(BufferedReader reader = new BufferedReader(new StringReader(content))) {
-            Box64RunControlFile rcfile = new Box64RunControlFile();
-            EnvGroup currentGroup = null;
-            // A group section, like {[program.exe] # comment}
-            Pattern groupPattern = Pattern.compile("^\\[(.+)]\\s*(?:#\\s*(.*))?$");
-            // A item section, like {KEY=VALUE # comment}
-            Pattern itemPattern = Pattern.compile("^([^=#\\s]+)=([^=#\\s]+)\\s*(?:#\\s*(.*))?$");
-            String line;
-            rcfile.setName("box64rc");
-
-            while ((line = reader.readLine()) != null) {
-                Matcher matcher;
-                line = line.trim();
-
-                if (line.startsWith("#"))
-                    continue;
-
-                matcher = groupPattern.matcher(line);
-                if (matcher.matches()) {
-                    if (currentGroup != null)
-                        rcfile.addEnvGroup(currentGroup);
-
-                    currentGroup = new EnvGroup();
-                    currentGroup.setName(Objects.requireNonNull(matcher.group(1)));
-                    currentGroup.setComment(matcher.group(2));
-
-                    continue;
-                }
-
-                matcher = itemPattern.matcher(line);
-                if (matcher.matches()) {
-                    if (currentGroup == null)
-                        throw new Box64ProfileBadFormatException("expect a group but get a item: " + line);
-
-                    EnvItem item = new EnvItem(Objects.requireNonNull(matcher.group(1)),
-                            Objects.requireNonNull(matcher.group(2)));
-                    item.setComment(matcher.group(3));
-                    currentGroup.addEnvItem(item);
-
-                    continue;
-                }
-
-                throw new Box64ProfileBadFormatException("bad format: " + line);
-            }
-
-            if (currentGroup != null)
-                rcfile.addEnvGroup(currentGroup);
-
-            return rcfile;
-        }
-
-    }
-
-    public static void saveAsJson(@NonNull Path path, @NonNull Box64RunControlFile rcfile)
-            throws IOException {
-
-        try (FileWriter writer = new FileWriter(path.toFile())){
-            Gson gson = new GsonBuilder().setPrettyPrinting().create();
-            gson.toJson(buildJsonFromBox64RCFile(rcfile), writer);
-        }
-    }
-
-    public static void saveAsIni(@NonNull Path path, @NonNull Box64RunControlFile rcfile)
-            throws IOException {
-
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(path.toFile()))) {
-            writer.write("# This file is auto generated by WinFusion, any modification will be overwritten.");
-            writer.newLine();
-            writer.newLine();
-            for (EnvGroup group : rcfile.getEnvGroups()) {
-                writer.write("[" + group.getName() + "]");
-                if (!group.getComment().isBlank())
-                    writer.write(" # " + group.getComment());
-                writer.newLine();
-
-                for (EnvItem item : group.getEnvItems()) {
-                    writer.write(item.getKey() + "=" + item.getValue());
-                    if (!item.getComment().isBlank())
-                        writer.write(" # " + item.getComment());
-                    writer.newLine();
-                }
-            }
-        }
-    }
-
-    @NonNull
-    private static Box64RunControlFile buildBox64RCFile(@NonNull JsonObject json) {
         Box64RunControlFile rcfile = new Box64RunControlFile();
-        JsonArray groupArray = json.get(Groups).getAsJsonArray();
+        String normalized = stripBom(content);
+        String[] lines = normalized.split("\\r\\n|\\r|\\n", -1);
 
-        rcfile.setName(json.get(Name).getAsString());
-        for (JsonElement groupElement : groupArray)
-            rcfile.addEnvGroup(buildGroup(groupElement.getAsJsonObject()));
+        Box64RcSection currentSection = null;
+        for (int i = 0; i < lines.length; i++) {
+            int lineNumber = i + 1;
+            String raw = lines[i];
+
+            String comment = "";
+            int commentIndex = raw.indexOf('#');
+            if (commentIndex >= 0) {
+                comment = raw.substring(commentIndex + 1).trim();
+                raw = raw.substring(0, commentIndex);
+            }
+
+            String line = raw.trim();
+            if (line.isEmpty())
+                continue;
+
+            if (line.charAt(0) == '[') {
+                int end = line.indexOf(']');
+                if (end < 0)
+                    throw new Box64ProfileBadFormatException(
+                            "Line " + lineNumber + ": missing closing ]");
+                String name = line.substring(1, end).trim();
+                if (name.isEmpty())
+                    throw new Box64ProfileBadFormatException(
+                            "Line " + lineNumber + ": empty section name");
+                currentSection = new Box64RcSection(name);
+                currentSection.setComment(comment);
+                rcfile.addSection(currentSection);
+                continue;
+            }
+
+            int equalsIndex = line.indexOf('=');
+            if (equalsIndex < 0)
+                throw new Box64ProfileBadFormatException(
+                        "Line " + lineNumber + ": expected [section] or KEY=VALUE");
+
+            String key = line.substring(0, equalsIndex).trim();
+            String value = line.substring(equalsIndex + 1).trim();
+            if (key.isEmpty())
+                throw new Box64ProfileBadFormatException(
+                        "Line " + lineNumber + ": empty option name");
+            if (currentSection == null)
+                throw new Box64ProfileBadFormatException(
+                        "Line " + lineNumber + ": option appears before any section");
+
+            EnvItem item = new EnvItem(key, value);
+            item.setComment(comment);
+            currentSection.addItem(item);
+        }
 
         return rcfile;
     }
 
+    /**
+     * 把模型写成 box64rc 文本。
+     *
+     * @param rcfile 模型
+     * @return 文本内容
+     */
     @NonNull
-    private static EnvGroup buildGroup(@NonNull JsonObject json) {
-        EnvGroup group = new EnvGroup();
-        JsonArray itemArray = json.get(Items).getAsJsonArray();
-
-        group.setName(json.get(Name).getAsString());
-        if (json.has(Comment))
-            group.setComment(json.get(Comment).getAsString());
-        for (JsonElement itemElement : itemArray) {
-            JsonObject itemObject = itemElement.getAsJsonObject();
-            EnvItem item = new EnvItem(itemObject.get(Name).getAsString(),
-                    itemObject.get(Value).getAsString());
-            group.addEnvItem(item);
+    public static String format(@NonNull Box64RunControlFile rcfile) {
+        StringBuilder builder = new StringBuilder();
+        java.util.List<Box64RcSection> sections = rcfile.getSections();
+        for (int i = 0; i < sections.size(); i++) {
+            Box64RcSection section = sections.get(i);
+            if (i > 0)
+                builder.append('\n');
+            builder.append('[').append(section.getName()).append(']');
+            if (!section.getComment().isEmpty())
+                builder.append(" # ").append(section.getComment());
+            builder.append('\n');
+            for (EnvItem item : section.getItems()) {
+                builder.append(item.getKey()).append('=').append(item.getValue());
+                if (!item.getComment().isEmpty())
+                    builder.append(" # ").append(item.getComment());
+                builder.append('\n');
+            }
         }
-
-        return group;
+        return builder.toString();
     }
 
     @NonNull
-    private static JsonObject buildJsonFromBox64RCFile(@NonNull Box64RunControlFile rcfile) {
-        JsonObject json = new JsonObject();
-        JsonArray groupArray = new JsonArray();
-
-        json.add(Name, new JsonPrimitive(rcfile.getName()));
-        for (EnvGroup group : rcfile.getEnvGroups()) {
-            JsonObject groupObject = new JsonObject();
-            JsonArray itemArray = new JsonArray();
-
-            groupObject.add(Name, new JsonPrimitive(group.getName()));
-            groupObject.add(Comment, new JsonPrimitive(group.getComment()));
-            for (EnvItem item : group.getEnvItems()) {
-                JsonObject itemObject = new JsonObject();
-                itemObject.add(Key, new JsonPrimitive(item.getKey()));
-                itemObject.add(Value, new JsonPrimitive(item.getValue()));
-                if (!item.getComment().isBlank())
-                    itemObject.add(Comment, new JsonPrimitive(item.getComment()));
-                itemArray.add(itemObject);
-            }
-            groupObject.add(Items, itemArray);
-        }
-        json.add(Groups, groupArray);
-
-        return json;
+    private static String stripBom(@NonNull String content) {
+        return !content.isEmpty() && content.charAt(0) == '\uFEFF'
+                ? content.substring(1) : content;
     }
 }

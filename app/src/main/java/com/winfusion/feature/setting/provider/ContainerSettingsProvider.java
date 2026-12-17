@@ -18,11 +18,13 @@ import androidx.fragment.app.FragmentActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.activity.Box64PresetEditorActivity;
+import com.winfusion.activity.Box64RcManagerActivity;
 import com.winfusion.activity.FEXPresetEditorActivity;
 import com.winfusion.activity.RegistryEditorActivity;
 import com.winfusion.core.adrenotools.AdrenoToolsDriver;
 import com.winfusion.core.box64.Box64Preset;
 import com.winfusion.core.box64.Box64PresetManager;
+import com.winfusion.core.box64.Box64RcManager;
 import com.winfusion.core.box64.exception.Box64ProfileBadFormatException;
 import com.winfusion.core.fex.FEXPreset;
 import com.winfusion.core.fex.FEXPresetManager;
@@ -1568,7 +1570,9 @@ public class ContainerSettingsProvider implements SettingsProvider {
                             .setChildrenKeys(
                                     SettingKeys.LabelBox64Choose.key(),
                                     SettingKeys.ContainerBox64Preset.key(),
-                                    SettingKeys.LabelBox64ManagePresets.key()
+                                    SettingKeys.LabelBox64ManagePresets.key(),
+                                    SettingKeys.ContainerBox64RunControlFile.key(),
+                                    SettingKeys.LabelBox64ManageRunControlFiles.key()
                             )
                             .create()
             );
@@ -1590,6 +1594,10 @@ public class ContainerSettingsProvider implements SettingsProvider {
 
             // container -> box64 -> choose box64 preset
             add(createBox64PresetModel(sourceType));
+
+            // container -> box64 -> choose box64 config file + manage entry
+            add(createBox64RcModel(sourceType));
+            add(createManageBox64RcModel());
 
             // container -> box64 -> choose box64
             add(
@@ -1744,6 +1752,10 @@ public class ContainerSettingsProvider implements SettingsProvider {
             // Box64 预设：box64ec 与 wowbox64 在同一个进程环境里跑，读的是同一批 BOX64_*
             // 变量 —— 注入只能有一份，所以这里也只给一行，复用 x86_64 那套预设与编辑器
             add(createBox64PresetModel(sourceType));
+
+            // Box64 配置文件：box64ec 与 wowbox64 都读 %USERPROFILE%\.box64rc，同样只有一份
+            add(createBox64RcModel(sourceType));
+            add(createManageBox64RcModel());
 
             // container -> fex -> hodll（32 位后端二选一）
             SingleChoiceModel hodllModel =
@@ -1977,6 +1989,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
             String key = model.getDataKey();
             if (SettingKeys.ContainerBox64Preset.key().equals(key))
                 refreshBox64PresetChoices(model);
+            else if (SettingKeys.ContainerBox64RunControlFile.key().equals(key))
+                refreshBox64RcChoices(model);
             else if (SettingKeys.ContainerFEXPreset.key().equals(key))
                 refreshFexPresetChoices(model);
 
@@ -2150,6 +2164,49 @@ public class ContainerSettingsProvider implements SettingsProvider {
         } catch (IOException | Box64ProfileBadFormatException e) {
             model.setDynamicChoices(new String[0], new String[0]);
         }
+    }
+
+    // ---- Box64 配置文件（box64rc）----
+
+    @NonNull
+    private SingleChoiceModel createBox64RcModel(@NonNull Config.SourceType sourceType) {
+        SingleChoiceModel model = new SingleChoiceModel.Builder(
+                SettingKeys.ContainerBox64RunControlFile.key(), config)
+                .setTitle(R.string.box64_rc)
+                .setDescription(R.string.box64_rc_description)
+                .setFlags(FLAG_DETAIL)
+                .setDefaultSource(sourceType)
+                .create();
+        model.setDetailId(R.string.box64_rc_detail);
+        refreshBox64RcChoices(model);
+        dynamicModels.add(model);
+        return model;
+    }
+
+    @NonNull
+    private ActionModel createManageBox64RcModel() {
+        return new ActionModel.Builder(SettingKeys.LabelBox64ManageRunControlFiles.key())
+                .setTitle(R.string.manage_box64_rc)
+                .setDescription(R.string.manage_box64_rc_description)
+                .setFlags(FLAG_DETAIL)
+                .setActions(new ActivityAction(new Bundle(), Box64RcManagerActivity.class))
+                .create();
+    }
+
+    /**
+     * 配置文件下拉选项：内置 + 全部自定义文件名。
+     */
+    private void refreshBox64RcChoices(@NonNull SingleChoiceModel model) {
+        List<Box64RcManager.Entry> entries = Box64RcManager.list(context);
+        String[] names = new String[entries.size() + 1];
+        String[] values = new String[entries.size() + 1];
+        names[0] = context.getString(R.string.box64_rc_builtin);
+        values[0] = Box64RcManager.BUILTIN;
+        for (int i = 0; i < entries.size(); i++) {
+            names[i + 1] = entries.get(i).name();
+            values[i + 1] = entries.get(i).name();
+        }
+        model.setDynamicChoices(names, values);
     }
 
     /**
@@ -2422,6 +2479,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
         if (box64ec || wowBox64) {
             keys.add(SettingKeys.ContainerBox64Preset.key());
             keys.add(SettingKeys.LabelBox64ManagePresets.key());
+            keys.add(SettingKeys.ContainerBox64RunControlFile.key());
+            keys.add(SettingKeys.LabelBox64ManageRunControlFiles.key());
         }
 
         return keys.toArray(new String[0]);

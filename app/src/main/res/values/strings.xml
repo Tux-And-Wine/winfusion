@@ -164,6 +164,46 @@
     <string name="box64_preset_description">Box64 presets injected when the container starts.</string>
     <string name="manage_box64_presets">Manage Presets</string>
     <string name="manage_box64_presets_description">Create, edit, import or export Box64 presets.</string>
+    <string name="box64_rc">box64rc Config File</string>
+    <string name="box64_rc_description">Overrides Box64 options per program; takes precedence over Box64 presets.</string>
+    <string name="box64_rc_detail">A box64rc file consists of [program] sections, each containing KEY=VALUE lines. Section names match the executable name: [*] applies to all programs, [*keyword*] matches by keyword, and [/file] applies only to the matching file.\n\nOptions in this file take precedence over environment variables injected by Box64 presets.\n\nSelecting \"Builtin\" does not use a custom file and keeps the built-in behavior of Box64.</string>
+    <string name="manage_box64_rc">Manage box64rc Config Files</string>
+    <string name="manage_box64_rc_description">Import, create, edit or export box64rc config files.</string>
+    <string name="box64_rc_builtin">Builtin</string>
+    <string name="box64_rc_empty">No custom box64rc config files yet. Import or create one.</string>
+    <string name="box64_rc_new">New</string>
+    <string name="box64_rc_import">Import</string>
+    <string name="box64_rc_import_failed">Unable to import box64rc config file.</string>
+    <string name="box64_rc_imported">box64rc config file imported.</string>
+    <string name="box64_rc_exported">box64rc config file exported.</string>
+    <string name="box64_rc_export_failed">Unable to export box64rc config file.</string>
+    <string name="box64_rc_delete_confirm">Delete box64rc config file \"%1$s\"?</string>
+    <string name="box64_rc_delete_failed">Unable to delete box64rc config file.</string>
+    <string name="box64_rc_name">box64rc config file name</string>
+    <string name="box64_rc_name_conflict">A box64rc config file named \"%1$s\" already exists. Continue?</string>
+    <string name="box64_rc_name_still_conflict">The name still conflicts with an existing box64rc config file. Please choose another name.</string>
+    <string name="box64_rc_name_empty">box64rc config file name cannot be empty.</string>
+    <string name="box64_rc_name_reserved">The reserved name \"Builtin\" cannot be used.</string>
+    <string name="box64_rc_section_count">%1$d sections</string>
+    <string name="box64_rc_edit">Edit box64rc Config File</string>
+    <string name="box64_rc_read_failed">Unable to read box64rc config file.</string>
+    <string name="box64_rc_saved">box64rc config file saved.</string>
+    <string name="box64_rc_save_failed">Unable to save box64rc config file.</string>
+    <string name="box64_rc_empty_error">The box64rc config file cannot be empty.</string>
+    <string name="box64_rc_section_hint">Program name or pattern</string>
+    <string name="box64_rc_param_key">Option name</string>
+    <string name="box64_rc_param_value">Value</string>
+    <string name="box64_rc_add_section">Add section</string>
+    <string name="box64_rc_add_param">Add option</string>
+    <string name="box64_rc_section_required">Section name cannot be empty.</string>
+    <string name="box64_rc_section_invalid">Section name cannot contain ], # or line breaks.</string>
+    <string name="box64_rc_section_duplicate">Duplicate section name: %1$s.</string>
+    <string name="box64_rc_key_required">Option name cannot be empty.</string>
+    <string name="box64_rc_key_invalid">Option name cannot contain spaces, = or #.</string>
+    <string name="box64_rc_key_duplicate">Duplicate option name in the same section: %1$s.</string>
+    <string name="box64_rc_value_invalid">Value cannot contain # or line breaks.</string>
+    <string name="box64_rc_need_save">box64rc config file has been modified. Save changes?</string>
+    <string name="box64_rc_discard">Discard</string>
     <string name="import_preset">Import Preset</string>
     <string name="export_preset">Export</string>
     <string name="delete_preset">Delete</string>
@@ -887,6 +927,8 @@
     <string name="launch_warning_audio_driver">Could not write the audio driver name to the registry; Wine may keep using the previous one.</string>
     <string name="launch_warning_audio">Audio could not be initialised; the container may be silent.</string>
     <string name="launch_warning_startmenu">Could not generate the Start Menu entries. Skipped.</string>
+    <string name="launch_warning_box64_rc_missing">The selected box64rc config file was not found; using the builtin setting.</string>
+    <string name="launch_warning_box64_rc_write">Could not write the box64rc config file; using the builtin setting.</string>
     <string name="wallpaper">Wallpaper</string>
     <string name="container_wallpaper_description">Desktop wallpaper and color theme.</string>
     <!-- Android-side HUD (independent of the MangoHud overlay itself) -->

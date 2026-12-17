@@ -61,6 +61,7 @@ import com.winfusion.feature.launcher.audio.FluidSynthServer;
 import com.winfusion.feature.launcher.audio.PulseAudioServer;
 import com.winfusion.feature.launcher.configure.AudioSession;
 import com.winfusion.feature.launcher.configure.Box64Configure;
+import com.winfusion.feature.launcher.configure.Box64RcApplier;
 import com.winfusion.feature.launcher.configure.BuiltinManager;
 import com.winfusion.feature.launcher.configure.Configure;
 import com.winfusion.feature.launcher.configure.DirectXWrapperConfigure;
@@ -471,6 +472,12 @@ public class Launcher {
 
             if (!configureComponents() || !launched)
                 return;
+
+            // box64rc 要落到容器 home 或 Wine 前缀里的用户目录：ARM64EC 那处目录由 wineboot
+            // 在前面的配置阶段建出来，所以放在 configureComponents() 之后。失败只上报警告，
+            // 不拦启动。
+            Box64RcApplier.apply(profile, context,
+                    message -> emit(cb -> cb.onWarning(message)));
 
             // configure 里的 wineboot 会重新拉起 server 来初始化前缀/写注册表；在起真正的
             // 桌面之前再收一次，保证 startShell 拿到的是一个干净的会话。

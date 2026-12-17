@@ -52,6 +52,17 @@
             android:exported="true" />
 
         <activity
+            android:name=".activity.Box64RcManagerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="true" />
+
+        <activity
+            android:name=".activity.Box64RcEditorActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".activity.FEXPresetEditorActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:exported="true" />

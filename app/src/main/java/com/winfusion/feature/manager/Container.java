@@ -181,15 +181,28 @@ public class Container {
     }
 
     /**
+     * 获取 Wine 前缀里当前用户的目录，即 {@code %USERPROFILE%} 对应的 unix 路径。
+     * <p>
+     * 前缀由 wineboot 以 {@code USER=tux} 创建，所以目录名固定是 {@code drive_c/users/tux}；
+     * {@link #getDesktopDir()} 与 box64rc 的落盘都按这一处约定取路径。
+     * </p>
+     *
+     * @return 用户目录路径（{@code <前缀>/drive_c/users/tux}）
+     */
+    @NonNull
+    public Path getWineUserProfileDir() {
+        return getWinePrefixDir().resolve("drive_c/users")
+                .resolve(Rootfs.INSTANCE.getUserName());
+    }
+
+    /**
      * 获取快照的 wine 前缀中的 desktop 文件夹路径。
      *
      * @return desktop 文件夹路径
      */
     @NonNull
     public Path getDesktopDir() {
-        return getWinePrefixDir().resolve("drive_c/users")
-                .resolve(Rootfs.INSTANCE.getUserName())
-                .resolve("Desktop");
+        return getWineUserProfileDir().resolve("Desktop");
     }
 
     /**

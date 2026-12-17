@@ -12,6 +12,7 @@ import androidx.annotation.NonNull;
 import com.winfusion.R;
 import com.winfusion.core.box64.Box64Preset;
 import com.winfusion.core.box64.Box64PresetManager;
+import com.winfusion.core.box64.Box64RcManager;
 import com.winfusion.core.box64.EnvItem;
 import com.winfusion.core.fs.CacheDirectory;
 import com.winfusion.core.wfp.WfpType;
@@ -57,11 +58,12 @@ public class Box64Configure extends Configure {
             // 每轮互相覆盖对方的指纹，等于每次启动都清一次缓存。
             // 预设只有一份（BOX64_* 只能注入一套），两条分支用到的是同一个值
             String preset = presetItems(context, wrapper.getContainerBox64Preset());
+            String rc = rcFingerprint(context, wrapper.getContainerBox64RunControlFile());
             List<String> parts = new ArrayList<>();
             if (wrapper.isContainerBox64EcSelected())
-                parts.add("box64ec:" + box64EcVersion(profile) + '|' + preset);
+                parts.add("box64ec:" + box64EcVersion(profile) + '|' + preset + rc);
             if (wrapper.isContainerWowBox64Selected())
-                parts.add("wowbox64:" + wowBox64Version(profile) + '|' + preset);
+                parts.add("wowbox64:" + wowBox64Version(profile) + '|' + preset + rc);
             if (!parts.isEmpty())
                 syncDynarecCache(profile, String.join(";", parts));
             return;
@@ -70,7 +72,8 @@ public class Box64Configure extends Configure {
         String box64Version = resolveBox64Version(profile);
         setupBox64BinaryPath(profile, box64Version);
         syncDynarecCache(profile, "box64:" + box64Version
-                + '|' + presetItems(context, wrapper.getContainerBox64Preset()));
+                + '|' + presetItems(context, wrapper.getContainerBox64Preset())
+                + rcFingerprint(context, wrapper.getContainerBox64RunControlFile()));
     }
 
     @Override
@@ -130,6 +133,26 @@ public class Box64Configure extends Configure {
         // 预设里参数的顺序不该影响指纹，排一下再拼
         Collections.sort(pairs);
         return "preset:" + presetName + '{' + String.join(",", pairs) + '}';
+    }
+
+    /**
+     * 所选 box64rc 的指纹片段。
+     *
+     * <p>rcfile 的优先级高于环境变量，段里写的 {@code BOX64_DYNAREC_*} 会覆盖预设注入的
+     * 同名项，所以它和预设内容一样是 DynaCache 的输入。选择内置或没有配置时不追加片段，
+     * 保持与旧版本相同的指纹，避免升级后首次启动白白清一次缓存。</p>
+     *
+     * @param rcName 容器设置里选中的文件名
+     * @return 以 {@code |rc:} 开头的指纹片段；内置选项返回空串
+     */
+    @NonNull
+    private static String rcFingerprint(@NonNull Context context, @NonNull String rcName) {
+        if (rcName.isEmpty() || Box64RcManager.isReservedName(rcName))
+            return "";
+        Box64RcManager.Entry entry = Box64RcManager.find(context, rcName);
+        if (entry == null)
+            return "|rc:missing:" + rcName;
+        return "|rc:" + rcName + '{' + entry.content() + '}';
     }
 
     /**

@@ -165,6 +165,46 @@
     <string name="box64_preset_description">启动容器时注入的 Box64 预设。</string>
     <string name="manage_box64_presets">管理预设</string>
     <string name="manage_box64_presets_description">创建、编辑、导入或导出 Box64 预设。</string>
+    <string name="box64_rc">box64rc 配置文件</string>
+    <string name="box64_rc_description">按程序名覆盖 Box64 参数，优先级高于 Box64 预设。</string>
+    <string name="box64_rc_detail">box64rc 文件由若干 [程序名] 段组成，每段写 KEY=VALUE。段名按程序的可执行文件名匹配：[*] 对所有程序生效，[*关键字*] 按关键字匹配，[/文件名] 只对对应文件生效。\n\n同名参数以本文件为准，优先级高于 Box64 预设注入的环境变量。\n\n选择「内置」时不使用自定义文件，保持 Box64 自带行为。</string>
+    <string name="manage_box64_rc">管理 box64rc 配置文件</string>
+    <string name="manage_box64_rc_description">导入、新建、编辑或导出 box64rc 配置文件。</string>
+    <string name="box64_rc_builtin">内置</string>
+    <string name="box64_rc_empty">还没有自定义 box64rc 配置文件，点击导入或新建添加。</string>
+    <string name="box64_rc_new">新建</string>
+    <string name="box64_rc_import">导入</string>
+    <string name="box64_rc_import_failed">无法导入 box64rc 配置文件。</string>
+    <string name="box64_rc_imported">box64rc 配置文件已导入。</string>
+    <string name="box64_rc_exported">box64rc 配置文件已导出。</string>
+    <string name="box64_rc_export_failed">无法导出 box64rc 配置文件。</string>
+    <string name="box64_rc_delete_confirm">是否删除 box64rc 配置文件“%1$s”？</string>
+    <string name="box64_rc_delete_failed">无法删除 box64rc 配置文件。</string>
+    <string name="box64_rc_name">box64rc 配置文件名称</string>
+    <string name="box64_rc_name_conflict">已存在名为“%1$s”的 box64rc 配置文件，是否继续？</string>
+    <string name="box64_rc_name_still_conflict">名称仍与现有 box64rc 配置文件冲突，请另取一个名称。</string>
+    <string name="box64_rc_name_empty">box64rc 配置文件名称不能为空。</string>
+    <string name="box64_rc_name_reserved">不能使用保留名称「内置」。</string>
+    <string name="box64_rc_section_count">%1$d 个程序段</string>
+    <string name="box64_rc_edit">编辑 box64rc 配置文件</string>
+    <string name="box64_rc_read_failed">无法读取 box64rc 配置文件。</string>
+    <string name="box64_rc_saved">box64rc 配置文件已保存。</string>
+    <string name="box64_rc_save_failed">无法保存 box64rc 配置文件。</string>
+    <string name="box64_rc_empty_error">box64rc 配置文件不能为空。</string>
+    <string name="box64_rc_section_hint">程序名或匹配规则</string>
+    <string name="box64_rc_param_key">参数名</string>
+    <string name="box64_rc_param_value">参数值</string>
+    <string name="box64_rc_add_section">添加程序段</string>
+    <string name="box64_rc_add_param">添加参数</string>
+    <string name="box64_rc_section_required">程序段名称不能为空。</string>
+    <string name="box64_rc_section_invalid">程序段名称不能包含 ]、# 或换行。</string>
+    <string name="box64_rc_section_duplicate">程序段名称重复：%1$s。</string>
+    <string name="box64_rc_key_required">参数名不能为空。</string>
+    <string name="box64_rc_key_invalid">参数名不能包含空格、= 或 #。</string>
+    <string name="box64_rc_key_duplicate">同一程序段中参数名重复：%1$s。</string>
+    <string name="box64_rc_value_invalid">参数值不能包含 # 或换行。</string>
+    <string name="box64_rc_need_save">box64rc 配置文件已修改，是否保存更改？</string>
+    <string name="box64_rc_discard">不保存</string>
     <string name="import_preset">导入预设</string>
     <string name="export_preset">导出</string>
     <string name="delete_preset">删除</string>
@@ -879,6 +919,8 @@
     <string name="launch_warning_audio_driver">音频驱动名称未能写入注册表，Wine 可能继续使用旧驱动。</string>
     <string name="launch_warning_audio">音频未能初始化，容器中可能没有声音。</string>
     <string name="launch_warning_startmenu">开始菜单条目未能生成，已跳过（不影响启动）。</string>
+    <string name="launch_warning_box64_rc_missing">未找到所选的 box64rc 配置文件，本次按内置处理。</string>
+    <string name="launch_warning_box64_rc_write">写入 box64rc 配置文件失败，本次按内置处理。</string>
     <string name="wallpaper">桌面壁纸</string>
     <string name="container_wallpaper_description">桌面壁纸与配色主题。</string>
     <!-- 安卓侧 HUD（与 MangoHud 自己的 HUD 无关） -->
