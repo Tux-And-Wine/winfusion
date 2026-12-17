@@ -20,6 +20,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.databinding.DialogAcknowledgementsBinding;
 import com.winfusion.databinding.ListItemAcknowledgementBinding;
+import com.winfusion.utils.DialogSizeUtils;
 
 import java.util.Arrays;
 import java.util.List;
@@ -33,8 +34,45 @@ import java.util.function.Consumer;
  */
 public class AcknowledgementsDialogFragment extends DialogFragment {
 
-    private static final int ITEM_HEIGHT_DP = 56;
-    private static final int ITEM_COUNT = 7;
+    private static final float WIDTH_RATIO = 0.84f;
+    private static final List<Acknowledgement> PROJECTS = Arrays.asList(
+            new Acknowledgement(R.drawable.ic_box64, "Box64", "MIT",
+                    "ptitSeb/box64", "https://github.com/ptitSeb/box64"),
+            new Acknowledgement(R.drawable.ic_code, "cnc-ddraw", "MIT",
+                    "FunkyFr3sh/cnc-ddraw", "https://github.com/FunkyFr3sh/cnc-ddraw"),
+            new Acknowledgement(R.drawable.ic_code, "D7VK", "zlib",
+                    "WinterSnowfall/d7vk", "https://github.com/WinterSnowfall/d7vk"),
+            new Acknowledgement(R.drawable.ic_code, "DXVK", "zlib",
+                    "doitsujin/dxvk", "https://github.com/doitsujin/dxvk"),
+            new Acknowledgement(R.drawable.ic_fex, "FEX-Emu", "MIT",
+                    "FEX-Emu/FEX", "https://github.com/FEX-Emu/FEX"),
+            new Acknowledgement(R.drawable.ic_code, "FFmpeg", "GPL-3.0-or-later",
+                    "ffmpeg.org", "https://ffmpeg.org/"),
+            new Acknowledgement(R.drawable.ic_code, "GStreamer", "LGPL-2.1-or-later",
+                    "gstreamer.freedesktop.org", "https://gstreamer.freedesktop.org/"),
+            new Acknowledgement(R.drawable.ic_winehq, "Hangover", "LGPL-2.1-or-later",
+                    "AndreRH/hangover", "https://github.com/AndreRH/hangover"),
+            new Acknowledgement(R.drawable.ic_mesa, "Mesa 3D", "MIT",
+                    "mesa3d.org", "https://www.mesa3d.org/"),
+            new Acknowledgement(R.drawable.ic_code, "Pixman", "MIT",
+                    "pixman.org", "https://pixman.org/"),
+            new Acknowledgement(R.drawable.ic_code, "Tux-Tools", "GPL-3.0",
+                    "moze30/tux-tools", "https://github.com/moze30/tux-tools"),
+            new Acknowledgement(R.drawable.ic_code, "vkd3d-proton", "LGPL-2.1-or-later",
+                    "HansKristian-Work/vkd3d-proton",
+                    "https://github.com/HansKristian-Work/vkd3d-proton"),
+            new Acknowledgement(R.drawable.ic_code, "Wayland", "MIT",
+                    "wayland.freedesktop.org", "https://wayland.freedesktop.org/"),
+            new Acknowledgement(R.drawable.ic_code, "Weston", "MIT",
+                    "gitlab.freedesktop.org/wayland/weston",
+                    "https://gitlab.freedesktop.org/wayland/weston"),
+            new Acknowledgement(R.drawable.ic_code, "WFM", "MIT",
+                    "Waim908/wfm", "https://github.com/Waim908/wfm"),
+            new Acknowledgement(R.drawable.ic_winehq, "Wine", "LGPL-2.1-or-later",
+                    "winehq.org", "https://www.winehq.org/"),
+            new Acknowledgement(R.drawable.ic_code, "Winlator", "LGPL-2.1",
+                    "brunodev85/winlator", "https://github.com/brunodev85/winlator")
+    );
 
     private DialogAcknowledgementsBinding binding;
 
@@ -54,57 +92,20 @@ public class AcknowledgementsDialogFragment extends DialogFragment {
 
         binding.listAcknowledgements.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.listAcknowledgements.setAdapter(adapter);
-        adapter.submitList(Arrays.asList(
-                new Acknowledgement(R.drawable.ic_winehq, "Wine", "LGPL-2.1",
-                        "winehq.org", "https://www.winehq.org/"),
-                new Acknowledgement(R.drawable.ic_mesa, "Mesa 3D", "MIT",
-                        "mesa3d.org", "https://www.mesa3d.org/"),
-                new Acknowledgement(R.drawable.ic_box64, "Box64", "MIT",
-                        "box64.org", "https://box64.org/"),
-                new Acknowledgement(R.drawable.ic_code, "DXVK", "zlib",
-                        "doitsujin/dxvk", "https://github.com/doitsujin/dxvk"),
-                new Acknowledgement(R.drawable.ic_code, "vkd3d-proton", "LGPL-2.1",
-                        "HansKristian-Work/vkd3d-proton",
-                        "https://github.com/HansKristian-Work/vkd3d-proton"),
-                new Acknowledgement(R.drawable.ic_fex, "FEX-Emu", "MIT",
-                        "FEX-Emu/FEX", "https://github.com/FEX-Emu/FEX"),
-                new Acknowledgement(R.drawable.ic_winehq, "Hangover", "LGPL-2.1",
-                        "AndreRH/hangover", "https://github.com/AndreRH/hangover")
-        ));
+        adapter.submitList(PROJECTS);
+        binding.textCancel.setOnClickListener(v -> dismiss());
 
         return new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.about_acknowledgements)
                 .setView(binding.getRoot())
-                .setNegativeButton(android.R.string.cancel, null)
                 .create();
     }
 
     @Override
     public void onStart() {
         super.onStart();
-        adjustListHeight();
-    }
-
-    /**
-     * 根据列表项数量和可用屏幕高度动态限制 RecyclerView 高度，
-     * 避免小屏设备上对话框溢出屏幕。
-     */
-    private void adjustListHeight() {
-        if (binding == null)
-            return;
-
-        float density = requireContext().getResources().getDisplayMetrics().density;
-        int screenHeightPx = requireContext().getResources().getDisplayMetrics().heightPixels;
-        int maxAvailablePx = (int) (screenHeightPx * 0.6f);
-        int contentHeightPx = Math.round(ITEM_HEIGHT_DP * ITEM_COUNT * density);
-        int targetHeightPx = Math.min(contentHeightPx, maxAvailablePx);
-        targetHeightPx = Math.max(targetHeightPx, Math.round(ITEM_HEIGHT_DP * density));
-
-        ViewGroup.LayoutParams params = binding.listAcknowledgements.getLayoutParams();
-        if (params.height != targetHeightPx) {
-            params.height = targetHeightPx;
-            binding.listAcknowledgements.setLayoutParams(params);
-        }
+        Dialog dialog = getDialog();
+        if (dialog != null && binding != null)
+            DialogSizeUtils.fitToScreen(dialog, binding.getRoot(), WIDTH_RATIO);
     }
 
     @Override
