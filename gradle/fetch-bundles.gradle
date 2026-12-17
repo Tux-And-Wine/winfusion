@@ -14,14 +14,13 @@
 //     ./gradlew syncPackages
 //
 // 这是**手动任务**：构建（assembleDebug 等）不会自动跑它。执行时按清单逐条比对本地
-// sha256，只下载缺失或变了的文件；wfp 是私有仓库，raw 请求需要令牌，从环境变量
-// GITHUB_TOKEN 或 GH_TOKEN 取。
+// sha256，只下载缺失或变了的文件。
 //
 // **隔离方式**：本文件只在显式请求 syncPackages 时才被 app/build.gradle 应用，
 // 平时构建完全不会加载它。
 //
 // **结构约束（在被应用时仍然成立）**：顶层只放 import、def 定义和 tasks.register；
-// 读文件、读环境变量、发请求一律写在 doLast 里。
+// 读文件、发请求一律写在 doLast 里。
 
 import groovy.json.JsonSlurper
 import java.net.URI
@@ -83,17 +82,13 @@ def httpClient = HttpClient.newBuilder()
         .build()
 
 // 发一次请求，重定向手动跟随（最多 5 跳）。
-// 请求头只在首跳主机上发送：跨主机之后既不需要、也不应该再带凭据。
-def requestOnce = { String url, Map headers, long offset ->
+def requestOnce = { String url, long offset ->
     URI origin = URI.create(url)
     URI uri = origin
     for (int hop = 0; hop < 5; hop++) {
         HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofMinutes(30))
                 .header('User-Agent', 'winfusion-build')
-        if (uri.host == origin.host) {
-            headers.each { k, v -> builder.header(k.toString(), v.toString()) }
-        }
         if (offset > 0L) {
             builder.header('Range', 'bytes=' + offset + '-')
         }
@@ -122,16 +117,16 @@ def requestOnce = { String url, Map headers, long offset ->
 
 // 下载到 <目标>.part，校验 sha256 后才落到目标位置；中断留下的 .part 下次续传。
 // HTTP 失败返回 [ok:false, status:...]，内容类问题（长度不符、哈希不符）直接抛异常。
-def downloadTo = { Map item, String whereUrl, Map headers, File target ->
+def downloadTo = { Map item, String whereUrl, File target ->
     File part = new File(target.parentFile, target.name + '.part')
     long offset = part.isFile() ? part.length() : 0L
-    Map r = requestOnce(whereUrl, headers, offset)
+    Map r = requestOnce(whereUrl, offset)
 
     // 416：.part 比远端还长（换了包或上次中途换了源），删掉从头来
     if (r.status == 416 && offset > 0L) {
         part.delete()
         offset = 0L
-        r = requestOnce(whereUrl, headers, 0L)
+        r = requestOnce(whereUrl, 0L)
     }
 
     if (!(r.status in [200, 206])) {
@@ -200,8 +195,8 @@ def downloadTo = { Map item, String whereUrl, Map headers, File target ->
     return [ok: true]
 }
 
-// 组装下载失败的异常。extra 由调用方补充上下文，没有就传 null。
-def failHttp = { Map item, Map r, String extra ->
+// 组装下载失败的异常。
+def failHttp = { Map item, Map r ->
     int status = (r.status == null) ? 0 : (r.status as int)
     boolean network = (r.error != null)
     String what = network ? '网络异常: ' + r.error : describeStatus(status)
@@ -209,11 +204,7 @@ def failHttp = { Map item, Map r, String extra ->
     if (network) {
         lines << '  连接 GitHub 时出错：检查网络或代理后重试'
     } else if (status == 404) {
-        lines << '  提交号或路径对不上；wfp 是私有仓库时还需要 GITHUB_TOKEN 或 GH_TOKEN'
-    } else if (status == 401 || status == 403) {
-        lines << '  令牌无效或没有权限：检查 GITHUB_TOKEN / GH_TOKEN'
-    } else if (extra != null) {
-        lines << '  ' + extra
+        lines << '  提交号或路径对不上'
     }
     return new GradleException(lines.join('\n'))
 }
@@ -260,11 +251,7 @@ tasks.register('syncPackages') {
             entries << [path: path, url: source + '/' + path, sha256: sha]
         }
 
-        String providedToken = System.getenv('GITHUB_TOKEN') ?: System.getenv('GH_TOKEN')
-        String token = (providedToken != null && providedToken.trim().length() > 0)
-                ? providedToken.trim() : null
-        Map headers = (token != null) ? [Authorization: 'Bearer ' + token] : [:]
-        logger.lifecycle('内置包体: ' + (token != null ? '带令牌同步' : '匿名同步') + '  ' + source)
+        logger.lifecycle('内置包体: ' + source)
 
         int ready = 0
         int added = 0
@@ -285,9 +272,9 @@ tasks.register('syncPackages') {
                 throw new GradleException('无法创建目录: ' + parent)
             }
 
-            Map r = downloadTo(item, item.url, headers, target)
+            Map r = downloadTo(item, item.url, target)
             if (!r.ok) {
-                throw failHttp(item, r, null)
+                throw failHttp(item, r)
             }
 
             if (existed) {
