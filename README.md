@@ -48,7 +48,7 @@ git submodule update --init --recursive
 - 架构：arm64-v8a（aarch64）
 - 内存：8GB 及以上
 - GPU：Adreno、Mali（如遇到驱动问题请反馈至 Issues）
-- 存储：需要 2GB 及以上可用空间
+- 存储：需要 5GB 及以上可用空间
 
 # 许可证
 
