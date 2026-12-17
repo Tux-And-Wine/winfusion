@@ -33,6 +33,10 @@ import java.time.Duration
 def assetsDir = file('src/main/assets/builtin')
 def manifestFile = rootProject.file('gradle/bundles.json')
 
+// 输出语言按 JVM 默认 locale 选：zh 用中文，其余用英文（与 app 的 values / values-zh 规则一致）。
+def isZh = Locale.getDefault().getLanguage() == 'zh'
+def t = { String zh, String en -> isZh ? zh : en }
+
 // ═════════════════════════ 请求与落盘 ═════════════════════════
 
 def sha256Of = { File f ->
@@ -62,16 +66,16 @@ def humanBytes = { long n ->
 
 def describeStatus = { int status ->
     if (status == 404) {
-        return '资源不存在'
+        return t('资源不存在', 'not found')
     }
     if (status == 401 || status == 403) {
-        return '认证失败'
+        return t('认证失败', 'authentication failed')
     }
     if (status == -2) {
-        return '网络异常'
+        return t('网络异常', 'network error')
     }
     if (status < 0) {
-        return '重定向异常'
+        return t('重定向异常', 'redirect error')
     }
     return 'HTTP ' + status
 }
@@ -138,8 +142,11 @@ def downloadTo = { Map item, String whereUrl, File target ->
 
     long start = (r.status == 206) ? offset : 0L
     long total = (r.length > 0L) ? start + r.length : -1L
-    String resumeNote = (start > 0L) ? '  从 ' + humanBytes(start) + ' 续传' : ''
-    logger.lifecycle('  下载 ' + item.path + (total > 0L ? '  ' + humanBytes(total) : '') + resumeNote)
+    String resumeNote = (start > 0L)
+            ? t('  从 ' + humanBytes(start) + ' 续传', '  resuming from ' + humanBytes(start))
+            : ''
+    logger.lifecycle(t('  下载 ', '  Download ') + item.path
+            + (total > 0L ? '  ' + humanBytes(total) : '') + resumeNote)
 
     long written = start
     int printedMark = 0
@@ -164,24 +171,34 @@ def downloadTo = { Map item, String whereUrl, File target ->
             is.close()
         }
     } catch (IOException e) {
-        throw new GradleException('下载中断: ' + item.path + '（' + e.toString() +
-                '）；临时文件 .part 已保留，重跑会续传')
+        throw new GradleException(t(
+                '下载中断: ' + item.path + '（' + e.toString() + '）；临时文件 .part 已保留，重跑会续传',
+                'Download interrupted: ' + item.path + ' (' + e.toString()
+                        + '); partial file .part kept, rerun to resume'))
     } finally {
         out.close()
     }
 
     if (r.length >= 0L && written - start != r.length) {
-        throw new GradleException('下载不完整: ' + item.path + '（已写 ' + humanBytes(written) +
-                '，应为 ' + humanBytes(start + r.length) + '）；临时文件保留，重跑会续传')
+        throw new GradleException(t(
+                '下载不完整: ' + item.path + '（已写 ' + humanBytes(written) +
+                        '，应为 ' + humanBytes(start + r.length) + '）；临时文件保留，重跑会续传',
+                'Incomplete download: ' + item.path + ' (wrote ' + humanBytes(written) +
+                        ', expected ' + humanBytes(start + r.length) + '); partial file kept, rerun to resume'))
     }
 
     String actual = sha256Of(part)
     if (actual != item.sha256) {
         part.delete()
-        def lines = ['包体校验失败: ' + item.path,
-                     '  期望 ' + item.sha256,
-                     '  实际 ' + actual,
-                     '  已删除临时文件；确认清单与 wfp 那个提交里的文件是同一份']
+        def lines = isZh
+                ? ['包体校验失败: ' + item.path,
+                   '  期望 ' + item.sha256,
+                   '  实际 ' + actual,
+                   '  已删除临时文件；确认清单与 wfp 那个提交里的文件是同一份']
+                : ['Package checksum mismatch: ' + item.path,
+                   '  expected ' + item.sha256,
+                   '  actual ' + actual,
+                   '  temporary file deleted; make sure the manifest and the wfp commit contain the same file']
         throw new GradleException(lines.join('\n'))
     }
 
@@ -199,40 +216,46 @@ def downloadTo = { Map item, String whereUrl, File target ->
 def failHttp = { Map item, Map r ->
     int status = (r.status == null) ? 0 : (r.status as int)
     boolean network = (r.error != null)
-    String what = network ? '网络异常: ' + r.error : describeStatus(status)
-    def lines = ['下载失败: ' + item.path + '（' + what + '）', '  地址 ' + item.url]
+    String what = network ? t('网络异常: ', 'Network error: ') + r.error : describeStatus(status)
+    def lines = [
+            t('下载失败: ' + item.path + '（' + what + '）',
+                    'Download failed: ' + item.path + ' (' + what + ')'),
+            t('  地址 ', '  URL ') + item.url
+    ]
     if (network) {
-        lines << '  连接 GitHub 时出错：检查网络或代理后重试'
+        lines << t('  连接 GitHub 时出错：检查网络或代理后重试',
+                '  Could not reach GitHub: check network or proxy and retry')
     } else if (status == 404) {
-        lines << '  提交号或路径对不上'
+        lines << t('  提交号或路径对不上', '  Commit or path not found')
     }
     return new GradleException(lines.join('\n'))
 }
 
 tasks.register('syncPackages') {
     group = 'build'
-    description = '按 gradle/bundles.json 从 wfp 仓库的指定提交下载内置包体，并校验 sha256'
+    description = t('按 gradle/bundles.json 从 wfp 仓库的指定提交下载内置包体，并校验 sha256',
+            'Download the built-in packages from the commit pinned in gradle/bundles.json and verify sha256')
 
     inputs.file(manifestFile)
 
     doLast {
         if (!manifestFile.isFile()) {
-            throw new GradleException('缺少清单: ' + manifestFile)
+            throw new GradleException(t('缺少清单: ', 'Missing manifest: ') + manifestFile)
         }
 
         def doc = new JsonSlurper().parse(manifestFile)
         String source = (doc.source ?: '').toString().trim()
         if (!source) {
-            throw new GradleException('清单缺少 source: ' + manifestFile)
+            throw new GradleException(t('清单缺少 source: ', 'Manifest has no source: ') + manifestFile)
         }
         if (!source.startsWith('https://')) {
-            throw new GradleException('source 必须是 https 地址: ' + source)
+            throw new GradleException(t('source 必须是 https 地址: ', 'source must be an https URL: ') + source)
         }
         source = source.replaceAll('/+$', '')
 
         def fileMap = (doc.files ?: [:])
         if (fileMap.isEmpty()) {
-            throw new GradleException('清单里没有任何文件: ' + manifestFile)
+            throw new GradleException(t('清单里没有任何文件: ', 'Manifest lists no files: ') + manifestFile)
         }
 
         // 展开成 [{path, url, sha256}]，后面的下载逻辑只认这三个字段
@@ -243,15 +266,16 @@ tasks.register('syncPackages') {
             def segments = (path.split('/') as List)
             if (path.isEmpty() || path.startsWith('/') || path.contains('\\') || path.contains(':')
                     || segments.any { it == '' || it == '.' || it == '..' }) {
-                throw new GradleException('清单里有非法路径: ' + path)
+                throw new GradleException(t('清单里有非法路径: ', 'Invalid path in manifest: ') + path)
             }
             if (!(sha ==~ /[0-9a-f]{64}/)) {
-                throw new GradleException('清单条目的 sha256 不是 64 位十六进制: ' + path)
+                throw new GradleException(t('清单条目的 sha256 不是 64 位十六进制: ',
+                        'Manifest sha256 is not 64 hex digits: ') + path)
             }
             entries << [path: path, url: source + '/' + path, sha256: sha]
         }
 
-        logger.lifecycle('内置包体: ' + source)
+        logger.lifecycle(t('内置包体: ', 'Built-in packages: ') + source)
 
         int ready = 0
         int added = 0
@@ -269,7 +293,7 @@ tasks.register('syncPackages') {
             File parent = target.parentFile
             parent.mkdirs()
             if (!parent.isDirectory()) {
-                throw new GradleException('无法创建目录: ' + parent)
+                throw new GradleException(t('无法创建目录: ', 'Cannot create directory: ') + parent)
             }
 
             Map r = downloadTo(item, item.url, target)
@@ -284,6 +308,8 @@ tasks.register('syncPackages') {
             }
         }
 
-        logger.lifecycle('内置包体: 就绪 ' + ready + ' 个，更新 ' + updated + ' 个，新增 ' + added + ' 个')
+        logger.lifecycle(t(
+                '内置包体: 就绪 ' + ready + ' 个，更新 ' + updated + ' 个，新增 ' + added + ' 个',
+                'Built-in packages: ' + ready + ' up to date, ' + updated + ' updated, ' + added + ' added'))
     }
 }
