@@ -123,6 +123,11 @@ public final class EnvVarPresets {
                     false, "", true),
             new Preset("MESA_NO_ERROR", "1",
                     Arrays.asList("1", "0"), false, "", true),
+            // 强制 Mesa 上报的 OpenGL 版本。默认按兼容特性 4.6 上报，避免部分游戏
+            // 因拿不到高版本上下文而拒绝启动或降级渲染路径。
+            new Preset("MESA_GL_VERSION_OVERRIDE", "4.6COMPAT",
+                    Arrays.asList("4.6COMPAT", "3.3COMPAT", "4.5", "4.6", "3.3", "3.2", "2.1"),
+                    false, "", true),
             // WINEESYNC 已经收进「容器设置 → Wine → 同步方式」，不再随新建容器写进
             // 环境变量列表。老容器里残留的这一行由 SettingWrapper 兜底读取，启动时
             // 也会被设置项覆盖；保存设置页时由 pruneWineSyncEnvVars 清掉。
@@ -172,15 +177,15 @@ public final class EnvVarPresets {
                     Arrays.asList("none", "error", "info", "trace"), false, "", false),
             new Preset("MESA_VK_WSI_DEBUG", "",
                     Arrays.asList("-sw", "sw"), false, "", false),
+            // 强制 Mesa 上报的 Vulkan 版本。默认不设置，需要时从预设里选一档。
+            new Preset("MESA_VK_VERSION_OVERRIDE", "",
+                    Arrays.asList("1.1", "1.2", "1.3", "1.4"), false, "", false),
             // winfusion WSI（libvulkan_wrapper）的 AHB blit 开关：容器侧只判断变量有值，
             // 填 0 也等于启用，要关闭得删掉这一行。不随新建容器加入环境变量列表。
             new Preset("WSI_AHB_BLIT", "",
                     Arrays.asList("1"), false, "", false),
             new Preset("ZINK_CONTEXT_THREADED", "",
                     Arrays.asList("0", "1"), false, "", false),
-            new Preset("MESA_GL_VERSION_OVERRIDE", "",
-                    Arrays.asList("4.6COMPAT", "3.3COMPAT", "4.5", "4.6", "3.3", "3.2", "2.1"),
-                    false, "", false),
 
             // 示例：有预设值但无默认值，且不随新建容器加入默认环境变量的变量
             new Preset("WINEFSYNC", "",
