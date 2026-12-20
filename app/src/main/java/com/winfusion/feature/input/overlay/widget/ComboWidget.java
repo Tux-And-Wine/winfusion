@@ -29,6 +29,23 @@ public class ComboWidget extends ButtonWidget {
         return MaxBindingCount;
     }
 
+    /**
+     * 默认文字：把各槽位的键位按按下顺序拼起来（修饰键在前），如 {@code LCtrl+A}。
+     *
+     * <p>只取第一个槽位的话，绑了 A + Ctrl 的控件看着像普通 A 键。</p>
+     */
+    @NonNull
+    @Override
+    protected String getDefaultText() {
+        StringBuilder text = new StringBuilder();
+        for (int index : getOrderedBindingIndices()) {
+            if (text.length() > 0)
+                text.append('+');
+            text.append(config.bindings[index].getItem().getSymbol());
+        }
+        return text.toString();
+    }
+
     public static class Config extends ButtonWidget.Config {
 
         @NonNull

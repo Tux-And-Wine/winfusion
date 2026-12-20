@@ -6,6 +6,7 @@ import android.graphics.RectF;
 
 import androidx.annotation.NonNull;
 
+import com.winfusion.feature.input.key.StandardKey;
 import com.winfusion.feature.input.overlay.bind.Binding;
 import com.winfusion.feature.input.overlay.bind.BindingHandler;
 import com.winfusion.feature.input.overlay.gesture.Finger;
@@ -202,8 +203,8 @@ public class ButtonWidget extends BaseWidget<ButtonWidget.Config> {
 
         // text cache
         String text = config.text;
-        if (text.isEmpty() && config.bindings[0] != null)
-            text = config.bindings[0].getItem().getSymbol();
+        if (text.isEmpty())
+            text = getDefaultText();
         if (text.length() > MaxTextLength)
             text = text.substring(0, MaxTextLength);
 
@@ -231,6 +232,20 @@ public class ButtonWidget extends BaseWidget<ButtonWidget.Config> {
     }
 
     /**
+     * 没有填自定义文字时，控件上显示的内容。
+     *
+     * <p>普通按钮显示自己唯一那个绑定的键位；组合键覆写成把各个绑定的键位拼起来，
+     * 只显示第一个槽位会让人以为这个键只发那一个键。</p>
+     *
+     * @return 默认显示文字；没有绑定则为空串
+     */
+    @NonNull
+    protected String getDefaultText() {
+        Binding binding = config.bindings[0];
+        return binding == null ? "" : binding.getItem().getSymbol();
+    }
+
+    /**
      * 这个控件实际能用的绑定数量。
      *
      * <p>普通按钮只有一个绑定；{@link ComboWidget} 覆写成 {@link #MaxBindingCount}。
@@ -242,17 +257,60 @@ public class ButtonWidget extends BaseWidget<ButtonWidget.Config> {
         return 1;
     }
 
-    private void performBindings(boolean start) {
-        if (start) {
-            int count = getBindingCount();
+    /**
+     * 非空绑定的槽位下标，按实际按下顺序排列。
+     *
+     * <p>键盘修饰键排在前、其余按槽位顺序排在后面。组合键若照槽位顺序发，槽位是
+     * 「A、Ctrl」时 A 先到、Ctrl 后到，容器里只是一次普通按键，Ctrl+A 根本不会成立。</p>
+     *
+     * @return 按下顺序的槽位下标
+     */
+    @NonNull
+    protected int[] getOrderedBindingIndices() {
+        int count = getBindingCount();
+        int size = 0;
+        for (int i = 0; i < count; i++) {
+            if (config.bindings[i] != null)
+                size++;
+        }
+
+        int[] order = new int[size];
+        int at = 0;
+        for (int pass = 0; pass < 2; pass++) {
             for (int i = 0; i < count; i++) {
                 Binding binding = config.bindings[i];
-                if (binding != null)
-                    getBindingHandler(i).start(binding);
+                if (binding == null || isModifierBinding(binding) != (pass == 0))
+                    continue;
+                order[at++] = i;
             }
+        }
+        return order;
+    }
+
+    private static boolean isModifierBinding(@NonNull Binding binding) {
+        if (binding.getType() != Binding.Type.Keyboard
+                || !(binding.getItem() instanceof StandardKey key))
+            return false;
+        return switch (key) {
+            case LShift, RShift, LCtrl, RCtrl, LAlt, RAlt, LWin, RWin -> true;
+            default -> false;
+        };
+    }
+
+    private void performBindings(boolean start) {
+        int[] order = getOrderedBindingIndices();
+        if (start) {
+            for (int index : order)
+                getBindingHandler(index).start(config.bindings[index]);
         } else {
-            /* 停止要扫满整个数组，不能按当前数量来：按下期间把类型从组合键改成按钮、
-             * 或者绑定被删掉时，多出来的那几个 handler 就等不到 stop 了。 */
+            /* 抬起按按下顺序倒着来：主键先抬、修饰键后抬。 */
+            for (int i = order.length - 1; i >= 0; i--) {
+                BindingHandler handler = bindingHandlers[order[i]];
+                if (handler != null)
+                    handler.stop();
+            }
+            /* 按下期间配置可能被改过（切类型、删绑定），当时的 handler 未必还在上面的
+             * 顺序里；停止要扫满整个数组，不能漏下任何一个。 */
             for (int i = 0; i < MaxBindingCount; i++) {
                 BindingHandler handler = bindingHandlers[i];
                 if (handler != null)
