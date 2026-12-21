@@ -1,5 +1,7 @@
 package com.winfusion.feature.manager;
 
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -26,6 +28,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * 快照管理类，用于提供快照的管理功能，是静态单例的。
@@ -38,8 +41,24 @@ public final class ShortcutManager {
     private static final String TAG = "ShortcutManager";
     private static ShortcutManager INSTANCE;
 
+    /**
+     * 快捷方式集合变化的监听者。回调在主线程发生。
+     */
+    public interface Listener {
+        void onShortcutsChanged();
+    }
+
     private final HashMap<String, Shortcut> shortcutMap = new HashMap<>();
     private final HashMap<String, Set<String>> lnkMap = new HashMap<>();
+    /**
+     * 快捷方式集合变化的监听者。
+     * <p>
+     * 快捷方式页在 {@code ViewPager2} 里一直是 resumed 的，从属性页删完返回不会触发
+     * {@code onResume}，页面靠这条通知自己刷新。
+     * </p>
+     */
+    private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private ShortcutManager() {
 
@@ -94,25 +113,79 @@ public final class ShortcutManager {
     }
 
     /**
+     * 注册快捷方式集合变化的监听者。
+     *
+     * @param listener 监听者
+     */
+    public void addListener(@NonNull Listener listener) {
+        listeners.addIfAbsent(listener);
+    }
+
+    /**
+     * 移除快捷方式集合变化的监听者。页面在 {@code onStop} 里必须调，否则页面销毁后仍会被回调。
+     *
+     * @param listener 监听者
+     */
+    public void removeListener(@NonNull Listener listener) {
+        listeners.remove(listener);
+    }
+
+    /**
+     * 通知监听者快捷方式集合变了。
+     */
+    public void notifyShortcutsChanged() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            dispatchShortcutsChanged();
+            return;
+        }
+        mainHandler.post(this::dispatchShortcutsChanged);
+    }
+
+    private void dispatchShortcutsChanged() {
+        for (Listener listener : listeners)
+            listener.onShortcutsChanged();
+    }
+
+    /**
      * 删除一个快照，包括它的 profile 、lnk、 Linux Desktop 文件以及图标缓存文件。
+     * <p>
+     * 桌面侧文件与 profile 是快捷方式在列表里的存在依据：任一删除失败都返回 false，
+     * 不让调用方以为已经删掉；图标缓存只是缓存，删除失败只记日志。
+     * </p>
      *
      * @param shortcut 快照对象
+     * @return 删除成功返回 true；删除失败返回 false
      */
-    public void deleteShortcut(@NonNull Shortcut shortcut) {
+    public boolean deleteShortcut(@NonNull Shortcut shortcut) {
         SettingWrapper wrapper = new SettingWrapper(shortcut.getConfig());
         String lnkName = wrapper.getShortcutInfoLnkName();
+        Path desktopDir = shortcut.getContainer().getDesktopDir();
 
         try {
             if (!lnkName.isEmpty()) {
-                FileUtils.deleteFileIfExist(shortcut.getContainer().getDesktopDir()
-                        .resolve(lnkName.replace(DESKTOP_SUFFIX, LNK_SUFFIX)));
-                FileUtils.deleteFileIfExist(shortcut.getContainer().getDesktopDir().resolve(lnkName));
+                if (lnkName.endsWith(DESKTOP_SUFFIX))
+                    Files.deleteIfExists(desktopDir.resolve(lnkName.substring(0,
+                            lnkName.length() - DESKTOP_SUFFIX.length()) + LNK_SUFFIX));
+                Files.deleteIfExists(desktopDir.resolve(lnkName));
             }
-            FileUtils.deleteFileIfExist(shortcut.getProfilePath());
-            FileUtils.deleteFileIfExist(shortcut.getIconLoader().getIconCacheFile());
-        } catch (IOException e) {
+            Files.deleteIfExists(shortcut.getProfilePath());
+        } catch (IOException | RuntimeException e) {
             Log.e(TAG, "Failed to delete shortcut.", e);
+            return false;
         }
+
+        try {
+            Files.deleteIfExists(shortcut.getIconLoader().getIconCacheFile());
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "Failed to delete shortcut icon cache.", e);
+        }
+
+        shortcutMap.remove(shortcut.getUUID());
+        Set<String> lnkSet = lnkMap.get(shortcut.getContainer().getUUID());
+        if (lnkSet != null)
+            lnkSet.remove(lnkName);
+        notifyShortcutsChanged();
+        return true;
     }
 
     /**

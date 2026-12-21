@@ -1636,6 +1636,8 @@ public class ContainerSettingsProvider implements SettingsProvider {
                     .setDescription(R.string.fex_description)
                     .setFlags(FLAG_NORMAL)
                     .create();
+            emulatorGroup.setIconTintAttr(
+                    com.google.android.material.R.attr.colorOnSurfaceVariant);
             emulatorGroup.setChildrenKeysProvider(() -> buildEmulatorChildren(config));
             add(emulatorGroup);
 

@@ -430,6 +430,8 @@
 
     <string name="delete_container_warning_description">将永久删除该容器 C 盘中的所有文件及其设置，无法恢复。</string>
     <string name="delete_container_failed">无法删除容器。</string>
+    <string name="delete_shortcut_warning_description">是否删除该快捷方式？容器内的文件与设置不受影响，删除后无法恢复。</string>
+    <string name="delete_shortcut_failed">无法删除快捷方式。</string>
 
     <string name="registry_not_found_description">未找到注册表，请先启动容器。</string>
     <string name="registry_need_save_description">注册表已修改，是否保存更改？</string>

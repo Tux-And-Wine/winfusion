@@ -30,8 +30,17 @@ import com.winfusion.utils.LaunchMode;
 import com.winfusion.utils.UiUtils;
 
 import java.util.ArrayList;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class ContainersFragment extends Fragment implements ContainerManager.Listener {
+
+    /**
+     * 默认命名的容器：中文「容器 N」（旧版本曾生成不带空格的「容器N」），英文「Container N」。
+     * 前缀与文案保持一致，匹配时允许前缀与数字之间有无空白，避免文案调整后递增失效。
+     */
+    private static final Pattern DEFAULT_CONTAINER_NAME_PATTERN =
+            Pattern.compile("(?:容器|Container)\\s*(\\d+)");
 
     private FragmentContainersBinding binding;
     private ContainerAdapter containerAdapter;
@@ -209,11 +218,14 @@ public class ContainersFragment extends Fragment implements ContainerManager.Lis
         int max = 0;
         for (Container container : ContainerManager.getInstance().getContainers()) {
             String name = new SettingWrapper(container.getConfig()).getContainerInfoName();
-            if (name != null && name.matches("容器\\d+")) {
-                try {
-                    max = Math.max(max, Integer.parseInt(name.substring(2)));
-                } catch (NumberFormatException ignored) {
-                }
+            if (name == null)
+                continue;
+            Matcher matcher = DEFAULT_CONTAINER_NAME_PATTERN.matcher(name.trim());
+            if (!matcher.matches())
+                continue;
+            try {
+                max = Math.max(max, Integer.parseInt(matcher.group(1)));
+            } catch (NumberFormatException ignored) {
             }
         }
         return getString(R.string.container_default_name, max + 1);

@@ -438,6 +438,8 @@
 
     <string name="delete_container_warning_description">This permanently deletes all files and settings on the C drive of this container. This cannot be undone.</string>
     <string name="delete_container_failed">Unable to delete the container.</string>
+    <string name="delete_shortcut_warning_description">Delete this shortcut? Files and settings in the container are not affected. This cannot be undone.</string>
+    <string name="delete_shortcut_failed">Unable to delete the shortcut.</string>
 
     <string name="registry_not_found_description">Registry not found. Please start the container first.</string>
     <string name="registry_need_save_description">Registry has been modified. Do you want to save the changes?</string>

@@ -21,6 +21,7 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.GridLayoutManager;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.winfusion.R;
 import com.winfusion.adapter.CommonPropertyAdapter;
 import com.winfusion.databinding.FragmentShortcutPropertiesBinding;
@@ -121,6 +122,7 @@ public class ShortcutPropertiesFragment extends Fragment {
         binding.buttonBack.setOnClickListener(v ->
                 requireActivity().getOnBackPressedDispatcher().onBackPressed());
         binding.buttonShortcut.setOnClickListener(v -> pinToLauncher());
+        binding.buttonDelete.setOnClickListener(v -> confirmDeleteShortcut());
         binding.buttonStart.setOnClickListener(v -> {
             // 快捷方式走 Shortcut 模式：Wine 侧要跑的程序由 LaunchPlan 从
             // ShortcutInfoTarget 取，命令行参数从 ShortcutInfoExecArgs 取，
@@ -131,6 +133,31 @@ public class ShortcutPropertiesFragment extends Fragment {
             NavHostFragment.findNavController(this).navigate(action);
         });
         binding.cardIcon.setOnClickListener(v -> showIconSelectMenu());
+    }
+
+    /**
+     * 删除快捷方式：一次普通确认即可。
+     */
+    private void confirmDeleteShortcut() {
+        String name = shortcutName == null ? null : shortcutName.getValue();
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.delete)
+                .setMessage(getString(R.string.delete_shortcut_warning_description)
+                        + (name == null || name.isEmpty() ? "" : "\n\n" + name))
+                .setPositiveButton(R.string.delete, (dialog, which) -> deleteShortcut())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /**
+     * 真正删掉快捷方式并退回上一页；失败时留在当前页并提示。
+     */
+    private void deleteShortcut() {
+        if (!ShortcutManager.getInstance().deleteShortcut(shortcut)) {
+            UiUtils.showShortToast(requireContext(), R.string.delete_shortcut_failed);
+            return;
+        }
+        requireActivity().getOnBackPressedDispatcher().onBackPressed();
     }
 
     /**

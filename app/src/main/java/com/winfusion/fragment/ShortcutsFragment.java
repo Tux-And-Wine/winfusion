@@ -23,7 +23,7 @@ import com.winfusion.utils.LaunchMode;
 
 import java.util.ArrayList;
 
-public class ShortcutsFragment extends Fragment {
+public class ShortcutsFragment extends Fragment implements ShortcutManager.Listener {
 
     private FragmentShortcutsBinding binding;
     private ShortcutAdapter shortcutAdapter;
@@ -31,8 +31,27 @@ public class ShortcutsFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        // 每次切到本页都刷新，保证看到最新的快捷方式
+        // 切换 tab 或从外部页面回到这里时会走到这里；同一 Activity 里从子页面返回不会触发，
+        // 那种情况由 onShortcutsChanged() 兜住。
         updateList();
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        ShortcutManager.getInstance().addListener(this);
+    }
+
+    @Override
+    public void onStop() {
+        ShortcutManager.getInstance().removeListener(this);
+        super.onStop();
+    }
+
+    @Override
+    public void onShortcutsChanged() {
+        if (binding != null)
+            updateList();
     }
 
     public View onCreateView(@NonNull LayoutInflater inflater,
