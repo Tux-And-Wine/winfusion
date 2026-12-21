@@ -754,7 +754,7 @@ public class WineConfigure extends Configure {
      * {@code drive_c/windows/system32/} 也必须有一份。32 位目录不需要放。
      * </p>
      * <p>
-     * 包缺失或解压失败直接抛错：默认后端就是它，静默回落会让用户以为在用 box64ec
+     * 选了 box64ec 时，包缺失或解压失败直接抛错：静默回落会让用户以为在用 box64ec
      * 实际跑的是 FEX，排查成本比一次明确的失败高得多。
      * </p>
      */

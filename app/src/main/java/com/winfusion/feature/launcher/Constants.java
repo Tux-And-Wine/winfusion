@@ -36,11 +36,12 @@ public final class Constants {
     public static final String BUILTIN_WOWBOX64_VERSION = "wowbox64-0.4.5";
 
     /**
-     * 内置 / 默认 box64ec 的版本标识。
+     * 内置 box64ec 的版本标识。
      * <p>
      * box64ec 是 ARM64EC 下可选的 64 位（x86-64）模拟后端，与 FEX 的
      * {@code libarm64ecfex.dll} 二选一。它是 box64 的 PE 产物，版本线独立于 FEX
-     * （{@code box64ec-0.4.5} 这类）。容器默认使用它，找不到对应包时回落 FEX。
+     * （{@code box64ec-0.4.5} 这类）。在模拟设置中选择 box64ec 时使用；找不到对应包时
+     * 启动会直接报错，不会静默回落。
      * </p>
      */
     public static final String BUILTIN_BOX64EC_VERSION = "box64ec-0.4.5";

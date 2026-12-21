@@ -189,8 +189,8 @@ system32/box64ec.dll
 
 只在容器 64 位后端（`HODLL64`）选择 box64ec 时使用。应用把该 DLL 复制到 Wine 本体的
 `lib/wine/aarch64-windows/`，前缀已初始化时同时写入 `drive_c/windows/system32/`
-（box64ec 是 64 位模块，32 位目录不需要）。box64ec 是默认的 64 位后端，FEX 是可选值；
-包缺失时启动直接报错，不会静默回落到 FEX。
+（box64ec 是 64 位模块，32 位目录不需要）。FEX 是默认的 64 位后端，box64ec 是可选值；
+选择 box64ec 后包缺失时启动直接报错，不会静默回落到 FEX。
 
 ### 4.5 fex
 

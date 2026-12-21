@@ -485,16 +485,16 @@ public enum SettingKeys implements Key {
     //
     // 界面上分两组：「64 位模拟器」与「32 位模拟器」，各自只有自己的开关和
     // 被选中后端的行。64 位在 FEX 的 libarm64ecfex.dll 与 box64 的 box64ec.dll
-    // 之间选（默认 box64ec）；32 位在 FEX 的 libwow64fex.dll 与 box64 的
+    // 之间选（默认 FEX）；32 位在 FEX 的 libwow64fex.dll 与 box64 的
     // wowbox64.dll 之间选。键路径仍挂在 ContainerFEX 下面，不做配置迁移。
     ContainerFEX(Container, "FEX"), // group
     ContainerFEXVersion(ContainerFEX, "Version", v(Constants.BUILTIN_FEX_VERSION)),
     ContainerFEXPreset(ContainerFEX, "Preset", v("compatibility")),
     /**
      * 64 位（x86-64）后端：0 = FEX 的 {@code libarm64ecfex.dll}，1 = box64 的
-     * {@code box64ec.dll}。默认走 box64ec。
+     * {@code box64ec.dll}。默认走 FEX。
      */
-    ContainerFEXHodll64(ContainerFEX, "Hodll64", v("1")),
+    ContainerFEXHodll64(ContainerFEX, "Hodll64", v("0")),
     ContainerFEXHodll(ContainerFEX, "Hodll", v("0")),
     /**
      * box64ec 包版本（仅 64 位后端选 box64ec 时生效）。
