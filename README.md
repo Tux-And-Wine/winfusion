@@ -5,7 +5,6 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/display-Wayland-blue.svg" alt="Display: Wayland">
   <img src="https://img.shields.io/badge/platform-Android-3DDC84.svg" alt="Platform: Android">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPLv3"></a>
 </p>
@@ -17,8 +16,10 @@
 - 内置 Weston 合成器作为 Wayland 显示后端
 - 支持 AHardwareBuffer 直接呈现
 - 支持 ARM64EC 与 x86_64 架构的 Wine
-- 拥有完整 GStreamer 解码组件与生态
 - 提供自定义组件导入接口，详情见 [WFP文档](docs/wfp-package.md)
+- midi支持
+- AAudio音频直通
+- adrenotools驱动支持(Turnip/PanVK)
 
 # 安装
 
