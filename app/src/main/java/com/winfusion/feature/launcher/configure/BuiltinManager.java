@@ -481,7 +481,8 @@ public final class BuiltinManager {
             // arm64ec / x86_64）跟标题字母序走，与这里的书写顺序无关。
             case "box64" -> List.of("box64-0.4.4", "box64-0.4.2", "box64-0.4.0");
             case "wine" -> List.of("wine-10.10_arm64ec", "wine-10.10_x86_64");
-            case "mesa" -> List.of("mesa-26.2.0");
+            case "mesa" -> List.of(
+                    "mesa-27.0.0", "mesa-26.3.2", "mesa-26.2.0");
             // -interop-r1 是按 interop 链路重打的变体，与同版本号的常规包并存
             case "dxvk" -> List.of(
                     "dxvk-2.4.1", "dxvk-2.3.1-interop-r1", "dxvk-2.3.1", "dxvk-1.10.3");

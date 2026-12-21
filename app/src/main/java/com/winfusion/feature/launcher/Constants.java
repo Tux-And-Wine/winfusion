@@ -13,7 +13,7 @@ public final class Constants {
     public static final String BUILTIN_ROOTFS_VERSION = "2";
     public static final String BUILTIN_WINE_VERSION = "wine-10.10_arm64ec";
     public static final String BUILTIN_BOX64_VERSION = "box64-0.4.4";
-    public static final String BUILTIN_MESA_VERSION = "mesa-26.2.0";
+    public static final String BUILTIN_MESA_VERSION = "mesa-27.0.0";
     /**
      * 内置 DXVK 的默认版本。
      * <p>
