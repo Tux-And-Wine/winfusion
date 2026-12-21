@@ -1,5 +1,5 @@
 {
-  "source": "https://raw.githubusercontent.com/Tux-And-Wine/wfp-winfusion/0e94a9436d3338785d751f9d8c7aeba47cc82361/builtin",
+  "source": "https://raw.githubusercontent.com/Tux-And-Wine/wfp-winfusion/ce39c4c2cbb0bab34a84029cff11dd9888012200/builtin",
   "files": {
     "box64/box64-0.4.0.tzst": "d9db37f888c85b44888d090806db069e6bc68db997b4f08abe754935d4a74da6",
     "box64/box64-0.4.2.tzst": "9d37b43dd30912095b453f54dde5f1630ff32fcb1cc85fec7a8084ad794c60af",
@@ -19,9 +19,9 @@
     "graphic/vkd3d-3.0.1.tzst": "a2e1e8372c9f98b54b636b30937ab49e0e589cb04ecdfd16e2c2903fa1b82a27",
     "graphic/vkd3d-3.1.0-interop-r1.tzst": "626742094afb8774979cc5d159f389a70e302fb9e58242174a036ea1ff537cad",
     "graphic/vkd3d-3.1.0.tzst": "f419142687fdc7941ff13eeb03f0a3539c67011b02f6c08bb083dfc30d5f780e",
-    "rootfs.tzst": "fdfa84caab59877c16977e4da6c723cffb4aa9369c60a50b120df30889c81c76",
-    "wine/wine-10.10_arm64ec.tzst": "cf2c45c3c5e8850e0aa653c9d0f442c55d07bc32f84742b1dbbd9d5b80b242b9",
-    "wine/wine-10.10_x86_64.tzst": "97a3fe60a6b8ee9a51e9440b18a813f83698e342e4128d1e9dcc347c21d58702",
+    "rootfs.tzst": "6a772e437dc70ab345e369a7e0807f64490f11046736274eed4ef5be1adfbe15",
+    "wine/wine-10.10_arm64ec.tzst": "2b1fd9a6731dfa6c568ca4dbc75eac49fef9546e227a4e5535028adb4fb7e7c0",
+    "wine/wine-10.10_x86_64.tzst": "959d16ec3c0ef36c4f09ca6f34ad25fa33821b9889be69e5ac1ebdd943046f67",
     "wowbox64/wowbox64-0.4.3.tzst": "6ea3ac0242e3c551e04ca8db11c7f68982d9b3445b5823c3569ef49ef43d4e18",
     "wowbox64/wowbox64-0.4.4.tzst": "7d2e6122344860a7ceb8fd714354aba49cf11489e021b1726966fa8bb0214cd7",
     "wowbox64/wowbox64-0.4.5.tzst": "15bfb78b6531d4d51130222e74aac43d336f68dfa38e97ee4e7c83bff60b15fb"
