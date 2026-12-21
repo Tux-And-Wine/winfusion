@@ -11,9 +11,8 @@ import java.nio.file.Path;
 /**
  * ELF 文件的机器架构（{@code e_machine}）探测。
  * <p>
- * 只读文件头的前 20 字节，走纯 Java —— {@link ElfFile} 那套 JNI/patchelf 并不暴露
- * {@code e_machine}，而「这个 wine 二进制到底是 aarch64 还是 x86_64」是启动分派的唯一
- * 依据（aarch64 → 原生跑 + FEX 转译 PE，x86_64 → 交给 box64），必须能在 Java 侧直接判。
+ * 只读文件头的前 20 字节，走纯 Java，不依赖 JNI；启动分派需要判断「这个 wine 二进制
+ * 到底是 aarch64 还是 x86_64」时直接读取 {@code e_machine}。
  * </p>
  * <p>
  * 判据是 {@code e_ident} 魔数与 {@code e_machine}：{@code 0xB7}(183) 为 AArch64，
