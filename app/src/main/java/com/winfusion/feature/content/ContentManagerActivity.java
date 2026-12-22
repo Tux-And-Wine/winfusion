@@ -31,6 +31,7 @@ import com.winfusion.databinding.ActivityContentManagerBinding;
 import com.winfusion.databinding.ListItemMenuBinding;
 import com.winfusion.dialog.ContentDetailsDialogFragment;
 import com.winfusion.dialog.ContentDetailsDialogFragmentArgs;
+import com.winfusion.dialog.DownloadProgressDialogFragment;
 import com.winfusion.dialog.InfiniteProgressDialogFragment;
 import com.winfusion.dialog.InfiniteProgressDialogFragmentArgs;
 import com.winfusion.dialog.MenuDialogFragment;
@@ -65,6 +66,7 @@ import com.winfusion.feature.content.ContentManagerViewModel.Filter;
 public class ContentManagerActivity extends AppCompatActivity {
 
     private static final String ProgressDialogTag = "ProgressDialog";
+    private static final String DownloadProgressDialogTag = "DownloadProgressDialog";
 
     private ActivityContentManagerBinding binding;
     private ContentManagerViewModel viewModel;
@@ -179,6 +181,11 @@ public class ContentManagerActivity extends AppCompatActivity {
                 showProgressDialog();
             else
                 dismissProgressDialog();
+        });
+
+        viewModel.getDownloadState().observe(this, state -> {
+            if (state != null)
+                showDownloadProgressDialog();
         });
 
         viewModel.getError().observe(this, message -> {
@@ -564,6 +571,12 @@ public class ContentManagerActivity extends AppCompatActivity {
         if (dialog == null)
             return;
         dialog.dismissAllowingStateLoss();
+    }
+
+    private void showDownloadProgressDialog() {
+        if (getSupportFragmentManager().findFragmentByTag(DownloadProgressDialogTag) != null)
+            return;
+        new DownloadProgressDialogFragment().show(getSupportFragmentManager(), DownloadProgressDialogTag);
     }
 
     private void updateTitleByMode() {

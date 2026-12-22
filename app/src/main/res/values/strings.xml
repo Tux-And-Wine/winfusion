@@ -586,6 +586,7 @@
     <string name="switch_content_success">Component switched.</string>
     <string name="download_and_install">Download and install</string>
     <string name="download_content_description">Download and install "%1$s"?</string>
+    <string name="downloading_content">Downloading %1$s</string>
 
     <string name="wfp_already_exists_description">This component is already installed.</string>
     <string name="wfp_broken_description">This component is damaged.</string>

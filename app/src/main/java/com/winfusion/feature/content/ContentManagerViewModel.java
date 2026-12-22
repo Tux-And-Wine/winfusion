@@ -14,6 +14,7 @@ import com.winfusion.application.WinfusionApplication;
 import com.winfusion.core.adrenotools.AdrenoToolsDriver;
 import com.winfusion.core.compression.exception.CompressorException;
 import com.winfusion.core.compression.exception.TarEntryNotFoundException;
+import com.winfusion.core.wfp.Downloader;
 import com.winfusion.core.wfp.RemoteContent;
 import com.winfusion.core.wfp.WfpParser;
 import com.winfusion.core.wfp.WfpType;
@@ -55,9 +56,9 @@ public class ContentManagerViewModel extends ViewModel {
 
     private static final String TAG = "ContentsViewModel";
 
-    // 占位：远程组件仓库发布后替换为实际地址（winfusion-packages 仓库的 contents.json）
+    // 远程组件目录（wfp 仓库的 contents.json）
     private static final String RemoteContentsUrl =
-            "https://raw.githubusercontent.com/Tux-And-Wine/winfusion-packages/main/contents.json";
+            "https://raw.githubusercontent.com/Tux-And-Wine/wfp-winfusion/main/contents.json";
 
     public enum Filter {
         All,
@@ -97,8 +98,12 @@ public class ContentManagerViewModel extends ViewModel {
     private final MutableLiveData<String> errorData = new MutableLiveData<>();
     private final MutableLiveData<Installable> pendingInstallData = new MutableLiveData<>();
     private final MutableLiveData<Integer> toastData = new MutableLiveData<>();
+    private final MutableLiveData<RemoteDownloadState> downloadStateData = new MutableLiveData<>();
 
     private final AtomicBoolean remoteFetchRunning = new AtomicBoolean();
+    private final AtomicBoolean remoteDownloadRunning = new AtomicBoolean();
+    @Nullable
+    private volatile Downloader.Cancellation activeDownload;
     private final Set<Future<?>> activeTasks = new CopyOnWriteArraySet<>();
     private final ExecutorService executor = WinfusionApplication.getInstance().getExecutor();
 
@@ -133,6 +138,29 @@ public class ContentManagerViewModel extends ViewModel {
     @NonNull
     public LiveData<Boolean> getLoading() {
         return loadingData;
+    }
+
+    /**
+     * 远程组件下载状态；为 null 表示没有下载在进行。
+     */
+    @NonNull
+    public LiveData<RemoteDownloadState> getDownloadState() {
+        return downloadStateData;
+    }
+
+    /**
+     * 远程组件下载进度；percent 小于 0 表示总大小未知，进度不确定。
+     */
+    public static final class RemoteDownloadState {
+
+        @NonNull
+        public final String name;
+        public final int percent;
+
+        public RemoteDownloadState(@NonNull String name, int percent) {
+            this.name = name;
+            this.percent = percent;
+        }
     }
 
     /**
@@ -502,28 +530,64 @@ public class ContentManagerViewModel extends ViewModel {
     }
 
     /**
-     * 下载并安装远程组件，结果经 pendingInstallData 下发。
+     * 下载并安装远程组件，结果经 pendingInstallData 下发；下载期间通过
+     * {@link #getDownloadState()} 上报进度，可调用 {@link #cancelRemoteDownload()} 取消。
      */
     public void downloadRemote(@NonNull RemoteContent content) {
-        setLoading(true);
+        if (!remoteDownloadRunning.compareAndSet(false, true))
+            return;
+
+        Downloader.Cancellation cancellation = new Downloader.Cancellation();
+        activeDownload = cancellation;
+        downloadStateData.postValue(new RemoteDownloadState(content.getName(), -1));
+
         submit(() -> {
             ContentManager.WfpInstaller installer = null;
             String error = null;
+            final int[] lastPercent = {Integer.MIN_VALUE};
             try {
-                installer = ContentManager.getInstance().installRemoteContent(content, null);
+                installer = ContentManager.getInstance().installRemoteContent(content,
+                        (total, current) -> {
+                            if (cancellation.isCancelled())
+                                return;
+                            int percent = total > 0
+                                    ? (int) Math.min(100, current * 100 / total) : -1;
+                            if (percent == lastPercent[0])
+                                return;
+                            lastPercent[0] = percent;
+                            downloadStateData.postValue(
+                                    new RemoteDownloadState(content.getName(), percent));
+                        },
+                        cancellation);
             } catch (ContentManager.WfpAlreadyExistsException e) {
-                error = string(R.string.wfp_already_exists_description);
+                if (!cancellation.isCancelled())
+                    error = string(R.string.wfp_already_exists_description);
             } catch (IOException | CompressorException | WfpParser.BadWfpFormatException e) {
-                error = e.toString();
+                if (!cancellation.isCancelled())
+                    error = e.toString();
             } finally {
-                setLoading(false);
+                if (activeDownload == cancellation)
+                    activeDownload = null;
+                downloadStateData.postValue(null);
+                remoteDownloadRunning.set(false);
             }
 
+            if (cancellation.isCancelled()) {
+                ContentManager.getInstance().clearInstallCache();
+                return;
+            }
             if (error != null)
                 errorData.postValue(errorPrefix() + error);
             else if (installer != null)
                 pendingInstallData.postValue(installer);
         });
+    }
+
+    /** 取消正在进行的远程下载；没有下载时无动作。 */
+    public void cancelRemoteDownload() {
+        Downloader.Cancellation cancellation = activeDownload;
+        if (cancellation != null)
+            cancellation.cancel();
     }
 
     // ---- 内部实现 ----
@@ -598,9 +662,16 @@ public class ContentManagerViewModel extends ViewModel {
                     kept.add(model);
             }
             models = kept;
-            // 远程目录里只有组件，音色库页面用不上
-            if (!soundfontOnly)
-                models.addAll(remoteModels);
+            // 远程目录里只有组件，音色库页面用不上；已安装的同名同类型组件直接显示本地
+            // 的 WfpModel（已安装），不要再追加一份远程条目，否则安装后会多出一行。
+            if (!soundfontOnly) {
+                for (BaseContentModel remoteModel : remoteModels) {
+                    if (remoteModel instanceof RemoteContentModel remoteContentModel
+                            && isInstalled(remoteContentModel, models))
+                        continue;
+                    models.add(remoteModel);
+                }
+            }
         }
         if (mode == LaunchMode.Shortcut || mode == LaunchMode.Container) {
             // 音色库不设为可选中：容器加载的是<b>一组</b>音色库（配置里存的是逗号分隔的名字），
@@ -643,6 +714,18 @@ public class ContentManagerViewModel extends ViewModel {
             models.add(0, noneModel);
         }
         return models;
+    }
+
+    private static boolean isInstalled(@NonNull RemoteContentModel remoteContentModel,
+                                       @NonNull List<BaseContentModel> models) {
+        RemoteContent content = remoteContentModel.getContent();
+        for (BaseContentModel model : models) {
+            if (model instanceof WfpModel wfpModel
+                    && wfpModel.getWfp().getWfpType() == content.getType()
+                    && content.getName().equals(wfpModel.getWfp().toIdentifier()))
+                return true;
+        }
+        return false;
     }
 
     /**
@@ -777,6 +860,9 @@ public class ContentManagerViewModel extends ViewModel {
 
     @Override
     protected void onCleared() {
+        Downloader.Cancellation cancellation = activeDownload;
+        if (cancellation != null)
+            cancellation.cancel();
         for (Future<?> task : activeTasks)
             task.cancel(true);
         activeTasks.clear();

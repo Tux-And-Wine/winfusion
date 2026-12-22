@@ -578,6 +578,7 @@
     <string name="switch_content_success">已切换组件。</string>
     <string name="download_and_install">下载并安装</string>
     <string name="download_content_description">是否下载并安装“%1$s”？</string>
+    <string name="downloading_content">正在下载 %1$s</string>
 
     <string name="wfp_already_exists_description">此组件已安装。</string>
     <string name="wfp_broken_description">此组件已损坏。</string>

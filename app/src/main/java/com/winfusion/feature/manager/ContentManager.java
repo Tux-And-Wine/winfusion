@@ -272,24 +272,39 @@ public final class ContentManager {
      *
      * @param content  远程内容信息
      * @param callback 下载进度回调
+     * @param cancellation 下载取消信号，可为 null
      */
     @NonNull
     public WfpInstaller installRemoteContent(@NonNull RemoteContent content,
-                                             @Nullable Downloader.OnProgressListener callback)
+                                             @Nullable Downloader.OnProgressListener callback,
+                                             @Nullable Downloader.Cancellation cancellation)
             throws IOException, CompressorException, WfpParser.BadWfpFormatException,
             WfpAlreadyExistsException {
 
         Path downloadPath = contentsPath.resolve(Cache)
                 .resolve("remote-" + UUID.randomUUID());
-        boolean downloaded = Downloader.downloadFile(content.getRemoteUrl(), downloadPath,
-                callback, null);
-        if (!downloaded)
-            throw new IOException("Failed to download: " + content.getRemoteUrl());
+        try {
+            boolean downloaded = Downloader.downloadFile(content.getRemoteUrl(), downloadPath,
+                    callback, cancellation);
+            if (!downloaded)
+                throw new IOException("Failed to download: " + content.getRemoteUrl());
+            if (cancellation != null && cancellation.isCancelled())
+                throw new IOException("Download cancelled.");
 
-        ArchiveType type = ArchiveTypeDetector.detect(downloadPath);
-        if (type == null)
-            throw new CompressorException("Unknown archive type.");
-        return installFromArchive(type, downloadPath);
+            ArchiveType type = ArchiveTypeDetector.detect(downloadPath);
+            if (type == null)
+                throw new CompressorException("Unknown archive type.");
+            return installFromArchive(type, downloadPath);
+        } catch (IOException | CompressorException | WfpParser.BadWfpFormatException
+                 | WfpAlreadyExistsException | RuntimeException e) {
+            // 下载完成，但识别归档、解析 info.json 或查重失败时，坏包不能留在缓存里。
+            // 下载本身失败/取消时 Downloader 已经删过一遍，这里统一兜底。
+            try {
+                Files.deleteIfExists(downloadPath);
+            } catch (IOException ignored) {
+            }
+            throw e;
+        }
     }
 
     /**

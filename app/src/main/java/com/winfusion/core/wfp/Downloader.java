@@ -16,8 +16,42 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class Downloader {
 
+    private static final int CONNECT_TIMEOUT_MS = 15_000;
+    private static final int READ_TIMEOUT_MS = 30_000;
+
     public interface OnProgressListener {
         void onProgress(long total, long current);
+    }
+
+    /**
+     * 下载取消信号。取消时断开当前连接，让阻塞中的连接/读取立即结束。
+     */
+    public static final class Cancellation {
+
+        private final AtomicBoolean cancelled = new AtomicBoolean();
+        @Nullable
+        private volatile HttpURLConnection connection;
+
+        public void cancel() {
+            cancelled.set(true);
+            HttpURLConnection current = connection;
+            if (current != null)
+                current.disconnect();
+        }
+
+        public boolean isCancelled() {
+            return cancelled.get();
+        }
+
+        private void attach(@NonNull HttpURLConnection value) {
+            connection = value;
+            if (cancelled.get())
+                value.disconnect();
+        }
+
+        private void detach() {
+            connection = null;
+        }
     }
 
     public static boolean downloadString(@NonNull String address, @NonNull StringBuilder out) {
@@ -46,11 +80,17 @@ public final class Downloader {
 
     public static boolean downloadFile(@NonNull String address, @NonNull Path dest,
                                        @Nullable OnProgressListener listener,
-                                       @Nullable AtomicBoolean isCancelled) {
+                                       @Nullable Cancellation cancellation) {
+        if (cancellation != null && cancellation.isCancelled())
+            return false;
         HttpURLConnection connection = null;
         try {
             URL url = new URL(address);
             connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(READ_TIMEOUT_MS);
+            if (cancellation != null)
+                cancellation.attach(connection);
             connection.connect();
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK)
                 return false;
@@ -63,7 +103,7 @@ public final class Downloader {
                 long total = 0;
                 int count;
                 while ((count = input.read(buffer)) != -1) {
-                    if (isCancelled != null && isCancelled.get()) {
+                    if (cancellation != null && cancellation.isCancelled()) {
                         Files.deleteIfExists(dest);
                         return false;
                     }
@@ -81,6 +121,8 @@ public final class Downloader {
             }
             return false;
         } finally {
+            if (cancellation != null)
+                cancellation.detach();
             if (connection != null)
                 connection.disconnect();
         }
